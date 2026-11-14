@@ -19,7 +19,7 @@ test('evidence modal keeps long diagnostics and bug form in two contained column
   const asset = file => '/@fs/' + path.join(project, file).replaceAll('\\', '/');
   await fs.writeFile(path.join(root, 'main.tsx'), `
     import React from 'react'; import {createRoot} from 'react-dom/client';
-    import {Modal, Form, Button, Typography, Input, Select, Tooltip} from 'antd';
+    import {ConfigProvider, Modal, Form, Button, Typography, Input, Select, Tooltip} from 'antd';
     import {InfoCircleOutlined} from '@ant-design/icons';
     import EvidenceRichEditorField from ${JSON.stringify(asset('src/components/EvidenceRichEditor.tsx'))};
     import ${JSON.stringify(asset('src/index.css'))};
@@ -41,7 +41,8 @@ test('evidence modal keeps long diagnostics and bug form in two contained column
       return (${jsx});
     }
     const root=createRoot(document.getElementById('root'));let revision=0;
-    window.mount=failed=>{isFailureEvidenceRequired=failed;root.render(<App key={++revision}/>);};
+    // Geometry regression: do not sample Ant Design entry/exit animations.
+    window.mount=failed=>{isFailureEvidenceRequired=failed;root.render(<ConfigProvider theme={{token:{motion:false}}}><App key={++revision}/></ConfigProvider>);};
     window.mount(false);
   `);
   const server = await createServer({ root, configFile: false, envDir: false,

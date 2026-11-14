@@ -1,4 +1,5 @@
-FROM node:20-bookworm-slim AS build
+ARG NODE_VERSION=24.22.3
+FROM node:${NODE_VERSION}-bookworm-slim AS build
 WORKDIR /app
 
 ARG VITE_API_URL
@@ -21,7 +22,7 @@ RUN rm -rf node_modules package-lock.json
 
 # Recreate a clean Linux dependency tree inside the container so native optional
 # packages like Rollup and Lightning CSS resolve correctly on Railway.
-RUN npm install
+RUN test "$(yarn --version)" = "1.22.22" && yarn install --frozen-lockfile
 
 RUN npm run build
 
