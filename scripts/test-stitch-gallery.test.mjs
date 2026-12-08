@@ -75,6 +75,7 @@ try {
  await expect(link).toHaveAttribute('rel',/noopener/);
  await expect(link).toHaveAttribute('rel',/noreferrer/);
  await expect(link).toHaveAttribute('target','_blank');
+ await expect(page.getByText('Más pantallas en Stitch',{exact:true})).toHaveCount(0);
  assert.equal(writes.length,0);
  await page.screenshot({path:join(scratch,'stitch-gallery-desktop.png'),fullPage:true,animations:'disabled'});
  const generate=page.getByRole('button',{name:'Actualizar diseño',exact:true});
@@ -136,13 +137,21 @@ try {
  const blockedReason='No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.';
  await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);
  await expect(generate).toBeEnabled();
- versions=[{...versions[0],status:'uncertain',screens:[{id:'pending-image',title:'Acceso sin imagen'}]}];
+ versions=[{...versions[0],status:'uncertain',screens:[{id:'preview-a',title:'1. Inicio ficticio',imageDataUrl:image},{id:'preview-b',title:'2. Menú ficticio',imageDataUrl:image},{id:'pending-image',title:'3. Acceso sin imagen'},{id:'pending-form',title:'4. Formulario de solicitud'},{id:'pending-reports',title:'5. Consultas del proyecto'}]}];
  await page.evaluate(()=>window.mount());
  await expect(page.getByText('Acceso sin imagen',{exact:false})).toBeVisible();
  await expect(page.getByText('Resultado por verificar',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Completado',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('alert')).toHaveCount(0);
- await expect(page.getByText('Consulta esta pantalla en Stitch',{exact:true})).toBeVisible();
+ await expect(page.getByText('Consulta esta pantalla en Stitch',{exact:true})).toHaveCount(0);
+ const moreScreens=page.getByRole('region',{name:'Más pantallas en Stitch',exact:true});
+ await expect(moreScreens).toBeVisible();
+ await expect(moreScreens.getByText('Abre el proyecto en Stitch para consultar las siguientes pantallas:',{exact:true})).toBeVisible();
+ assert.deepEqual((await moreScreens.getByRole('listitem').allTextContents()).map(text=>text.trim()),['3. Acceso sin imagen','4. Formulario de solicitud','5. Consultas del proyecto']);
+ await expect(page.getByRole('img',{name:'1. Inicio ficticio',exact:true})).toBeVisible();
+ await expect(page.getByRole('img',{name:'2. Menú ficticio',exact:true})).toBeVisible();
+ assert.equal(await moreScreens.getByRole('img').count(),0,'Additional screens are a compact information list, not broken preview cards');
+ await expect(page.getByText('Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.',{exact:true})).toHaveCount(0);
  await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Abrir proyecto en Stitch',exact:true})).toHaveAttribute('href','https://stitch.withgoogle.com/projects/124');
  await expect(generate).toBeEnabled();
@@ -151,11 +160,13 @@ try {
  assert.equal(writes.length,beforeBlocked,'Opening an uncertain-source revision must not send');
  await page.screenshot({path:join(scratch,'stitch-invitation-desktop.png'),fullPage:true,animations:'disabled'});
  await page.setViewportSize({width:390,height:844});
- await expect(page.getByText('Consulta esta pantalla en Stitch',{exact:true})).toBeVisible();
+ await expect(moreScreens).toBeVisible();
+ await expect(moreScreens.getByRole('listitem')).toHaveCount(3);
  const invitationLink=await page.getByRole('link',{name:'Abrir proyecto en Stitch',exact:true}).boundingBox();
  assert.ok(invitationLink && invitationLink.x>=0 && invitationLink.x+invitationLink.width<=390,'Project CTA must fit mobile');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Gallery must not overflow mobile');
  await page.screenshot({path:join(scratch,'stitch-invitation-mobile.png'),fullPage:true,animations:'disabled'});
+ await moreScreens.screenshot({path:join(scratch,'stitch-additional-screens-mobile.png'),animations:'disabled'});
  await page.evaluate(()=>window.mount({canGenerate:false}));
  await expect(page.getByRole('link',{name:'Abrir proyecto en Stitch',exact:true})).toBeVisible();
  await expect(generate).toHaveCount(0);
@@ -182,6 +193,8 @@ try {
  await expect(page.getByText('Contenido no confiable')).toBeVisible();
  await expect(page.getByRole('link',{name:'Abrir proyecto en Stitch'})).toHaveCount(0);
  await expect(page.getByRole('img',{name:'Contenido no confiable'})).toHaveCount(0);
+ await expect(page.getByText('Más pantallas en Stitch',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('Estas pantallas no tienen una vista previa en esta galería.',{exact:true})).toBeVisible();
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>window.mount());
  await expect(generate).toBeVisible(); await generate.click();
@@ -266,7 +279,7 @@ try {
  const desktopBox=await page.locator('.ant-modal-container').boundingBox();assert.ok(desktopBox&&desktopBox.x>=0&&desktopBox.x+desktopBox.width<=1280&&desktopBox.y+desktopBox.height<=900);
  await page.screenshot({path:join(scratch,'stitch-revision-modal-desktop.png'),fullPage:true,animations:'disabled'});await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
- const evidence={passed:true,cases:['friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
+ const evidence={passed:true,cases:['friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','mixed previews group additional titles once as neutral Stitch information','all-preview versions omit the additional-screens section','missing or unsafe project link never invites unavailable navigation','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
  await writeFile(join(scratch,'stitch-gallery-results.json'),JSON.stringify(evidence,null,2));
  console.log(JSON.stringify(evidence));
 } catch (error) { console.log(JSON.stringify({writes, errors, body:await page.locator('body').innerText(), modal:await page.locator('.ant-modal').evaluateAll(els=>els.map(el=>({class:el.className,style:el.getAttribute('style')})))})); throw error; } finally {await browser.close();}
