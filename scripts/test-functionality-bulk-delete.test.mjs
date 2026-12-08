@@ -24,6 +24,7 @@ window.mount = async (viewer = false, language = 'es') => {
   const client = new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
   root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><FunctionalityList projectId="SYNTHETIC" /></ConfigProvider></QueryClientProvider>);
 };` }, bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent',
+  alias: { '@rc-component/motion': resolve('node_modules/@rc-component/motion/es/index.js') },
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://bulk-delete.invalid', VITE_USE_SERVICE_AUTH: 'false', DEV: false }) },
   plugins: [{ name: 'synthetic-nonfunctional-context', setup(b) {
     b.onLoad({ filter: /[\\/]hooks[\\/]use(Modules|Roles|Sprints|DeliveryUnits)\.ts$/ }, args => {
@@ -55,6 +56,9 @@ try {
       assert.equal(url.searchParams.get('filters[project][key][$eq]'), 'SYNTHETIC');
       const code = url.searchParams.get('filters[code][$eq]'); reads.push(code);
       return reply({ data: code ? rows.filter(row => row.code === code) : rows });
+    }
+    if (url.origin === 'https://bulk-delete.invalid' && url.pathname === '/api/test-cases' && req.method() === 'GET') {
+      return reply({data:[],meta:{pagination:{total:0}}});
     }
     if (url.origin === 'https://bulk-delete.invalid' && url.pathname.startsWith('/api/functionalities/') && req.method() === 'DELETE') {
       const id = url.pathname.split('/').at(-1); writes.push(id);

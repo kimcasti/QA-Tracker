@@ -1,9 +1,16 @@
 {
+  "functionalities.deleteGuard.title": "You cannot delete this functionality",
+  "functionalities.deleteGuard.reassign": "Reassign the test cases to another functionality before deleting it.",
+  "functionalities.deleteGuard.count": "{{count}} associated test cases",
+  "functionalities.deleteGuard.hasCases": "It has associated test cases.",
+  "functionalities.deleteGuard.view": "View associated cases",
+  "functionalities.deleteGuard.failed": "We could not verify associated cases. Deletion was not started. Please try again.",
+  "functionalities.deleteGuard.confirm": "Are you sure you want to delete this functionality?",
   "functionalities.bulkDelete.action": "Delete selected",
   "functionalities.bulkDelete.result": "Deleted: {{deleted}}. Not deleted: {{failed}}.",
   "functionalities.bulkDelete.unverified": "We could not verify the outcome. Refresh the list before trying again.",
   "functionalities.bulkDelete.title": "Delete {{count}} functionalities selected?",
-  "functionalities.bulkDelete.consequence": "The selected functionalities will be deleted. This action cannot be undone and may affect their links to test cases and test executions.",
+  "functionalities.bulkDelete.consequence": "The selected functionalities with no associated test cases will be deleted. This action cannot be undone.",
   "language.es": "Spanish",
   "language.en": "English",
 

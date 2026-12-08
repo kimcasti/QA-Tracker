@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { TestType, type Functionality } from '../../../types';
 import { Http } from '../../../config/http';
 import {
@@ -209,6 +210,39 @@ export async function saveFunctionality(functionality: Functionality) {
   return mapFunctionality(saved);
 }
 
+export class FunctionalityHasTestCasesError extends Error {
+  constructor(public functionalityDocumentId: string, public caseCount?: number) {
+    super('FUNCTIONALITY_HAS_TEST_CASES');
+  }
+}
+
+export function functionalityDeletionConflict(error: unknown) {
+  if (error instanceof FunctionalityHasTestCasesError) return error;
+  // toApiError exposes the original Axios error, not the server's details.
+  if (!isAxiosError(error) || error.response?.status !== 409) return undefined;
+  const details = error.response.data?.error?.details;
+  if (details?.code !== 'FUNCTIONALITY_HAS_TEST_CASES' ||
+      typeof details.functionalityDocumentId !== 'string' || !details.functionalityDocumentId) return undefined;
+  return new FunctionalityHasTestCasesError(details.functionalityDocumentId,
+    Number.isSafeInteger(details.caseCount) && details.caseCount >= 0 ? details.caseCount : undefined);
+}
+
+export async function getFunctionalityCaseCount(projectId: string, functionalityDocumentId: string) {
+  if (!projectId || !functionalityDocumentId) throw new Error('Missing deletion scope.');
+  const response = await Http.get('/api/test-cases', { params: {
+    'filters[project][key][$eq]': projectId,
+    'filters[functionality][documentId][$eq]': functionalityDocumentId,
+    'pagination[pageSize]': 1,
+    'pagination[withCount]': true,
+    'fields[0]': 'documentId',
+  } });
+  const count = response.data?.meta?.pagination?.total;
+  if (!Array.isArray(response.data?.data) || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Invalid associated case count.');
+  }
+  return count as number;
+}
+
 export async function removeFunctionality(projectId: string, functionalityId: string) {
   const documents = await listDocuments<FunctionalityDto>('/api/functionalities', {
     'filters[project][key][$eq]': projectId,
@@ -221,6 +255,8 @@ export async function removeFunctionality(projectId: string, functionalityId: st
   const documentId = documents[0]?.documentId;
   if (!documentId) return;
 
+  const count = await getFunctionalityCaseCount(projectId, documentId);
+  if (count > 0) throw new FunctionalityHasTestCasesError(documentId, count);
   await deleteDocument('/api/functionalities', documentId);
 }
 

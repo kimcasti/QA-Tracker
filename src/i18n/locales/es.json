@@ -1,9 +1,16 @@
 {
+  "functionalities.deleteGuard.title": "No puedes eliminar esta funcionalidad",
+  "functionalities.deleteGuard.reassign": "Reasigna los casos de prueba a otra funcionalidad antes de eliminarla.",
+  "functionalities.deleteGuard.count": "{{count}} casos de prueba asociados",
+  "functionalities.deleteGuard.hasCases": "Tiene casos de prueba asociados.",
+  "functionalities.deleteGuard.view": "Ver casos asociados",
+  "functionalities.deleteGuard.failed": "No pudimos verificar los casos asociados. No se inició la eliminación. Vuelve a intentarlo.",
+  "functionalities.deleteGuard.confirm": "¿Está seguro de eliminar esta funcionalidad?",
   "functionalities.bulkDelete.action": "Eliminar seleccionadas",
   "functionalities.bulkDelete.result": "Eliminadas: {{deleted}}. No eliminadas: {{failed}}.",
   "functionalities.bulkDelete.unverified": "No pudimos verificar el resultado. Actualiza la lista antes de volver a intentarlo.",
   "functionalities.bulkDelete.title": "¿Eliminar {{count}} funcionalidades seleccionadas?",
-  "functionalities.bulkDelete.consequence": "Se eliminarán las funcionalidades seleccionadas. Esta acción no se puede deshacer y puede afectar sus relaciones con casos y ejecuciones de prueba.",
+  "functionalities.bulkDelete.consequence": "Se eliminarán las funcionalidades seleccionadas sin casos de prueba asociados. Esta acción no se puede deshacer.",
   "language.es": "Español",
   "language.en": "Inglés",
 

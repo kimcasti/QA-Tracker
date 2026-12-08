@@ -44,6 +44,8 @@ import { useFunctionalities } from '../modules/functionalities/hooks/useFunction
 import {
   buildNextFunctionalityCode,
   getNextFunctionalityCode,
+  getFunctionalityCaseCount,
+  functionalityDeletionConflict,
 } from '../modules/functionalities/services/functionalitiesService';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { useModules } from '../modules/settings/hooks/useModules';
@@ -72,6 +74,8 @@ import {
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
 import type { FormInstance, InputRef } from 'antd';
 import type { ColumnsType, FilterValue } from 'antd/es/table/interface';
+
+const TestCaseManagement = React.lazy(() => import('./TestCaseManagement'));
 
 const { Title, Text } = Typography;
 
@@ -1719,11 +1723,43 @@ export default function FunctionalityList({
   const [bulkDeleteTargets, setBulkDeleteTargets] = useState<Functionality[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const bulkDeleteLock = useRef(false);
+  const [singleDelete, setSingleDelete] = useState(false);
+  const [protectedTargets, setProtectedTargets] = useState<Array<{ target: Functionality; count?: number }>>([]);
+  const [caseView, setCaseView] = useState<Functionality | null>(null);
+
+  const preflightDeletion = async (targets: Functionality[]) => {
+    if (!projectId) throw new Error('Missing project scope.');
+    const counts = await Promise.all(targets.map(async target => ({
+      target, count: await getFunctionalityCaseCount(projectId, target.documentId || ''),
+    })));
+    const protectedRows = counts.filter(item => item.count > 0);
+    if (protectedRows.length) {
+      setBulkDeleteTargets([]);
+      setProtectedTargets(protectedRows);
+      return false;
+    }
+    return true;
+  };
+
+  const openDelete = async (targets: Functionality[], single: boolean) => {
+    if (isViewer || bulkDeleteLock.current || !targets.length) return;
+    bulkDeleteLock.current = true;
+    setIsBulkDeleting(true);
+    setSingleDelete(single);
+    try {
+      if (await preflightDeletion(targets)) setBulkDeleteTargets(targets);
+    } catch {
+      message.error(t('functionalities.deleteGuard.failed'));
+    } finally {
+      bulkDeleteLock.current = false;
+      setIsBulkDeleting(false);
+    }
+  };
 
   const openBulkDelete = () => {
     if (isViewer || bulkDeleteLock.current) return;
     // Ant Table rowKey is the business id, not the persistence documentId.
-    setBulkDeleteTargets(allFunctionalities.filter(item => selectedRowKeys.includes(item.id)));
+    void openDelete(allFunctionalities.filter(item => selectedRowKeys.includes(item.id)), false);
   };
 
   const confirmBulkDelete = async () => {
@@ -1731,8 +1767,20 @@ export default function FunctionalityList({
     bulkDeleteLock.current = true;
     setIsBulkDeleting(true);
     try {
-      // Wait for every attempt: one rejection must not unlock an unfinished batch.
-      await Promise.allSettled(bulkDeleteTargets.map(item => deleteFunc(item.id)));
+      // Preflight failures are the only failures that can guarantee no DELETE began.
+      try {
+        if (!await preflightDeletion(bulkDeleteTargets)) return;
+      } catch {
+        message.error(t('functionalities.deleteGuard.failed'));
+        setBulkDeleteTargets([]);
+        return;
+      }
+      const outcomes = await Promise.allSettled(bulkDeleteTargets.map(item => deleteFunc(item.id)));
+      const conflicts = outcomes.flatMap((outcome, index) => {
+        const conflict = outcome.status === 'rejected' ? functionalityDeletionConflict(outcome.reason) : undefined;
+        return conflict ? [{ target: { ...bulkDeleteTargets[index], documentId: conflict.functionalityDocumentId }, count: conflict.caseCount }] : [];
+      });
+      if (conflicts.length) setProtectedTargets(conflicts);
       // Reconcile even rejected/lost responses against the final scoped list.
       const refreshed = await refetchFunctionalities();
       if (refreshed.error || !refreshed.data) {
@@ -1746,8 +1794,11 @@ export default function FunctionalityList({
       setSelectedRowKeys(remaining.map(item => item.id));
       const deleted = bulkDeleteTargets.length - remaining.length;
       const summary = t('functionalities.bulkDelete.result', { deleted, failed: remaining.length });
-      if (remaining.length) message.warning(summary);
+      if (remaining.length || conflicts.length) message.warning(summary);
       else message.success(summary);
+      setBulkDeleteTargets([]);
+    } catch {
+      message.error(t('functionalities.bulkDelete.unverified'));
       setBulkDeleteTargets([]);
     } finally {
       bulkDeleteLock.current = false;
@@ -1928,12 +1979,8 @@ export default function FunctionalityList({
   };
 
   const handleDelete = (id: string) => {
-    Modal.confirm({
-      title: '¿Está seguro de eliminar esta funcionalidad?',
-      onOk: () => deleteFunc(id),
-      okButtonProps: { danger: true },
-      centered: true,
-    });
+    const target = allFunctionalities.find(item => item.id === id);
+    if (target) void openDelete([target], true);
   };
 
   const handlePersistReorder = async (
@@ -2719,7 +2766,28 @@ export default function FunctionalityList({
       </Card>
 
       <Modal
-        title={t('functionalities.bulkDelete.title', { count: bulkDeleteTargets.length })}
+        title={t('functionalities.deleteGuard.title')}
+        open={protectedTargets.length > 0 && !isViewer}
+        onCancel={() => setProtectedTargets([])}
+        footer={<Button onClick={() => setProtectedTargets([])}>{t('common.cancel')}</Button>}
+        centered
+      >
+        <p>{t('functionalities.deleteGuard.reassign')}</p>
+        {protectedTargets.map(({ target, count }) => <div key={target.documentId} style={{ marginTop: 16, overflowWrap: 'anywhere' }}>
+          <strong>{target.id} — {target.name}</strong>
+          <p>{typeof count === 'number' ? t('functionalities.deleteGuard.count', { count }) : t('functionalities.deleteGuard.hasCases')}</p>
+          <Button onClick={() => { setProtectedTargets([]); setCaseView(target); }}>{t('functionalities.deleteGuard.view')}</Button>
+        </div>)}
+      </Modal>
+      <Modal open={Boolean(caseView)} title={t('functionalities.deleteGuard.view')} footer={null}
+        onCancel={() => setCaseView(null)} width={1200} destroyOnHidden>
+        {caseView && projectId && <React.Suspense fallback={null}><TestCaseManagement
+          projectId={projectId} functionalityId={caseView.id} functionalityDocumentId={caseView.documentId}
+          functionalityName={caseView.name} moduleName={caseView.module} onClose={() => setCaseView(null)}
+        /></React.Suspense>}
+      </Modal>
+      <Modal
+        title={singleDelete ? t('functionalities.deleteGuard.confirm') : t('functionalities.bulkDelete.title', { count: bulkDeleteTargets.length })}
         open={bulkDeleteTargets.length > 0 && !isViewer}
         onCancel={() => { if (!bulkDeleteLock.current) setBulkDeleteTargets([]); }}
         onOk={confirmBulkDelete}
