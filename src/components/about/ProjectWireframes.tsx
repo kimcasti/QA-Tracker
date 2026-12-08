@@ -1,9 +1,37 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
 
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
 type Props = { projectId: string; hasBrief: boolean; canGenerate: boolean };
+
+function WireframeVersionCard({ version, versionNumber, latest = false }: { version: WireframeGallery['versions'][number]; versionNumber: number; latest?: boolean }) {
+  const screens = version.screens.map((screen, step) => ({ ...screen, step, preview: safeWireframeImage(screen.imageDataUrl) }));
+  const previews = screens.filter(screen => screen.preview);
+  const moreScreens = screens.filter(screen => !screen.preview);
+  const stitchUrl = safeStitchUrl(version.stitchUrl);
+  return <Card size="small" title={latest ? <Space wrap><Typography.Text strong>Último diseño propuesto</Typography.Text><Tag color="blue">Versión {versionNumber}</Tag></Space> : `Versión ${versionNumber}`} style={latest ? { borderColor: '#91caff' } : undefined}>
+    <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
+    {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
+    {version.flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Recorrido propuesto (brief)</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{version.flowSummary}</Typography.Paragraph></>}
+    <Typography.Paragraph type="secondary">{version.screens.length === 1 ? 'Versión de una pantalla (histórica o resultado parcial).' : 'Orden de lectura propuesto: secuencia devuelta por Stitch.'} Imágenes estáticas; no es un prototipo navegable ni hay transiciones automáticas.</Typography.Paragraph>
+    {previews.length > 0 && <ol aria-label="Pantallas del flujo" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
+      {previews.map(screen => <li key={screen.id} style={{ marginBottom: 12, minWidth: 0 }}>
+        <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>{screen.step + 1}. {screen.title}</Typography.Text>
+        <Image src={screen.preview} alt={screen.title} style={{ width: '100%', maxHeight: latest ? 560 : 360, objectFit: 'contain' }} />
+      </li>)}
+    </ol>}
+    {moreScreens.length > 0 && <section aria-label={stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'} style={{ marginTop: 12, padding: 16, background: '#f8fafc', borderRadius: 8 }}>
+      <Typography.Text strong>{stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'}</Typography.Text>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 8 }}>{stitchUrl ? 'Abre el proyecto en Stitch para consultar las siguientes pantallas:' : 'Estas pantallas no tienen una vista previa en esta galería.'}</Typography.Paragraph>
+      <ul aria-label={stitchUrl ? 'Pantallas para consultar en Stitch' : 'Pantallas sin vista previa'} style={{ paddingLeft: 20, margin: 0 }}>
+        {moreScreens.map(screen => <li key={screen.id} style={{ marginBottom: 4, overflowWrap: 'anywhere' }}>{screen.title}</li>)}
+      </ul>
+      {stitchUrl && <a href={stitchUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 12 }}>Abrir proyecto en Stitch</a>}
+    </section>}
+    {stitchUrl && moreScreens.length === 0 && <><Typography.Paragraph type="secondary">Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.</Typography.Paragraph><a href={stitchUrl} target="_blank" rel="noopener noreferrer">Abrir proyecto en Stitch</a></>}
+  </Card>;
+}
 
 export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
@@ -18,6 +46,8 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
   const [confirm, setConfirm] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [outcomeLocked, setOutcomeLocked] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
   const gate = useRef(false);
   const alive = useRef(true);
   const allowed = useRef(canGenerate);
@@ -60,6 +90,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
     const timer = window.setInterval(() => { void refresh(); }, 4000);
     return () => window.clearInterval(timer);
   }, [gallery?.versions, projectId]);
+  useEffect(() => { setHistoryOpen(false); }, [gallery?.versions[0]?.id]);
   const generate = async () => {
     const snapshot = intent.current;
     if (gate.current || !alive.current || !allowed.current || disabled || !confirm || !snapshot) return;
@@ -150,34 +181,22 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
       <Typography.Text strong>Dale forma a tu proyecto</Typography.Text>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>{hasBrief ? 'Tu brief está listo. Genera el flujo propuesto para comenzar a trabajar con diseño.' : 'Convierte la información de este proyecto en un flujo visual. Comienza generando el brief.'}</Typography.Paragraph>
     </>} /> :
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
-        {gallery.versions.map((version, index) => {
-          const screens = version.screens.map((screen, step) => ({ ...screen, step, preview: safeWireframeImage(screen.imageDataUrl) }));
-          const previews = screens.filter(screen => screen.preview);
-          const moreScreens = screens.filter(screen => !screen.preview);
-          const stitchUrl = safeStitchUrl(version.stitchUrl);
-          return <Card key={version.id} size="small" title={`Versión ${gallery.versions.length - index}`}>
-          <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
-          {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
-          {version.flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Recorrido propuesto (brief)</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{version.flowSummary}</Typography.Paragraph></>}
-          <Typography.Paragraph type="secondary">{version.screens.length === 1 ? 'Versión de una pantalla (histórica o resultado parcial).' : 'Orden de lectura propuesto: secuencia devuelta por Stitch.'} Imágenes estáticas; no es un prototipo navegable ni hay transiciones automáticas.</Typography.Paragraph>
-          {previews.length > 0 && <ol aria-label="Pantallas del flujo" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
-          {previews.map(screen => <li key={screen.id} style={{ marginBottom: 12, minWidth: 0 }}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>{screen.step + 1}. {screen.title}</Typography.Text>
-            <Image src={screen.preview} alt={screen.title} style={{ width: '100%', maxHeight: 360, objectFit: 'contain' }} />
-          </li>)}
-          </ol>}
-          {moreScreens.length > 0 && <section aria-label={stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'} style={{ marginTop: 12, padding: 16, background: '#f8fafc', borderRadius: 8 }}>
-            <Typography.Text strong>{stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'}</Typography.Text>
-            <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 8 }}>{stitchUrl ? 'Abre el proyecto en Stitch para consultar las siguientes pantallas:' : 'Estas pantallas no tienen una vista previa en esta galería.'}</Typography.Paragraph>
-            <ul aria-label={stitchUrl ? 'Pantallas para consultar en Stitch' : 'Pantallas sin vista previa'} style={{ paddingLeft: 20, margin: 0 }}>
-              {moreScreens.map(screen => <li key={screen.id} style={{ marginBottom: 4, overflowWrap: 'anywhere' }}>{screen.title}</li>)}
-            </ul>
-            {stitchUrl && <a href={stitchUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 12 }}>Abrir proyecto en Stitch</a>}
-          </section>}
-          {stitchUrl && moreScreens.length === 0 && <><Typography.Paragraph type="secondary">Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.</Typography.Paragraph><a href={stitchUrl} target="_blank" rel="noopener noreferrer">Abrir proyecto en Stitch</a></>}
-        </Card>;})}
-      </div>}
+      <>
+        <section aria-label="Último diseño propuesto">
+          <WireframeVersionCard version={gallery.versions[0]} versionNumber={gallery.versions.length} latest />
+        </section>
+        {gallery.versions.length > 1 && <section aria-label="Historial de diseños" style={{ marginTop: 16 }}>
+          <Button type="text" aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen(value => !value)} style={{ paddingInline: 0 }}>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" style={{ marginRight: 8, transform: historyOpen ? 'rotate(90deg)' : undefined }}><path d="m4 2 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+            Historial de diseños ({gallery.versions.length - 1})
+          </Button>
+          <div id={historyId} hidden={!historyOpen}>
+            {historyOpen && <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
+              {gallery.versions.slice(1).map((version, index) => <WireframeVersionCard key={version.id} version={version} versionNumber={gallery.versions.length - index - 1} />)}
+            </div>}
+          </div>
+        </section>}
+      </>}
     <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
     <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} maskClosable={!busy} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
       {hasHistory ? <>
