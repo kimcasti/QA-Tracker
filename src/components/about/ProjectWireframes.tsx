@@ -10,7 +10,7 @@ function WireframeVersionCard({ version, versionNumber, latest = false }: { vers
   const previews = screens.filter(screen => screen.preview);
   const moreScreens = screens.filter(screen => !screen.preview);
   const stitchUrl = safeStitchUrl(version.stitchUrl);
-  return <Card size="small" title={latest ? <Space wrap><Typography.Text strong>Último diseño propuesto</Typography.Text><Tag color="blue">Versión {versionNumber}</Tag></Space> : `Versión ${versionNumber}`} style={latest ? { borderColor: '#91caff' } : undefined}>
+  return <Card className="qa-wireframe-design-card" size="small" title={latest ? <Space wrap><Typography.Text strong>Último diseño propuesto</Typography.Text><Tag color="blue">Versión {versionNumber}</Tag></Space> : `Versión ${versionNumber}`}>
     <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
     {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
     {version.flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Recorrido propuesto (brief)</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{version.flowSummary}</Typography.Paragraph></>}

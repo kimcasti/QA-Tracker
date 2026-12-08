@@ -1703,6 +1703,7 @@ export default function AboutView({ project }: AboutViewProps) {
               ) : null}
 
               <SurfaceCard
+                className="qa-wireframe-insights"
                 title="Insights con IA y brief de wireframe"
                 icon={<RobotOutlined className="text-2xl" />}
                 accent="#6d28d9"
