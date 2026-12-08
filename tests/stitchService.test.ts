@@ -42,6 +42,18 @@ test('generation validates full acknowledgement before confirming it', async () 
   await assert.rejects(service.generateWireframe('project-a', 'request-a'));
 });
 
+test('revision sends explicit operation and exact source, validating acknowledgement', async () => {
+  let payload: any;
+  service.Http.defaults.adapter = async (config: any) => {
+    payload = JSON.parse(config.data);
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version } };
+  };
+  assert.deepEqual(await service.updateWireframe('project-a', 'source-a', 'request-a'), version);
+  assert.deepEqual(payload, { data: { projectId: 'project-a', sourceVersionId: 'source-a', requestId: 'request-a', confirmedExternalSend: true, operation: 'revision' } });
+  response({ id: 'invalid' });
+  await assert.rejects(service.updateWireframe('project-a', 'source-a', 'request-a'), /inválida/);
+});
+
 test('link and image helpers reject external or active content', () => {
   assert.equal(service.safeStitchUrl('https://stitch.withgoogle.com/projects/123'), 'https://stitch.withgoogle.com/projects/123');
   assert.equal(service.safeStitchUrl('https://stitch.withgoogle.com/projects/alpha_123-xyz'), 'https://stitch.withgoogle.com/projects/alpha_123-xyz');

@@ -46,6 +46,10 @@ export async function loadWireframes(projectId: string): Promise<WireframeGaller
   if (typeof data?.configured !== 'boolean' || !Array.isArray(data.versions)) throw new Error('Respuesta de wireframes inválida.');
   return { configured: data.configured, versions: data.versions.map(parseVersion) };
 }
+export async function updateWireframe(projectId: string, sourceVersionId: string, requestId: string): Promise<WireframeVersion> {
+  const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true, operation: 'revision', sourceVersionId } });
+  return parseVersion(response.data?.data);
+}
 export async function generateWireframe(projectId: string, requestId: string): Promise<WireframeVersion> {
   const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true } });
   return parseVersion(response.data?.data);

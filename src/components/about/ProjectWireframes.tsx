@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
-import { generateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
+import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
 
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
 type Props = { projectId: string; hasBrief: boolean; canGenerate: boolean };
@@ -16,17 +16,33 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [outcomeLocked, setOutcomeLocked] = useState(false);
   const gate = useRef(false);
   const alive = useRef(true);
-  const requestId = useRef<string | null>(null);
-  const inFlight = gallery?.versions.some(v => ['generating', 'uncertain', 'partial'].includes(v.status)) ?? false;
+  const allowed = useRef(canGenerate);
+  allowed.current = canGenerate;
+  const intent = useRef<{ requestId: string; source: string | null; sourceVersionId?: string } | null>(null);
+  const inFlight = gallery?.versions.some(v => v.status === 'generating') ?? false;
+  const hasHistory = Boolean(gallery?.versions.length);
+  const disabled = !gallery?.configured || (!hasHistory && !hasBrief) || loading || busy || locked || outcomeLocked || inFlight;
+  const openConfirmation = () => {
+    if (disabled || gate.current || !allowed.current || !alive.current) return;
+    const source = gallery?.versions[0];
+    intent.current = { requestId: crypto.randomUUID(), source: source ? JSON.stringify(source) : null, sourceVersionId: source?.id };
+    setFeedback(''); setConfirm(true);
+  };
   const refresh = async (explicit = false) => {
+    if (gate.current) return;
     setLoading(true);
     try {
       const next = await loadWireframes(projectId);
       if (!alive.current) return;
       setGallery(next);
-      if (explicit) { setError(''); setLocked(false); }
+      if (explicit) {
+        setError(''); setLocked(false);
+        setFeedback(JSON.stringify(next) === JSON.stringify(gallery) ? 'Galería actualizada, sin cambios.' : 'Galería recargada con los resultados guardados.');
+      }
     } catch {
       if (!alive.current) return;
       setError('No pudimos cargar los diseños. Reintenta para continuar.'); setLocked(true);
@@ -45,37 +61,90 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
     return () => window.clearInterval(timer);
   }, [gallery?.versions, projectId]);
   const generate = async () => {
-    if (gate.current || !alive.current || !canGenerate || !hasBrief || loading || locked || inFlight) return;
-    gate.current = true; setBusy(true);
-    requestId.current ||= crypto.randomUUID();
+    const snapshot = intent.current;
+    if (gate.current || !alive.current || !allowed.current || disabled || !confirm || !snapshot) return;
+    gate.current = true; setBusy(true); setFeedback('');
+    let posted = false;
+    let acknowledged = false;
     try {
-      await generateWireframe(projectId, requestId.current);
+      // Read-only preflight: never silently substitute a different revision source.
+      const current = await loadWireframes(projectId);
+      if (!alive.current || !allowed.current) return;
+      setGallery(current);
+      const source = current.versions[0];
+      if ((source ? JSON.stringify(source) : null) !== snapshot.source) {
+        setConfirm(false); intent.current = null;
+        setError('La fuente cambió. Reabre la confirmación para actualizar el diseño.');
+        return;
+      }
+      if (!current.configured || current.versions.some(v => v.status === 'generating')) {
+        setConfirm(false); intent.current = null;
+        setError('Stitch no está disponible para esta solicitud. Recarga la galería y reabre la confirmación.');
+        return;
+      }
+      if (!alive.current || !allowed.current) return;
+      posted = true;
+      const result = snapshot.sourceVersionId
+        ? await updateWireframe(projectId, snapshot.sourceVersionId, snapshot.requestId)
+        : await generateWireframe(projectId, snapshot.requestId);
+      acknowledged = true;
       if (!alive.current) return;
       setConfirm(false);
-      // A successful POST is not enough: reload the persisted gallery.
       const next = await loadWireframes(projectId);
       if (!alive.current) return;
-      setGallery(next); setError(''); requestId.current = null;
-    } catch {
+      const saved = next.versions.find(v => v.id === result.id);
+      // Status, screens and provider metadata may progress after the acknowledgement.
+      // Correlate the accepted request and preserve its immutable source instead.
+      if (!saved || result.id !== snapshot.requestId || result.id === snapshot.sourceVersionId || saved.createdAt !== result.createdAt ||
+          (snapshot.sourceVersionId && !next.versions.some(v => v.id === snapshot.sourceVersionId && JSON.stringify(v) === snapshot.source))) {
+        throw new Error('No se pudo verificar la nueva versión y su historial.');
+      }
+      setGallery(next); setError(''); intent.current = null;
+      if (saved.status === 'completed') {
+        setFeedback(snapshot.sourceVersionId ? 'Diseño actualizado. Se conservó la versión anterior.' : 'Diseño generado y guardado.');
+      } else if (saved.status === 'generating') {
+        // A verified accepted job uses the existing in-flight gate and polling,
+        // not the sticky lock reserved for an unknown write outcome.
+        setFeedback('Solicitud aceptada. Sigue el progreso en la galería.');
+      } else {
+        setError(saved.message || 'La nueva versión no está completada. Revisa su estado antes de continuar.');
+        if (saved.status === 'uncertain') setOutcomeLocked(true);
+      }
+    } catch (cause) {
       if (!alive.current) return;
       setConfirm(false); setLocked(true);
-      setError('La solicitud pudo haberse enviado. Actualiza para verificar el resultado; no la repitas todavía.');
+      if (posted) {
+        setOutcomeLocked(true);
+        const response = (cause as { response?: { status?: number; data?: { error?: { message?: unknown } } } }).response;
+        // A verification GET rejection says nothing about whether POST committed.
+        const rejected = !acknowledged && response?.status && response.status >= 400 && response.status < 500;
+        const detail = response?.data?.error?.message;
+        const rejectionMessage = detail === 'A wireframe is pending or uncertain. Active/legacy work or ambiguous accounting requires reconciliation; revision cannot release it.'
+          ? 'La fuente requiere conciliación de uso antes de actualizar.'
+          : typeof detail === 'string' ? detail.slice(0, 1000) : 'El servidor bloqueó la actualización. Revisa la configuración y el estado de la fuente.';
+        setError(rejected ? rejectionMessage :
+          'La solicitud pudo haberse enviado. Recarga la galería para verificar el resultado; no la repitas todavía.');
+      } else {
+        intent.current = null;
+        setError('No pudimos cargar los diseños. Reintenta para continuar.');
+      }
     } finally { gate.current = false; if (alive.current) setBusy(false); }
   };
   return <section aria-label="Wireframes lo-fi" style={{ marginTop: 24 }}>
     <Space wrap style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
       <Typography.Title level={4} style={{ margin: 0 }}>Wireframes lo-fi</Typography.Title>
       <Space wrap>
-        {(Boolean(gallery?.versions.length) || error) && <Button onClick={() => void refresh(true)} disabled={busy || loading}>{!gallery && error ? 'Reintentar' : 'Actualizar wireframes'}</Button>}
-        {canGenerate && <Button type="primary" disabled={!gallery?.configured || !hasBrief || loading || busy || locked || inFlight} onClick={() => setConfirm(true)}>Generar flujo lo-fi</Button>}
+        <Button type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
+        {canGenerate && <Button type="primary" disabled={disabled} style={disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
       </Space>
     </Space>
     <Typography.Paragraph type="secondary">Solicita en Stitch un flujo lo-fi con acceso, menú principal y formularios según el brief. El resultado puede ser parcial. Revisa el brief antes de enviarlo. Puede consumir más cuota de Stitch que una pantalla aislada.</Typography.Paragraph>
 
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
-    {canGenerate && !hasBrief && <Typography.Paragraph type="secondary">Genera el brief del proyecto para habilitar esta acción.</Typography.Paragraph>}
+    {canGenerate && !hasHistory && !hasBrief && <Typography.Paragraph type="secondary">Genera el brief del proyecto para habilitar esta acción.</Typography.Paragraph>}
     {canGenerate && gallery?.versions.some(v => v.status === 'generating') && <Typography.Paragraph type="secondary">La generación está en curso. Espera a que termine antes de solicitar otro flujo.</Typography.Paragraph>}
-    {canGenerate && gallery?.versions.some(v => v.status === 'partial' || v.status === 'uncertain') && <Typography.Paragraph type="secondary">No se puede generar otro flujo para evitar solicitudes duplicadas y consumo adicional. Un administrador debe resolver el estado de esta solicitud.</Typography.Paragraph>}
+    {outcomeLocked && <Typography.Paragraph type="secondary">No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.</Typography.Paragraph>}
+    {feedback && <Typography.Paragraph role="status" type="secondary">{feedback}</Typography.Paragraph>}
     {error && <Alert type="warning" title={error} style={{ marginBottom: 12 }} />}
     {!gallery ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null) : !gallery.versions.length ? <Empty description={<>
       <Typography.Text strong>Dale forma a tu proyecto</Typography.Text>
@@ -96,9 +165,15 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
           {safeStitchUrl(version.stitchUrl) && <><Typography.Paragraph type="secondary">Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.</Typography.Paragraph><a href={safeStitchUrl(version.stitchUrl)} target="_blank" rel="noopener noreferrer">Abrir proyecto en Stitch</a></>}
         </Card>)}
       </div>}
-    <Modal title="Generar un flujo lo-fi en Stitch" open={confirm} onCancel={() => { if (!busy) setConfirm(false); }} onOk={() => void generate()} okText="Enviar brief a Stitch" cancelText="Cancelar" confirmLoading={busy} closable={!busy} maskClosable={!busy} keyboard={!busy} okButtonProps={{ disabled: busy || locked || inFlight }}>
-      <p>Se enviará el brief guardado de este proyecto a Stitch (Google). Revisa que no contenga datos personales, secretos ni información confidencial.</p>
-      <p>Se solicitará un flujo simple con varias pantallas en blanco, negro y grises, incluyendo acceso, menú principal y formularios según el brief; el resultado puede ser parcial. Puede consumir más cuota del proveedor que una sola pantalla; el costo depende de Stitch. Las versiones anteriores se conservan. QA Tracker registra un uso IA por solicitud completada; no equivale al costo de Stitch. Esto no publica el proyecto ni genera código funcional dentro de QA Tracker.</p>
+    <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
+    <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} maskClosable={!busy} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
+      {hasHistory ? <>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión con los requisitos actuales, conservando la anterior. Puede consumir cuota de Stitch.</Typography.Text>
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>Al confirmar, autorizas enviar los requisitos actuales a Stitch (Google). No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
+      </> : <>
+        <p>Se enviará el brief guardado de este proyecto a Stitch (Google). Revisa que no contenga datos personales, secretos ni información confidencial.</p>
+        <p>Se solicitará un flujo simple con varias pantallas en blanco, negro y grises, incluyendo acceso, menú principal y formularios según el brief; el resultado puede ser parcial. Puede consumir más cuota del proveedor que una sola pantalla; el costo depende de Stitch. Las versiones anteriores se conservan. QA Tracker registra un uso IA por solicitud completada; no equivale al costo de Stitch. Esto no publica el proyecto ni genera código funcional dentro de QA Tracker.</p>
+      </>}
     </Modal>
   </section>;
 }

@@ -1,25 +1,29 @@
 // Offline real-component/HTTP regression. No server, dotenv, database or provider traffic.
+// Pin the motion entry so CJS/ESM copies cannot split ConfigProvider's context.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium, expect } from '@playwright/test';
+import { chromium, expect as baseExpect } from '@playwright/test';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 const scratch = process.env.QA_SECURITY_SCRATCH;
+const expect = baseExpect.configure({ timeout: 15000 });
 assert.ok(scratch && !resolve(scratch).startsWith(resolve('.')), 'External QA_SECURITY_SCRATCH required');
 await mkdir(scratch, {recursive:true});
 const result = await build({ stdin: { contents: `
 import React from 'react'; import {createRoot} from 'react-dom/client'; import {flushSync} from 'react-dom';
-import {App} from 'antd'; import {ProjectWireframes} from './src/components/about/ProjectWireframes';
+import {App,ConfigProvider} from 'antd'; import {ProjectWireframes} from './src/components/about/ProjectWireframes';
 const root=createRoot(document.getElementById('root')); let key=0;
-window.mount=(props={})=>flushSync(()=>root.render(<App><ProjectWireframes key={++key} projectId="project-a" hasBrief canGenerate {...props}/></App>));
-`, resolveDir:process.cwd(), loader:'tsx'}, bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_API_URL:'/__qa_api',VITE_USE_SERVICE_AUTH:'false'})} });
+window.mount=(props={})=>flushSync(()=>root.render(<ConfigProvider theme={{token:{motion:false}}}><App><ProjectWireframes key={++key} projectId="project-a" hasBrief canGenerate {...props}/></App></ConfigProvider>));
+`, resolveDir:process.cwd(), loader:'tsx'}, alias:{'@rc-component/motion':resolve('node_modules/@rc-component/motion/es/index.js')}, bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_API_URL:'/__qa_api',VITE_USE_SERVICE_AUTH:'false'})} });
 const script=result.outputFiles.find(f=>f.path.endsWith('.js'))?.text || result.outputFiles[0].text;
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1280,height:900}});
 const errors=[], unexpected=[], writes=[];
 const image=process.env.QA_STITCH_DEMO_IMAGE ? 'data:image/png;base64,'+(await readFile(process.env.QA_STITCH_DEMO_IMAGE)).toString('base64') : 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9H0AAAAASUVORK5CYII=';
 let versions=[{id:'version-1',status:'completed',createdAt:'2026-01-01T12:00:00Z',stitchUrl:'https://stitch.withgoogle.com/projects/123',screens:[{id:'screen-1',title:'Prestamos ficticios',imageDataUrl:image}]}];
-let failReads=false, loseWrite=false;
+let failReads=false, loseWrite=false, rejectWrite=false, failAfterWrite=false, inPlace=false, configured=true, readBarrier=null;
+let asyncMode=null, ackMode=null, readFailureStatus=503;
+const reconciliationError='A wireframe is pending or uncertain. Active/legacy work or ambiguous accounting requires reconciliation; revision cannot release it.';
 page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',async route=>{
  const req=route.request(),url=new URL(req.url());
@@ -27,14 +31,21 @@ await page.route('**/*',async route=>{
  if(url.origin==='https://wireframe-fixture.invalid' && url.pathname==='/__qa_api/api/ai/project/wireframes') {
   if(req.method()==='POST') {
     const payload=req.postDataJSON(); writes.push(payload);
-    if(loseWrite)return route.abort();
+    if(rejectWrite)return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{name:'ApplicationError',message:reconciliationError}})});
     const version={id:payload.data.requestId,status:'completed',createdAt:'2026-01-02T12:00:00Z',stitchUrl:'https://stitch.withgoogle.com/projects/124',flowSummary:'Elegir préstamo → Revisar solicitud → Confirmación',screens:[{id:'screen-2',title:'Elegir préstamo',imageDataUrl:image},{id:'screen-3',title:'Revisar solicitud',imageDataUrl:image},{id:'screen-4',title:'Confirmación',imageDataUrl:image}]};
-    versions=[version,...versions];
+    if(ackMode==='different-id')version.id='unrelated-accepted-version';
+    const acknowledgement=asyncMode ? {...version,status:'generating',screens:[],flowSummary:undefined,stitchUrl:undefined} : version;
+    if(!inPlace) versions=[asyncMode==='pending' ? acknowledgement : version,...versions];
+    if(ackMode==='changed-history')versions=[versions[0],{...versions[1],status:'partial'}];
+    if(ackMode==='missing-history')versions=[versions[0]];
+    if(loseWrite)return route.abort(); // Commit succeeded but acknowledgement was lost.
+    if(failAfterWrite)failReads=true;
     await new Promise(resolve=>setTimeout(resolve,100));
-    return route.fulfill({contentType:'application/json',body:JSON.stringify({data:version})});
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({data:ackMode==='malformed' ? {id:version.id} : inPlace ? versions[0] : acknowledgement})});
   }
-  if(failReads)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{message:'Fixture unavailable'}})});
-  return route.fulfill({contentType:'application/json',body:JSON.stringify({data:{configured:true,versions}})});
+  if(readBarrier){ const barrier=readBarrier;readBarrier=null;await barrier; }
+  if(failReads)return route.fulfill({status:readFailureStatus,contentType:'application/json',body:JSON.stringify({error:{message:'Fixture unavailable'}})});
+  return route.fulfill({contentType:'application/json',body:JSON.stringify({data:{configured,versions}})});
  }
  unexpected.push(req.url()); return route.abort();
 });
@@ -54,7 +65,7 @@ try {
  await expect(page.getByText('Dale forma a tu proyecto',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Generar flujo lo-fi',exact:true})).toBeDisabled();
  failReads=false;
- await page.getByRole('button',{name:'Reintentar',exact:true}).click();
+ await page.getByRole('button',{name:'Recargar galería',exact:true}).click();
  await expect(page.getByText('Dale forma a tu proyecto',{exact:true})).toBeVisible();
  versions=historicalVersions;
  await page.evaluate(()=>window.mount());
@@ -66,13 +77,13 @@ try {
  await expect(link).toHaveAttribute('target','_blank');
  assert.equal(writes.length,0);
  await page.screenshot({path:join(scratch,'stitch-gallery-desktop.png'),fullPage:true,animations:'disabled'});
- const generate=page.getByRole('button',{name:'Generar flujo lo-fi',exact:true});
+ const generate=page.getByRole('button',{name:'Actualizar diseño',exact:true});
  await generate.click();
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  await expect(page.getByRole('dialog')).not.toBeVisible();
  assert.equal(writes.length,0,'Cancel must never send the brief');
  await generate.click();
- const submit=page.getByRole('button',{name:'Enviar brief a Stitch',exact:true});
+ const submit=page.getByRole('button',{name:'Sí, actualizar diseño',exact:true});
  await submit.evaluate(el=>{el.click();el.click();});
  await expect(page.getByRole('dialog')).not.toBeVisible();
  await expect(page.getByRole('img',{name:'Elegir préstamo'})).toBeVisible();
@@ -88,26 +99,30 @@ try {
  assert.equal(writes.length,1,'Double submit must create one request');
  assert.equal(writes[0].data.confirmedExternalSend,true);
  assert.equal(writes[0].data.projectId,'project-a');
+ assert.equal(writes[0].data.operation,'revision');
+ assert.equal(writes[0].data.sourceVersionId,'version-1');
+ await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();
+ await expect(page.getByText('Diseño actualizado. Se conservó la versión anterior.',{exact:true})).toBeVisible();
  assert.match(writes[0].data.requestId,/^[\da-f-]{36}$/i);
  await page.evaluate(()=>window.mount({canGenerate:false}));
  await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();
  await expect(generate).toHaveCount(0);
  await page.evaluate(()=>window.mount({hasBrief:false}));
- await expect(generate).toBeDisabled();
- await expect(page.getByText('Genera el brief del proyecto para habilitar esta acción.',{exact:true})).toBeVisible();
+ await expect(generate).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Generar flujo lo-fi',exact:true})).toHaveCount(0);
  await page.evaluate(()=>window.mount());
  await expect(generate).toBeEnabled();
  failReads=true;
- await page.getByRole('button',{name:'Actualizar wireframes'}).click();
+ await page.getByRole('button',{name:'Recargar galería'}).click();
  await expect(page.getByText('No pudimos cargar los diseños. Reintenta para continuar.')).toBeVisible();
  await expect(generate).toBeDisabled();
  await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();
  failReads=false;
- await page.getByRole('button',{name:'Actualizar wireframes'}).click();
+ await page.getByRole('button',{name:'Recargar galería'}).click();
  await expect(generate).toBeEnabled();
  loseWrite=true;
  await generate.click(); await submit.click();
- await expect(page.getByText('La solicitud pudo haberse enviado. Actualiza para verificar el resultado; no la repitas todavía.')).toBeVisible();
+ await expect(page.getByText('La solicitud pudo haberse enviado. Recarga la galería para verificar el resultado; no la repitas todavía.')).toBeVisible();
  await expect(generate).toBeDisabled();
  const before=writes.length;
  await generate.evaluate(el=>el.click());
@@ -118,9 +133,9 @@ try {
  await expect(page.getByText('Resultado parcial',{exact:true})).toBeVisible();
  await expect(page.getByText('Hay un resultado por verificar. Revisa el proyecto en Stitch; generar otro flujo requiere conciliación manual.')).toHaveCount(0);
  await expect(page.getByText('Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.',{exact:true})).toBeVisible();
- const blockedReason='No se puede generar otro flujo para evitar solicitudes duplicadas y consumo adicional. Un administrador debe resolver el estado de esta solicitud.';
- await expect(page.getByText(blockedReason,{exact:true})).toBeVisible();
- await expect(generate).toBeDisabled();
+ const blockedReason='No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.';
+ await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);
+ await expect(generate).toBeEnabled();
  versions=[{...versions[0],status:'uncertain',screens:[{id:'pending-image',title:'Acceso sin imagen'}]}];
  await page.evaluate(()=>window.mount());
  await expect(page.getByText('Acceso sin imagen',{exact:false})).toBeVisible();
@@ -128,12 +143,12 @@ try {
  await expect(page.getByText('Completado',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('alert')).toHaveCount(0);
  await expect(page.getByText('Consulta esta pantalla en Stitch',{exact:true})).toBeVisible();
- await expect(page.getByText(blockedReason,{exact:true})).toBeVisible();
+ await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Abrir proyecto en Stitch',exact:true})).toHaveAttribute('href','https://stitch.withgoogle.com/projects/124');
- await expect(generate).toBeDisabled();
+ await expect(generate).toBeEnabled();
  const beforeBlocked=writes.length;
- await generate.evaluate(el=>el.click());
- assert.equal(writes.length,beforeBlocked,'Uncertain result must not allow another generation');
+ await generate.click(); await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ assert.equal(writes.length,beforeBlocked,'Opening an uncertain-source revision must not send');
  await page.screenshot({path:join(scratch,'stitch-invitation-desktop.png'),fullPage:true,animations:'disabled'});
  await page.setViewportSize({width:390,height:844});
  await expect(page.getByText('Consulta esta pantalla en Stitch',{exact:true})).toBeVisible();
@@ -147,8 +162,8 @@ try {
  const beforeNoProject=versions[0];
  versions=[{...beforeNoProject,status:'uncertain',stitchUrl:undefined,screens:[]}];
  await page.evaluate(()=>window.mount());
- await expect(page.getByText(blockedReason,{exact:true})).toBeVisible();
- await expect(generate).toBeDisabled();
+ await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);
+ await expect(generate).toBeEnabled();
  await expect(page.getByRole('link',{name:'Abrir proyecto en Stitch',exact:true})).toHaveCount(0);
  await expect(page.getByText('Resultado por verificar',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Completado',{exact:true})).toHaveCount(0);
@@ -171,16 +186,87 @@ try {
  await page.evaluate(()=>window.mount());
  await expect(generate).toBeVisible(); await generate.click();
  await expect(page.getByRole('dialog')).toBeVisible();
- await expect(page.getByText('Se enviará el brief guardado de este proyecto a Stitch (Google). Revisa que no contenga datos personales, secretos ni información confidencial.')).toBeVisible();
+ await expect(page.getByText('¿Estás segura de querer actualizar el diseño?',{exact:true})).toBeVisible();
+ await expect(page.getByText('Al confirmar, autorizas enviar los requisitos actuales a Stitch (Google). No incluyas datos personales, secretos ni información confidencial.',{exact:true})).toBeVisible();
  await expect(page.getByText('Solicita en Stitch un flujo lo-fi con acceso, menú principal y formularios según el brief. El resultado puede ser parcial. Revisa el brief antes de enviarlo. Puede consumir más cuota de Stitch que una pantalla aislada.',{exact:true})).toBeVisible();
- await expect(page.getByText('Se solicitará un flujo simple con varias pantallas en blanco, negro y grises, incluyendo acceso, menú principal y formularios según el brief; el resultado puede ser parcial.',{exact:false})).toBeVisible();
+ const revisionNote=page.getByText('Se creará una nueva versión con los requisitos actuales, conservando la anterior. Puede consumir cuota de Stitch.',{exact:true});
+ await expect(revisionNote).toHaveClass(/ant-typography-secondary/);
+ assert.ok(await revisionNote.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)<parseFloat(getComputedStyle(document.querySelector('.ant-modal-title')).fontSize)));
  await page.waitForFunction(()=>{const el=document.querySelector('.ant-modal-wrap'); return el && getComputedStyle(el).display!=='none' && !document.querySelector('.ant-zoom-enter-active');});
+ const mobileTitle=await page.locator('.ant-modal-title').boundingBox();
+ const mobileClose=await page.locator('.ant-modal-close').boundingBox();
+ assert.ok(mobileTitle && mobileClose && mobileTitle.x+mobileTitle.width<=mobileClose.x-4,'Question must not collide with close control');
  const box=await page.locator('.ant-modal-container').boundingBox();
  assert.ok(box && box.x>=0 && box.x+box.width<=391,'Mobile confirmation must fit');
  await page.screenshot({path:join(scratch,'stitch-gallery-mobile.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ // Revision matrix: real component/service/HTTP, never a provider.
+ const fixture={...historicalVersions[0]};
+ // A real accepted job may finish between POST acknowledgement and readback.
+ versions=[fixture];asyncMode='completed';await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+ const beforeAsync=writes.length;await generate.click();await submit.click();
+ await expect(page.getByText('Diseño actualizado. Se conservó la versión anterior.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('img',{name:'Elegir préstamo'})).toBeVisible();await expect(generate).toBeEnabled();
+ await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();assert.equal(writes.length,beforeAsync+1);
+ asyncMode='pending';versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+ const beforePending=writes.length;await generate.click();await submit.evaluate(el=>{el.click();el.click();});
+ await expect(page.getByText('Generando',{exact:true})).toBeVisible();await expect(generate).toBeDisabled();
+ await expect(page.getByText('Solicitud aceptada. Sigue el progreso en la galería.',{exact:true})).toBeVisible();
+ await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);await expect(page.getByRole('alert')).toHaveCount(0);
+ assert.equal(writes.length,beforePending+1,'Accepted pending job must serialize duplicate submissions');
+ await generate.evaluate(el=>el.click());assert.equal(writes.length,beforePending+1);
+ const pending=versions[0];versions=[{...pending,screens:[{id:'progress-screen',title:'Pantalla en progreso',imageDataUrl:image}]},fixture];
+ await expect(page.getByRole('img',{name:'Pantalla en progreso'})).toBeVisible();await expect(generate).toBeDisabled();
+ versions=[{...versions[0],status:'completed'},fixture];
+ await expect(page.getByText('Generando',{exact:true})).toHaveCount(0);await expect(generate).toBeEnabled();
+ await expect(page.getByText(blockedReason,{exact:true})).toHaveCount(0);await expect(page.getByRole('alert')).toHaveCount(0);
+ await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();
+ asyncMode=null;await generate.click();await submit.click();
+ await expect(page.getByText('Diseño actualizado. Se conservó la versión anterior.',{exact:true})).toBeVisible();
+ assert.equal(writes.length,beforePending+2,'Polling completion must allow an explicit next version without remount');
+ assert.equal(writes.at(-1).data.sourceVersionId,pending.id);
+ for(const status of ['completed','partial','uncertain']) {
+  versions=[{...fixture,status}];await page.evaluate(()=>window.mount({hasBrief:false}));
+  await expect(generate).toBeEnabled();const previous=writes.length;
+  await generate.click();await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal(writes.at(-1).data.operation,'revision');assert.equal(writes.at(-1).data.sourceVersionId,fixture.id);
+  await expect(page.getByRole('img',{name:'Prestamos ficticios'})).toBeVisible();
+ }
+ const reload=page.getByRole('button',{name:'Recargar galería',exact:true});
+ let previous=writes.length;await reload.click();await expect(page.getByText('Galería actualizada, sin cambios.',{exact:true})).toBeVisible();assert.equal(writes.length,previous);
+ versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+ await generate.click();await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).not.toBeVisible();assert.equal(writes.length,previous);
+ await generate.click();versions=[{...fixture,id:'new-source'},fixture];await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+ await expect(page.getByText('La fuente cambió. Reabre la confirmación para actualizar el diseño.',{exact:true})).toBeVisible();assert.equal(writes.length,previous);
+ await generate.click();failReads=true;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(generate).toBeDisabled();assert.equal(writes.length,previous);failReads=false;await reload.click();await expect(generate).toBeEnabled();
+ await generate.click();let release;readBarrier=new Promise(resolve=>release=resolve);await submit.click();
+ // Ensure preflight is pending and both footer actions are disabled before unmount.
+ await expect.poll(()=>readBarrier===null).toBe(true);
+ const pendingSubmit=page.locator('.ant-modal-footer .ant-btn-primary');
+ await expect(pendingSubmit).toBeDisabled();await expect(page.getByRole('button',{name:'Cancelar',exact:true})).toBeDisabled();
+ const pendingStyle=await pendingSubmit.evaluate(el=>({background:getComputedStyle(el).backgroundImage,color:getComputedStyle(el).color}));assert.equal(pendingStyle.background,'none');assert.notEqual(pendingStyle.color,'rgba(0, 0, 0, 0)');
+ await pendingSubmit.evaluate(el=>{el.click();el.click();});assert.equal(writes.length,previous);
+ await page.evaluate(()=>window.mount({projectId:'project-b'}));release();await expect(generate).toBeEnabled();await page.waitForTimeout(200);assert.equal(writes.length,previous);
+ versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();rejectWrite=true;await generate.click();await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+ await expect(page.getByText('La fuente requiere conciliación de uso antes de actualizar.',{exact:true})).toBeVisible();await expect(page.getByText('Diseño actualizado. Se conservó la versión anterior.',{exact:true})).toHaveCount(0);rejectWrite=false;
+ await reload.click();await expect(generate).toBeDisabled();
+ for(const mode of ['lost-ack','verification','verification-403','verification-404','in-place','different-id','malformed','changed-history','missing-history']) {
+  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  loseWrite=mode==='lost-ack';failAfterWrite=mode.startsWith('verification');inPlace=mode==='in-place';
+  ackMode=mode;readFailureStatus=mode==='verification-403' ? 403 : mode==='verification-404' ? 404 : 503;
+  await generate.click();await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByText('La solicitud pudo haberse enviado. Recarga la galería para verificar el resultado; no la repitas todavía.',{exact:true})).toBeVisible();await expect(generate).toBeDisabled();
+  previous=writes.length;loseWrite=false;failAfterWrite=false;inPlace=false;failReads=false;ackMode=null;readFailureStatus=503;await reload.click();await expect(generate).toBeDisabled();await generate.evaluate(el=>el.click());assert.equal(writes.length,previous);
+  await expect(page.getByText('No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.',{exact:true})).toBeVisible();
+ }
+ versions=[];await page.evaluate(()=>window.mount({hasBrief:false}));await expect(page.getByRole('button',{name:'Generar flujo lo-fi',exact:true})).toBeDisabled();await expect(page.getByText('Genera el brief del proyecto para habilitar esta acción.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>window.mount());const first=page.getByRole('button',{name:'Generar flujo lo-fi',exact:true});await expect(first).toBeEnabled();await first.click();await page.getByRole('button',{name:'Enviar brief a Stitch',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();assert.equal(writes.at(-1).data.operation,undefined);assert.equal(writes.at(-1).data.sourceVersionId,undefined);
+ configured=false;await page.evaluate(()=>window.mount());await expect(generate).toBeDisabled();configured=true;
+ versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();await page.setViewportSize({width:1280,height:900});await generate.click();await expect(page.getByRole('dialog')).toBeVisible();
+ const desktopBox=await page.locator('.ant-modal-container').boundingBox();assert.ok(desktopBox&&desktopBox.x>=0&&desktopBox.x+desktopBox.width<=1280&&desktopBox.y+desktopBox.height<=900);
+ await page.screenshot({path:join(scratch,'stitch-revision-modal-desktop.png'),fullPage:true,animations:'disabled'});await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
- const evidence={passed:true,cases:['friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial result keeps status and generation lock','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','390px invitation and CTA without overflow','uncertain result without project or screens remains locked without invented link','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px privacy confirmation with quota and partial-result disclosure'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
+ const evidence={passed:true,cases:['friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
  await writeFile(join(scratch,'stitch-gallery-results.json'),JSON.stringify(evidence,null,2));
  console.log(JSON.stringify(evidence));
-} finally {await browser.close();}
+} catch (error) { console.log(JSON.stringify({writes, errors, body:await page.locator('body').innerText(), modal:await page.locator('.ant-modal').evaluateAll(els=>els.map(el=>({class:el.className,style:el.getAttribute('style')})))})); throw error; } finally {await browser.close();}
