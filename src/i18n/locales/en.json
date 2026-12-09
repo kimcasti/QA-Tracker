@@ -1,7 +1,9 @@
 {
   "functionalities.deleteGuard.title": "You cannot delete this functionality",
-  "functionalities.deleteGuard.reassign": "Reassign the test cases to another functionality before deleting it.",
+  "functionalities.deleteGuard.reassign": "It has associated test cases. View them for more details.",
   "functionalities.deleteGuard.count": "{{count}} associated test cases",
+  "functionalities.deleteGuard.count_one": "{{count}} associated test case",
+  "functionalities.deleteGuard.count_other": "{{count}} associated test cases",
   "functionalities.deleteGuard.hasCases": "It has associated test cases.",
   "functionalities.deleteGuard.view": "View associated cases",
   "functionalities.deleteGuard.failed": "We could not verify associated cases. Deletion was not started. Please try again.",

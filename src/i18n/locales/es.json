@@ -1,7 +1,9 @@
 {
   "functionalities.deleteGuard.title": "No puedes eliminar esta funcionalidad",
-  "functionalities.deleteGuard.reassign": "Reasigna los casos de prueba a otra funcionalidad antes de eliminarla.",
+  "functionalities.deleteGuard.reassign": "Tiene casos de prueba asociados. Consúltalos para más detalles.",
   "functionalities.deleteGuard.count": "{{count}} casos de prueba asociados",
+  "functionalities.deleteGuard.count_one": "{{count}} caso de prueba asociado",
+  "functionalities.deleteGuard.count_other": "{{count}} casos de prueba asociados",
   "functionalities.deleteGuard.hasCases": "Tiene casos de prueba asociados.",
   "functionalities.deleteGuard.view": "Ver casos asociados",
   "functionalities.deleteGuard.failed": "No pudimos verificar los casos asociados. No se inició la eliminación. Vuelve a intentarlo.",

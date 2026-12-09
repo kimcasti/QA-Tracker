@@ -145,7 +145,8 @@ try {
   const blocked = page.getByRole('dialog', {name:'No puedes eliminar esta funcionalidad',exact:true});
   await expect(blocked).toBeVisible({timeout:3000});
   await expect(blocked).toContainText('3 casos de prueba asociados');
-  await expect(blocked).toContainText('Reasigna');
+  await expect(blocked).toContainText('Tiene casos de prueba asociados. Consúltalos para más detalles.');
+  await expect(blocked).not.toContainText('Reasigna');
   await expect(blocked.getByRole('button',{name:'Eliminar',exact:true})).toHaveCount(0);
   await blocked.getByRole('button',{name:'Cancelar',exact:true}).click();
   assert.deepEqual(writes,[]);
@@ -259,8 +260,25 @@ try {
   await page.locator('tr[data-row-key="BUS-1"] button').last().click();
   const english=page.getByRole('dialog',{name:'You cannot delete this functionality',exact:true});
   await expect(english).toContainText('3 associated test cases');
+  await expect(english).toContainText('It has associated test cases. View them for more details.');
+  await expect(english).not.toContainText('Reassign');
   await english.getByRole('button',{name:'Cancel',exact:true}).click();
   results.push('English protected flow localized');
+  await reset(false,'es'); counts={persist1:1};
+  await page.locator('tr[data-row-key="BUS-1"] button').last().click();
+  await expect(blocked).toContainText('1 caso de prueba asociado');
+  await expect(blocked).not.toContainText('1 casos');
+  await expect(blocked).toContainText('Tiene casos de prueba asociados. Consúltalos para más detalles.');
+  await blocked.getByRole('button',{name:'Cancelar',exact:true}).click();
+  assert.deepEqual(writes,[]);
+  results.push('Spanish single case uses singular count and consultation copy without DELETEs');
+  await reset(false,'en'); counts={persist1:1};
+  await page.locator('tr[data-row-key="BUS-1"] button').last().click();
+  await expect(english).toContainText('1 associated test case');
+  await expect(english).not.toContainText('1 associated test cases');
+  await english.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(writes,[]);
+  results.push('English single case uses singular count without DELETEs');
   assert.deepEqual(unexpected, []); assert.deepEqual(errors, []);
   console.log(JSON.stringify({results,unexpected,errors},null,2));
 } finally {
