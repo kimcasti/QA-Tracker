@@ -54,7 +54,10 @@ import { useFunctionalities } from '../modules/functionalities/hooks/useFunction
 import { useMeetingNotes } from '../modules/meeting-notes/hooks/useMeetingNotes';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
-import { createExternalParticipant } from '../modules/participant-directory/services/participantDirectoryService';
+import {
+  createExternalParticipant,
+  getParticipantDirectoryMembers,
+} from '../modules/participant-directory/services/participantDirectoryService';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { getOrganizationTeam } from '../modules/organization-team/services/organizationTeamService';
 import {
@@ -1225,15 +1228,40 @@ export default function AboutView({ project }: AboutViewProps) {
             .map(item => item.trim())
             .filter(Boolean);
 
-      const existingParticipantNames = new Set(
-        participantDirectoryMembers
-          .map(member => member.fullName.trim().toLocaleLowerCase())
-          .filter(Boolean),
-      );
+      const dedupeByName = (names: string[]) => {
+        const seen = new Set<string>();
+        return names.filter(name => {
+          const key = name.trim().toLocaleLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      };
+      const uniqueParticipants = dedupeByName(normalizedParticipants);
 
-      const manualParticipants = [...new Set(normalizedParticipants)].filter(
-        participant => !existingParticipantNames.has(participant.toLocaleLowerCase()),
-      );
+      let freshDirectoryMembers: typeof participantDirectoryMembers | null = null;
+      try {
+        freshDirectoryMembers = await queryClient.fetchQuery({
+          queryKey: ['participant-directory-members'],
+          queryFn: getParticipantDirectoryMembers,
+          staleTime: 0,
+        });
+      } catch (directoryError) {
+        console.error('Failed to load participant directory; skipping external participants:', directoryError);
+      }
+
+      const manualParticipants = freshDirectoryMembers
+        ? (() => {
+            const existingParticipantNames = new Set(
+              freshDirectoryMembers
+                .map(member => member.fullName.trim().toLocaleLowerCase())
+                .filter(Boolean),
+            );
+            return uniqueParticipants.filter(
+              participant => !existingParticipantNames.has(participant.toLocaleLowerCase()),
+            );
+          })()
+        : [];
 
       if (manualParticipants.length > 0) {
         await Promise.all(
@@ -1254,7 +1282,7 @@ export default function AboutView({ project }: AboutViewProps) {
         title: String(values.title || '').trim() || `Minuta del ${values.date}`,
         date: values.date,
         time: String(values.time || '').trim(),
-        participants: normalizedParticipants.join(', '),
+        participants: uniqueParticipants.join(', '),
         notes: String(values.notes || '').trim(),
         aiSummary: String(values.aiSummary || '').trim() || undefined,
         aiDecisions: String(values.aiDecisions || '').trim() || undefined,
