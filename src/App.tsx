@@ -20,6 +20,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ClipboardList, ListTree } from 'lucide-react';
 import { useAuthSession } from './modules/auth/context/AuthSessionProvider';
 import { UserMenu } from './components/UserMenu';
+import { useExploratoryNavigationGuard } from './modules/test-runs/components/ExploratoryNavigationGuard';
 import { WhatsAppSupportButton } from './components/WhatsAppSupportButton';
 import { useProjects } from './modules/projects/hooks/useProjects';
 import { useWorkspaceAccess } from './modules/workspace/hooks/useWorkspaceAccess';
@@ -311,6 +312,7 @@ function WorkspaceApp({
 }) {
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
+  const { guardAction } = useExploratoryNavigationGuard();
   const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings } = useWorkspaceAccess();
   const navigate = useNavigate();
   const location = useLocation();
@@ -471,7 +473,7 @@ function WorkspaceApp({
     navigate(`/edit-project/${encodeURIComponent(project.id)}`);
   };
 
-  const handleBackToProjects = () => {
+  const handleBackToProjects = () => guardAction(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
     }
@@ -479,9 +481,9 @@ function WorkspaceApp({
       setSelectedProjectId(null);
     });
     navigate('/');
-  };
+  });
 
-  const handleLogout = () => {
+  const handleLogout = () => guardAction(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
       window.localStorage.removeItem(SELECTED_PROJECT_OWNER_STORAGE_KEY);
@@ -491,7 +493,7 @@ function WorkspaceApp({
     });
     navigate('/');
     onLogout();
-  };
+  });
 
   const handleOpenNotes = () => {
     navigate(routeForNotes());

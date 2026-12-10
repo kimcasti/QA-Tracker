@@ -494,6 +494,7 @@ export interface AutomationImportHistoryEntry {
 }
 
 export interface TestRun {
+  exploratoryNotebook?: import('./modules/test-runs/types/exploratory').ExploratoryNotebookData | null;
   createdAt?: string;
   id: string;
   projectId: string;

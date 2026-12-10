@@ -2,7 +2,7 @@ import { Http } from '../../../config/http';
 
 export interface JiraDestination { site: string; projectId: string; projectKey: string; projectName: string; issueTypeId: string; issueTypeName: string }
 export interface JiraStatus { configured: boolean; sendingEnabled: boolean; site: string | null; destination: JiraDestination | null }
-export interface JiraIssueDraft { testRunId: string; testCaseId: string; title: string; description?: string; evidenceImage?: string }
+export interface JiraIssueDraft { testRunId: string; testCaseId?: string; exploratoryNoteId?: string; title: string; description?: string; evidenceImage?: string }
 export interface JiraIssueResult { key: string; url: string; warning?: string | null }
 const endpoint = (key: string) => `/api/jira-integration/${encodeURIComponent(key)}`;
 

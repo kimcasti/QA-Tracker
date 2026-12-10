@@ -32,6 +32,7 @@ import {
 import { findProjectContext } from '../../workspace/services/workspaceService';
 import type { TestRunDto, TestRunResultDto } from '../types/api';
 import { Http } from '../../../config/http';
+import { TestType } from '../../../types';
 
 type SaveTestRunOptions = {
   resultsToSync?: TestRunResult[];
@@ -126,6 +127,7 @@ function mapTestRun(document: TestRunDto, resultsOverride?: TestRunResult[]): Te
     exitCriteria: document.exitCriteria || [],
     selectedModules: document.selectedModules || [],
     selectedFunctionalities: document.selectedFunctionalities || [],
+    exploratoryNotebook: document.exploratoryNotebook == null ? null : parseExploratoryNotebook(document.exploratoryNotebook),
     results: resolvedResults,
     totalResults: document.totalResults ?? resolvedResults.length,
     executedResults:
@@ -272,6 +274,18 @@ export async function saveTestRun(testRun: TestRun, options?: SaveTestRunOptions
     sprint: testRun.sprint || null,
   });
 
+  if (testRun.testType === TestType.EXPLORATORY) {
+    try {
+      const verified = await getTestRunById(saved.documentId);
+      if (verified.id !== saved.documentId || verified.projectId !== testRun.projectId) {
+        throw new Error('The saved exploratory execution could not be verified.');
+      }
+      return verified;
+    } catch {
+      throw new ExploratoryWriteUncertainError(saved.documentId);
+    }
+  }
+
   const syncedRun = await syncResults(
     saved.documentId,
     testRun,
@@ -296,4 +310,72 @@ export async function removeTestRun(id: string) {
 
 export async function removeTestRunResult(id: string) {
   await deleteDocument('/api/test-run-results', id);
+}
+
+/** A failed readback is not a confirmed save. Callers must refresh before retrying. */
+export class ExploratoryWriteUncertainError extends Error {
+  readonly uncertain = true;
+  constructor(readonly documentId?: string) { super('El cambio pudo guardarse, pero no se pudo verificar. Recarga la bitácora antes de reintentar.'); }
+}
+
+type Notebook = import('../types/exploratory').ExploratoryNotebookData;
+export function parseExploratoryNotebook(raw: unknown): Notebook {
+  const fail = (): never => { throw new Error('La bitácora recibida no tiene un formato válido.'); };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail();
+  const value = raw as Record<string, any>;
+  if (value.schemaVersion !== 1 || !Number.isSafeInteger(value.revision) || value.revision < 0 ||
+      !['active', 'paused', 'completed'].includes(value.state) || typeof value.conclusionsHtml !== 'string' ||
+      !value.functionalityStates || typeof value.functionalityStates !== 'object' || Array.isArray(value.functionalityStates) ||
+      !Array.isArray(value.notes) || value.notes.length > 1000) return fail();
+  const functionalityStates: Notebook['functionalityStates'] = {};
+  for (const key of Object.keys(value.functionalityStates).sort()) {
+    const state = value.functionalityStates[key];
+    if (!key || !['pending', 'in_progress', 'explored'].includes(state) || ['__proto__', 'constructor', 'prototype'].includes(key)) return fail();
+    functionalityStates[key] = state;
+  }
+  const ids = new Set<string>();
+  const notes: Notebook['notes'] = value.notes.map((note: any) => {
+    if (!note || typeof note !== 'object' || Array.isArray(note) ||
+        ['id', 'functionalityId', 'title', 'contentHtml', 'createdAt', 'updatedAt'].some(k => typeof note[k] !== 'string') ||
+        !note.id || ids.has(note.id) || !note.functionalityId ||
+        !['Observación', 'Bug', 'Correcto', 'Mejora', 'Pregunta'].includes(note.type) ||
+        !Number.isFinite(Date.parse(note.createdAt)) || !Number.isFinite(Date.parse(note.updatedAt))) return fail();
+    ids.add(note.id);
+    if (note.jiraIssueKey !== undefined && typeof note.jiraIssueKey !== 'string') return fail();
+    if (note.jiraIssueUrl !== undefined) {
+      if (typeof note.jiraIssueUrl !== 'string') return fail();
+      try { const url = new URL(note.jiraIssueUrl); if (url.protocol !== 'https:' || url.username || url.password) return fail(); } catch { return fail(); }
+    }
+    return { id: note.id, functionalityId: note.functionalityId, type: note.type, title: note.title,
+      contentHtml: note.contentHtml, createdAt: note.createdAt, updatedAt: note.updatedAt,
+      ...(note.jiraIssueKey !== undefined ? { jiraIssueKey: note.jiraIssueKey } : {}),
+      ...(note.jiraIssueUrl !== undefined ? { jiraIssueUrl: note.jiraIssueUrl } : {}) };
+  });
+  return { schemaVersion: 1, revision: value.revision, state: value.state,
+    conclusionsHtml: value.conclusionsHtml, functionalityStates, notes };
+}
+
+export async function saveExploratoryNotebook(documentId: string, notebook: Notebook, expectedRevision: number): Promise<Notebook> {
+  if (!documentId || documentId.startsWith('TR-') || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || notebook.revision !== expectedRevision) {
+    throw new Error('Guarda la ejecución y recarga su revisión antes de guardar la bitácora.');
+  }
+  const payload = parseExploratoryNotebook(notebook);
+  let response: { data: { data: unknown } };
+  try {
+    response = await Http.put(`/api/test-runs/${encodeURIComponent(documentId)}/exploration`, { data: { notebook: payload, expectedRevision } });
+  } catch (error) {
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    if (status && status >= 400 && status < 500) throw error;
+    throw new ExploratoryWriteUncertainError();
+  }
+  try {
+    const acknowledged = parseExploratoryNotebook(response.data.data);
+    if (acknowledged.revision !== expectedRevision + 1) throw new Error('Invalid acknowledgement revision');
+    const verifiedResponse = await Http.get<{ data: { documentId: string; exploratoryNotebook: unknown } }>(`/api/test-runs/${encodeURIComponent(documentId)}`, { params: { 'fields[0]': 'exploratoryNotebook' } });
+    const record = verifiedResponse.data.data;
+    if (record.documentId !== documentId) throw new Error('Wrong run readback');
+    const verified = parseExploratoryNotebook(record.exploratoryNotebook);
+    if (JSON.stringify(verified) !== JSON.stringify(acknowledged)) throw new Error('Readback changed');
+    return verified;
+  } catch { throw new ExploratoryWriteUncertainError(); }
 }

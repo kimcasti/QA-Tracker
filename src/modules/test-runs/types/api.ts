@@ -27,6 +27,7 @@ export interface TestRunResultDto {
 }
 
 export interface TestRunDto {
+  exploratoryNotebook?: import('./exploratory').ExploratoryNotebookData | null;
   createdAt?: string;
   documentId: string;
   title: string;

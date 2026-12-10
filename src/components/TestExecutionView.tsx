@@ -61,7 +61,7 @@ import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
-import React, { Suspense, lazy, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
@@ -72,6 +72,9 @@ import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { useTestRunSummaries } from '../modules/test-runs/hooks/useTestRunSummaries';
 import { useTestRuns } from '../modules/test-runs/hooks/useTestRuns';
+import { saveExploratoryNotebook } from '../modules/test-runs/services/testRunsService';
+import type { ExploratoryNotebookData } from '../modules/test-runs/types/exploratory';
+import { useExploratoryNavigationGuard } from '../modules/test-runs/components/ExploratoryNavigationGuard';
 import { getTestRunById, removeTestRunResult } from '../modules/test-runs/services/testRunsService';
 import { RunAutomationButton } from '../modules/automation/components/RunAutomationButton';
 import { useAutomationImportHistories } from '../modules/automation-import-history/hooks/useAutomationImportHistories';
@@ -139,6 +142,7 @@ import {
 
 const { Text, Title } = Typography;
 const EvidenceRichEditor = lazy(() => import('./EvidenceRichEditor'));
+const ExploratoryNotebook = lazy(() => import('../modules/test-runs/components/ExploratoryNotebook'));
 const browserOptions = Object.values(Browser).map(value => ({ label: value, value }));
 const deviceTypeOptions = Object.values(DeviceType).map(value => ({ label: value, value }));
 const operatingSystemOptions = Object.values(OperatingSystem).map(value => ({
@@ -163,11 +167,17 @@ const EXECUTION_EXIT_CRITERIA_OPTIONS = [
   { label: 'Aprobación del Product Owner', value: 'po-approval' },
 ];
 
+const EXPLORATORY_EXIT_CRITERIA_OPTIONS = [
+  { label: 'Exploración documentada en la bitácora', value: 'exploration-documented' },
+  { label: 'Conclusiones registradas', value: 'conclusions-recorded' },
+  { label: 'Pendientes y siguientes pasos identificados', value: 'exploration-pending-reviewed' },
+];
+
 const executionRiskLabelByValue = new Map(
   EXECUTION_RISK_OPTIONS.map(option => [option.value, option.label] as const),
 );
 const executionExitCriteriaLabelByValue = new Map(
-  EXECUTION_EXIT_CRITERIA_OPTIONS.map(option => [option.value, option.label] as const),
+  [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS].map(option => [option.value, option.label] as const),
 );
 
 function buildExpectedResultEvidenceTemplate(expectedResult?: string | null) {
@@ -494,7 +504,7 @@ const TEST_TYPE_DEFAULTS: Partial<
   [TestType.EXPLORATORY]: {
     environment: Environment.TEST,
     identifiedRisks: ['ui-ux-changes', 'other'],
-    exitCriteria: ['no-critical-bugs'],
+    exitCriteria: ['exploration-documented', 'conclusions-recorded'],
     helperText: 'Útil para descubrir comportamientos no previstos y explorar riesgo residual.',
   },
   [TestType.UAT]: {
@@ -1486,12 +1496,31 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isEditingRunInfo, setIsEditingRunInfo] = useState(false);
   const [isSubmittingTestRun, setIsSubmittingTestRun] = useState(false);
+  const [pendingExploratoryCreation, setPendingExploratoryCreation] = useState<{ documentId: string; projectId: string } | null>(null);
+  const pendingExploratoryCreationRef = useRef<{ documentId: string; projectId: string } | null>(null);
   const [isFinalizingExecution, setIsFinalizingExecution] = useState(false);
   const [openingRunId, setOpeningRunId] = useState<string | null>(null);
   const [lastSyncedExecutionResults, setLastSyncedExecutionResults] = useState<TestRunResult[]>([]);
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(isModalOpen);
   const [activeTestRun, setActiveTestRun] = useState<TestRun | null>(null);
+  const [hasExploratoryDrafts, setHasExploratoryDrafts] = useState(false);
+  const { setDirty: setWorkspaceExploratoryDrafts } = useExploratoryNavigationGuard();
+  const reportExploratoryDrafts = useCallback((dirty: boolean) => {
+    setHasExploratoryDrafts(dirty);
+  }, []);
+  useEffect(() => {
+    // A clean notebook must not clear an acknowledged creation awaiting recovery.
+    setWorkspaceExploratoryDrafts(hasExploratoryDrafts || Boolean(pendingExploratoryCreation));
+  }, [hasExploratoryDrafts, pendingExploratoryCreation, setWorkspaceExploratoryDrafts]);
+  useEffect(() => () => setWorkspaceExploratoryDrafts(false), [setWorkspaceExploratoryDrafts]);
+  useEffect(() => {
+    const guard = (event: BeforeUnloadEvent) => { if (pendingExploratoryCreation) { event.preventDefault(); event.returnValue = ''; } };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [pendingExploratoryCreation]);
+  const [showLegacyExploratoryResults, setShowLegacyExploratoryResults] = useState(false);
+  useEffect(() => { setShowLegacyExploratoryResults(false); reportExploratoryDrafts(false); }, [activeTestRun?.id, reportExploratoryDrafts]);
   const [form] = Form.useForm();
   const [evidenceForm] = Form.useForm();
   const [publicUatLifecycleTarget, setPublicUatLifecycleTarget] = useState<PublicUatLifecycleTarget | null>(null);
@@ -1612,10 +1641,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const selectedTestType = watchedTestType || selectedExecutionType;
 
   const scopeFunctionalities = useMemo(() => {
+    if (selectedTestType === TestType.EXPLORATORY) return functionalities;
     return completedFunctionalities.filter(func =>
       matchesFunctionalityToExecutionType(func, selectedTestType),
     );
-  }, [completedFunctionalities, selectedTestType]);
+  }, [completedFunctionalities, functionalities, selectedTestType]);
 
   const moduleOptions = useMemo(() => {
     const validModules = Array.from(
@@ -2064,16 +2094,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   }, [availableFunctionalities]);
 
   const executableFunctionalityIds = useMemo(() => {
+    if (selectedTestType === TestType.EXPLORATORY) return new Set(scopeFunctionalities.map(func => func.id));
     return new Set(
       completedFunctionalitiesWithTestCases
         .filter(func => (filteredTestCasesByFunctionality.get(func.id) || []).length > 0)
         .map(func => func.id),
     );
-  }, [completedFunctionalitiesWithTestCases, filteredTestCasesByFunctionality]);
+  }, [completedFunctionalitiesWithTestCases, filteredTestCasesByFunctionality, scopeFunctionalities, selectedTestType]);
 
   const selectedTestCaseCount = useMemo(
     () =>
-      selectedFuncIds.reduce(
+      selectedTestType === TestType.EXPLORATORY ? 0 : selectedFuncIds.reduce(
         (total, functionalityId) =>
           total +
           (filteredTestCasesByFunctionality
@@ -2081,7 +2112,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             ?.filter(testCase => !excludedTestCaseIds.includes(testCase.id)).length || 0),
         0,
       ),
-    [excludedTestCaseIds, filteredTestCasesByFunctionality, selectedFuncIds],
+    [excludedTestCaseIds, filteredTestCasesByFunctionality, selectedFuncIds, selectedTestType],
   );
 
   const availableExecutableFunctionalities = useMemo(() => {
@@ -2482,10 +2513,25 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         content: 'Se esta creando la ejecucion de prueba, por favor espere.',
         duration: 0,
       });
+      if (pendingExploratoryCreationRef.current) {
+        const pending = pendingExploratoryCreationRef.current;
+        const recovered = await getTestRunById(pending.documentId);
+        if (recovered.id !== pending.documentId || recovered.projectId !== pending.projectId || recovered.testType !== TestType.EXPLORATORY) {
+          throw new Error('No se pudo verificar la identidad de la ejecución creada. No vuelvas a crearla.');
+        }
+        pendingExploratoryCreationRef.current = null;
+        setPendingExploratoryCreation(null);
+        setActiveTestRun(recovered);
+        setExecutionResults(recovered.results);
+        setLastSyncedExecutionResults(recovered.results);
+        resetTestRunModal();
+        message.success('Se recuperó la ejecución ya creada, sin generar otra.');
+        return;
+      }
       const values = await form.validateFields();
-      if (selectedFuncIds.length === 0 || selectedTestCaseCount === 0) {
+      if (selectedFuncIds.length === 0 || (values.testType !== TestType.EXPLORATORY && selectedTestCaseCount === 0)) {
         message.destroy(loadingMessageKey);
-        message.error('Selecciona al menos un caso compatible con el filtro actual.');
+        message.error(selectedTestType === TestType.EXPLORATORY ? 'Selecciona al menos una funcionalidad para explorar.' : 'Selecciona al menos un caso compatible con el filtro actual.');
         return;
       }
 
@@ -2516,7 +2562,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       };
 
       // Prepare initial results based on test cases
-      const orderedFunctionalities = selectedFuncIds
+      const orderedFunctionalities = values.testType === TestType.EXPLORATORY ? [] : selectedFuncIds
         .map(fId => functionalityById.get(fId))
         .filter((func): func is Functionality => Boolean(func))
         .sort((left, right) => {
@@ -2587,6 +2633,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       message.success('Ejecución de pruebas creada. Iniciando fase de ejecución...');
     } catch (error) {
+      const failure = error as { uncertain?: boolean; documentId?: string };
+      if (failure?.uncertain && typeof failure.documentId === 'string' && failure.documentId) {
+        const pending = { documentId: failure.documentId, projectId: projectId || '' };
+        pendingExploratoryCreationRef.current = pending;
+        setPendingExploratoryCreation(pending);
+      }
       console.error('Validation failed:', error);
       message.error(
         error instanceof Error && error.message
@@ -3265,7 +3317,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     : 'Nueva planificación de pruebas';
   const testRunModalPrimaryLabel = isEditingRunInfo
     ? 'Guardar información'
-    : 'Crear Ejecución de Pruebas';
+    : pendingExploratoryCreation ? 'Verificar ejecución creada' : 'Crear Ejecución de Pruebas';
 
   const planningStepLabels = ['General', 'Alcance', 'Riesgos y criterios', 'Ambiente', 'Resumen'];
   const testRunModalLayout: React.ComponentProps<typeof Modal> = {
@@ -3292,9 +3344,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       }
     }
     if (step === 1 && !isEditingRunInfo &&
-        (selectedModules.length === 0 || selectedFuncIds.length === 0 || selectedTestCaseCount === 0)) {
+        (selectedModules.length === 0 || selectedFuncIds.length === 0 || (selectedTestType !== TestType.EXPLORATORY && selectedTestCaseCount === 0))) {
       goToPlanningStep(1);
-      message.error('Selecciona al menos un caso compatible con el filtro actual.');
+      message.error(selectedTestType === TestType.EXPLORATORY ? 'Selecciona al menos una funcionalidad para explorar.' : 'Selecciona al menos un caso compatible con el filtro actual.');
       return false;
     }
     return true;
@@ -3302,6 +3354,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const submitPlanning = async () => {
     if (isSubmittingTestRun || isViewer) return;
+    if (!isEditingRunInfo && pendingExploratoryCreationRef.current) { await handleCreateTestRun(); return; }
     if (!(await validatePlanningStep(0)) || !(await validatePlanningStep(1))) return;
     if (isEditingRunInfo) await handleUpdateTestRunInfo();
     else await handleCreateTestRun();
@@ -3313,7 +3366,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       {planningStep > 0 && (
         <Button onClick={() => goToPlanningStep(planningStep - 1)} disabled={isSubmittingTestRun}>Anterior</Button>
       )}
-      {planningStep < planningStepLabels.length - 1 ? (
+      {planningStep < planningStepLabels.length - 1 && !pendingExploratoryCreation ? (
         <Button type="primary" disabled={isSubmittingTestRun} onClick={async () => {
           if (await validatePlanningStep(planningStep)) goToPlanningStep(planningStep + 1);
         }}>Siguiente</Button>
@@ -3331,7 +3384,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}
       layout="vertical"
       preserve
-      disabled={isSubmittingTestRun || isViewer}
+      disabled={isSubmittingTestRun || isViewer || Boolean(pendingExploratoryCreation)}
       onValuesChange={changedValues => {
         if (changedValues.testType) {
           setSelectedExecutionType(changedValues.testType as TestType);
@@ -3343,6 +3396,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         priority: Priority.MEDIUM,
       }}
     >
+      {pendingExploratoryCreation && <div role="alert" className="mb-4 shrink-0 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">La ejecución {pendingExploratoryCreation.documentId} ya fue creada, pero falta verificar su lectura. Usa «Verificar ejecución creada» para recuperarla sin crear otra. Los cambios del formulario no se reenviarán.</div>}
       <div ref={planningHeadingRef} tabIndex={-1} aria-label={`Paso ${planningStep + 1}: ${planningStepLabels[planningStep]}`} className="mb-4 shrink-0 overflow-x-auto outline-none">
         <Steps
           current={planningStep}
@@ -3397,7 +3451,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </Col>
             <Col xs={24} sm={12} lg={8}>
               <Form.Item name="testType" label="Tipo de prueba" rules={[{ required: true }]}>
-                <Select className="h-10 rounded-lg" options={executionTestTypeOptions} />
+                <Select className="h-10 rounded-lg" options={executionTestTypeOptions} disabled={isEditingRunInfo} />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
@@ -3487,12 +3541,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               </div>
               <div className="mt-1 text-2xl font-bold text-slate-800">{selectedFuncIds.length}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+{selectedTestType !== TestType.EXPLORATORY && (            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
               <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                 Casos incluidos
               </div>
               <div className="mt-1 text-2xl font-bold text-slate-800">{selectedTestCaseCount}</div>
-            </div>
+            </div>)}
           </div>
 
           <Form.Item label="Módulos relacionados" required>
@@ -3507,7 +3561,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             />
           </Form.Item>
 
-          <Form.Item label="Cobertura de automatización">
+          {selectedTestType !== TestType.EXPLORATORY && <Form.Item label="Cobertura de automatización">
             <Select
               value={scopeAutomationFilter}
               onChange={value => {
@@ -3520,9 +3574,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               className="w-full rounded-lg"
               disabled={isEditingRunInfo}
             />
-          </Form.Item>
+          </Form.Item>}
 
-          {scopeAutomationFilter === 'automated' ? (
+          {selectedTestType !== TestType.EXPLORATORY && scopeAutomationFilter === 'automated' ? (
             <Form.Item label="Herramienta de automatizacion">
               <Select
                 value={scopeAutomationToolFilter}
@@ -3636,7 +3690,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
               ) : null}
 
-              <div className="mb-4 flex flex-wrap gap-2">
+              {selectedTestType === TestType.EXPLORATORY ? (
+                <div className="mb-4 rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900">El alcance se documenta por funcionalidades en una bitácora, sin incluir casos manuales ni automatizados.</div>
+              ) : <div className="mb-4 flex flex-wrap gap-2">
                 <Tag color="blue">Casos incluidos: {selectedTestCaseCount}</Tag>
                 <Tag color="green">
                   Funcionalidades ejecutables: {availableExecutableFunctionalities.length}
@@ -3650,7 +3706,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 {scopeAutomationFilter === 'automated' && scopeAutomationToolFilter !== 'all' ? (
                   <Tag color="cyan">Herramienta: {scopeAutomationToolFilter}</Tag>
                 ) : null}
-              </div>
+              </div>}
 
               <div className="space-y-4">
                 {Object.entries(groupedFunctionalities).map(([moduleName, funcs]) => {
@@ -3711,7 +3767,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                           <span className="text-sm font-bold text-slate-700">{moduleName}</span>
                           <Tag className="m-0 rounded-full border-none bg-slate-100 text-[10px] text-slate-500">
                             {selectedExecutableInModule.length} / {executableFuncIds.length}{' '}
-                            ejecutables
+                            {selectedTestType === TestType.EXPLORATORY ? 'del alcance' : 'ejecutables'}
                           </Tag>
                         </Space>
                       </div>
@@ -3773,13 +3829,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                         {item.name}
                                       </span>
                                       <span className="text-[10px] text-slate-400">
-                                        {isExecutable
+                                        {selectedTestType === TestType.EXPLORATORY ? 'Explorar mediante notas y evidencias' : isExecutable
                                           ? `${selectedCases.length} de ${testCaseCount} caso${testCaseCount === 1 ? '' : 's'} incluido${selectedCases.length === 1 ? '' : 's'}`
                                           : 'Sin casos compatibles con el filtro actual'}
                                       </span>
                                     </div>
                                   </Checkbox>
-                                  {selectedFuncIds.includes(item.id) && isExecutable ? (
+                                  {selectedTestType !== TestType.EXPLORATORY && selectedFuncIds.includes(item.id) && isExecutable ? (
                                     <div className="mt-3 space-y-2 border-t border-blue-100 pt-3">
                                       <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                                         Casos a ejecutar
@@ -3928,7 +3984,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           <Form.Item name="exitCriteria" label="Checklist de cierre">
             <Checkbox.Group
               className="grid grid-cols-1 gap-3 md:grid-cols-2"
-              options={EXECUTION_EXIT_CRITERIA_OPTIONS}
+              options={selectedTestType === TestType.EXPLORATORY ? EXPLORATORY_EXIT_CRITERIA_OPTIONS : EXECUTION_EXIT_CRITERIA_OPTIONS}
             />
           </Form.Item>
           </PlanningSectionCard>
@@ -4014,13 +4070,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   ['Sprint', values.sprint], ['Prioridad', values.priority ? labelPriority(values.priority, t) : undefined],
                   ['Tester', values.tester], ['Descripción / objetivo', values.description],
                   ['Módulos', modules], ['Funcionalidades', functionalityIds.length],
-                  ['Casos incluidos', isEditingRunInfo ? executionResults.length : selectedTestCaseCount],
+                  ...(selectedTestType === TestType.EXPLORATORY ? [] : [['Casos incluidos', isEditingRunInfo ? executionResults.length : selectedTestCaseCount]]),
                   ['Environment', values.environment], ['Build version', values.buildVersion],
                   ['Navegador', values.browser], ['Tipo de dispositivo', values.deviceType],
                   ['Sistema operativo', values.operatingSystem], ['Versión del navegador', values.browserVersion],
                   ['Versión del sistema operativo', values.osVersion], ['Resolución', values.resolution],
                   ['Riesgos', optionLabels(values.identifiedRisks, EXECUTION_RISK_OPTIONS)],
-                  ['Criterios de salida', optionLabels(values.exitCriteria, EXECUTION_EXIT_CRITERIA_OPTIONS)],
+                  ['Criterios de salida', optionLabels(values.exitCriteria, [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS])],
                 ];
                 return <Descriptions bordered size="small" column={1} items={items.map(([label, value]) => ({
                   key: String(label), label: String(label), children: <span className="whitespace-pre-wrap break-words">{display(value)}</span>,
@@ -4161,6 +4217,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       filteredValue: tableFilters.status,
       onFilter: (value: boolean | React.Key, record: TestRun) => record.status === String(value),
       render: (_: any, record: TestRun) => {
+        if (record.testType === TestType.EXPLORATORY) return <div><Tag color="cyan">Exploración</Tag><div className="text-xs text-slate-500">{record.selectedFunctionalities.length} funcionalidades · {record.status === ExecutionStatus.FINAL ? 'Finalizada' : 'En curso'}</div></div>;
         const total = record.totalResults ?? record.results.length;
         const executed =
           record.executedResults ??
@@ -4446,10 +4503,37 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     testCaseById,
   ]);
 
+  const leaveExploratoryNotebook = (next: () => void) => {
+    if (!hasExploratoryDrafts) return next();
+    Modal.confirm({ title: '¿Salir sin guardar los borradores?', content: 'Las notas guardadas se conservan. Los borradores sin guardar se perderán al salir de la bitácora.', okText: 'Salir sin guardar', okButtonProps: { className: 'en-confirm-primary' }, cancelText: 'Seguir escribiendo', onOk: next });
+  };
+
+  if (activeTestRun?.testType === TestType.EXPLORATORY && !showLegacyExploratoryResults) {
+    const runId = activeTestRun.id;
+    const refreshNotebook = async () => {
+      const fresh = await getTestRunById(runId);
+      setActiveTestRun(previous => previous?.id === runId ? fresh : previous);
+      await queryClient.invalidateQueries({ queryKey: ['test-runs', 'summary', projectId] });
+    };
+    const persistNotebook = async (data: ExploratoryNotebookData) => {
+      const saved = await saveExploratoryNotebook(runId, data, data.revision);
+      setActiveTestRun(previous => previous?.id === runId ? { ...previous, exploratoryNotebook: saved, status: saved.state === 'completed' ? ExecutionStatus.FINAL : previous.status } : previous);
+      await queryClient.invalidateQueries({ queryKey: ['test-runs', 'summary', projectId] });
+      return saved;
+    };
+    return <div className="space-y-4 pb-10">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-slate-600">{activeTestRun.description}</p>}</div>
+      {!isViewer && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}</div>
+      {activeTestRun.results.length > 0 && <div className="rounded-lg border border-slate-200 p-3 text-sm text-slate-600">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
+      <Suspense fallback={<Spin tip="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={!isViewer && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
+      <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
+    </div>;
+  }
+
   if (activeTestRun) {
     const hasActivePublicUatSession = activeTestRun.publicUatSession?.status === 'active';
     const isReadOnly =
-      activeTestRun.status === ExecutionStatus.FINAL || isViewer || hasActivePublicUatSession;
+      activeTestRun.status === ExecutionStatus.FINAL || isViewer || hasActivePublicUatSession || activeTestRun.testType === TestType.EXPLORATORY;
     const isReferenceAlertDismissed = dismissedReferenceAlertRunIds.includes(activeTestRun.id);
     const {
       passedCount,
@@ -4511,7 +4595,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
             <Button
               icon={<ArrowLeftOutlined />}
-              onClick={() => setActiveTestRun(null)}
+              onClick={() => { if (showLegacyExploratoryResults) setShowLegacyExploratoryResults(false); else setActiveTestRun(null); }}
               className="w-fit rounded-lg"
             >
               Volver
