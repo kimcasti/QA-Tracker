@@ -9,9 +9,10 @@ export function isDictationVisible(element: HTMLElement | null) {
     && getComputedStyle(element).visibility !== 'hidden');
 }
 
-export default function VoiceDictation({ onFinal, onStart, disabled, sessionKey, scopeRef }: {
+export default function VoiceDictation({ onFinal, onStart, disabled, sessionKey, scopeRef, align = 'start' }: {
   onFinal: (text: string) => void;
   onStart?: () => void;
+  align?: 'start' | 'end';
   disabled?: boolean;
   sessionKey?: unknown;
   scopeRef: RefObject<HTMLElement | null>;
@@ -50,8 +51,13 @@ export default function VoiceDictation({ onFinal, onStart, disabled, sessionKey,
   }, [active, speech.cancel, scopeRef]);
   if (disabled) return null;
   const label = active ? 'Detener dictado' : 'Iniciar dictado';
+  const end = align === 'end';
   return (
-    <div ref={buttonScope} className="flex max-w-full flex-wrap items-center gap-2">
+    // En `end` la fila se invierte visualmente (el micrófono a la derecha, el estado a su izquierda)
+    // sin cambiar el orden del DOM, así el botón conserva su lugar en el orden de tabulación.
+    <div ref={buttonScope}
+      className={end ? 'flex min-w-0 max-w-full flex-row-reverse items-center gap-2'
+        : 'flex max-w-full flex-wrap items-center gap-2'}>
       <Tooltip title={speech.supported
         ? 'Dictar en español. El navegador puede enviar el audio a su servicio de reconocimiento.'
         : 'Este navegador no admite dictado por voz. Puedes escribir manualmente.'}>
@@ -64,12 +70,12 @@ export default function VoiceDictation({ onFinal, onStart, disabled, sessionKey,
             onClick={() => { if (active) speech.stop(); else { onStart?.(); speech.start(); } }} />
         </span>
       </Tooltip>
-      <span role="status" className="text-xs text-slate-600">
+      <span role="status" className={end ? 'min-w-0 break-words text-right text-xs text-slate-600' : 'text-xs text-slate-600'}>
         {speech.status === 'starting' ? 'Iniciando micrófono…' : speech.status === 'listening'
           ? 'Escuchando…' : speech.status === 'stopping' ? 'Finalizando dictado…' : ''}
         {speech.interim && <span className="ml-1 italic">{speech.interim}</span>}
       </span>
-      {speech.error && <span role="alert" className="text-xs text-red-600">{speech.error}</span>}
+      {speech.error && <span role="alert" className={end ? 'min-w-0 break-words text-right text-xs text-red-600' : 'text-xs text-red-600'}>{speech.error}</span>}
     </div>
   );
 }

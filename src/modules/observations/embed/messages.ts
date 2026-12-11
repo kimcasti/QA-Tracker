@@ -8,24 +8,27 @@ export interface HostMessages {
   captureNotice: string;
   captureNow: string;
   cancel: string;
+  resizeHandle: string;
 }
 
 export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
   es: {
-    button: 'Registrar observación',
-    buttonTitle: 'Registrar observación (Alt+Shift+O)',
-    panelTitle: 'Registrar observación',
+    button: 'Enviar comentario',
+    buttonTitle: 'Enviar comentario (Alt+Shift+O)',
+    panelTitle: 'Enviar comentario',
     captureNotice: 'Para tomar la foto de la pantalla, pulsa el botón.',
     captureNow: 'Capturar ahora',
     cancel: 'Cancelar',
+    resizeHandle: 'Cambiar el ancho del panel',
   },
   en: {
-    button: 'Add observation',
-    buttonTitle: 'Add observation (Alt+Shift+O)',
-    panelTitle: 'Add observation',
+    button: 'Send feedback',
+    buttonTitle: 'Send feedback (Alt+Shift+O)',
+    panelTitle: 'Send feedback',
     captureNotice: 'To take a picture of the screen, press the button.',
     captureNow: 'Capture now',
     cancel: 'Cancel',
+    resizeHandle: 'Resize panel',
   },
 };
 

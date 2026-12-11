@@ -4,10 +4,11 @@ import DisabledContext from 'antd/es/config-provider/DisabledContext';
 import VoiceDictation from './VoiceDictation';
 import { dictationText } from '../utils/dictationText';
 
-export default function EditorDictation({ editor, disabled, sessionKey, scopeRef }: {
+export default function EditorDictation({ editor, disabled, sessionKey, scopeRef, align }: {
   editor: Editor | null;
   disabled?: boolean;
   sessionKey?: string;
+  align?: 'start' | 'end';
   scopeRef: RefObject<HTMLElement | null>;
 }) {
   const position = useRef<number | null>(null);
@@ -24,7 +25,7 @@ export default function EditorDictation({ editor, disabled, sessionKey, scopeRef
     editor.on('transaction', map);
     return () => { editor.off('selectionUpdate', select); editor.off('focus', select); editor.off('transaction', map); };
   }, [editor, sessionKey]);
-  return <VoiceDictation scopeRef={scopeRef} disabled={disabled || inheritedDisabled || !editor}
+  return <VoiceDictation scopeRef={scopeRef} align={align} disabled={disabled || inheritedDisabled || !editor}
     sessionKey={sessionKey}
     onStart={() => {
       if (editor && position.current === null) {

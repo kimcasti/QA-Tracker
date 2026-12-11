@@ -51,12 +51,30 @@ test.beforeEach(async ({ page }) => {
         const [mounted, setMounted] = React.useState(true);
         const [record, setRecord] = React.useState('one');
         const [value, setValue] = React.useState('<p>Inicio final</p><ul><li><p>Lista</p></li></ul><img src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">');
+        const [inline, setInline] = React.useState('<p>Nota widget</p>');
+        const [attach, setAttach] = React.useState(false);
+        const [head, setHead] = React.useState('<p>Cabecera</p>');
+        const [extras, setExtras] = React.useState('<p>Con extras</p>');
         const [basic, setBasic] = React.useState('<p>Nota</p>');
         const [plain, setPlain] = React.useState('ABC DEF');
-        window.controls = { setDisabled, setHidden, setMounted, setRecord, setPlain, setValue };
+        window.controls = { setAttach, setDisabled, setHidden, setMounted, setRecord, setPlain, setValue };
         return h('div', { style: { maxWidth: 640 } },
           mounted && h('div', { style: { display: hidden ? 'none' : undefined } },
             h('section', { 'data-testid': 'evidence' }, h(Evidence, { value, onChange: setValue, disabled, voiceSessionKey: record })),
+            h('section', { 'data-testid': 'inline' }, h('div', { 'data-testid': 'inline-box' },
+              h(Evidence, { value: inline, onChange: setInline, disabled, voiceSessionKey: 'inline',
+                showMarkers: false, showImageUpload: false, showFormatting: false, dictationPlacement: 'inline' }))),
+            h('section', { 'data-testid': 'header' },
+              h(Evidence, { value: head, onChange: setHead, disabled, voiceSessionKey: 'header',
+                showMarkers: false, showImageUpload: false, showFormatting: false, dictationPlacement: 'header',
+                headerLabel: h('span', { 'data-testid': 'header-label' }, 'Cuéntanos un poco más'),
+                inlineActions: h('button', { type: 'button', 'data-testid': 'header-action' }, 'Cámara') })),
+            h('section', { 'data-testid': 'extras' },
+              h(Evidence, { value: extras, onChange: setExtras, disabled, voiceSessionKey: 'extras',
+                showMarkers: false, showImageUpload: false, showFormatting: false, dictationPlacement: 'inline',
+                inlineActions: h('button', { type: 'button', 'data-testid': 'extra-action' }, 'Cámara'),
+                inlineAttachment: attach ? h('div', { 'data-testid': 'extra-attachment', style: { height: '100%' } }, 'Adjunto') : null,
+                inlineStatus: h('p', { 'data-testid': 'extra-status' }, 'Estado') })),
             h('section', { 'data-testid': 'basic' }, h(Basic, { value: basic, onChange: setBasic, disabled, voiceSessionKey: record })),
             h('section', { 'data-testid': 'plain' }, h(TextArea, { value: plain, onChange: e => setPlain(e.target.value), disabled, voiceSessionKey: record })),
             h('section', { 'data-testid': 'uncontrolled' }, h(TextArea, { defaultValue: 'Libre' })),
@@ -104,6 +122,96 @@ test('dictates at selection end, preserves HTML and deduplicates final results',
   await expect(editor).toContainText('último');
   await editor.press('Control+z');
   await expect(editor).not.toContainText('último');
+});
+
+test('inline dictation without formatting shows one mic inside the editor box and inserts text', async ({ page }) => {
+  await page.goto('/__voice-dictation');
+  const field = page.getByTestId('inline');
+  await expect(field.getByRole('button', { name: 'Negrita' })).toHaveCount(0);
+  await expect(field.getByRole('button', { name: 'Checklist' })).toHaveCount(0);
+  const mic = field.getByRole('button', { name: 'Iniciar dictado' });
+  await expect(mic).toHaveCount(1);
+  const editor = field.locator('.ProseMirror');
+  const box = await editor.evaluate(element => {
+    const rect = element.closest('.rounded-xl')!.getBoundingClientRect();
+    return { top: rect.top, right: rect.right, bottom: rect.bottom };
+  });
+  const micBox = (await mic.boundingBox())!;
+  expect(micBox.y).toBeGreaterThan(box.top);
+  expect(micBox.y + micBox.height).toBeLessThanOrEqual(box.bottom);
+  expect(micBox.x + micBox.width).toBeLessThanOrEqual(box.right);
+  expect(await editor.evaluate((element, button) => element.closest('.rounded-xl')!.contains(button), await mic.elementHandle())).toBe(true);
+  await mic.click();
+  await emit(page, [{ text: 'desde el widget', final: true }]);
+  await expect(editor).toContainText('Nota widget desde el widget');
+});
+
+test('inlineAttachment toggles a vertical splitter keeping text, history and dictation; inlineStatus always renders', async ({ page }) => {
+  await page.goto('/__voice-dictation');
+  const field = page.getByTestId('extras');
+  const mic = field.getByRole('button', { name: 'Iniciar dictado' });
+  const editor = field.locator('.ProseMirror');
+  const action = field.getByTestId('extra-action');
+  const box = field.locator('.rounded-xl').first();
+  await expect(mic).toHaveCount(1);
+  await expect(action).toHaveCount(1);
+  await expect(field.locator('.ant-splitter')).toHaveCount(0);
+  await expect(field.getByTestId('extra-status')).toHaveCount(1);
+  await expect(page.getByTestId('inline').getByTestId('extra-action')).toHaveCount(0);
+  await expect(page.getByTestId('inline').getByTestId('extra-status')).toHaveCount(0);
+  await expect(page.getByTestId('inline').locator('.ant-splitter')).toHaveCount(0);
+
+  await editor.click();
+  await editor.press('Control+End');
+  await page.keyboard.type(' escrito');
+  await expect(editor).toContainText('Con extras escrito');
+  await mic.click();
+  const stop = field.getByRole('button', { name: 'Detener dictado' });
+  await page.evaluate(() => (window as any).controls.setAttach(true));
+  await expect(field.locator('.ant-splitter')).toHaveCount(1);
+  await expect(field.locator('.ant-splitter-panel')).toHaveCount(2);
+  await expect(field.locator('.ant-splitter-panel').nth(0).locator('.ProseMirror')).toHaveCount(1);
+  await expect(field.locator('.ant-splitter-panel').nth(1).getByTestId('extra-attachment')).toHaveCount(1);
+  await expect(editor).toContainText('Con extras escrito');
+  await expect(field.getByTestId('extra-status')).toHaveCount(1);
+  await expect(stop).toHaveCount(1);
+  // El cambio de modo no remonta el micrófono: el dictado en curso sigue y no se aborta.
+  expect(await page.evaluate(() => (window as any).recognitions[0].aborted)).toBe(false);
+  await emit(page, [{ text: 'hablado', final: true }]);
+  await expect(editor).toContainText('Con extras escrito hablado');
+  const [a, m, t, e] = await Promise.all([action.boundingBox(), stop.boundingBox(),
+    field.getByTestId('extra-attachment').boundingBox(), editor.boundingBox()]);
+  expect(a!.x + a!.width).toBeLessThanOrEqual(m!.x);
+  expect(t!.y).toBeGreaterThanOrEqual(e!.y + e!.height - 1);
+  const boxRect = (await box.boundingBox())!;
+  expect(m!.y).toBeGreaterThan(t!.y + t!.height - 1);
+  expect(m!.y + m!.height).toBeLessThanOrEqual(boxRect.y + boxRect.height);
+
+  await page.evaluate(() => (window as any).controls.setAttach(false));
+  await expect(field.locator('.ant-splitter')).toHaveCount(0);
+  await expect(editor).toContainText('Con extras escrito hablado');
+  await editor.click();
+  await editor.press('Control+z');
+  await expect(editor).not.toContainText('hablado');
+});
+
+test('header placement puts the mic after the label, outside the box, with no footer row', async ({ page }) => {
+  await page.goto('/__voice-dictation');
+  const field = page.getByTestId('header');
+  const mic = field.getByRole('button', { name: 'Iniciar dictado' });
+  await expect(mic).toHaveCount(1);
+  const box = field.locator('.rounded-xl').first();
+  await expect(box.getByRole('button')).toHaveCount(0);
+  await expect(box.getByTestId('header-action')).toHaveCount(0);
+  const [l, m, a, b] = await Promise.all([field.getByTestId('header-label').boundingBox(), mic.boundingBox(),
+    field.getByTestId('header-action').boundingBox(), box.boundingBox()]);
+  expect(m!.x).toBeGreaterThanOrEqual(l!.x + l!.width);
+  expect(a!.x).toBeGreaterThanOrEqual(m!.x + m!.width);
+  expect(Math.abs((m!.y + m!.height / 2) - (l!.y + l!.height / 2))).toBeLessThan(10);
+  expect(m!.y + m!.height).toBeLessThanOrEqual(b!.y + 1);
+  await mic.click();
+  await emit(page, [{ text: 'desde la cabecera', final: true }]);
+  await expect(field.locator('.ProseMirror')).toContainText('Cabecera desde la cabecera');
 });
 
 test('controlled textarea inserts after selection and updates its value', async ({ page }) => {

@@ -535,6 +535,10 @@
   white-space: pre-wrap;
 }
 
+.evidence-rich-editor-split .ProseMirror {
+  min-height: 0;
+}
+
 .evidence-rich-editor-auto-size .ProseMirror {
   min-height: 1.6em;
 }
@@ -841,5 +845,104 @@
   .qa-landing-float-delay,
   .qa-landing-fade-up {
     animation: none !important;
+  }
+}
+
+/* Widget de comentarios: control «Resultado». Las etiquetas hacen salto de línea (sin truncar),
+   los dos segmentos miden lo mismo y el seleccionado usa la paleta del widget. */
+.obs-result-segmented.ant-segmented {
+  padding: 3px;
+  background: #e2e8f0;
+}
+
+.obs-result-segmented .ant-segmented-group {
+  align-items: stretch;
+}
+
+.obs-result-segmented .ant-segmented-item {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.obs-result-segmented .ant-segmented-item-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 8px;
+  overflow: visible;
+  text-align: center;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  font-size: 14px;
+}
+
+.obs-result-segmented .ant-segmented-item-selected {
+  background: #123f68;
+  color: #fff;
+  font-weight: 600;
+}
+
+.obs-result-segmented .ant-segmented-item-selected:hover,
+.obs-result-segmented .ant-segmented-item-selected:focus {
+  color: #fff;
+}
+
+.obs-result-segmented .ant-segmented-thumb {
+  background: #123f68;
+}
+
+.obs-result-segmented .ant-segmented-item:not(.ant-segmented-item-selected):not(.ant-segmented-item-disabled):hover {
+  background: #e0f2fe;
+}
+
+.obs-result-segmented .ant-segmented-item-input:focus-visible + .ant-segmented-item-label {
+  outline: 2px solid #17b6d3;
+  outline-offset: 2px;
+}
+
+.obs-result-segmented .ant-segmented-item-label {
+  gap: 6px;
+}
+
+.obs-result-segmented .ant-segmented-item-icon {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  margin-inline-end: 0;
+}
+
+/* Divisor texto/imagen de la caja del comentario (widget). */
+.evidence-split .ant-splitter-bar-dragger::before {
+  background: #cbd5e1;
+}
+
+.evidence-split .ant-splitter-bar-dragger:hover::before,
+.evidence-split .ant-splitter-bar-dragger-active::before {
+  background: #17b6d3;
+}
+
+.evidence-split-grip {
+  display: block;
+  width: 32px;
+  height: 4px;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+.evidence-split .ant-splitter-bar-dragger:hover .evidence-split-grip,
+.evidence-split .ant-splitter-bar-dragger-active .evidence-split-grip {
+  background: #17b6d3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-privacy-popover {
+    animation: none !important;
+    transition: none !important;
   }
 }

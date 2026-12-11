@@ -1,6 +1,8 @@
-# Widget "Registrar observación"
+# Widget "Enviar comentario"
 
-Botón flotante que permite a cualquier persona (sin conocimientos técnicos) anotar una observación sobre la pantalla que está viendo, sin salir de ella. Sirve para medir qué tan intuitiva es una aplicación. Funciona en cualquier aplicación web, no solo en QA Tracker, y no necesita que sea React.
+Dentro de QA Tracker el módulo y los datos siguen llamándose «Observaciones»; «Enviar comentario» es solo el nombre visible del widget para quien lo usa.
+
+Botón flotante (arrastrable) y panel lateral que permiten a cualquier persona (sin conocimientos técnicos) dejar un comentario sobre la pantalla que está viendo, sin salir de ella. Sirve para medir qué tan intuitiva es una aplicación. Funciona en cualquier aplicación web, no solo en QA Tracker, y no necesita que sea React.
 
 ## 1. Qué es y cómo funciona
 
@@ -10,7 +12,7 @@ Distribución tipo "etiqueta de analítica": un script de carga más un formular
 Aplicación anfitriona (cualquier dominio)              QA Tracker
 ┌────────────────────────────────────────┐
 │ observaciones.js (sin dependencias)    │
-│  - botón flotante + panel (Shadow DOM) │
+│  - botón + drawer lateral (Shadow DOM) │
 │  - recoge contexto y captura pantalla  │   iframe    ┌──────────────────┐
 │  - guarda el borrador (sessionStorage) │ ──────────▶ │ /widget.html     │
 │                                        │ ◀────────── │ formulario React │
@@ -24,7 +26,9 @@ Aplicación anfitriona (cualquier dominio)              QA Tracker
 - El `fetch` lo hace la página anfitriona, por eso la cabecera `Origin` es el dominio real de la aplicación y el CORS de la API aplica.
 - El iframe aísla por completo el CSS y la versión de React de la aplicación anfitriona.
 - Seguridad del `postMessage`: el anfitrión solo acepta mensajes del origen de `widgetUrl` y de su propio iframe, y siempre envía con ese origen como destino. El iframe fija el origen del anfitrión con el primer mensaje `init` y a partir de ahí solo habla con él.
-- Atajo de teclado: `Alt+Shift+O` abre/cierra el panel; `Esc` lo cierra. El iframe se conserva al cerrar, así un cierre accidental no pierde lo escrito.
+- Atajo de teclado: `Alt+Shift+O` abre el panel o, si ya está abierto, le da el foco. El panel solo se cierra con el botón «Cerrar» del formulario (o por la API del anfitrión); ni `Esc` ni un clic fuera lo cierran. El iframe se conserva al cerrar, así un cierre accidental no pierde lo escrito.
+- **Panel:** es un drawer lateral que siempre abre en el lado derecho, a alto completo, sin fondo oscuro (la aplicación sigue siendo usable). Su ancho es redimensionable arrastrando el asa del borde izquierdo (ratón o táctil): mínimo 360 px, máximo 760 px y dejando siempre al menos 320 px libres para la aplicación. Con el asa enfocada: `←` ensancha 16 px, `→` estrecha 16 px, `Inicio` pone el máximo, `Fin` el mínimo y doble clic restablece los 420 px por defecto. En pantallas de hasta 479 px ocupa toda la pantalla y el botón se oculta mientras está abierto.
+- **Botón:** se puede arrastrar (el arrastre empieza al mover más de 5 px; un clic normal abre/cierra) y, con el botón enfocado, `Shift+Flecha` lo mueve 16 px. La posición se recuerda y se mantiene pegada al borde más cercano si cambia el tamaño de la ventana. Si el drawer abierto lo tapa, el botón se coloca a su izquierda mientras esté abierto (sin guardar esa posición) y vuelve a su sitio al cerrarlo.
 
 ## 2. Integrar el widget en una aplicación nueva
 
@@ -121,7 +125,7 @@ widget.setContextProvider(() => ({
 }));
 ```
 
-Otras opciones: `shortcuts`, `position`, `offset`, `redactPathIds`, `getModule(path)`. Métodos del handle: `open()`, `close()`, `destroy()`.
+Otras opciones: `shortcuts`, `position` y `offset` (posición por defecto del botón, que la persona puede mover; el panel siempre abre a la derecha), `redactPathIds`, `getModule(path)`. Métodos del handle: `open()`, `close()`, `destroy()`.
 
 ### d) Si la aplicación tiene CSP
 
@@ -131,7 +135,7 @@ Otras opciones: `shortcuts`, `position`, `offset`, `redactPathIds`, `getModule(p
 
 ## 3. Notas de privacidad
 
-La lista de lo que se recoge está en un único sitio, `CAPTURED_FIELDS` (`src/modules/observations/embed/collectContext.ts`), y es la misma que ve la persona en el aviso "¿Qué información se envía junto con tu observación?".
+La lista de lo que se recoge está en un único sitio, `CAPTURED_FIELDS` (`src/modules/observations/embed/collectContext.ts`), y es la misma que ve la persona, con sus valores actuales, antes de enviar: se consulta desde el icono de información de la cabecera del formulario ("¿Qué información se envía junto con tu comentario?").
 
 | Dato | Qué se recoge | Para qué |
 |---|---|---|
@@ -150,6 +154,7 @@ La lista de lo que se recoge está en un único sitio, `CAPTURED_FIELDS` (`src/m
 - **Ids en la ruta:** por defecto se sustituyen por `:id` los segmentos numéricos, UUID y cadenas opacas largas (`redactPathIds: false` lo desactiva).
 - **Captura de pantalla:** solo por acción explícita de la persona. El navegador pide permiso cada vez y la persona ve una vista previa, con el aviso de revisar que no aparezcan datos personales o de pacientes, y puede quitarla.
 - **Borrador:** se guarda en `sessionStorage` de la aplicación anfitriona (nombre, correo, resultado, categoría y nota; sin la captura) y se borra tras un envío correcto. Nombre y correo también en `localStorage` (`qa-observaciones:reporter`) para no pedirlos cada vez, salvo que la aplicación los aporte.
+- **Preferencias de interfaz:** en `localStorage` del anfitrión se guarda `qa-observaciones:ui` con solo la posición del botón y el ancho del panel; ningún dato personal.
 - **Transparencia:** la persona ve el detalle y los valores actuales antes de enviar.
 
 ## 4. Atajos por perfil
@@ -186,7 +191,7 @@ Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi to
 - **Zoom y desplazamiento:** por defecto la captura se ajusta al ancho del editor (hasta 2× su tamaño real) y se desplaza en vertical si es más alta. Los botones de lupa, las teclas `+` / `-` y Ctrl/⌘ + rueda cambian el zoom (50 %–500 %, relativo al ajuste al ancho); `0` o el porcentaje de la barra vuelven a ajustar al ancho. Con «Seleccionar», arrastrar el fondo desplaza la imagen. El zoom es solo visual: no afecta a las anotaciones ni a la imagen enviada.
 - **Desenfoque en el navegador:** «Desenfocar» pixela la zona (bloques de al menos 16 px, proporcionales al ancho de la imagen) con Canvas 2D antes de enviar; no se usa `ctx.filter`. Actúa sobre lo que hay debajo en ese punto del orden de pintado y no es reversible en la imagen enviada.
 - **Solo se envía la imagen editada:** las anotaciones son objetos vectoriales mientras se edita y, al guardar, se aplanan en un JPEG (mismo límite de tamaño que la captura). La imagen original sin editar solo se conserva en memoria del iframe para poder reabrir el editor; nunca se envía ni se guarda en el borrador. Los adornos de interfaz (borde de selección) no se exportan.
-- **Mensaje `layout` del protocolo:** el iframe envía `{ type: 'layout', mode: 'expanded' | 'normal' }` al abrir y cerrar el editor. El script de carga pone/quita `data-expanded` en el panel, que pasa a ocupar la ventana (margen de 16 px; pantalla completa en móvil) y oculta el botón flotante; con el modo ampliado, `Esc` en la página anfitriona no cierra el panel. Es un cambio aditivo (`v: 1`): un script de carga antiguo lo ignora y el editor sigue siendo usable en el panel de 420 px.
+- **Mensaje `layout` del protocolo:** el iframe envía `{ type: 'layout', mode: 'expanded' | 'normal' }` al abrir y cerrar el editor. El script de carga pone/quita `data-expanded` en el panel, que pasa a ocupar la ventana (margen de 16 px; pantalla completa en móvil), oculta el asa de redimensionado y el botón flotante; `Esc` no cierra el panel en ningún modo: solo se cierra con «Cerrar». Es un cambio aditivo (`v: 1`): un script de carga antiguo lo ignora y el editor sigue siendo usable en el panel lateral.
 
 ## 6. Solución de problemas
 

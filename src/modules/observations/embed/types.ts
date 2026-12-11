@@ -35,8 +35,12 @@ export interface ObservationWidgetConfig {
   shortcuts?: ObservationShortcut[];
   /** Precarga nombre y correo si la app conoce al usuario. */
   reporter?: ObservationReporter;
+  /**
+   * Posición por defecto del botón (la persona puede moverlo y se recuerda).
+   * El panel siempre abre en el lado derecho.
+   */
   position?: 'bottom-right' | 'bottom-left';
-  /** Distancias en px. */
+  /** Distancias en px de la posición por defecto del botón (movible por el usuario). */
   offset?: { bottom?: number; side?: number };
   /** Por defecto true. */
   redactPathIds?: boolean;

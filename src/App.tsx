@@ -329,7 +329,7 @@ function getObservationModule(path: string) {
   return segments[0] ? decodePathSegment(segments[0]) : undefined;
 }
 
-/** Monta el widget flotante "Registrar observación" apilado encima del botón de WhatsApp. */
+/** Monta el widget flotante "Enviar comentario" apilado encima del botón de WhatsApp. */
 function ObservationsWidgetMount({
   user,
 }: {

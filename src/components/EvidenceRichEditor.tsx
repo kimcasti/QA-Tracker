@@ -1,7 +1,7 @@
 import EditorDictation from './EditorDictation';
 import EditorTableToolbar from './EditorTableToolbar';
 import { TableKit } from '@tiptap/extension-table';
-import { Button, Modal, Tooltip, message } from 'antd';
+import { Button, Modal, Splitter, Tooltip, message } from 'antd';
 import {
   BoldOutlined,
   CheckSquareOutlined,
@@ -16,7 +16,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { aiEvidenceParagraph, replaceEvidenceText } from '../utils/aiEvidence';
 import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
 import { hasCloudinaryConfigured, uploadImageToCloudinary } from '../services/cloudinaryService';
@@ -43,6 +43,18 @@ type EvidenceRichEditorProps = {
   projectId?: string;
   aiContext?: string;
   aiRecordId?: string;
+  /** Con `false` se ocultan (no se eliminan) los controles de formato y el botón Checklist. */
+  showFormatting?: boolean;
+  /** `inline` pinta el dictado al pie de la caja del área de texto en lugar de la barra superior. */
+  dictationPlacement?: 'toolbar' | 'inline' | 'header';
+  /** Con `dictationPlacement="header"`: etiqueta de la fila superior (a su derecha van el micrófono y las acciones). */
+  headerLabel?: ReactNode;
+  /** Controles extra en la fila del pie de la caja, a la izquierda del micrófono. */
+  inlineActions?: ReactNode;
+  /** Contenido del panel inferior de un divisor ajustable (texto arriba, adjunto abajo). Sin él no hay divisor. */
+  inlineAttachment?: ReactNode;
+  /** Avisos o regiones aria-live dentro de la caja, entre el contenido y la fila del pie. */
+  inlineStatus?: ReactNode;
 };
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
@@ -119,6 +131,12 @@ export default function EvidenceRichEditor({
   projectId,
   aiContext,
   aiRecordId,
+  showFormatting = true,
+  dictationPlacement = 'toolbar',
+  headerLabel,
+  inlineActions,
+  inlineAttachment,
+  inlineStatus,
 }: EvidenceRichEditorProps) {
   const [interpreting, setInterpreting] = useState(false);
   const [suggestion, setSuggestion] = useState('');
@@ -325,12 +343,33 @@ export default function EvidenceRichEditor({
     await insertImagesIntoEditor(editor, [file]);
   };
 
+  const inlineDictation = dictationPlacement === 'inline';
+  const headerMode = dictationPlacement === 'header';
+  const splitMode = Boolean(inlineAttachment);
+  // Única instancia de dictado: va en la barra superior o al pie de la caja de texto, nunca en ambos.
+  const dictation = (
+    <EditorDictation editor={editor} disabled={disabled} scopeRef={voiceScopeRef}
+      align={inlineDictation ? 'end' : undefined}
+      sessionKey={`${(voiceSessionKey ?? aiRecordId) || ''}:${normalizedValue !== editor?.getHTML() ? normalizedValue : 'synced'}`} />
+  );
+  const showToolbarBox = !(inlineDictation || headerMode) || showFormatting || showTables || showImageUpload
+    || Boolean(projectId) || showMarkers;
+
   return (
     <div ref={voiceScopeRef} className="space-y-3">
+      {headerMode && (
+        // Fila propia sobre la caja: etiqueta + micrófono + acciones. Conserva su altura aunque el dictado no se pinte.
+        <div className="-mb-1 flex min-h-8 min-w-0 flex-wrap items-center gap-2">
+          {headerLabel}
+          {dictation}
+          {inlineActions}
+        </div>
+      )}
+      {showToolbarBox && (
       <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
         <div className="flex flex-wrap items-center justify-start gap-2">
-          <EditorDictation editor={editor} disabled={disabled} scopeRef={voiceScopeRef}
-            sessionKey={`${(voiceSessionKey ?? aiRecordId) || ''}:${normalizedValue !== editor?.getHTML() ? normalizedValue : 'synced'}`} />
+          {!inlineDictation && !headerMode && dictation}
+          {showFormatting && (
           <div role="group" aria-label="Formato de texto" className="flex flex-wrap items-center gap-1">
             {[
               { label: 'Negrita', name: 'bold', icon: <BoldOutlined />, action: toggleBold },
@@ -351,6 +390,8 @@ export default function EvidenceRichEditor({
               </Tooltip>
             ))}
           </div>
+          )}
+          {showFormatting && (
           <Button
             aria-label="Checklist"
             aria-pressed={Boolean(checklistActive)}
@@ -362,6 +403,7 @@ export default function EvidenceRichEditor({
           >
             Checklist
           </Button>
+          )}
           {showTables && <EditorTableToolbar editor={editor} disabled={disabled} />}
           {showImageUpload && (
             <Button
@@ -421,13 +463,41 @@ export default function EvidenceRichEditor({
         )}
 
       </div>
+      )}
 
       <div
         className={`${autoSize ? '' : minHeightClassName} rounded-xl border px-3 py-3 transition ${
           disabled ? 'border-slate-200 bg-slate-50' : 'border-sky-200 bg-white'
         }`}
       >
-        <EditorContent editor={editor} className={`evidence-rich-editor qa-rich-text-content${autoSize ? ' evidence-rich-editor-auto-size' : ''}`} />
+        {splitMode ? (
+          // Mismo `editor` que en modo normal: al remontar EditorContent se conserva texto e historial.
+          <Splitter orientation="vertical" className="evidence-split"
+            style={{ height: 'clamp(260px, 45vh, 420px)' }}
+            draggerIcon={<span aria-hidden="true" className="evidence-split-grip" />}>
+            <Splitter.Panel defaultSize="35%" min={64}>
+              <div className="h-full cursor-text overflow-y-auto"
+                onClick={event => {
+                  if (!disabled && !(event.target as HTMLElement).closest('.ProseMirror')) editor?.commands.focus('end');
+                }}>
+                <EditorContent editor={editor} className="evidence-rich-editor evidence-rich-editor-split qa-rich-text-content" />
+              </div>
+            </Splitter.Panel>
+            <Splitter.Panel min={96}>
+              <div className="h-full min-h-0 pt-2">{inlineAttachment}</div>
+            </Splitter.Panel>
+          </Splitter>
+        ) : (
+          <EditorContent editor={editor} className={`evidence-rich-editor qa-rich-text-content${autoSize ? ' evidence-rich-editor-auto-size' : ''}`} />
+        )}
+        {inlineStatus}
+        {!headerMode && (inlineDictation || inlineActions) && (
+          // Fila propia al pie de la caja; reserva la altura del botón aunque el dictado no se pinte.
+          <div className="mt-2 flex min-h-6 min-w-0 flex-wrap items-center justify-end gap-2">
+            {inlineActions}
+            {inlineDictation && dictation}
+          </div>
+        )}
       </div>
 
       <Modal

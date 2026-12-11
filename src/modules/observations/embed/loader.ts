@@ -1,5 +1,5 @@
 /**
- * Cargador del widget "Registrar observación". TypeScript puro, sin dependencias.
+ * Cargador del widget "Enviar comentario". TypeScript puro, sin dependencias.
  * Pinta el botón y el panel dentro de un Shadow DOM propio, recoge el contexto,
  * captura la pantalla, guarda el borrador y envía la observación con `fetch`.
  */
@@ -7,13 +7,28 @@ import { captureWithFallback, CaptureFailure, isCaptureSupported, type CaptureHo
 import { CAPTURED_FIELDS, collectContext, readEnv, resolveRoute } from './collectContext';
 import { hostMessages } from './messages';
 import {
+  BUTTON_DRAWER_GAP,
+  clampDrawerWidth,
+  clampPoint,
+  defaultAnchored,
+  drawerWidthBounds,
+  DRAWER_DEFAULT_WIDTH,
+  exceedsDragThreshold,
+  MOBILE_MAX_WIDTH,
+  resolveButtonPoint,
+  toAnchored,
+  type AnchoredPosition,
+  type Point,
+  type Size,
+} from './placement';
+import {
   envelope,
   isIframeToHostMessage,
   type CapturedFieldView,
   type HostToIframeMessage,
 } from './protocol';
 import { resolveShortcuts } from './shortcuts';
-import { createDraftStore } from './storage';
+import { createDraftStore, createUiStore } from './storage';
 import { buildSubmitPayload, submitObservation } from './submit';
 import { createTrail } from './trail';
 import type { ObservationReporter, ObservationWidgetConfig, ObservationWidgetHandle } from './types';
@@ -21,6 +36,7 @@ import { validateConfig } from './validate';
 
 const HOST_Z_INDEX = 2147483000;
 const POLL_MS = 1000;
+const KEY_STEP_PX = 16;
 
 const ICON_SVG =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -36,25 +52,34 @@ const NOOP_HANDLE: ObservationWidgetHandle = {
 
 let activeHandle: ObservationWidgetHandle | null = null;
 
-function buildCss(position: 'bottom-right' | 'bottom-left', bottom: number, side: number): string {
-  const sideProp = position === 'bottom-left' ? 'left' : 'right';
-  const panelBottom = bottom + 60;
+function viewportSize(): Size {
+  const de = document.documentElement;
+  return {
+    width: de.clientWidth || window.innerWidth,
+    height: de.clientHeight || window.innerHeight,
+  };
+}
+
+function buildCss(): string {
   return `
 :host { all: initial; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-.root { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #102a43; }
-.root[data-capturing] .btn, .root[data-capturing] .panel { visibility: hidden; }
+.root { --qa-drawer-w: ${DRAWER_DEFAULT_WIDTH}px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #102a43; }
+.root[data-capturing] .btn, .root[data-capturing] .panel, .root[data-capturing] .resizer { visibility: hidden; }
 .btn {
-  position: fixed; ${sideProp}: ${side}px; bottom: ${bottom}px; z-index: ${HOST_Z_INDEX};
+  position: fixed; left: 0; top: 0; z-index: ${HOST_Z_INDEX};
   display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px;
   border: 0; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px; color: #fff;
   background: linear-gradient(135deg, #123f68 0%, #17b6d3 100%);
   box-shadow: 0 10px 24px rgba(18, 63, 104, .28);
+  touch-action: none; user-select: none; -webkit-user-select: none;
   transition: transform .15s ease, box-shadow .15s ease;
 }
 .btn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px rgba(18, 63, 104, .34); }
 .btn:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; box-shadow: 0 0 0 6px #123f68; }
+.root[data-dragging] .btn { cursor: grabbing; transition: none; transform: none; }
+.root[data-dragging] iframe, .root[data-resizing] iframe { pointer-events: none; }
 .btn::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: 0 0 0 0 rgba(23, 182, 211, .55); opacity: 0;
@@ -68,22 +93,32 @@ function buildCss(position: 'bottom-right' | 'bottom-left', bottom: number, side
 }
 .btn svg { flex: 0 0 auto; }
 .panel {
-  position: fixed; ${sideProp}: ${side}px; bottom: ${panelBottom}px; z-index: ${HOST_Z_INDEX};
-  width: 420px; max-width: calc(100vw - ${side * 2}px);
-  height: min(680px, calc(100vh - ${panelBottom + 16}px)); min-height: 320px;
-  background: #fff; border-radius: 18px; overflow: hidden;
-  box-shadow: 0 18px 48px rgba(16, 42, 67, .28), 0 0 0 1px rgba(16, 42, 67, .08);
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: ${HOST_Z_INDEX};
+  width: var(--qa-drawer-w);
+  background: #fff; border-radius: 16px 0 0 16px; overflow: hidden;
+  box-shadow: -12px 0 40px rgba(16, 42, 67, .24), 0 0 0 1px rgba(16, 42, 67, .08);
   animation: enter .18s ease-out;
 }
-@keyframes enter { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-.root[data-expanded] .btn { display: none; }
+@keyframes enter { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+.root[data-resizing] .panel { animation: none; transition: none; }
+.resizer {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; width: 10px;
+  cursor: ew-resize; touch-action: none; outline: none;
+}
+.resizer::before {
+  content: ''; position: absolute; left: 3px; top: 50%; width: 4px; height: 40px; margin-top: -20px;
+  border-radius: 999px; background: rgba(16, 42, 67, .22); transition: background .15s ease, height .15s ease;
+}
+.resizer:hover::before, .resizer:focus-visible::before, .root[data-resizing] .resizer::before { background: #17b6d3; height: 56px; margin-top: -28px; }
+.resizer:focus-visible::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #123f68; }
+.root[data-expanded] .btn, .root[data-expanded] .resizer { display: none; }
 .root[data-expanded] .panel {
-  top: 16px; left: 16px; right: 16px; bottom: 16px; width: auto; max-width: none; height: auto; min-height: 0;
+  top: 16px; left: 16px; right: 16px; bottom: 16px; width: auto; border-radius: 16px;
 }
 .panel iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
 .notice {
-  position: fixed; ${sideProp}: ${side}px; bottom: ${panelBottom}px; z-index: ${HOST_Z_INDEX + 1};
-  max-width: min(360px, calc(100vw - ${side * 2}px)); padding: 14px; border-radius: 14px; background: #fff;
+  position: fixed; right: 24px; bottom: 24px; z-index: ${HOST_Z_INDEX + 1};
+  max-width: min(360px, calc(100vw - 48px)); padding: 14px; border-radius: 14px; background: #fff;
   box-shadow: 0 18px 48px rgba(16, 42, 67, .3), 0 0 0 1px rgba(16, 42, 67, .1);
 }
 .notice p { margin: 0 0 10px; line-height: 1.4; }
@@ -94,13 +129,15 @@ function buildCss(position: 'bottom-right' | 'bottom-left', bottom: number, side
 }
 .notice button.primary { border-color: transparent; color: #fff; background: #123f68; }
 .notice button:focus-visible { outline: 3px solid #17b6d3; outline-offset: 2px; }
-@media (max-width: 479px) {
+@media (max-width: ${MOBILE_MAX_WIDTH}px) {
   .btn { padding: 0; width: 48px; justify-content: center; }
   .btn .label { display: none; }
-  .panel, .root[data-expanded] .panel { inset: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  .root[data-open] .btn { display: none; }
+  .resizer { display: none; }
+  .panel, .root[data-expanded] .panel { inset: 0; width: 100%; height: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .btn::after, .panel { animation: none !important; transition: none !important; }
+  .btn, .btn::after, .panel, .resizer::before { animation: none !important; transition: none !important; }
 }
 `;
 }
@@ -124,6 +161,8 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   const lang = config.lang ?? 'es';
   const texts = hostMessages(lang);
   const store = createDraftStore(config.key);
+  const uiStore = createUiStore();
+  const savedUi = uiStore.load();
   const trail = createTrail();
   const captureSupported = isCaptureSupported();
 
@@ -140,7 +179,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   host.setAttribute('data-qa-observaciones', '');
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = buildCss(config.position ?? 'bottom-right', config.offset?.bottom ?? 24, config.offset?.side ?? 24);
+  style.textContent = buildCss();
   const root = document.createElement('div');
   root.className = 'root';
 
@@ -166,9 +205,216 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   panel.setAttribute('aria-label', texts.panelTitle);
   panel.hidden = true;
 
+  const resizer = document.createElement('div');
+  resizer.className = 'resizer';
+  resizer.setAttribute('role', 'separator');
+  resizer.setAttribute('aria-orientation', 'vertical');
+  resizer.setAttribute('aria-label', texts.resizeHandle);
+  resizer.tabIndex = 0;
+  panel.appendChild(resizer);
+
   root.append(button, panel);
   shadow.append(style, root);
   document.body.appendChild(host);
+
+  // ---- Colocación: ancho del drawer y posición del botón ----
+  let preferredWidth = savedUi.drawerWidth ?? DRAWER_DEFAULT_WIDTH;
+  let liveWidth: number | null = null; // ancho provisional mientras se arrastra el asa
+  let anchored: AnchoredPosition =
+    savedUi.button ??
+    defaultAnchored(config.position ?? 'bottom-right', {
+      bottom: config.offset?.bottom ?? 24,
+      side: config.offset?.side ?? 24,
+    });
+  let buttonPoint: Point = { left: 0, top: 0 };
+  let lastButtonSize: Size = { width: 0, height: 0 };
+  let buttonDragging = false;
+  let suppressClick = false;
+
+  const mobileQuery = typeof window.matchMedia === 'function' ? window.matchMedia(`(max-width: ${MOBILE_MAX_WIDTH}px)`) : null;
+  const isMobile = () => (mobileQuery ? mobileQuery.matches : viewportSize().width <= MOBILE_MAX_WIDTH);
+  const isExpanded = () => root.hasAttribute('data-expanded');
+  const effectiveWidth = () => clampDrawerWidth(liveWidth ?? preferredWidth, viewportSize().width);
+  const reservedRight = () => (isOpen && !isMobile() && !isExpanded() ? effectiveWidth() + BUTTON_DRAWER_GAP : 0);
+
+  function measureButton(): Size {
+    const rect = button.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) lastButtonSize = { width: rect.width, height: rect.height };
+    return lastButtonSize;
+  }
+
+  function setButtonPoint(point: Point) {
+    buttonPoint = point;
+    button.style.left = `${point.left}px`;
+    button.style.top = `${point.top}px`;
+  }
+
+  function updateButton() {
+    if (buttonDragging) return;
+    setButtonPoint(resolveButtonPoint(anchored, measureButton(), viewportSize(), reservedRight()));
+  }
+
+  function applyWidth() {
+    const width = effectiveWidth();
+    const bounds = drawerWidthBounds(viewportSize().width);
+    root.style.setProperty('--qa-drawer-w', `${width}px`);
+    resizer.setAttribute('aria-valuemin', String(bounds.min));
+    resizer.setAttribute('aria-valuemax', String(bounds.max));
+    resizer.setAttribute('aria-valuenow', String(width));
+    updateButton();
+  }
+
+  const capturePointer = (el: HTMLElement, id: number) => {
+    try {
+      el.setPointerCapture(id);
+    } catch {
+      // el puntero ya no está activo
+    }
+  };
+  const releasePointer = (el: HTMLElement, id: number) => {
+    try {
+      if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+    } catch {
+      // ignorar
+    }
+  };
+
+  // Asa de redimensionado
+  let resizePointerId: number | null = null;
+  let resizeMoved = false;
+  const commitWidth = (width: number) => {
+    preferredWidth = clampDrawerWidth(width, viewportSize().width);
+    uiStore.saveDrawerWidth(preferredWidth);
+    applyWidth();
+  };
+  resizer.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || resizePointerId !== null) return;
+    event.preventDefault(); // evita seleccionar texto de la página anfitriona
+    resizePointerId = event.pointerId;
+    resizeMoved = false;
+    capturePointer(resizer, event.pointerId);
+    root.setAttribute('data-resizing', '');
+  });
+  resizer.addEventListener('pointermove', event => {
+    if (event.pointerId !== resizePointerId) return;
+    resizeMoved = true;
+    liveWidth = viewportSize().width - event.clientX;
+    applyWidth();
+  });
+  const endResize = (event: PointerEvent, commit: boolean) => {
+    if (event.pointerId !== resizePointerId) return;
+    resizePointerId = null;
+    releasePointer(resizer, event.pointerId);
+    root.removeAttribute('data-resizing');
+    const finalWidth = liveWidth;
+    liveWidth = null;
+    if (commit && resizeMoved && finalWidth !== null) commitWidth(finalWidth);
+    else applyWidth();
+  };
+  resizer.addEventListener('pointerup', event => endResize(event, true));
+  resizer.addEventListener('pointercancel', event => endResize(event, false));
+  resizer.addEventListener('dblclick', () => commitWidth(DRAWER_DEFAULT_WIDTH));
+  resizer.addEventListener('keydown', event => {
+    const bounds = drawerWidthBounds(viewportSize().width);
+    const current = effectiveWidth();
+    let next: number | null = null;
+    if (event.key === 'ArrowLeft') next = current + KEY_STEP_PX;
+    else if (event.key === 'ArrowRight') next = current - KEY_STEP_PX;
+    else if (event.key === 'Home') next = bounds.max;
+    else if (event.key === 'End') next = bounds.min;
+    if (next === null) return;
+    event.preventDefault();
+    commitWidth(next);
+  });
+
+  // Botón arrastrable
+  let dragStart: { id: number; x: number; y: number; origin: Point } | null = null;
+  const finishButtonDrag = (event: PointerEvent) => {
+    releasePointer(button, event.pointerId);
+    dragStart = null;
+    buttonDragging = false;
+    root.removeAttribute('data-dragging');
+  };
+  button.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    dragStart = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: buttonPoint };
+    // Sin preventDefault (no rompe foco ni clic). La captura asegura que todo el gesto llegue al botón.
+    capturePointer(button, event.pointerId);
+  });
+  button.addEventListener('pointermove', event => {
+    if (!dragStart || event.pointerId !== dragStart.id) return;
+    if (!buttonDragging && event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+      // Gesto colgado (el botón se soltó sin que llegara pointerup): se descarta.
+      releasePointer(button, event.pointerId);
+      dragStart = null;
+      return;
+    }
+    const dx = event.clientX - dragStart.x;
+    const dy = event.clientY - dragStart.y;
+    if (!buttonDragging) {
+      if (!exceedsDragThreshold(dx, dy)) return;
+      buttonDragging = true;
+      root.setAttribute('data-dragging', '');
+    }
+    setButtonPoint(
+      clampPoint(
+        { left: dragStart.origin.left + dx, top: dragStart.origin.top + dy },
+        measureButton(),
+        viewportSize(),
+        reservedRight(),
+      ),
+    );
+  });
+  button.addEventListener('pointerup', event => {
+    if (!dragStart || event.pointerId !== dragStart.id) return;
+    const wasDragging = buttonDragging;
+    finishButtonDrag(event);
+    if (!wasDragging) return;
+    anchored = toAnchored(buttonPoint, measureButton(), viewportSize());
+    uiStore.saveButton(anchored);
+    suppressClick = true;
+    setTimeout(() => {
+      suppressClick = false;
+    }, 0);
+  });
+  button.addEventListener('pointercancel', event => {
+    if (!dragStart || event.pointerId !== dragStart.id) return;
+    finishButtonDrag(event);
+    updateButton();
+  });
+  button.addEventListener('lostpointercapture', event => {
+    if (!dragStart || event.pointerId !== dragStart.id) return;
+    const wasDragging = buttonDragging;
+    finishButtonDrag(event);
+    if (wasDragging) updateButton(); // tratado como pointercancel: vuelve a la posición previa, sin guardar
+  });
+  button.addEventListener('keydown', event => {
+    if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    let dx = 0;
+    let dy = 0;
+    if (event.key === 'ArrowLeft') dx = -KEY_STEP_PX;
+    else if (event.key === 'ArrowRight') dx = KEY_STEP_PX;
+    else if (event.key === 'ArrowUp') dy = -KEY_STEP_PX;
+    else if (event.key === 'ArrowDown') dy = KEY_STEP_PX;
+    else return;
+    event.preventDefault();
+    const size = measureButton();
+    const moved = clampPoint(
+      { left: buttonPoint.left + dx, top: buttonPoint.top + dy },
+      size,
+      viewportSize(),
+      reservedRight(),
+    );
+    anchored = toAnchored(moved, size, viewportSize());
+    uiStore.saveButton(anchored);
+    updateButton();
+  });
+
+  const onWindowResize = () => {
+    if (!destroyed) applyWidth();
+  };
+  window.addEventListener('resize', onWindowResize);
+  applyWidth();
 
   // ---- Contexto ----
   const collectCfg = () => ({
@@ -321,6 +567,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       case 'layout':
         if (data.mode === 'expanded' && isOpen) root.setAttribute('data-expanded', '');
         else root.removeAttribute('data-expanded');
+        updateButton();
         break;
     }
   };
@@ -331,7 +578,9 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     if (destroyed || isOpen) return;
     isOpen = true;
     panel.hidden = false;
+    root.setAttribute('data-open', '');
     button.setAttribute('aria-expanded', 'true');
+    applyWidth();
     const firstTime = !iframe;
     ensureIframe();
     if (!firstTime && iframeReady) {
@@ -346,23 +595,25 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     isOpen = false;
     panel.hidden = true;
     root.removeAttribute('data-expanded');
+    root.removeAttribute('data-open');
     button.setAttribute('aria-expanded', 'false');
+    updateButton();
     button.focus();
   }
 
-  const toggle = () => (isOpen ? close() : open());
-  button.addEventListener('click', toggle);
-  root.addEventListener('keydown', event => {
-    // En modo ampliado (editor de captura abierto) Esc no cierra el panel: así no se pierde la edición.
-    if (event.key === 'Escape' && isOpen && !root.hasAttribute('data-expanded')) {
-      event.stopPropagation();
-      close();
+  // El panel solo se cierra con «Cerrar» (mensaje `close` del iframe) o por la API; aquí abre o da el foco.
+  const openOrFocus = () => (isOpen ? iframe?.focus() : open());
+  button.addEventListener('click', () => {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
     }
+    openOrFocus();
   });
   const onKeydown = (event: KeyboardEvent) => {
     if (event.altKey && event.shiftKey && event.code === 'KeyO') {
       event.preventDefault();
-      toggle();
+      openOrFocus();
     }
   };
   document.addEventListener('keydown', onKeydown);
@@ -384,6 +635,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       window.removeEventListener('popstate', onRouteSignal);
       window.removeEventListener('hashchange', onRouteSignal);
       window.removeEventListener('message', onMessage);
+      window.removeEventListener('resize', onWindowResize);
       document.removeEventListener('keydown', onKeydown);
       host.remove();
       if (activeHandle === handle) activeHandle = null;

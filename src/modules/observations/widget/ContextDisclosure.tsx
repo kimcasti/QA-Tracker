@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Drawer } from 'antd';
 import type { ObservationContext } from '../types/contract';
 import type { CapturedFieldView } from '../embed/protocol';
 import type { WidgetMessages } from './messages';
@@ -55,52 +55,46 @@ export function describeFieldValue(id: string, ctx: ObservationContext, t: Widge
 }
 
 interface Props {
+  open: boolean;
+  onClose: () => void;
   fields: CapturedFieldView[];
   context: ObservationContext | null;
   t: WidgetMessages;
   lang: Lang;
 }
 
-export default function ContextDisclosure({ fields, context, t, lang }: Props) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
+/** Segundo drawer (dentro del iframe) con el detalle de lo que se envía junto con el comentario. */
+export default function ContextDisclosureDrawer({ open, onClose, fields, context, t, lang }: Props) {
   return (
-    <section className="mb-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-      <p className="m-0">
-        {t.summaryLine}{' '}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen(value => !value)}
-          className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#123f68] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
-        >
-          {open ? t.summaryHide : t.summaryLink}
-        </button>
-      </p>
-      <div id={panelId} hidden={!open} className="max-h-[32vh] overflow-y-auto overscroll-contain">
-        {open && (
-          <>
-            <p className="mb-1 mt-2 font-semibold text-slate-700">{t.disclosureTitle}</p>
-            <dl className="m-0 space-y-1.5">
-              {fields.map(field => {
-                const value = context ? describeFieldValue(field.id, context, t, lang) : '';
-                return (
-                  <div key={field.id}>
-                    <dt className="font-semibold text-slate-700">{field.label}</dt>
-                    <dd className="m-0 break-words text-slate-500">
-                      <span className="block">{field.description}</span>
-                      <span className="block text-slate-700">{value || t.disclosureEmpty}</span>
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            <p className="mb-0 mt-2">{t.disclosureScreenshot}</p>
-            <p className="mb-0 mt-1 font-semibold text-slate-700">{t.disclosureNever}</p>
-          </>
-        )}
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={t.disclosureTitle}
+      placement="right"
+      maskClosable={false}
+      size="min(100%, 420px)"
+      rootClassName="obs-info-drawer"
+      destroyOnHidden
+    >
+      <div className="text-sm leading-6 text-slate-700">
+        <p className="m-0">{t.summaryLine}</p>
+        <dl className="m-0 mt-4 space-y-3">
+          {fields.map(field => {
+            const value = context ? describeFieldValue(field.id, context, t, lang) : '';
+            return (
+              <div key={field.id}>
+                <dt className="font-semibold text-slate-800">{field.label}</dt>
+                <dd className="m-0 break-words text-slate-500">
+                  <span className="block">{field.description}</span>
+                  <span className="block text-slate-700">{value || t.disclosureEmpty}</span>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        <p className="m-0 mt-4">{t.disclosureScreenshot}</p>
+        <p className="m-0 mt-2 rounded-lg bg-sky-50 px-3 py-2 font-semibold text-[#123f68]">{t.disclosureNever}</p>
       </div>
-    </section>
+    </Drawer>
   );
 }

@@ -1,16 +1,16 @@
-import { CloseOutlined, ExclamationCircleFilled } from '@ant-design/icons';
-import { Button, Form, Input, Radio, type FormProps } from 'antd';
+import { CheckCircleOutlined, CloseOutlined, ExclamationCircleFilled, ExclamationCircleOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { Button, Form, Input, Segmented, Tooltip, type FormProps } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent } from '../../../utils/evidenceRichText';
 import { OBSERVATION_LIMITS, type ObservationResult } from '../types/contract';
 import type { ObservationShortcut } from '../embed/types';
-import ContextDisclosure from './ContextDisclosure';
+import ContextDisclosureDrawer from './ContextDisclosure';
 import { buildDraft, buildSubmitForm, resolveShortcutNote, type FormState } from './formLogic';
 import { widgetMessages } from './messages';
 import ScreenshotEditor from './annotate/ScreenshotEditor';
 import type { Shape } from './annotate/types';
-import ScreenshotField, { type CaptureStatus } from './ScreenshotField';
+import { ScreenshotCaptureButton, ScreenshotPreview, ScreenshotStatus, type CaptureStatus } from './ScreenshotField';
 import ShortcutChips from './ShortcutChips';
 import SuccessState from './SuccessState';
 import type { HostBridge } from './useHostBridge';
@@ -49,6 +49,13 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ code: keyof typeof t.errors; message?: string } | null>(null);
   const [succeeded, setSucceeded] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoButtonRef = useRef<HTMLButtonElement>(null);
+  const openInfo = () => setInfoOpen(true);
+  const closeInfo = () => {
+    setInfoOpen(false);
+    setTimeout(() => infoButtonRef.current?.focus(), 0);
+  };
 
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
@@ -140,16 +147,6 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
     }
   }, [bridge.submitResult]);
 
-  // Esc cierra el panel, salvo con el editor de captura abierto (allí Esc cancela el trazo o deselecciona).
-  useEffect(() => {
-    if (editing) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') bridge.close();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [bridge, editing]);
-
   // El editor necesita más espacio: pide al anfitrión ampliar el panel y lo devuelve al cerrar o desmontar.
   const { setLayout } = bridge;
   useEffect(() => {
@@ -220,36 +217,39 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
     setTimeout(() => focusById(`${FORM_NAME}_noteHtml`), 80);
   };
 
-  const header = (
+  const renderHeader = (withInfo: boolean) => (
     <header className="flex shrink-0 items-start gap-2 border-b border-slate-200 px-4 py-3">
       <div className="min-w-0 flex-1">
         <h1 className="m-0 text-base font-semibold text-slate-800">{t.title}</h1>
         <p className="m-0 mt-0.5 text-xs leading-snug text-slate-500">{t.subtitle}</p>
       </div>
-      <Button type="text" aria-label={t.close} icon={<CloseOutlined />} disabled={false} onClick={bridge.close} />
+      {withInfo && (
+        <Tooltip title={t.disclosureTitle}>
+          <Button
+            ref={infoButtonRef}
+            type="text"
+            htmlType="button"
+            aria-label={t.disclosureTitle}
+            aria-haspopup="dialog"
+            aria-expanded={infoOpen}
+            icon={<InfoCircleOutlined />}
+            onClick={openInfo}
+          />
+        </Tooltip>
+      )}
     </header>
   );
 
   if (succeeded) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-white">
-        {header}
+        {renderHeader(false)}
         <SuccessState t={t} onAnother={registerAnother} onClose={bridge.close} />
       </div>
     );
   }
 
   const isOk = result === 'ok';
-  const resultCard = (value: ObservationResult, text: string) => (
-    <Radio
-      value={value}
-      className={`!m-0 w-full rounded-xl border !px-3 !py-2.5 !text-sm transition ${
-        result === value ? 'border-[#17b6d3] bg-sky-50 font-semibold' : 'border-slate-300 bg-white'
-      }`}
-    >
-      {text}
-    </Radio>
-  );
 
   const onEditorSave = ({ dataUrl, shapes }: { dataUrl: string; shapes: Shape[] }) => {
     if (!captureSource) return;
@@ -274,7 +274,7 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
           autoComplete="off"
           className="flex h-full min-h-0 flex-col bg-white"
         >
-          {header}
+          {renderHeader(true)}
 
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             <p className="m-0 mb-2 text-xs text-slate-500">
@@ -311,17 +311,22 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
             </div>
 
             <Form.Item name="result" label={t.result} className="!mb-3">
-              <Radio.Group className="flex w-full flex-col gap-2">
-                {resultCard('ok', t.resultOk)}
-                {resultCard('observation', t.resultObservation)}
-              </Radio.Group>
+              <Segmented<ObservationResult>
+                block
+                aria-label={t.result}
+                disabled={submitting}
+                className="obs-result-segmented"
+                options={[
+                  { value: 'ok', label: t.resultOk, icon: <CheckCircleOutlined aria-hidden /> },
+                  { value: 'observation', label: t.resultObservation, icon: <ExclamationCircleOutlined aria-hidden /> },
+                ]}
+              />
             </Form.Item>
 
             {!isOk && <ShortcutChips shortcuts={shortcuts} value={category} onChange={onShortcut} t={t} />}
 
             <Form.Item
               name="noteHtml"
-              label={isOk ? t.noteOptional : t.noteLabel}
               dependencies={['result']}
               required={!isOk}
               validateTrigger={['onChange', 'onBlur']}
@@ -345,26 +350,58 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
                 showMarkers={false}
                 showImageUpload={false}
                 showTables={false}
+                headerLabel={
+                  <span className="text-sm text-slate-800">
+                    {!isOk && <span className="mr-1 text-red-500" aria-hidden="true">*</span>}
+                    {isOk ? t.noteOptional : t.noteLabel}
+                  </span>
+                }
+                // El formato de texto está oculto a propósito en el widget; se recupera quitando
+                // `showFormatting={false}`. El dictado y la cámara van junto a la etiqueta.
+                showFormatting={false}
+                dictationPlacement="header"
                 minHeightClassName="min-h-[120px]"
                 voiceSessionKey="observation-widget"
                 disabled={submitting}
+                inlineActions={
+                  <ScreenshotCaptureButton
+                    screenshot={screenshot}
+                    status={captureStatus}
+                    supported={init?.captureSupported ?? false}
+                    disabled={submitting}
+                    onCapture={onCapture}
+                    t={t}
+                  />
+                }
+                inlineAttachment={
+                  screenshot && (init?.captureSupported ?? false) ? (
+                    <ScreenshotPreview
+                      screenshot={screenshot}
+                      status={captureStatus}
+                      supported
+                      disabled={submitting}
+                      onCapture={onCapture}
+                      onRemove={() => {
+                        setScreenshot(null);
+                        setCaptureSource(null);
+                        setCaptureStatus('idle');
+                      }}
+                      onEdit={() => setEditing(true)}
+                      noticeKey={captureSource?.original}
+                      t={t}
+                    />
+                  ) : null
+                }
+                inlineStatus={
+                  <ScreenshotStatus
+                    screenshot={screenshot}
+                    status={captureStatus}
+                    supported={init?.captureSupported ?? false}
+                    t={t}
+                  />
+                }
               />
             </Form.Item>
-
-            <ScreenshotField
-              screenshot={screenshot}
-              status={captureStatus}
-              supported={init?.captureSupported ?? false}
-              disabled={submitting}
-              onCapture={onCapture}
-              onRemove={() => {
-                setScreenshot(null);
-                setCaptureSource(null);
-                setCaptureStatus('idle');
-              }}
-              onEdit={() => setEditing(true)}
-              t={t}
-            />
           </div>
 
           <footer className="shrink-0 border-t border-slate-200 bg-white px-4 py-3">
@@ -387,13 +424,25 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
                 </div>
               )}
             </div>
-            <ContextDisclosure fields={init?.capturedFields ?? []} context={context} t={t} lang={lang} />
-            <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={!init}>
-              {submitting ? t.sending : isOk ? t.sendOk : t.send}
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button htmlType="button" size="large" block disabled={false} onClick={bridge.close}>
+                {t.close}
+              </Button>
+              <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={!init}>
+                {submitting ? t.sending : isOk ? t.sendOk : t.send}
+              </Button>
+            </div>
           </footer>
         </Form>
     </div>
+    <ContextDisclosureDrawer
+      open={infoOpen}
+      onClose={closeInfo}
+      fields={init?.capturedFields ?? []}
+      context={context}
+      t={t}
+      lang={lang}
+    />
     {editing && captureSource && (
       <ScreenshotEditor
         original={captureSource.original}
