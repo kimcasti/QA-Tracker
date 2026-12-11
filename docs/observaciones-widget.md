@@ -206,3 +206,12 @@ Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi to
 | El dictado por voz no funciona | Falta el permiso de micrófono | El iframe se crea con `allow="microphone"`; revisa la política de permisos de la página |
 
 Para probar a mano en desarrollo: `npm run dev` y carga el widget desde una aplicación anfitriona con la etiqueta `<script>` del modal. En desarrollo `http://localhost:3000/observaciones.js` también se sirve (generado al vuelo), así que esa etiqueta funciona en local sin ejecutar `npm run build`.
+
+## 7. Guía en PDF para equipos de desarrollo
+
+- La fuente es `docs/guia-integracion-widget.html`.
+- Se regenera con `npm run docs:guia-widget` (requiere los navegadores de Playwright instalados).
+- El PDF resultante vive en `src/modules/observations/assets/` y se descarga desde Observaciones → Conectar aplicación.
+- La página 2 («Datos de conexión de tu proyecto») se rellena en el navegador al descargar, con pdf-lib (carga diferida), usando las posiciones de `guia-integracion-widget.fields.json`. Ese JSON lo genera el mismo script a partir de las casillas `data-fill` del HTML. Si la personalización falla, se descarga el PDF sin personalizar.
+- El ticket de Jira ya no forma parte del PDF: se descarga aparte como `.txt` desde el mismo modal («Descargar ticket (.txt)») y su plantilla vive en `src/modules/observations/utils/jiraTicket.ts`. No incluye la clave del proyecto.
+- Hay que actualizar la guía y regenerar el PDF cuando cambie la configuración pública del widget (atributos `data-*`, opciones de `init`, endpoint o códigos de error).

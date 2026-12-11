@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía de integración del widget «Enviar comentario» · QA Tracker</title>
+<meta name="author" content="QA Tracker">
+<meta name="description" content="Guía para equipos de desarrollo: cómo conectar una aplicación web con el módulo Observaciones de QA Tracker.">
+<style>
+  :root {
+    --primary: #123F68;
+    --primary-dark: #0B2945;
+    --accent: #17B6D3;
+    --accent-soft: #E8F8FC;
+    --ink: #1B2733;
+    --muted: #5B6B7A;
+    --line: #D9E1E8;
+    --soft: #F5F8FA;
+    --warn: #B45309;
+    --warn-soft: #FFF7E6;
+    --ok: #0F7B4F;
+  }
+  @page {
+    size: Letter;
+    margin: 20mm 18mm 20mm 18mm;
+    @bottom-left {
+      content: "QA Tracker · Guía de integración del widget «Enviar comentario»";
+      font-family: "Segoe UI", Arial, sans-serif; font-size: 8pt; color: #5B6B7A;
+    }
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: "Segoe UI", Arial, sans-serif; font-size: 8pt; color: #5B6B7A;
+    }
+  }
+  @page :first {
+    margin: 0;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0; color: var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.2pt; line-height: 1.5;
+  }
+
+  /* ---------- Portada ---------- */
+  .cover {
+    height: 279.4mm; width: 215.9mm; position: relative; overflow: hidden;
+    page-break-after: always; break-after: page;
+    display: flex; flex-direction: column;
+  }
+  .cover-band { height: 12mm; background: linear-gradient(90deg, var(--primary) 0%, var(--primary) 72%, var(--accent) 72%); }
+  .cover-body { flex: 1; padding: 22mm 24mm 0 24mm; }
+  .cover-logo { width: 46mm; height: 46mm; object-fit: contain; margin-left: -6mm; }
+  .cover-kicker {
+    margin-top: 16mm; font-size: 10pt; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700;
+  }
+  .cover h1 {
+    margin: 4mm 0 0 0; font-size: 31pt; line-height: 1.13; color: var(--primary);
+    font-weight: 700; letter-spacing: -.01em; max-width: 150mm;
+  }
+  .cover-sub { margin-top: 7mm; font-size: 13pt; color: var(--muted); max-width: 140mm; line-height: 1.45; }
+  .cover-meta {
+    margin: 0 24mm 20mm 24mm; border-top: 1px solid var(--line); padding-top: 6mm;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6mm;
+  }
+  .cover-meta div span { display: block; font-size: 7.6pt; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .cover-meta div strong { display: block; margin-top: 1mm; font-size: 10pt; color: var(--ink); font-weight: 600; }
+
+  /* ---------- Texto ---------- */
+  h2 {
+    font-size: 16.5pt; color: var(--primary); margin: 0 0 4mm 0; padding-bottom: 2.2mm;
+    border-bottom: 2px solid var(--accent); line-height: 1.2; font-weight: 700;
+    break-after: avoid;
+  }
+  h2 .num { color: var(--accent); margin-right: 2.5mm; }
+  section { break-before: page; }
+  section.flow { break-before: auto; margin-top: 9mm; }
+  h3 { font-size: 11.8pt; color: var(--primary-dark); margin: 6mm 0 2mm 0; break-after: avoid; font-weight: 700; }
+  h4 { font-size: 10.2pt; margin: 4mm 0 1.5mm 0; color: var(--ink); break-after: avoid; }
+  p { margin: 0 0 2.6mm 0; }
+  ul, ol { margin: 0 0 3mm 0; padding-left: 5.5mm; }
+  li { margin-bottom: 1.2mm; }
+  strong { font-weight: 600; }
+  code {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 8.9pt;
+    background: #EEF2F5; padding: .2mm 1.2mm; border-radius: 1mm; color: #0B2945;
+  }
+  pre {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 8.3pt; line-height: 1.5;
+    background: #0F2238; color: #E6EEF5; border-radius: 1.8mm; padding: 3.6mm 4.2mm;
+    margin: 2mm 0 3.6mm 0; white-space: pre-wrap; word-break: break-word;
+    break-inside: avoid;
+  }
+  pre .c { color: #8FA6BA; }
+  pre .k { color: #6FD7EA; }
+  pre .s { color: #F7D08A; }
+  pre.light { background: var(--soft); color: var(--ink); border: 1px solid var(--line); }
+  .pre-label {
+    font-size: 7.6pt; letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
+    margin: 3mm 0 -1mm 0; font-weight: 600; break-after: avoid;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm 0; font-size: 9.2pt; }
+  th {
+    text-align: left; background: var(--primary); color: #fff; font-weight: 600;
+    padding: 2mm 2.6mm; font-size: 8.8pt;
+  }
+  td { padding: 2mm 2.6mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr { break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: var(--soft); }
+  td code { font-size: 8.4pt; }
+  .req { color: var(--warn); font-weight: 600; white-space: nowrap; }
+  .opt { color: var(--muted); white-space: nowrap; }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--accent-soft);
+    padding: 3mm 4mm; margin: 3mm 0 4mm 0; border-radius: 0 1.6mm 1.6mm 0; break-inside: avoid;
+  }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  .callout .t { font-weight: 700; color: var(--primary-dark); display: block; margin-bottom: .8mm; }
+  .callout.warn .t { color: var(--warn); }
+
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.4mm; margin: 4mm 0 5mm 0; }
+  .step-card { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 1.6mm; padding: 2.8mm 2.6mm; break-inside: avoid; }
+  .step-card .n { font-size: 15pt; font-weight: 700; color: var(--primary); line-height: 1; }
+  .step-card .h { font-weight: 600; font-size: 9pt; margin-top: 1.4mm; line-height: 1.25; }
+  .step-card .d { font-size: 7.9pt; color: var(--muted); margin-top: 1mm; line-height: 1.35; }
+  .tag { display: inline-block; font-size: 7pt; letter-spacing: .06em; text-transform: uppercase; padding: .3mm 1.6mm; border-radius: 3mm; font-weight: 700; margin-top: 1.6mm; }
+  .tag.must { background: #FDE9D2; color: var(--warn); }
+  .tag.maybe { background: #E6ECF1; color: var(--muted); }
+
+  .step-title {
+    display: flex; align-items: center; gap: 3mm; margin: 7mm 0 2.4mm 0; break-after: avoid;
+  }
+  .step-title .badge {
+    flex: none; width: 8.4mm; height: 8.4mm; border-radius: 50%; background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 10.5pt;
+  }
+  .step-title h3 { margin: 0; font-size: 12.4pt; }
+
+  .toc { columns: 2; column-gap: 10mm; margin-top: 3mm; padding: 0; list-style: none; }
+  .toc li { break-inside: avoid; padding: 1.4mm 0; border-bottom: 1px dotted var(--line); margin: 0; }
+  .toc .num { color: var(--accent); font-weight: 700; display: inline-block; width: 7mm; }
+
+  .check { list-style: none; padding-left: 0; }
+  .check li { padding-left: 7mm; position: relative; margin-bottom: 1.8mm; break-inside: avoid; }
+  .check li::before {
+    content: ""; position: absolute; left: 0; top: .9mm; width: 3.6mm; height: 3.6mm;
+    border: 1.3px solid var(--primary); border-radius: .7mm; background: #fff;
+  }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .fill { color: #9AA8B5; font-style: italic; }
+  figure { margin: 3mm 0 4mm 0; break-inside: avoid; }
+  figcaption { font-size: 8.2pt; color: var(--muted); margin-top: 1.5mm; text-align: center; }
+  .small { font-size: 8.8pt; color: var(--muted); }
+
+  /* ---------- Página «Datos de conexión» ----------
+     Todo va en milímetros y con posición absoluta: scripts/build-integration-guide.mjs mide las
+     casillas [data-fill] y la aplicación escribe encima los datos del proyecto al descargar. */
+  .conn { position: relative; width: 179.9mm; height: 232mm; }
+  .conn > * { position: absolute; margin: 0; left: 0; }
+  .conn h2 { top: 0; width: 179.9mm; }
+  .conn .intro { top: 15mm; width: 179.9mm; }
+  .conn .lbl { font-size: 7.6pt; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .conn .fld { border: 1px solid var(--line); background: var(--soft); border-radius: 1.4mm; height: 9mm; }
+  .conn .half { width: 87.45mm; }
+  .conn .full { width: 179.9mm; }
+  .conn .right { left: 92.45mm; }
+  .conn .stamp { top: 147mm; width: 179.9mm; height: 5mm; }
+  .conn .callout { top: 156mm; width: 179.9mm; }
+</style>
+</head>
+<body>
+
+<!-- ================= PORTADA ================= -->
+<div class="cover">
+  <div class="cover-band"></div>
+  <div class="cover-body">
+    <img class="cover-logo" src="../src/assets/logo.png" alt="QA Tracker">
+    <div class="cover-kicker">Guía de integración · Módulo Observaciones</div>
+    <h1>Cómo conectar tu aplicación con el widget «Enviar comentario»</h1>
+    <div class="cover-sub">Todo lo que el equipo de desarrollo necesita hacer para que su aplicación web envíe observaciones de los usuarios a QA Tracker: requisitos, pasos y verificación.</div>
+  </div>
+  <div class="cover-meta">
+    <div><span>Dirigido a</span><strong>Equipos de desarrollo</strong></div>
+    <div><span>Versión del documento</span><strong>1.1</strong></div>
+    <div><span>Versión del widget</span><strong>1.0.0</strong></div>
+    <div><span>Fecha</span><strong>11 de diciembre de 2026</strong></div>
+  </div>
+</div>
+
+<!-- ================= DATOS DE CONEXIÓN ================= -->
+<section style="break-before:auto">
+  <div class="conn" data-fill-page="1" data-origin-mm="18,20">
+    <h2>Datos de conexión de tu proyecto</h2>
+    <p class="intro">Estos son los datos que necesitas para la integración. La etiqueta de script ya los incluye: en la mayoría de los casos basta con pegarla en tu aplicación (paso 2 de la sección 4).</p>
+
+    <div class="lbl half" style="top:32mm">Proyecto en QA Tracker</div>
+    <div class="fld half" style="top:36.5mm" data-fill="project"></div>
+    <div class="lbl half right" style="top:32mm">Nombre de la aplicación (<span style="text-transform:none;letter-spacing:0">data-app</span>)</div>
+    <div class="fld half right" style="top:36.5mm" data-fill="appName"></div>
+
+    <div class="lbl half" style="top:51mm">URL de QA Tracker</div>
+    <div class="fld half" style="top:55.5mm" data-fill="qaUrl"></div>
+    <div class="lbl half right" style="top:51mm">URL de la API</div>
+    <div class="fld half right" style="top:55.5mm" data-fill="apiUrl"></div>
+
+    <div class="lbl full" style="top:70mm">Clave de la aplicación</div>
+    <div class="fld full" style="top:74.5mm" data-fill="key"></div>
+
+    <div class="lbl full" style="top:89mm">Etiqueta de script lista para pegar</div>
+    <div class="fld full" style="top:93.5mm;height:50mm" data-fill="scriptTag"></div>
+
+    <div class="stamp" data-fill="generatedAt"></div>
+
+    <div class="callout">
+      <span class="t">Cómo usar esta página</span>
+      <ul>
+        <li>En el resto de la guía verás valores de ejemplo (<code>https://TU-QA-TRACKER</code>, <code>https://TU-API</code>, <code>qao_…</code>): sustitúyelos por los de esta página.</li>
+        <li>Cambia <code>data-app</code> por el nombre de tu aplicación si no coincide con el que aparece aquí.</li>
+        <li>Si el equipo de QA regenera la clave, esta página queda desactualizada: pídeles la guía de nuevo.</li>
+        <li>Si alguna casilla está vacía, pide el dato al equipo de QA que te envió este documento.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 1. RESUMEN ================= -->
+<section>
+  <h2><span class="num">1</span>Resumen: qué te pedimos</h2>
+  <p>QA Tracker incluye un widget llamado <strong>«Enviar comentario»</strong>: un botón flotante que abre un panel lateral dentro de tu aplicación para que cualquier persona deje un comentario sobre la pantalla que está viendo, con captura de pantalla opcional. Cada comentario llega al módulo <strong>Observaciones</strong> del proyecto en QA Tracker, donde el equipo de QA lo revisa y le da seguimiento.</p>
+  <p>La integración es del tipo «etiqueta de analítica»: <strong>se añade un script a tu aplicación y nada más</strong>. No hay que instalar paquetes, crear endpoints, tocar la base de datos ni cambiar tu backend. Funciona en cualquier aplicación web (HTML clásico, React, Vue, Angular, etc.).</p>
+
+  <div class="steps">
+    <div class="step-card"><div class="n">1</div><div class="h">Envía tus dominios</div><div class="d">QA Tracker debe autorizar cada dominio desde el que se usará el widget.</div><span class="tag must">Obligatorio</span></div>
+    <div class="step-card"><div class="n">2</div><div class="h">Añade el script</div><div class="d">Una etiqueta <code>&lt;script&gt;</code> con la clave del proyecto.</div><span class="tag must">Obligatorio</span></div>
+    <div class="step-card"><div class="n">3</div><div class="h">Identifica al usuario</div><div class="d">Precarga nombre y correo si tu aplicación tiene sesión.</div><span class="tag maybe">Recomendado</span></div>
+    <div class="step-card"><div class="n">4</div><div class="h">Ajusta la CSP</div><div class="d">Solo si tu aplicación usa Content-Security-Policy.</div><span class="tag maybe">Si aplica</span></div>
+    <div class="step-card"><div class="n">5</div><div class="h">Verifica</div><div class="d">Envía un comentario de prueba y confirma con QA que llegó.</div><span class="tag must">Obligatorio</span></div>
+  </div>
+
+  <h3>Contenido</h3>
+  <ol class="toc">
+    <li><span class="num">1</span>Resumen: qué te pedimos</li>
+    <li><span class="num">2</span>Cómo funciona</li>
+    <li><span class="num">3</span>Antes de empezar</li>
+    <li><span class="num">4</span>Integración paso a paso</li>
+    <li><span class="num">5</span>Referencia de configuración</li>
+    <li><span class="num">6</span>Privacidad y datos que se envían</li>
+    <li><span class="num">7</span>Solución de problemas</li>
+    <li><span class="num">8</span>Referencia técnica del envío</li>
+    <li><span class="num">9</span>Lista de verificación de entrega</li>
+  </ol>
+</section>
+
+<!-- ================= 2. CÓMO FUNCIONA ================= -->
+<section class="flow">
+  <h2><span class="num">2</span>Cómo funciona</h2>
+  <figure>
+    <svg viewBox="0 0 760 306" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+      <defs>
+        <marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#123F68"/></marker>
+        <marker id="arw" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#ffffff"/></marker>
+      </defs>
+      <!-- Tu aplicación -->
+      <rect x="6" y="10" width="330" height="290" rx="8" fill="#F5F8FA" stroke="#D9E1E8"/>
+      <text x="22" y="36" font-size="13" font-weight="700" fill="#123F68">Tu aplicación (tu dominio)</text>
+      <rect x="22" y="52" width="298" height="56" rx="6" fill="#fff" stroke="#D9E1E8"/>
+      <text x="34" y="74" font-size="11.5" font-weight="600" fill="#1B2733">observaciones.js</text>
+      <text x="34" y="92" font-size="10" fill="#5B6B7A">Botón flotante y panel lateral, aislados de tus estilos</text>
+      <rect x="22" y="118" width="298" height="56" rx="6" fill="#E8F8FC" stroke="#17B6D3"/>
+      <text x="34" y="140" font-size="11.5" font-weight="600" fill="#1B2733">Formulario «Enviar comentario»</text>
+      <text x="34" y="158" font-size="10" fill="#5B6B7A">Dentro de un iframe: no usa ni altera tu CSS ni tus librerías</text>
+      <rect x="22" y="184" width="298" height="56" rx="6" fill="#fff" stroke="#D9E1E8"/>
+      <text x="34" y="206" font-size="11.5" font-weight="600" fill="#1B2733">Envío del comentario</text>
+      <text x="34" y="224" font-size="10" fill="#5B6B7A">Lo hace el navegador del usuario, con la clave del proyecto</text>
+      <text x="22" y="272" font-size="10" fill="#5B6B7A">Tu backend y tu base de datos no intervienen.</text>
+      <!-- QA Tracker -->
+      <rect x="486" y="10" width="268" height="290" rx="8" fill="#123F68"/>
+      <text x="502" y="36" font-size="13" font-weight="700" fill="#fff">QA Tracker</text>
+      <rect x="502" y="52" width="236" height="122" rx="6" fill="#0B2945"/>
+      <text x="514" y="74" font-size="11.5" font-weight="600" fill="#fff">Sitio de QA Tracker</text>
+      <text x="514" y="92" font-size="10" fill="#B9D3E6">/observaciones.js</text>
+      <text x="514" y="158" font-size="10" fill="#B9D3E6">/widget.html</text>
+      <rect x="502" y="184" width="236" height="56" rx="6" fill="#0B2945"/>
+      <text x="514" y="206" font-size="11.5" font-weight="600" fill="#fff">API de QA Tracker</text>
+      <text x="514" y="224" font-size="10" fill="#B9D3E6">Valida la clave y el dominio de origen</text>
+      <rect x="502" y="254" width="236" height="36" rx="6" fill="#17B6D3"/>
+      <text x="514" y="277" font-size="11.5" font-weight="700" fill="#0B2945">Módulo Observaciones</text>
+      <line x1="620" y1="240" x2="620" y2="252" stroke="#ffffff" stroke-width="1.6" marker-end="url(#arw)"/>
+      <!-- Flechas -->
+      <line x1="500" y1="80" x2="324" y2="80" stroke="#123F68" stroke-width="1.6" marker-end="url(#ar)"/>
+      <text x="411" y="72" font-size="10" fill="#123F68" text-anchor="middle" font-weight="600">1 · carga el script</text>
+      <line x1="500" y1="146" x2="324" y2="146" stroke="#123F68" stroke-width="1.6" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+      <text x="411" y="138" font-size="10" fill="#123F68" text-anchor="middle" font-weight="600">2 · muestra el formulario</text>
+      <line x1="322" y1="212" x2="498" y2="212" stroke="#123F68" stroke-width="1.6" marker-end="url(#ar)"/>
+      <text x="411" y="204" font-size="10" fill="#123F68" text-anchor="middle" font-weight="600">3 · envía el comentario</text>
+    </svg>
+    <figcaption>Flujo de la integración: tu aplicación solo carga un script; el resto lo sirve y lo recibe QA Tracker.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Carga:</strong> tu página descarga <code>observaciones.js</code> desde QA Tracker. El script no tiene dependencias y pinta el botón dentro de un Shadow DOM, por lo que no choca con tus estilos.</li>
+    <li><strong>Formulario:</strong> al abrir el panel se muestra un iframe servido por QA Tracker. Tu aplicación sigue siendo usable mientras el panel está abierto.</li>
+    <li><strong>Envío:</strong> el navegador del usuario envía el comentario a la API de QA Tracker con la clave del proyecto. La API solo lo acepta si el dominio de tu aplicación está autorizado.</li>
+    <li><strong>Seguimiento:</strong> la observación aparece en QA Tracker en estado <em>Pendiente</em>; QA la pasa a <em>En curso</em> y, al cerrarla con una conclusión, a <em>Atendida</em>.</li>
+    <li><strong>Navegación en SPA:</strong> el widget detecta por sí solo los cambios de ruta (incluido <code>history.pushState</code>); no tienes que avisarle.</li>
+  </ul>
+</section>
+
+<!-- ================= 3. ANTES DE EMPEZAR ================= -->
+<section>
+  <h2><span class="num">3</span>Antes de empezar</h2>
+  <h3>3.1 Lo que te entrega el equipo de QA</h3>
+  <p>QA obtiene estos datos en QA Tracker, en <strong>Observaciones → Conectar aplicación</strong>. Los valores de tu proyecto están en la <strong>página 2</strong> de este documento, junto con la etiqueta <code>&lt;script&gt;</code> ya rellenada y lista para pegar.</p>
+  <table>
+    <thead><tr><th style="width:27%">Dato</th><th style="width:38%">Para qué sirve</th><th>Formato</th></tr></thead>
+    <tbody>
+      <tr><td><strong>URL de QA Tracker</strong></td><td>Desde ahí se descarga <code>observaciones.js</code> y el formulario.</td><td class="fill">https://TU-QA-TRACKER</td></tr>
+      <tr><td><strong>URL de la API</strong></td><td>A donde se envían los comentarios.</td><td class="fill">https://TU-API</td></tr>
+      <tr><td><strong>Clave de la aplicación</strong></td><td>Identifica el proyecto de QA Tracker que recibe las observaciones. Formato: <code>qao_</code> + 48 caracteres hexadecimales.</td><td class="fill">qao_…</td></tr>
+      <tr><td><strong>Nombre de la aplicación</strong></td><td>Nombre con el que QA verá de dónde viene cada comentario.</td><td class="fill">Nombre de tu aplicación</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <span class="t">Sobre la clave</span>
+    <p>La clave <strong>solo permite registrar observaciones</strong>; no da acceso a leer ningún dato de QA Tracker. Está pensada para ir en el HTML de tu aplicación, igual que una clave de analítica. Hay <strong>una clave por proyecto</strong> y sirve para todos tus entornos. Si QA la regenera, la anterior deja de funcionar en el acto y tendrás que actualizarla.</p>
+  </div>
+
+  <h3>3.2 Lo que debes entregar tú</h3>
+  <p>La lista de <strong>orígenes</strong> (dominios) desde los que se usará el widget, uno por cada entorno. QA Tracker rechaza los envíos que lleguen desde un dominio que no esté en su lista.</p>
+  <table>
+    <thead><tr><th style="width:30%">Regla</th><th>Correcto</th><th>Incorrecto</th></tr></thead>
+    <tbody>
+      <tr><td>Esquema + dominio (+ puerto si no es el estándar)</td><td><code>https://app.miempresa.com</code></td><td><code>app.miempresa.com</code></td></tr>
+      <tr><td>Sin ruta</td><td><code>https://app.miempresa.com</code></td><td><code>https://app.miempresa.com/panel</code></td></tr>
+      <tr><td>Sin comodines: cada subdominio se declara por separado</td><td><code>https://qa.miempresa.com</code>, <code>https://uat.miempresa.com</code></td><td><code>https://*.miempresa.com</code></td></tr>
+      <tr><td>Los entornos locales también cuentan</td><td><code>http://localhost:5173</code></td><td><code>localhost</code></td></tr>
+    </tbody>
+  </table>
+  <p class="small">La comparación es exacta: <code>http</code> y <code>https</code>, cada subdominio y cada puerto son orígenes distintos. La autorización la aplica quien administra QA Tracker; cuenta con ese tiempo antes de probar.</p>
+
+  <h3>3.3 Requisitos técnicos</h3>
+  <ul>
+    <li>Aplicación web que se ejecute en un navegador. El envío <strong>debe salir del navegador</strong>: no está soportado llamar a la API desde un servidor (ver sección 8).</li>
+    <li>Poder añadir una etiqueta <code>&lt;script&gt;</code> a la plantilla HTML o cargarla desde tu código.</li>
+    <li>Si usas Content-Security-Policy, poder añadir tres orígenes a la política (paso 4).</li>
+  </ul>
+</section>
+
+<!-- ================= 4. PASO A PASO ================= -->
+<section class="flow">
+  <h2><span class="num">4</span>Integración paso a paso</h2>
+
+  <div class="step-title"><div class="badge">1</div><h3>Solicita la autorización de tus dominios</h3></div>
+  <p>Envía a QA la lista de orígenes con el formato de la sección 3.2 (producción, pruebas y local si vas a probar en tu equipo). Hasta que estén autorizados, el widget se mostrará pero cada envío fallará con un error <code>403</code>.</p>
+
+  <div class="step-title"><div class="badge">2</div><h3>Añade el script a tu aplicación</h3></div>
+  <p>Elige <strong>una</strong> de las dos opciones. No combines ambas.</p>
+
+  <h4>Opción A · Etiqueta <code>&lt;script&gt;</code> (la más sencilla)</h4>
+  <p>Pega la etiqueta de la <strong>página 2</strong> en la plantilla HTML principal, justo antes de <code>&lt;/body&gt;</code>, para que esté en todas las pantallas. Tiene esta forma:</p>
+  <pre><span class="k">&lt;script</span>
+  async
+  src=<span class="s">"https://TU-QA-TRACKER/observaciones.js"</span>
+  data-api-url=<span class="s">"https://TU-API"</span>
+  data-key=<span class="s">"qao_…"</span>
+  data-app=<span class="s">"Nombre de tu aplicación"</span>
+  data-app-version=<span class="s">"1.4.0"</span>
+  data-environment=<span class="s">"production"</span>
+<span class="k">&gt;&lt;/script&gt;</span></pre>
+  <p>Los tres primeros atributos <code>data-*</code> son los importantes; el resto es opcional (tabla completa en la sección 5.1). En la etiqueta que genera QA Tracker, <code>data-app</code> viene con el nombre del proyecto en QA Tracker: cámbialo por el nombre de tu aplicación si son distintos.</p>
+
+  <h4>Opción B · Carga desde el código (aplicaciones con bundler: React, Vue, Angular…)</h4>
+  <p>Úsala si quieres activar el widget solo en ciertos entornos mediante variables de entorno, o si necesitas el objeto del widget para identificar al usuario (paso 3). El script se carga <strong>sin</strong> <code>data-key</code> y se inicializa a mano:</p>
+  <div class="pre-label">observaciones.ts</div>
+  <pre><span class="c">// Valores que te entrega QA. Guárdalos en las variables de entorno de cada despliegue.</span>
+<span class="k">const</span> QA_URL  = import.meta.env.VITE_OBSERVACIONES_WIDGET_URL; <span class="c">// https://TU-QA-TRACKER</span>
+<span class="k">const</span> API_URL = import.meta.env.VITE_OBSERVACIONES_API_URL;    <span class="c">// https://TU-API</span>
+<span class="k">const</span> KEY     = import.meta.env.VITE_OBSERVACIONES_KEY;        <span class="c">// qao_…</span>
+<span class="k">const</span> ENABLED = import.meta.env.VITE_OBSERVACIONES_ENABLED === <span class="s">'true'</span>;
+
+<span class="k">export function</span> loadObservaciones() {
+  <span class="k">return new</span> Promise((resolve) =&gt; {
+    <span class="k">if</span> (!ENABLED || !QA_URL || !API_URL || !KEY) <span class="k">return</span> resolve(null);
+    <span class="k">const</span> s = document.createElement(<span class="s">'script'</span>);
+    s.src = `${QA_URL}/observaciones.js`;
+    s.async = true;
+    s.onload = () =&gt; resolve(
+      window.QAObservaciones.init({
+        apiUrl: API_URL,
+        key: KEY,
+        widgetUrl: QA_URL,
+        app: {
+          name: <span class="s">'Nombre de tu aplicación'</span>,
+          version: <span class="s">'1.4.0'</span>,
+          environment: import.meta.env.MODE,
+        },
+      }),
+    );
+    <span class="c">// Si QA Tracker no responde, tu aplicación sigue igual:</span>
+    s.onerror = () =&gt; resolve(null);
+    document.head.appendChild(s);
+  });
+}</pre>
+  <p>Llámala <strong>una sola vez</strong> al arrancar la aplicación (por ejemplo en <code>main.ts</code>) y guarda el resultado: es el objeto del widget que se usa en el paso 3. Los nombres de las variables de entorno son una sugerencia; adapta el prefijo a tu herramienta (<code>VITE_</code>, <code>NEXT_PUBLIC_</code>, <code>NG_APP_</code>…).</p>
+  <div class="callout">
+    <span class="t">En qué entornos activarlo</span>
+    <p>Acuérdalo con QA. Lo habitual es activarlo en los entornos de pruebas y de aceptación (UAT) y decidir aparte si también se muestra en producción. Con la opción B basta con poner <code>VITE_OBSERVACIONES_ENABLED=true</code> solo donde corresponda.</p>
+  </div>
+
+  <div class="step-title"><div class="badge">3</div><h3>Identifica al usuario <span class="small" style="font-weight:400">(recomendado)</span></h3></div>
+  <p>Si no haces nada, el formulario pide nombre y correo la primera vez y los recuerda en ese navegador. Si tu aplicación ya conoce al usuario, pásaselos al widget para que no tenga que escribirlos:</p>
+  <pre><span class="k">const</span> widget = <span class="k">await</span> loadObservaciones();
+
+<span class="c">// Al iniciar sesión (o al arrancar, si ya hay sesión):</span>
+widget?.setReporter({ name: user.name, email: user.email, externalId: String(user.id) });
+
+<span class="c">// Al cerrar sesión:</span>
+widget?.setReporter(null);</pre>
+  <p class="small">Con la opción A (etiqueta) el mismo objeto está disponible en <code>window.QAObservaciones.instance</code> una vez que el script ha terminado de cargar.</p>
+
+  <h4>Opcional · Comparte los filtros de la pantalla</h4>
+  <p>Ayuda a QA a reproducir lo que el usuario estaba viendo. Devuelve solo valores sencillos (texto, números, booleanos o listas de texto):</p>
+  <pre>widget?.setContextProvider(() =&gt; ({
+  filters: { piso: currentFloor, estados: selectedStatuses },
+  state:   { vista: <span class="s">'tabla'</span> },
+}));</pre>
+  <p class="small">Límites: hasta 30 claves por objeto y listas de hasta 20 textos. Por seguridad se descartan las claves cuyo nombre contenga términos como <code>token</code>, <code>password</code>, <code>key</code>, <code>code</code>, <code>session</code>, <code>email</code> o <code>telefono</code> (lista completa en la sección 6).</p>
+
+  <div class="step-title"><div class="badge">4</div><h3>Ajusta la Content-Security-Policy <span class="small" style="font-weight:400">(solo si tu aplicación la usa)</span></h3></div>
+  <table>
+    <thead><tr><th style="width:22%">Directiva</th><th style="width:33%">Origen que debes añadir</th><th>Motivo</th></tr></thead>
+    <tbody>
+      <tr><td><code>script-src</code></td><td><code>https://TU-QA-TRACKER</code></td><td>Descargar <code>observaciones.js</code>.</td></tr>
+      <tr><td><code>frame-src</code></td><td><code>https://TU-QA-TRACKER</code></td><td>Mostrar el formulario (<code>/widget.html</code>) en el iframe.</td></tr>
+      <tr><td><code>connect-src</code></td><td><code>https://TU-API</code></td><td>Enviar el comentario a la API.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="step-title"><div class="badge">5</div><h3>Verifica la integración</h3></div>
+  <ol>
+    <li>Abre tu aplicación en un dominio ya autorizado. Debe aparecer el botón flotante <strong>«Enviar comentario»</strong> (abajo a la derecha por defecto). El atajo <code>Alt + Shift + O</code> también abre el panel.</li>
+    <li>Abre la consola del navegador: no debe haber avisos con el prefijo <code>[qa-observaciones]</code>.</li>
+    <li>Escribe un comentario de prueba y envíalo. En la pestaña <em>Red</em> verás un <code>POST</code> a <code>/api/observation-widget/submit</code> con respuesta <code>201</code>.</li>
+    <li>Pide a QA que confirme que la observación aparece en QA Tracker, en <strong>Observaciones</strong>, con estado <em>Pendiente</em> y el nombre de tu aplicación como origen.</li>
+    <li>Repite la prueba en cada entorno donde vaya a estar activo.</li>
+  </ol>
+</section>
+
+<!-- ================= 5. REFERENCIA ================= -->
+<section>
+  <h2><span class="num">5</span>Referencia de configuración</h2>
+  <h3>5.1 Atributos de la etiqueta <code>&lt;script&gt;</code></h3>
+  <table>
+    <thead><tr><th style="width:23%">Atributo</th><th style="width:15%">¿Obligatorio?</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>src</code></td><td class="req">Sí</td><td><code>https://TU-QA-TRACKER/observaciones.js</code></td></tr>
+      <tr><td><code>data-key</code></td><td class="req">Sí</td><td>Clave de la aplicación (<code>qao_</code> + 48 hexadecimales). Si falta, el widget no se monta y <strong>no muestra ningún aviso</strong>.</td></tr>
+      <tr><td><code>data-api-url</code></td><td class="req">Sí</td><td>URL base de la API de QA Tracker. Si falta o no es válida, el widget no se monta y lo indica en la consola.</td></tr>
+      <tr><td><code>data-app</code></td><td class="opt">Recomendado</td><td>Nombre visible de tu aplicación. Por defecto, el nombre de host de la página.</td></tr>
+      <tr><td><code>data-app-version</code></td><td class="opt">No</td><td>Versión de tu aplicación; se guarda con cada observación.</td></tr>
+      <tr><td><code>data-environment</code></td><td class="opt">No</td><td>Entorno (<code>production</code>, <code>staging</code>…); se guarda con cada observación.</td></tr>
+      <tr><td><code>data-lang</code></td><td class="opt">No</td><td>Idioma del widget: <code>es</code> (por defecto) o <code>en</code>.</td></tr>
+      <tr><td><code>data-profile</code></td><td class="opt">No</td><td>Juego de atajos del formulario: <code>general</code> (por defecto) o <code>enfermeria</code>.</td></tr>
+      <tr><td><code>data-position</code></td><td class="opt">No</td><td>Posición inicial del botón: <code>bottom-right</code> (por defecto) o <code>bottom-left</code>. El usuario puede arrastrarlo.</td></tr>
+      <tr><td><code>data-widget-url</code></td><td class="opt">No</td><td>Origen que sirve el formulario. Por defecto, el mismo del <code>src</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.2 Opciones de <code>QAObservaciones.init({ … })</code></h3>
+  <table>
+    <thead><tr><th style="width:23%">Opción</th><th style="width:15%">¿Obligatoria?</th><th>Descripción</th></tr></thead>
+    <tbody>
+      <tr><td><code>apiUrl</code></td><td class="req">Sí</td><td>URL base de la API de QA Tracker (http o https).</td></tr>
+      <tr><td><code>key</code></td><td class="req">Sí</td><td>Clave de la aplicación.</td></tr>
+      <tr><td><code>widgetUrl</code></td><td class="req">Sí</td><td>Origen de QA Tracker (el que sirve <code>/widget.html</code>).</td></tr>
+      <tr><td><code>app</code></td><td class="req">Sí</td><td><code>{ name, version?, environment? }</code>. <code>name</code> es obligatorio.</td></tr>
+      <tr><td><code>lang</code>, <code>profile</code>, <code>position</code></td><td class="opt">No</td><td>Igual que los atributos equivalentes de la tabla anterior.</td></tr>
+      <tr><td><code>reporter</code></td><td class="opt">No</td><td><code>{ name?, email?, externalId? }</code> para precargar al usuario desde el inicio.</td></tr>
+      <tr><td><code>getContext</code></td><td class="opt">No</td><td>Función que devuelve <code>{ filters?, state? }</code>; equivale a <code>setContextProvider</code>.</td></tr>
+      <tr><td><code>shortcuts</code></td><td class="opt">No</td><td>Atajos propios: sustituyen a los del perfil (ver 5.4).</td></tr>
+      <tr><td><code>offset</code></td><td class="opt">No</td><td><code>{ bottom?, side? }</code> en píxeles: separación inicial del botón respecto a los bordes.</td></tr>
+      <tr><td><code>getModule</code></td><td class="opt">No</td><td><code>(path) =&gt; string</code>: nombre del módulo funcional de cada ruta, para que QA agrupe las observaciones.</td></tr>
+      <tr><td><code>redactPathIds</code></td><td class="opt">No</td><td>Por defecto <code>true</code>: los identificadores de la ruta se envían como <code>:id</code>. Con <code>false</code> se envía la ruta tal cual.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Llamar a <code>init</code> de nuevo sustituye al widget anterior: nunca hay dos a la vez.</p>
+
+  <h3>5.3 Métodos del objeto del widget</h3>
+  <table>
+    <thead><tr><th style="width:38%">Método</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td><code>open()</code> / <code>close()</code></td><td>Abre o cierra el panel desde tu código (por ejemplo, desde un enlace «Enviar comentario» de tu menú).</td></tr>
+      <tr><td><code>setReporter({ name, email, externalId })</code></td><td>Precarga los datos del usuario. Con <code>null</code> los quita.</td></tr>
+      <tr><td><code>setContextProvider(fn)</code></td><td>Registra la función que aporta filtros y estado de la vista.</td></tr>
+      <tr><td><code>destroy()</code></td><td>Retira el widget de la página y sus escuchas de eventos.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.4 Atajos del formulario</h3>
+  <p>Los atajos son botones de un toque que clasifican el comentario y proponen un texto inicial. Hay dos juegos predefinidos:</p>
+  <table>
+    <thead><tr><th style="width:18%">Perfil</th><th>Atajos</th></tr></thead>
+    <tbody>
+      <tr><td><code>general</code></td><td>Me perdí · No encuentro lo que busco · No entiendo esta pantalla · Algo no funciona · Se ve mal o no se lee bien · Tengo una sugerencia</td></tr>
+      <tr><td><code>enfermeria</code></td><td>No encuentro al paciente o el dato que necesito · Son demasiados pasos · Me perdí · No entiendo qué me pide esta pantalla · Me toma mucho tiempo · Algo no funciona</td></tr>
+    </tbody>
+  </table>
+  <p>Para definir los tuyos, pásalos en <code>init</code>. El <code>id</code> solo admite minúsculas, números, guion y guion bajo (máximo 40 caracteres); los que no lo cumplan se descartan:</p>
+  <pre>shortcuts: [
+  { id: <span class="s">'lost'</span>,   label: <span class="s">'Me perdí'</span>,               starter: <span class="s">'Me perdí buscando…'</span> },
+  { id: <span class="s">'receta'</span>, label: <span class="s">'Problema con la receta'</span>, starter: <span class="s">'Al crear la receta…'</span> },
+]</pre>
+</section>
+
+<!-- ================= 6. PRIVACIDAD ================= -->
+<section class="flow">
+  <h2><span class="num">6</span>Privacidad y datos que se envían</h2>
+  <p>Junto con el comentario, el widget envía un contexto mínimo para que QA pueda entender y reproducir la situación. El usuario puede consultar esa información, con sus valores reales, desde el icono de información del formulario antes de enviar.</p>
+  <table>
+    <thead><tr><th style="width:21%">Dato</th><th style="width:46%">Qué se recoge</th><th>Para qué</th></tr></thead>
+    <tbody>
+      <tr><td>Persona</td><td>Nombre y correo (los escribe el usuario o los aporta tu aplicación) e identificador externo opcional.</td><td>Saber quién reporta y poder contactarle.</td></tr>
+      <tr><td>Aplicación</td><td>Nombre, versión y entorno.</td><td>Saber de qué aplicación viene.</td></tr>
+      <tr><td>Pantalla</td><td>Ruta (sin identificadores), título, módulo y parámetros de la URL ya filtrados.</td><td>Saber en qué pantalla estaba.</td></tr>
+      <tr><td>Filtros y estado</td><td>Solo lo que tu aplicación decide compartir (paso 3).</td><td>Reproducir lo que veía.</td></tr>
+      <tr><td>Recorrido</td><td>Últimas 5 pantallas de la sesión y segundos en cada una.</td><td>Entender cómo llegó hasta ahí.</td></tr>
+      <tr><td>Dispositivo</td><td>Tamaño de ventana y pantalla, navegador, idioma y zona horaria.</td><td>Reproducir problemas visuales.</td></tr>
+      <tr><td>Fecha y hora</td><td>Momento del envío y segundos en la pantalla actual.</td><td>Ordenar y medir.</td></tr>
+      <tr><td>Captura de pantalla</td><td>Solo si el usuario la toma. El navegador pide permiso cada vez; el usuario ve una vista previa y puede anotarla, desenfocar zonas o quitarla.</td><td>Mostrar el problema.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <span class="t">Lo que nunca se recoge</span>
+    <p>Contenido de la página o del DOM, valores de campos de formulario, pulsaciones de teclado, movimientos o clics, cookies, almacenamiento local de tu aplicación, dirección IP, geolocalización ni contenido de las respuestas de red.</p>
+  </div>
+  <h3>Protecciones automáticas</h3>
+  <ul>
+    <li><strong>Parámetros sensibles:</strong> se eliminan los parámetros de la URL y las claves de filtros/estado cuyo nombre contenga <code>token</code>, <code>secret</code>, <code>password</code>, <code>passwd</code>, <code>pwd</code>, <code>auth</code>, <code>session</code>, <code>apikey</code>, <code>api_key</code>, <code>key</code>, <code>code</code>, <code>otp</code>, <code>jwt</code>, <code>signature</code>, <code>sig</code>, <code>email</code>, <code>correo</code>, <code>phone</code>, <code>telefono</code>, <code>dni</code> o <code>ssn</code>. También los valores con forma de JWT (<code>eyJ…</code>) o de más de 200 caracteres.</li>
+    <li><strong>Identificadores en la ruta:</strong> los segmentos numéricos, UUID y cadenas opacas largas se sustituyen por <code>:id</code> (por ejemplo, <code>/pacientes/48213</code> se envía como <code>/pacientes/:id</code>).</li>
+  </ul>
+  <h3>Qué guarda el widget en el navegador del usuario</h3>
+  <table>
+    <thead><tr><th style="width:38%">Clave</th><th style="width:18%">Dónde</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td><code>qa-observaciones:reporter</code></td><td><code>localStorage</code></td><td>Nombre y correo, para no pedirlos cada vez (salvo que los aporte tu aplicación).</td></tr>
+      <tr><td><code>qa-observaciones:ui</code></td><td><code>localStorage</code></td><td>Posición del botón y ancho del panel. Ningún dato personal.</td></tr>
+      <tr><td><code>qa-observaciones:draft:…</code></td><td><code>sessionStorage</code></td><td>Borrador del comentario (sin la captura). Se borra tras un envío correcto.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <span class="t">A tener en cuenta</span>
+    <p>El nombre y el correo de quien comenta son datos personales que quedan almacenados en QA Tracker. Si tu aplicación maneja información sensible (por ejemplo, datos de pacientes), recuerda a los usuarios que revisen la captura y usen la herramienta de desenfoque antes de enviarla, y valida con tu responsable de protección de datos si necesitas informarlo en tus políticas.</p>
+  </div>
+</section>
+
+<!-- ================= 7. PROBLEMAS ================= -->
+<section class="flow">
+  <h2><span class="num">7</span>Solución de problemas</h2>
+  <table>
+    <thead><tr><th style="width:27%">Síntoma</th><th style="width:33%">Causa probable</th><th>Qué hacer</th></tr></thead>
+    <tbody>
+      <tr><td>El botón no aparece y la consola muestra <code>[qa-observaciones] No se montó el widget: …</code></td><td>Clave con formato incorrecto, o URL de la API o de QA Tracker ausente o mal escrita. El aviso indica cuál.</td><td>Corrige el valor señalado. Una variable de entorno sin definir suele llegar como texto <code>undefined</code>.</td></tr>
+      <tr><td>El botón no aparece y no hay ningún aviso</td><td>Falta <code>data-key</code>, el script no se descargó o la CSP lo bloqueó.</td><td>Revisa en <em>Red</em> que <code>observaciones.js</code> responde 200 y que la etiqueta lleva <code>data-key</code>.</td></tr>
+      <tr><td>Error <code>401</code> al enviar</td><td>La clave no existe o fue regenerada.</td><td>Pide a QA la clave vigente (Observaciones → Conectar aplicación).</td></tr>
+      <tr><td>Error <code>403</code> al enviar</td><td>El dominio no está autorizado en QA Tracker.</td><td>Envía a QA el origen exacto (sección 3.2) y espera la confirmación.</td></tr>
+      <tr><td>Error <code>429</code> al enviar</td><td>Demasiados envíos seguidos (límite: 30 por minuto).</td><td>Espera un minuto y reintenta.</td></tr>
+      <tr><td>Error <code>413</code> al enviar</td><td>La nota o la captura superan el tamaño admitido.</td><td>Quita imágenes pegadas en la nota o vuelve a capturar.</td></tr>
+      <tr><td>El panel queda en blanco o no carga</td><td>La CSP de tu aplicación bloquea el iframe o el envío.</td><td>Añade las tres directivas del paso 4.</td></tr>
+      <tr><td>No se puede capturar la pantalla</td><td>Navegador móvil (no soportado) o permiso denegado.</td><td>El usuario puede pegar una imagen en la nota. El envío no se bloquea.</td></tr>
+      <tr><td>El dictado por voz no funciona</td><td>Falta el permiso de micrófono.</td><td>Revisa la política de permisos (<code>Permissions-Policy</code>) de tu página.</td></tr>
+      <tr><td>Las observaciones llegan con el nombre de aplicación equivocado</td><td><code>data-app</code> conserva el valor por defecto.</td><td>Pon el nombre real de tu aplicación en <code>data-app</code> o en <code>app.name</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================= 8. REFERENCIA TÉCNICA ================= -->
+<section class="flow">
+  <h2><span class="num">8</span>Referencia técnica del envío</h2>
+  <p>El widget construye y envía esta petición por ti; <strong>no tienes que programarla</strong>. Se documenta para que puedas reconocerla y depurarla en la pestaña <em>Red</em> del navegador.</p>
+  <pre class="light">POST https://TU-API/api/observation-widget/submit
+Authorization: Bearer qao_…
+Content-Type: application/json
+
+{
+  "data": {
+    "reporterName": "Ana Pérez",
+    "reporterEmail": "ana@miempresa.com",
+    "reporterExternalId": "u-123",
+    "result": "observation",
+    "category": "not_found",
+    "noteHtml": "&lt;p&gt;No encuentro el botón para exportar.&lt;/p&gt;",
+    "screenshot": "data:image/jpeg;base64,…",
+    "context": { "app": { … }, "page": { … }, "trail": [ … ], "device": { … } }
+  }
+}</pre>
+  <table style="break-inside:avoid">
+    <thead><tr><th style="width:14%">Respuesta</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td><code>201</code></td><td>Observación registrada. Devuelve <code>{ "data": { "documentId": "…", "createdAt": "…" } }</code>.</td></tr>
+      <tr><td><code>400</code></td><td>Datos no válidos (por ejemplo, correo mal formado o comentario vacío).</td></tr>
+      <tr><td><code>401</code></td><td>Clave inválida o regenerada.</td></tr>
+      <tr><td><code>403</code></td><td>El dominio de origen no está autorizado.</td></tr>
+      <tr><td><code>413</code></td><td>Petición demasiado grande.</td></tr>
+      <tr><td><code>429</code></td><td>Límite de 30 envíos por minuto superado.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <span class="t">Solo desde el navegador</span>
+    <p>La API exige la cabecera <code>Origin</code> de un dominio autorizado, que el navegador añade por sí solo. Las llamadas de servidor a servidor no están soportadas: si necesitas ese caso de uso, coméntalo con el equipo de QA Tracker.</p>
+  </div>
+</section>
+
+<!-- ================= 9. CHECKLIST ================= -->
+<section class="flow">
+  <h2><span class="num">9</span>Lista de verificación de entrega</h2>
+  <p>La integración se considera terminada cuando se cumple todo lo siguiente:</p>
+  <ul class="check">
+    <li>QA confirmó que los orígenes de todos los entornos acordados están autorizados.</li>
+    <li>El script se carga en todas las pantallas de la aplicación en esos entornos, y no en los demás.</li>
+    <li>La clave, la URL de QA Tracker y la URL de la API están en la configuración de cada despliegue, no escritas a mano en varios sitios del código.</li>
+    <li>El nombre de la aplicación (<code>data-app</code> / <code>app.name</code>) es el acordado con QA; versión y entorno se envían si están disponibles.</li>
+    <li>Con sesión iniciada, el formulario muestra ya el nombre y el correo del usuario; al cerrar sesión dejan de mostrarse.</li>
+    <li>Si la aplicación usa CSP, incluye las tres directivas y no hay errores de CSP en la consola.</li>
+    <li>No hay avisos <code>[qa-observaciones]</code> en la consola del navegador.</li>
+    <li>Un comentario de prueba con captura de pantalla devuelve <code>201</code> y QA lo ve en Observaciones con la aplicación, la pantalla y el usuario correctos.</li>
+    <li>El botón no tapa elementos críticos de la interfaz; si lo hace, se ajustó <code>position</code> u <code>offset</code>.</li>
+    <li>Si QA Tracker no está disponible, la aplicación sigue funcionando con normalidad (el script se carga con <code>async</code>).</li>
+  </ul>
+</section>
+
+</body>
+</html>

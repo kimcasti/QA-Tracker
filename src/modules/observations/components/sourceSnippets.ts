@@ -28,3 +28,17 @@ export function buildScriptTag(origin: string, api: string, key: string, appName
   const attr = (value: string) => escapeHtmlAttribute(value);
   return `<script async src="${attr(origin)}/observaciones.js" data-api-url="${attr(api)}" data-key="${attr(key)}" data-app="${attr(normalizeAppName(appName))}"></script>`;
 }
+
+/** Misma etiqueta que `buildScriptTag`, un atributo por línea (para pintarla en el PDF). */
+export function buildScriptTagLines(origin: string, api: string, key: string, appName: string): string[] {
+  const attr = (value: string) => escapeHtmlAttribute(value);
+  return [
+    '<script',
+    '  async',
+    `  src="${attr(origin)}/observaciones.js"`,
+    `  data-api-url="${attr(api)}"`,
+    `  data-key="${attr(key)}"`,
+    `  data-app="${attr(normalizeAppName(appName))}"`,
+    '></script>',
+  ];
+}

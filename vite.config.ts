@@ -51,6 +51,10 @@ function createManualChunks(id: string) {
     return undefined;
   }
 
+  if (id.includes('/pdf-lib/') || id.includes('/@pdf-lib/')) {
+    return 'pdf-lib-vendor';
+  }
+
   if (id.includes('@tiptap') || id.includes('/prosemirror-') || id.includes('/orderedmap')) {
     return 'tiptap-vendor';
   }
