@@ -205,4 +205,4 @@ Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi to
 | No se puede capturar la pantalla | Navegador móvil o permiso denegado | Pegar una imagen en la nota; el envío no se bloquea |
 | El dictado por voz no funciona | Falta el permiso de micrófono | El iframe se crea con `allow="microphone"`; revisa la política de permisos de la página |
 
-Para probar a mano en desarrollo: `npm run dev` y abre `http://localhost:3000/widget-demo.html?key=qao_…`. En desarrollo `http://localhost:3000/observaciones.js` también se sirve (generado al vuelo), así que la etiqueta `<script>` del modal funciona en local sin ejecutar `npm run build`.
+Para probar a mano en desarrollo: `npm run dev` y carga el widget desde una aplicación anfitriona con la etiqueta `<script>` del modal. En desarrollo `http://localhost:3000/observaciones.js` también se sirve (generado al vuelo), así que esa etiqueta funciona en local sin ejecutar `npm run build`.
