@@ -4,15 +4,16 @@ import type { DefaultOptionType, SelectProps } from 'antd/es/select';
 import { UserOutlined } from '@ant-design/icons';
 import type { ParticipantDirectoryMember } from '../types/model';
 
-type ValueField = 'id' | 'fullName' | 'username';
+import {
+  buildParticipantOptions,
+  normalizeParticipantKey,
+  type ParticipantOption,
+  type ParticipantValueField,
+} from '../utils/participantOptions';
 
-type ParticipantDirectoryOption = DefaultOptionType & {
-  value: string;
-  label: string;
-  searchText: string;
-  member?: ParticipantDirectoryMember;
-  isManual?: boolean;
-};
+type ValueField = ParticipantValueField;
+
+type ParticipantDirectoryOption = DefaultOptionType & ParticipantOption;
 
 export interface ParticipantSelectProps
   extends Omit<SelectProps<any, ParticipantDirectoryOption>, 'mode' | 'options' | 'tagRender'> {
@@ -39,12 +40,6 @@ function getInitials(name: string) {
     .slice(0, 2);
 }
 
-function getOptionValue(member: ParticipantDirectoryMember, valueField: ValueField) {
-  if (valueField === 'fullName') return member.fullName;
-  if (valueField === 'username') return member.username;
-  return member.id;
-}
-
 export function ParticipantSelect({
   members,
   valueField = 'id',
@@ -53,32 +48,13 @@ export function ParticipantSelect({
   extraOptions = [],
   ...props
 }: ParticipantSelectProps) {
-  const options = useMemo<ParticipantDirectoryOption[]>(() => {
-    const memberOptions = members.map(member => ({
-      value: getOptionValue(member, valueField),
-      label: member.fullName,
-      searchText: [member.fullName, member.displayName, member.realName, member.username]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase(),
-      member,
-    }));
-
-    const seenValues = new Set(memberOptions.map(option => option.value));
-    const manualOptions = extraOptions
-      .filter(option => option.value && !seenValues.has(option.value))
-      .map(option => ({
-        value: option.value,
-        label: option.label,
-        searchText: `${option.label} ${option.value}`.toLowerCase(),
-        isManual: true,
-      }));
-
-    return [...memberOptions, ...manualOptions];
-  }, [extraOptions, members, valueField]);
+  const options = useMemo<ParticipantDirectoryOption[]>(
+    () => buildParticipantOptions(members, valueField, extraOptions),
+    [extraOptions, members, valueField],
+  );
 
   const optionsByValue = useMemo(
-    () => new Map(options.map(option => [option.value, option])),
+    () => new Map(options.map(option => [normalizeParticipantKey(option.value), option])),
     [options],
   );
 
@@ -98,8 +74,17 @@ export function ParticipantSelect({
     );
   };
 
-  const renderTag = ({ label, value, closable, onClose }: ParticipantTagProps) => {
-    const option = optionsByValue.get(String(value));
+  const renderTag = ({ label, value, closable, onClose, isMaxTag }: ParticipantTagProps) => {
+    // Chip de desbordamiento ("+ N ..."): no es un participante, solo texto neutro.
+    if (isMaxTag) {
+      return (
+        <Tag className="mr-1 inline-flex items-center gap-2 rounded-full px-2 py-1" style={{ marginInlineEnd: 6 }}>
+          <span>{label}</span>
+        </Tag>
+      );
+    }
+
+    const option = optionsByValue.get(normalizeParticipantKey(value));
     const isExternalOption = option?.member?.isExternal || option?.isManual || !option?.member;
     const sourceLabel = isExternalOption ? 'Externo' : 'Miembro';
     const sourceColor = isExternalOption ? 'gold' : 'blue';

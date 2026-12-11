@@ -2,6 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
 
+import { compactFlowSummary } from './wireframePresentation';
+
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
 type Props = { projectId: string; hasBrief: boolean; canGenerate: boolean };
 
@@ -10,11 +12,12 @@ function WireframeVersionCard({ version, versionNumber, latest = false }: { vers
   const previews = screens.filter(screen => screen.preview);
   const moreScreens = screens.filter(screen => !screen.preview);
   const stitchUrl = safeStitchUrl(version.stitchUrl);
+  const flowSummary = compactFlowSummary(version.flowSummary);
   return <Card className="qa-wireframe-design-card" size="small" title={latest ? <Space wrap><Typography.Text strong>Último diseño propuesto</Typography.Text><Tag color="blue">Versión {versionNumber}</Tag></Space> : `Versión ${versionNumber}`}>
     <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
     {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
-    {version.flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>Recorrido propuesto (brief)</Typography.Text><Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>{version.flowSummary}</Typography.Paragraph></>}
-    <Typography.Paragraph type="secondary">{version.screens.length === 1 ? 'Versión de una pantalla (histórica o resultado parcial).' : 'Orden de lectura propuesto: secuencia devuelta por Stitch.'} Imágenes estáticas; no es un prototipo navegable ni hay transiciones automáticas.</Typography.Paragraph>
+    {flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>Flujo propuesto</Typography.Text><Typography.Paragraph>{flowSummary}</Typography.Paragraph></>}
+    <Typography.Paragraph type="secondary">{version.screens.length} {version.screens.length === 1 ? 'pantalla disponible' : 'pantallas disponibles'} · Vistas estáticas, no un prototipo navegable.</Typography.Paragraph>
     {previews.length > 0 && <ol aria-label="Pantallas del flujo" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
       {previews.map(screen => <li key={screen.id} style={{ marginBottom: 12, minWidth: 0 }}>
         <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>{screen.step + 1}. {screen.title}</Typography.Text>
@@ -169,7 +172,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
         {canGenerate && <Button type="primary" disabled={disabled} style={disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
       </Space>
     </Space>
-    <Typography.Paragraph type="secondary">Solicita en Stitch un flujo lo-fi con acceso, menú principal y formularios según el brief. El resultado puede ser parcial. Revisa el brief antes de enviarlo. Puede consumir más cuota de Stitch que una pantalla aislada.</Typography.Paragraph>
+    <Typography.Paragraph type="secondary">Cinco pantallas separadas: acceso, menú, listado, formulario y revisión. Según los requisitos del proyecto.</Typography.Paragraph>
 
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
     {canGenerate && !hasHistory && !hasBrief && <Typography.Paragraph type="secondary">Genera el brief del proyecto para habilitar esta acción.</Typography.Paragraph>}
@@ -200,11 +203,11 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
     <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
     <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} maskClosable={!busy} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
       {hasHistory ? <>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión con los requisitos actuales, conservando la anterior. Puede consumir cuota de Stitch.</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión de cinco pantallas, conservando la anterior. Se enviarán cinco solicitudes de generación a Stitch; cada una puede consumir cuota.</Typography.Text>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>Al confirmar, autorizas enviar los requisitos actuales a Stitch (Google). No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
       </> : <>
         <p>Se enviará el brief guardado de este proyecto a Stitch (Google). Revisa que no contenga datos personales, secretos ni información confidencial.</p>
-        <p>Se solicitará un flujo simple con varias pantallas en blanco, negro y grises, incluyendo acceso, menú principal y formularios según el brief; el resultado puede ser parcial. Puede consumir más cuota del proveedor que una sola pantalla; el costo depende de Stitch. Las versiones anteriores se conservan. QA Tracker registra un uso IA por solicitud completada; no equivale al costo de Stitch. Esto no publica el proyecto ni genera código funcional dentro de QA Tracker.</p>
+        <p>Se solicitarán cinco pantallas lo-fi separadas en el mismo proyecto: acceso, menú, listado, formulario y revisión con resultado. Son cinco solicitudes de generación a Stitch y cada una puede consumir cuota. Si alguna falla, se conservará el resultado parcial sin reintentos automáticos. QA Tracker registra un uso IA por flujo completado; no equivale al costo de Stitch. Esto no publica el proyecto ni genera código funcional.</p>
       </>}
     </Modal>
   </section>;
