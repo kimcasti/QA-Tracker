@@ -10,6 +10,11 @@ interface ImportMetaEnv {
   readonly VITE_UPGRADE_CONTACT_URL?: string;
   readonly VITE_RENEW_PLAN_URL?: string;
   readonly VITE_USE_SERVICE_AUTH?: string;
+  readonly VITE_OBSERVACIONES_ENABLED?: string;
+  readonly VITE_OBSERVACIONES_KEY?: string;
+  readonly VITE_OBSERVACIONES_API_URL?: string;
+  readonly VITE_OBSERVACIONES_WIDGET_URL?: string;
+  readonly VITE_OBSERVACIONES_PERFIL?: string;
 }
 
 interface ImportMeta {

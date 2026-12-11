@@ -1,0 +1,203 @@
+# Widget "Registrar observación"
+
+Botón flotante que permite a cualquier persona (sin conocimientos técnicos) anotar una observación sobre la pantalla que está viendo, sin salir de ella. Sirve para medir qué tan intuitiva es una aplicación. Funciona en cualquier aplicación web, no solo en QA Tracker, y no necesita que sea React.
+
+## 1. Qué es y cómo funciona
+
+Distribución tipo "etiqueta de analítica": un script de carga más un formulario en un iframe servido por QA Tracker.
+
+```
+Aplicación anfitriona (cualquier dominio)              QA Tracker
+┌────────────────────────────────────────┐
+│ observaciones.js (sin dependencias)    │
+│  - botón flotante + panel (Shadow DOM) │
+│  - recoge contexto y captura pantalla  │   iframe    ┌──────────────────┐
+│  - guarda el borrador (sessionStorage) │ ──────────▶ │ /widget.html     │
+│                                        │ ◀────────── │ formulario React │
+│            postMessage (tipado)        │             └──────────────────┘
+│                                        │
+│  fetch POST  /api/observation-widget/submit  ──────▶  API de QA Tracker
+│  (Authorization: Bearer qao_…)         │   (CORS: lista blanca de dominios)
+└────────────────────────────────────────┘
+```
+
+- El `fetch` lo hace la página anfitriona, por eso la cabecera `Origin` es el dominio real de la aplicación y el CORS de la API aplica.
+- El iframe aísla por completo el CSS y la versión de React de la aplicación anfitriona.
+- Seguridad del `postMessage`: el anfitrión solo acepta mensajes del origen de `widgetUrl` y de su propio iframe, y siempre envía con ese origen como destino. El iframe fija el origen del anfitrión con el primer mensaje `init` y a partir de ahí solo habla con él.
+- Atajo de teclado: `Alt+Shift+O` abre/cierra el panel; `Esc` lo cierra. El iframe se conserva al cerrar, así un cierre accidental no pierde lo escrito.
+
+## 2. Integrar el widget en una aplicación nueva
+
+### a) Clave y dominio
+
+1. En QA Tracker: **Observaciones → Conectar aplicación**. Copia la clave de escritura (`qao_` + 48 caracteres hexadecimales). El modal muestra la clave y la etiqueta de script lista para pegar.
+2. Pide que habiliten el dominio de la aplicación en la API: variable `OBSERVATION_WIDGET_ORIGINS` (lista separada por comas, por ejemplo `https://app.hospital.com`).
+
+### b) Variables de entorno (en QA Tracker, que monta el widget por el mismo camino)
+
+Las variables `VITE_OBSERVACIONES_*` solo aplican al propio cliente de QA Tracker (para mostrar el botón dentro de QA Tracker); las demás aplicaciones se integran con la etiqueta de script.
+
+| Variable | Descripción |
+|---|---|
+| `VITE_OBSERVACIONES_ENABLED` | `true` activa el widget; cualquier otro valor o ausencia lo desactiva. |
+| `VITE_OBSERVACIONES_KEY` | Clave `qao_…` del proyecto que recibe las observaciones. |
+| `VITE_OBSERVACIONES_API_URL` | Opcional. Por defecto `VITE_API_URL`. |
+| `VITE_OBSERVACIONES_WIDGET_URL` | Opcional. Por defecto el propio origen. |
+| `VITE_OBSERVACIONES_PERFIL` | Opcional: `general` o `enfermeria`. |
+
+En QA Tracker se leen con `observacionesConfig` (`src/config/index.ts`) y se pasan al componente `ObservationWidget` (`src/modules/observations/embed/ObservationWidget.tsx`).
+
+### c1) Etiqueta `<script>` (cualquier aplicación)
+
+```html
+<script
+  src="https://TU-QA-TRACKER/observaciones.js"
+  data-api-url="https://TU-API"
+  data-key="qao_…"
+  data-app="Nombre de la aplicación"
+  data-app-version="1.4.0"
+  data-environment="production"
+  data-lang="es"
+  data-profile="enfermeria"
+  data-position="bottom-right"
+  async
+></script>
+```
+
+En la etiqueta que genera el modal «Conectar aplicación», `data-app` ya viene con el nombre del proyecto de QA Tracker (escapado y limitado a 100 caracteres); puedes cambiarlo si prefieres otro nombre visible.
+
+`data-widget-url` es opcional: por defecto es el origen del `src` del script.
+
+### c2) Aplicaciones con bundler: inyectar el script solo si está activado
+
+```ts
+if (import.meta.env.VITE_OBSERVACIONES_ENABLED === 'true') {
+  const s = document.createElement('script');
+  s.src = `${import.meta.env.VITE_OBSERVACIONES_WIDGET_URL}/observaciones.js`;
+  s.async = true;
+  s.dataset.apiUrl = import.meta.env.VITE_OBSERVACIONES_API_URL;
+  s.dataset.key = import.meta.env.VITE_OBSERVACIONES_KEY;
+  s.dataset.app = 'Mi aplicación';
+  document.head.appendChild(s);
+}
+```
+
+### c2b) Aplicaciones React: componente `ObservationWidget`
+
+```tsx
+import ObservationWidget from './modules/observations/embed/ObservationWidget';
+
+<ObservationWidget
+  projectKey={import.meta.env.VITE_OBSERVACIONES_KEY}
+  apiUrl={import.meta.env.VITE_OBSERVACIONES_API_URL}
+  widgetUrl={import.meta.env.VITE_OBSERVACIONES_WIDGET_URL}
+  app={{ name: 'Mi aplicación', version: '1.4.0', environment: 'production' }}
+  reporter={{ name: user.name, email: user.email, externalId: String(user.id) }}
+  enabled={import.meta.env.VITE_OBSERVACIONES_ENABLED === 'true'}
+/>
+```
+
+La clave se pasa como `projectKey` y no como `key`, porque `key` es una prop reservada de React: nunca llegaría al componente. El componente la convierte internamente en el `key` del cargador.
+
+### c3) API programática
+
+```js
+const widget = window.QAObservaciones.init({
+  apiUrl: 'https://TU-API',
+  key: 'qao_…',
+  widgetUrl: 'https://TU-QA-TRACKER',
+  app: { name: 'Mi aplicación', version: '1.4.0', environment: 'production' },
+  lang: 'es',
+  profile: 'enfermeria',
+});
+
+// Si la aplicación conoce al usuario, se precargan nombre y correo.
+widget.setReporter({ name: 'Ana Pérez', email: 'ana@hospital.com', externalId: 'u-123' });
+
+// Filtros y estado de la vista actual (solo valores sencillos).
+widget.setContextProvider(() => ({
+  filters: { piso: currentFloor, estados: selectedStatuses },   // arrays de texto permitidos
+  state: { vista: 'tabla' },
+}));
+```
+
+Otras opciones: `shortcuts`, `position`, `offset`, `redactPathIds`, `getModule(path)`. Métodos del handle: `open()`, `close()`, `destroy()`.
+
+### d) Si la aplicación tiene CSP
+
+- `script-src`: origen de QA Tracker (donde se sirve `observaciones.js`).
+- `frame-src`: origen de QA Tracker (el iframe `/widget.html`).
+- `connect-src`: origen de la API.
+
+## 3. Notas de privacidad
+
+La lista de lo que se recoge está en un único sitio, `CAPTURED_FIELDS` (`src/modules/observations/embed/collectContext.ts`), y es la misma que ve la persona en el aviso "¿Qué información se envía junto con tu observación?".
+
+| Dato | Qué se recoge | Para qué |
+|---|---|---|
+| `app` | Nombre, versión y entorno de la aplicación | Saber de qué aplicación viene |
+| `page` | Ruta (sin ids), título, módulo y parámetros de la URL (ya filtrados) | Saber en qué pantalla estaba |
+| `filters` | Filtros que la aplicación decide compartir | Reproducir lo que veía |
+| `state` | Otros valores sencillos que la aplicación decide compartir | Reproducir lo que veía |
+| `trail` | Últimas 5 pantallas de la sesión y segundos en cada una | Entender cómo llegó hasta ahí |
+| `secondsOnPage` | Segundos en la pantalla actual | Medir cuánto tardó |
+| `device` | Ventana, pantalla, navegador, idioma, zona horaria | Reproducir problemas visuales |
+| `capturedAt` | Fecha y hora | Ordenar las observaciones |
+
+**Nunca se recoge:** contenido de la página o del DOM, valores de campos de formulario, pulsaciones de teclado, movimientos o clics, cookies, almacenamiento local de la aplicación, dirección IP, geolocalización ni contenido de respuestas de red.
+
+- **Parámetros sensibles:** se eliminan los parámetros de la URL (y las claves de `filters`/`state`) cuyo nombre contenga `token`, `secret`, `password`, `auth`, `session`, `key`, `code`, `otp`, `jwt`, `signature`, `email`, `correo`, `phone`, `telefono`, `dni`, `ssn` y similares; también los valores con forma de JWT (`eyJ…`) o de más de 200 caracteres. Máximo 30 parámetros.
+- **Ids en la ruta:** por defecto se sustituyen por `:id` los segmentos numéricos, UUID y cadenas opacas largas (`redactPathIds: false` lo desactiva).
+- **Captura de pantalla:** solo por acción explícita de la persona. El navegador pide permiso cada vez y la persona ve una vista previa, con el aviso de revisar que no aparezcan datos personales o de pacientes, y puede quitarla.
+- **Borrador:** se guarda en `sessionStorage` de la aplicación anfitriona (nombre, correo, resultado, categoría y nota; sin la captura) y se borra tras un envío correcto. Nombre y correo también en `localStorage` (`qa-observaciones:reporter`) para no pedirlos cada vez, salvo que la aplicación los aporte.
+- **Transparencia:** la persona ve el detalle y los valores actuales antes de enviar.
+
+## 4. Atajos por perfil
+
+Chips de un toque que clasifican la observación y proponen un texto inicial.
+
+- `general`: `lost` (Me perdí), `not_found` (No encuentro lo que busco), `confusing` (No entiendo esta pantalla), `error` (Algo no funciona), `visual` (Se ve mal o no se lee bien), `idea` (Tengo una sugerencia).
+- `enfermeria`: `not_found` (No encuentro al paciente o el dato que necesito), `too_many_steps` (Son demasiados pasos), `lost` (Me perdí), `confusing` (No entiendo qué me pide esta pantalla), `slow` (Me toma mucho tiempo), `error` (Algo no funciona).
+
+Para definir los propios, pasa `shortcuts` en la configuración (sustituye a los del perfil). Los ids deben cumplir `^[a-z0-9_-]{1,40}$`; los demás se descartan.
+
+```js
+shortcuts: [
+  { id: 'lost', label: 'Me perdí', starter: 'Me perdí buscando…' },
+  { id: 'receta', label: 'Problema con la receta', starter: 'Al crear la receta…' },
+]
+```
+
+## 5. Captura de pantalla: elección y limitaciones
+
+Se usa la Screen Capture API (`getDisplayMedia`): captura los píxeles reales (mapas, gráficos, canvas, iframes, colores exactos), no añade dependencias y el navegador pide permiso explícito cada vez. `html2canvas` redibuja el DOM y falla con colores `oklch` de Tailwind 4, con teselas de mapas de otros dominios y con WebGL.
+
+Limitaciones:
+
+- No está disponible en navegadores móviles: el formulario lo indica y la persona puede pegar una imagen en la nota.
+- Exige un gesto del usuario en la página anfitriona. Como el clic ocurre dentro del iframe, algunos navegadores lo rechazan; en ese caso aparece un aviso con el botón "Capturar ahora" y se reintenta con ese clic.
+- La imagen se reescala a un máximo de 1600 px de ancho y se exporta en JPEG; si no cabe en el límite del servidor se reduce la calidad o el tamaño.
+
+### Editor de captura (anotaciones y ocultar datos)
+
+Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi toda la ventana para marcar la imagen y ocultar datos sensibles (por ejemplo, datos de pacientes) antes de enviarla.
+
+- **Herramientas:** seleccionar/mover (V), rectángulo (R), óvalo (O), línea (L), flecha (A), texto (T, máx. 200 caracteres) y desenfocar (B). Color (6 predefinidos) y grosor (fino/medio/grueso), deshacer/rehacer (Ctrl+Z, Ctrl+Y), eliminar la forma seleccionada (Supr) y borrar todo. `Esc` cancela el trazo en curso o deselecciona; no cierra el editor. «Cancelar» descarta los cambios (pide confirmación si los hay) y «Guardar» aplica la edición.
+- **Zoom y desplazamiento:** por defecto la captura se ajusta al ancho del editor (hasta 2× su tamaño real) y se desplaza en vertical si es más alta. Los botones de lupa, las teclas `+` / `-` y Ctrl/⌘ + rueda cambian el zoom (50 %–500 %, relativo al ajuste al ancho); `0` o el porcentaje de la barra vuelven a ajustar al ancho. Con «Seleccionar», arrastrar el fondo desplaza la imagen. El zoom es solo visual: no afecta a las anotaciones ni a la imagen enviada.
+- **Desenfoque en el navegador:** «Desenfocar» pixela la zona (bloques de al menos 16 px, proporcionales al ancho de la imagen) con Canvas 2D antes de enviar; no se usa `ctx.filter`. Actúa sobre lo que hay debajo en ese punto del orden de pintado y no es reversible en la imagen enviada.
+- **Solo se envía la imagen editada:** las anotaciones son objetos vectoriales mientras se edita y, al guardar, se aplanan en un JPEG (mismo límite de tamaño que la captura). La imagen original sin editar solo se conserva en memoria del iframe para poder reabrir el editor; nunca se envía ni se guarda en el borrador. Los adornos de interfaz (borde de selección) no se exportan.
+- **Mensaje `layout` del protocolo:** el iframe envía `{ type: 'layout', mode: 'expanded' | 'normal' }` al abrir y cerrar el editor. El script de carga pone/quita `data-expanded` en el panel, que pasa a ocupar la ventana (margen de 16 px; pantalla completa en móvil) y oculta el botón flotante; con el modo ampliado, `Esc` en la página anfitriona no cierra el panel. Es un cambio aditivo (`v: 1`): un script de carga antiguo lo ignora y el editor sigue siendo usable en el panel de 420 px.
+
+## 6. Solución de problemas
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| El botón no aparece | Clave con formato inválido, URL mal escrita o `VITE_OBSERVACIONES_ENABLED` distinto de `true` | Revisa la consola del navegador (`[qa-observaciones]`) |
+| 401 al enviar | Clave inválida o revocada | Genera/copia de nuevo la clave en Observaciones → Conectar aplicación |
+| 403 al enviar | Dominio no habilitado | Añade el origen a `OBSERVATION_WIDGET_ORIGINS` en la API |
+| 429 al enviar | Demasiados envíos seguidos | Esperar un minuto |
+| El panel queda en blanco o se bloquea | CSP de la aplicación anfitriona | Añade `script-src`, `frame-src` y `connect-src` (ver 2.d) |
+| No se puede capturar la pantalla | Navegador móvil o permiso denegado | Pegar una imagen en la nota; el envío no se bloquea |
+| El dictado por voz no funciona | Falta el permiso de micrófono | El iframe se crea con `allow="microphone"`; revisa la política de permisos de la página |
+
+Para probar a mano en desarrollo: `npm run dev` y abre `http://localhost:3000/widget-demo.html?key=qao_…`. En desarrollo `http://localhost:3000/observaciones.js` también se sirve (generado al vuelo), así que la etiqueta `<script>` del modal funciona en local sin ejecutar `npm run build`.

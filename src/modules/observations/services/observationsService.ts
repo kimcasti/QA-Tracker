@@ -1,0 +1,71 @@
+import { Http } from '../../../config/http';
+import type { StrapiEntityResponse, StrapiListResponse } from '../../shared/services/strapi';
+import type {
+  ObservationDetailDto,
+  ObservationListItemDto,
+  ObservationSourceDto,
+  ObservationStatusUpdateBody,
+} from '../types/api';
+import type {
+  Observation,
+  ObservationDetail,
+  ObservationListQuery,
+  ObservationPage,
+  ObservationSource,
+  ObservationStatusChange,
+} from '../types/model';
+import {
+  OBSERVATIONS_PAGE_SIZE,
+  buildObservationListParams,
+  mapObservation,
+  mapObservationDetail,
+} from '../utils/observationMapping';
+import { requiresConclusion } from '../utils/observationRules';
+
+export { OBSERVATIONS_PAGE_SIZE, buildObservationListParams, mapObservation, mapObservationDetail };
+
+export async function listObservations(query: ObservationListQuery): Promise<ObservationPage> {
+  const response = await Http.get<StrapiListResponse<ObservationListItemDto>>('/api/observations', {
+    params: buildObservationListParams(query),
+  });
+  const pagination = response.data.meta?.pagination;
+  const items = (response.data.data || []).map(mapObservation);
+  return {
+    items,
+    page: pagination?.page ?? query.page ?? 1,
+    pageSize: pagination?.pageSize ?? query.pageSize ?? OBSERVATIONS_PAGE_SIZE,
+    pageCount: pagination?.pageCount ?? 1,
+    total: pagination?.total ?? items.length,
+  };
+}
+
+export async function getObservation(documentId: string): Promise<ObservationDetail> {
+  const response = await Http.get<StrapiEntityResponse<ObservationDetailDto>>(
+    `/api/observations/${encodeURIComponent(documentId)}`,
+  );
+  return mapObservationDetail(response.data.data);
+}
+
+export async function updateObservationStatus(
+  documentId: string,
+  change: ObservationStatusChange,
+): Promise<void> {
+  const data: ObservationStatusUpdateBody = { status: change.status };
+  if (requiresConclusion(change.status)) data.conclusion = change.conclusion?.trim();
+  // Decisión: no se lee la respuesta del PUT (su forma no está fijada en el contrato); los hooks invalidan y recargan.
+  await Http.put(`/api/observations/${encodeURIComponent(documentId)}`, { data });
+}
+
+export async function getObservationSource(projectDocumentId: string): Promise<ObservationSource> {
+  const response = await Http.get<StrapiEntityResponse<ObservationSourceDto>>(
+    `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
+  );
+  return { ingestKey: response.data.data?.ingestKey ?? null, createdAt: response.data.data?.createdAt ?? null };
+}
+
+export async function rotateObservationSource(projectDocumentId: string): Promise<ObservationSource> {
+  const response = await Http.post<StrapiEntityResponse<ObservationSourceDto>>(
+    `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
+  );
+  return { ingestKey: response.data.data?.ingestKey ?? null, createdAt: response.data.data?.createdAt ?? null };
+}

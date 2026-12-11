@@ -45,7 +45,7 @@ test('Canvas exists exactly once under Más after Configuración and Acerca de',
   const React = { createElement: () => ({}) };
   const icons = ['AppstoreOutlined', 'ClipboardList', 'CheckCircleOutlined', 'ListTree',
     'BarChartOutlined', 'HistoryOutlined', 'ThunderboltOutlined', 'SettingOutlined',
-    'InfoCircleOutlined', 'LayoutOutlined', 'ClusterOutlined'];
+    'InfoCircleOutlined', 'LayoutOutlined', 'CommentOutlined', 'ClusterOutlined'];
   for (const canAccessSettings of [true, false]) {
     const context = {
       React, useMemo: (callback: () => unknown) => callback(), t: (key: string) => key,

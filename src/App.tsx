@@ -12,6 +12,7 @@ import {
   ArrowLeftOutlined,
   InfoCircleOutlined,
   LayoutOutlined,
+  CommentOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
@@ -30,6 +31,8 @@ import type { Project } from './types';
 import { useTranslation } from 'react-i18next';
 import { appBranding } from './assets/branding';
 import { qaBrand } from './theme/palette';
+import { observacionesConfig } from './config';
+import { useAppLanguage } from './i18n/LanguageProvider';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const FunctionalityList = lazy(() => import('./components/FunctionalityList'));
@@ -57,6 +60,12 @@ const CanvasWorkspace = lazy(() => import('./modules/canvas/CanvasWorkspace'));
 const PersonalNotesPage = lazy(
   () => import('./modules/personal-notes/components/PersonalNotesPage'),
 );
+const ObservationsPage = lazy(
+  () => import('./modules/observations/components/ObservationsPage'),
+);
+const ObservationWidget = lazy(
+  () => import('./modules/observations/embed/ObservationWidget'),
+);
 const SuperadminView = lazy(() => import('./components/SuperadminView'));
 const AutomationConnectionsPage = lazy(() => import('./modules/automation/components/AutomationConnectionsPage'));
 const PersonalIntegrationsPage = lazy(() => import('./modules/jira/components/PersonalIntegrationsPage'));
@@ -71,6 +80,7 @@ type WorkspaceViewKey =
   | 'qa_planning'
   | 'storymap'
   | 'canvas'
+  | 'observations'
   | 'testing'
   | 'plans'
   | 'regression_cycles'
@@ -99,6 +109,7 @@ const WORKSPACE_VIEW_TO_PATH: Record<WorkspaceViewKey, string> = {
   qa_planning: 'qa-planning',
   storymap: 'story-map',
   canvas: 'canvas',
+  observations: 'observations',
   testing: 'testing',
   plans: 'plans',
   regression_cycles: 'regression-cycles',
@@ -116,6 +127,8 @@ const SCENE_TO_WORKSPACE_VIEW: Record<string, WorkspaceViewKey> = {
   storymap: 'storymap',
   'story-map': 'storymap',
   canvas: 'canvas',
+  observations: 'observations',
+  observaciones: 'observations',
   testing: 'testing',
   plans: 'plans',
   regression_cycles: 'regression_cycles',
@@ -197,6 +210,8 @@ function renderWorkspaceContent(view: WorkspaceViewKey, currentProject: Project)
       return <StoryMapPage projectId={currentProject.id} />;
     case 'canvas':
       return <CanvasWorkspace key={currentProject.id} projectId={currentProject.id} />;
+    case 'observations':
+      return <ObservationsPage key={currentProject.id} projectId={currentProject.id} />;
     case 'testing':
       return <TestExecutionView projectId={currentProject.id} />;
     case 'plans':
@@ -299,7 +314,53 @@ export default function App() {
     <>
       {location.pathname === '/settings/integrations/jira/callback' ? <Suspense fallback={<PageLoader />}><JiraOAuthCallback /></Suspense> : location.pathname === '/settings/integrations' ? <Suspense fallback={<PageLoader />}><PersonalIntegrationsPage /></Suspense> : location.pathname === '/automation/connect' ? <Suspense fallback={<PageLoader />}><AutomationConnectionsPage /></Suspense> : <WorkspaceApp currentUser={user} onLogout={logout} />}
       {hideWhatsAppSupportButton ? null : <WhatsAppSupportButton />}
+      {observacionesConfig.enabled ? <ObservationsWidgetMount user={user} /> : null}
     </>
+  );
+}
+
+const OBSERVATION_WIDGET_OFFSET = { bottom: 88 };
+const OBSERVATION_WIDGET_APP = { name: 'QA Tracker' };
+
+/** Módulo de la observación: la escena de /projects/:projectId/:scene o, si no, el primer segmento. */
+function getObservationModule(path: string) {
+  const segments = path.split('?')[0].split('#')[0].split('/').filter(Boolean);
+  if (segments[0] === 'projects' && segments[2]) return decodePathSegment(segments[2]);
+  return segments[0] ? decodePathSegment(segments[0]) : undefined;
+}
+
+/** Monta el widget flotante "Registrar observación" apilado encima del botón de WhatsApp. */
+function ObservationsWidgetMount({
+  user,
+}: {
+  user: { id: string | number; username: string; email: string };
+}) {
+  const { language } = useAppLanguage();
+  const widgetConfig = useMemo(
+    () => ({
+      apiUrl: observacionesConfig.apiUrl,
+      projectKey: observacionesConfig.key,
+      widgetUrl: observacionesConfig.widgetUrl,
+      profile: observacionesConfig.profile,
+    }),
+    [],
+  );
+  const reporter = useMemo(
+    () => ({ name: user.username, email: user.email, externalId: String(user.id) }),
+    [user.username, user.email, user.id],
+  );
+
+  return (
+    <Suspense fallback={null}>
+      <ObservationWidget
+        {...widgetConfig}
+        app={OBSERVATION_WIDGET_APP}
+        lang={language}
+        reporter={reporter}
+        offset={OBSERVATION_WIDGET_OFFSET}
+        getModule={getObservationModule}
+      />
+    </Suspense>
   );
 }
 
@@ -453,6 +514,7 @@ function WorkspaceApp({
               : null,
             { key: 'about', icon: <InfoCircleOutlined />, label: t('nav.about') },
             { key: 'canvas', icon: <LayoutOutlined />, label: 'Canvas' },
+            { key: 'observations', icon: <CommentOutlined />, label: t('nav.observations') },
           ].filter(Boolean),
         },
       ].filter(Boolean),

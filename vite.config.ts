@@ -1,7 +1,50 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {build, defineConfig, type Plugin} from 'vite';
+
+// Solo desarrollo: en producción `observaciones.js` sale de vite.widget.config.ts hacia dist/.
+// Aquí se compila al vuelo con esa misma configuración para que la etiqueta <script> del
+// modal "Conectar aplicación" funcione en local sin ejecutar `npm run build`.
+function serveObservacionesLoader(): Plugin {
+  return {
+    name: 'serve-observaciones-loader',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.method !== 'GET' || (req.url ?? '').split('?')[0] !== '/observaciones.js') {
+          next();
+          return;
+        }
+
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+
+        try {
+          const result = await build({
+            configFile: path.resolve(__dirname, 'vite.widget.config.ts'),
+            logLevel: 'silent',
+            build: {write: false},
+          });
+          const outputs = Array.isArray(result) ? result : [result];
+          const chunk = outputs
+            .flatMap((output) => ('output' in output ? output.output : []))
+            .find((item) => item.type === 'chunk');
+          if (!chunk || chunk.type !== 'chunk') {
+            throw new Error('el build del cargador no generó ningún archivo');
+          }
+          res.statusCode = 200;
+          res.end(chunk.code);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          server.config.logger.error(`[observaciones] no se pudo generar observaciones.js: ${message}`);
+          res.statusCode = 500;
+          res.end(`console.error(${JSON.stringify(`[observaciones] ${message}`)});`);
+        }
+      });
+    },
+  };
+}
 
 function createManualChunks(id: string) {
   if (!id.includes('node_modules')) {
@@ -67,7 +110,7 @@ function createManualChunks(id: string) {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), serveObservacionesLoader()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
@@ -80,6 +123,12 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Segunda entrada: formulario del widget de observaciones (iframe). El cargador
+      // `observaciones.js` se compila aparte con vite.widget.config.ts.
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        widget: path.resolve(__dirname, 'widget.html'),
+      },
       output: {
         manualChunks: createManualChunks,
       },
