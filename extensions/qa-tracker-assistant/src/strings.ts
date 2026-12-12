@@ -289,6 +289,25 @@ export const es = {
   'fontSize.reset': 'Restablecer',
   'fontSize.value': '{percent} %',
 
+  // Dictado por voz y permiso del micrófono
+  'mic.allow': 'Permitir micrófono',
+  'mic.prompt': 'Para dictar, permite el micrófono. Se abrirá una pestaña para concederlo una sola vez. El navegador puede enviar el audio a su servicio de reconocimiento de voz.',
+  'mic.denied': 'El micrófono está bloqueado para esta extensión. Actívalo en la configuración del sitio de la extensión y vuelve a intentarlo.',
+  'mic.deniedAction': 'Cómo desbloquearlo',
+  'mic.granted': 'Micrófono permitido. Pulsa el micrófono para dictar.',
+  'mic.openFailed': 'No pudimos abrir la pestaña de permiso. Vuelve a pulsar «Permitir micrófono».',
+  'mic.page.title': 'Permitir micrófono para dictar',
+  'mic.page.intro': 'QA Tracker Assistant usa el micrófono solo para dictar comentarios. No graba ni guarda audio: el navegador puede enviarlo a su servicio de reconocimiento de voz mientras dictas.',
+  'mic.page.once': 'Pulsa el botón y acepta el aviso del navegador. Solo se pide una vez.',
+  'mic.page.requesting': 'Esperando tu respuesta en el aviso del navegador…',
+  'mic.page.done': 'Listo. Vuelve al panel de QA Tracker Assistant.',
+  'mic.page.retry': 'Reintentar',
+  'mic.page.blocked': 'El micrófono está bloqueado. Para permitirlo: pulsa el icono del candado o de ajustes junto a la barra de direcciones, abre «Micrófono», elige «Permitir» y pulsa «Reintentar».',
+  'mic.page.dismissed': 'No se concedió el permiso. Si cerraste el aviso por error, pulsa «Reintentar». Si lo bloqueaste, pulsa el icono del candado o de ajustes junto a la barra de direcciones, abre «Micrófono», elige «Permitir» y vuelve a intentarlo.',
+  'mic.page.noDevice': 'No encontramos un micrófono. Conecta uno, revisa que esté habilitado en tu sistema y pulsa «Reintentar».',
+  'mic.page.unsupported': 'Este navegador no permite pedir el micrófono desde esta página.',
+  'mic.page.failed': 'No pudimos acceder al micrófono. Revisa que no lo esté usando otra aplicación y pulsa «Reintentar».',
+
   // Accesibilidad
   'a11y.savedNotes': 'Notas guardadas',
   'a11y.noteTypeGroup': 'Tipo de nota',

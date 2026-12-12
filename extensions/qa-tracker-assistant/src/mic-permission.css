@@ -1,0 +1,100 @@
+/* Página de permiso del micrófono: mismo estilo visual que el panel (colores, tipografía, botones y tarjeta). */
+:root {
+  --primary: #123f68;
+  --primary-hover: #0f3558;
+  --bg: #f5f7fa;
+  --card: #fff;
+  --border: #d8dfeb;
+  --text: #172b4d;
+  --focus: #79b2ed;
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* En chrome-extension:// Chrome aplica a body font-size 75 % y otra familia: se fijan aquí. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  background: var(--bg);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1:focus-visible {
+  outline: none;
+}
+
+.mic-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 34rem;
+  padding: 1.25rem;
+  margin: 2rem auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.mic-title {
+  margin: 0;
+  font-size: calc(20rem / 15);
+}
+
+.mic-text,
+.mic-message {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.mic-message:empty {
+  display: none;
+}
+
+.mic-problem {
+  padding: 0.6rem 0.75rem;
+  color: #8f1b12;
+  background: #fde8e8;
+  border: 1px solid #d64545;
+  border-left-width: 4px;
+  border-radius: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.btn[hidden] {
+  display: none;
+}

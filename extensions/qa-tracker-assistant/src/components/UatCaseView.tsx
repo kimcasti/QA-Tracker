@@ -1,12 +1,14 @@
+import {useRef} from 'react';
 import type React from 'react';
 import {Tooltip} from 'antd';
 import {CameraOutlined, LeftOutlined, RightOutlined, SaveOutlined, StepForwardOutlined} from '@ant-design/icons';
 import EvidenceRichEditor from '../../../../src/components/EvidenceRichEditor';
-import {evidenceImageSources} from '../browser';
+import {evidenceImageSources, sanitizeEvidence} from '../browser';
 import {hasMeaningfulEvidenceContent} from '../../../../src/utils/evidenceRichText';
 import {t} from '../strings';
 import {SAFE_DATA_IMAGE, UAT_RESULTS, type UatCase, type UatSession, type UatValues, type UatResultValue} from '../uat-types';
 import {RadioChips} from './RadioChips';
+import {useDictationGuard} from './useDictationGuard';
 import {RichContent} from './RichContent';
 import {resultLabel, resultTone} from './UatList';
 
@@ -58,6 +60,14 @@ export function UatCaseView(props: Props) {
   // La imagen se ve una sola vez: dentro del comentario. El recuadro aparte solo sale si la evidencia no está ya en él.
   const showEvidence = !!draft.evidenceImage && SAFE_DATA_IMAGE.test(draft.evidenceImage) && !evidenceImageSources(draft.notes).includes(draft.evidenceImage);
   const evidenceSaved = draft.evidenceImage === savedEvidence;
+  // El dictado pide permiso del micrófono una sola vez (en una pestaña); mientras tanto el clic se frena y se explica.
+  const dictationActive = canComment && !locked;
+  const dictation = useDictationGuard(item.documentId, dictationActive);
+  // El editor compartido cancela el dictado cuando el valor que recibe deja de coincidir con su propio HTML (algo que
+  // pasa con el comentario vacío o al sanear el HTML). Se le devuelve el HTML que él mismo emitió mientras el borrador
+  // siga siendo su versión saneada, y `<p></p>` (lo que él produce) si está vacío: así el dictado no se corta solo.
+  const emitted = useRef({raw: '', clean: ''});
+  const editorValue = draft.notes === '' ? '<p></p>' : emitted.current.clean === draft.notes ? emitted.current.raw : draft.notes;
   const feature = item.functionality?.name
     ? item.functionality.module
       ? t('uat.case.feature', {module: item.functionality.module, name: item.functionality.name})
@@ -101,25 +111,39 @@ export function UatCaseView(props: Props) {
         <RadioChips legend={t('uat.case.result')} options={resultOptions} value={draft.result} size="big" disabled={!canChangeResult || locked} onChange={props.onResult} />
         {!session.allowResultEditing && <p className="field-hint">{t('uat.case.resultLocked')}</p>}
 
-        <h3 id="comments-title">{t('uat.case.comments')}</h3>
+        <div
+          className="editor-wrap editor-wrap-uat"
+          ref={editorRef}
+          onClickCapture={dictation.onClickCapture}
+          onPasteCapture={props.onImageInput}
+          onDropCapture={props.onImageInput}
+        >
+          <EvidenceRichEditor
+            key={editorVersion}
+            aria-label={t('uat.case.comments')}
+            placeholder={t('uat.case.commentsPlaceholder')}
+            value={editorValue}
+            onChange={html => {
+              emitted.current = {raw: html, clean: sanitizeEvidence(html)};
+              props.onNotes(html);
+            }}
+            disabled={!canComment || locked}
+            showFormatting={false}
+            showMarkers={false}
+            showTables={false}
+            showImageUpload={false}
+            dictationPlacement="header"
+            headerLabel={<h3 id="comments-title">{t('uat.case.comments')}</h3>}
+            voiceSessionKey={item.documentId}
+          />
+        </div>
+        {dictation.notice}
         {showEvidence && (
           <figure className="evidence">
             <figcaption>{t(evidenceSaved ? 'uat.case.evidence' : 'uat.case.evidencePending')}</figcaption>
             <img src={draft.evidenceImage} alt={t('uat.case.evidenceAlt')} />
           </figure>
         )}
-        <div className="editor-wrap" ref={editorRef} onPasteCapture={props.onImageInput} onDropCapture={props.onImageInput}>
-          <EvidenceRichEditor
-            key={editorVersion}
-            aria-label={t('uat.case.comments')}
-            placeholder={t('uat.case.commentsPlaceholder')}
-            value={draft.notes}
-            onChange={props.onNotes}
-            disabled={!canComment || locked}
-            showMarkers
-            showImageUpload={false}
-          />
-        </div>
         {!session.allowCommentEditing && <p className="field-hint">{t('uat.case.commentsLocked')}</p>}
         {needsExplanation && canComment && <p className="field-hint">{t('uat.case.explain')}</p>}
 

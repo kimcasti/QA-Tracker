@@ -1,4 +1,5 @@
 import {test, before, after} from 'node:test';
+import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {deflateSync} from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -14,6 +15,7 @@ import {
   dragOnEditor,
   editorOf,
   exploratoryApi,
+  installVoice,
   makeNote,
   makeRun,
   makeUatDetail,
@@ -27,6 +29,7 @@ import {
   pixelOfDataUrl,
   redImage,
   saveStatus,
+  dir as extensionDir,
   scratch,
   startHarness,
   storedDrafts,
@@ -3698,5 +3701,427 @@ test('Tamaño de letra: el diálogo de confirmación y el editor de capturas esc
     await closeFontPanel(page);
     const small = await editorText();
     assert.ok(large > small * 1.3, `editor de capturas ${small} -> ${large}`);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// UAT: «Comentarios y evidencia» como el comentario del widget (sin barra de formato) y dictado por voz
+// ---------------------------------------------------------------------------------------------
+
+const micButton = page => page.getByRole('button', {name: 'Iniciar dictado', exact: true});
+const stopMicButton = page => page.getByRole('button', {name: 'Detener dictado', exact: true});
+const voiceState = page => page.evaluate(() => ({starts: window.voice.starts, stops: window.voice.stops, aborts: window.voice.aborts, running: window.voice.instances.filter(item => item.running).length, created: window.voice.created}));
+const PERMISSION_PAGE = 'chrome-extension://fixture-id/mic-permission.html';
+const MIC_PROMPT = 'Para dictar, permite el micrófono. Se abrirá una pestaña para concederlo una sola vez. El navegador puede enviar el audio a su servicio de reconocimiento de voz.';
+const MIC_DENIED = 'El micrófono está bloqueado para esta extensión. Actívalo en la configuración del sitio de la extensión y vuelve a intentarlo.';
+const MIC_ALLOWED = 'Micrófono permitido. Pulsa el micrófono para dictar.';
+
+/** Abre las pruebas UAT con el dictado simulado y entra a «Caso uno» (con un detalle propio si se indica). */
+async function voiceCase(options, run, {detail} = {}) {
+  let uat;
+  await harness.open(
+    {
+      ...options.open,
+      prepare: async (page, ctx) => {
+        await installVoice(page, options.voice);
+        uat = await uatApi(page, ctx, detail ? {detail} : {});
+      },
+    },
+    async (page, ctx) => {
+      await openUat(page);
+      await openCase(page, 'Caso uno');
+      await run(page, uat, ctx);
+    },
+  );
+}
+
+test('UAT comentarios: no hay barra de formato ni marcadores, el micrófono va a la derecha de la etiqueta y el campo conserva su nombre', async () => {
+  await voiceCase({voice: {permission: 'granted'}, open: {viewport: {width: 400, height: 800}}}, async page => {
+    for (const name of ['Negrita', 'Cursiva', 'Viñetas', 'Numeración', 'Checklist', 'Subir imagen']) {
+      assert.equal(await page.getByRole('button', {name, exact: true}).count(), 0, `${name} no existe`);
+    }
+    for (const name of ['Verificado', 'Advertencia', 'Error']) assert.equal(await page.getByRole('button', {name: new RegExp(name)}).count(), 0, `${name} no existe`);
+    assert.equal(await page.getByRole('group', {name: 'Formato de texto'}).count(), 0);
+    assert.equal(await page.getByRole('group', {name: 'Insertar marcador en las notas'}).count(), 0);
+    assert.deepEqual(await page.locator('.editor-wrap-uat').getByRole('button').evaluateAll(items => items.map(item => item.getAttribute('aria-label'))), ['Iniciar dictado'], 'el micrófono es lo único que queda');
+    assert.equal(await page.getByRole('heading', {name: 'Comentarios y evidencia'}).count(), 1, 'el título no se duplica');
+    assert.equal(await page.getByText('Comentarios y evidencia', {exact: true}).count(), 1, 'la etiqueta aparece una sola vez');
+    assert.equal(await uatEditorOf(page).isVisible(), true, 'el campo conserva su nombre accesible');
+    const [label, mic, field] = await Promise.all([page.getByRole('heading', {name: 'Comentarios y evidencia'}).boundingBox(), micButton(page).boundingBox(), uatEditorOf(page).boundingBox()]);
+    assert.ok(mic.x > label.x + 100, 'el micrófono está a la derecha de la etiqueta');
+    assert.ok(Math.abs(mic.y + mic.height / 2 - (label.y + label.height / 2)) < 12, 'en la misma fila');
+    assert.ok(mic.y + mic.height <= field.y + 4, 'y encima de la caja de texto');
+    assert.ok(mic.width >= 35 && mic.height >= 35, `el micrófono mide al menos 36 px (${mic.width} x ${mic.height})`);
+    assert.equal(await page.locator('.editor-wrap-uat').evaluate(element => element.getBoundingClientRect().right <= window.innerWidth), true);
+    assert.equal(await noHorizontalScroll(page), true);
+    // «Capturar pantalla» sigue en la fila de botones de abajo.
+    await button(page, 'Capturar pantalla').waitFor();
+    assert.equal(await page.locator('.editor-wrap-uat').getByRole('button', {name: 'Capturar pantalla'}).count(), 0);
+  });
+});
+
+test('UAT comentarios: un comentario guardado con negrita, lista, marcador e imagen se ve completo y al añadir texto se envía sin perder el formato', async () => {
+  const detail = makeUatDetail();
+  detail.testRun.results[0].notes = `<p>Texto <strong>en negrita</strong></p><ul><li><p>uno</p></li><li><p>dos</p></li></ul><img src="${TINY_PNG}" alt="evidencia"><p>✅ revisado</p>`;
+  await voiceCase({voice: {permission: 'granted'}}, async (page, uat) => {
+    const editor = uatEditorOf(page);
+    assert.equal(await editor.locator('strong').innerText(), 'en negrita');
+    assert.equal(await editor.locator('ul li').count(), 2);
+    assert.equal(await editor.locator('img').count(), 1);
+    assert.match(await editor.innerText(), /✅ revisado/);
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' y algo más');
+    await saveStatus(page, 'Cambios sin guardar');
+    await button(page, 'Guardar resultado').click();
+    await statusWith(page, 'Resultado guardado.').waitFor({timeout: 5000});
+    const sent = uat.writes.at(-1);
+    assert.deepEqual(Object.keys(sent), ['notes'], 'solo se envía el comentario');
+    assert.match(sent.notes, /<strong>en negrita<\/strong>/);
+    assert.match(sent.notes, /<ul>.*<li>.*uno.*<\/li>.*<li>.*dos.*<\/li>.*<\/ul>/);
+    assert.ok(sent.notes.includes(TINY_PNG), 'la imagen sigue en el comentario');
+    assert.match(sent.notes, /✅ revisado y algo más/);
+  }, {detail});
+});
+
+test('UAT dictado con permiso concedido: arranca, inserta el texto como texto plano, marca cambios sin guardar, no se corta y se guarda en notes', async () => {
+  await voiceCase({voice: {permission: 'granted'}}, async (page, uat) => {
+    await micButton(page).click();
+    await page.getByText('Escuchando…').waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).starts, 1);
+    assert.equal(await page.evaluate(() => window.voice.instances[0].lang), 'es-CO');
+    await stopMicButton(page).waitFor();
+    await page.evaluate(() => window.voice.interim('algo a medias'));
+    await page.getByText('algo a medias').waitFor({timeout: 5000});
+    await page.evaluate(() => {
+      window.__pwned = 0;
+      window.voice.final('<img src=x onerror="window.__pwned=1"> primera frase');
+    });
+    await saveStatus(page, 'Cambios sin guardar');
+    const editor = uatEditorOf(page);
+    assert.match(await editor.innerText(), /<img src=x onerror="window.__pwned=1"> primera frase/, 'el texto entra tal cual, como texto');
+    assert.equal(await editor.locator('img').count(), 0, 'no se creó ningún elemento');
+    await page.evaluate(() => window.voice.final('segunda frase'));
+    await page.waitForTimeout(150);
+    assert.match(await editor.innerText(), /primera frase\s*segunda frase/, 'las frases siguientes entran en el mismo dictado');
+    assert.deepEqual({...(await voiceState(page)), created: undefined}, {starts: 1, stops: 0, aborts: 0, running: 1, created: undefined}, 'el dictado no se cortó solo');
+    assert.equal(await page.evaluate(() => window.__pwned), 0, 'no se ejecutó nada');
+    await stopMicButton(page).click();
+    await micButton(page).waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).stops, 1, '«Detener dictado» lo para');
+    assert.equal((await voiceState(page)).running, 0);
+    await button(page, 'Guardar resultado').click();
+    await statusWith(page, 'Resultado guardado.').waitFor({timeout: 5000});
+    const sent = uat.writes.at(-1);
+    assert.deepEqual(Object.keys(sent), ['notes']);
+    assert.match(sent.notes, /&lt;img src=x onerror="window\.__pwned=1"&gt; primera frase/);
+    assert.match(sent.notes, /segunda frase/);
+    assert.ok(!/<img/i.test(sent.notes), 'no se envía HTML a partir de lo dictado');
+  });
+});
+
+test('UAT dictado: se detiene al guardar con Ctrl+Enter, al pasar a otra prueba, al volver a la lista y al abrir «Revisa la captura»', async () => {
+  await voiceCase({voice: {permission: 'granted'}}, async (page, uat) => {
+    const running = async () => (await voiceState(page)).running;
+    // Empezar o terminar el dictado no mueve lo de abajo: el clic en «Capturar pantalla» o «Guardar» que lo cancela no se pierde.
+    const capture = button(page, 'Capturar pantalla');
+    const restingY = (await capture.boundingBox()).y;
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await page.evaluate(() => window.voice.interim('texto provisional que ocupa bastante para comprobar que no cambia el alto del campo'));
+    await page.getByText('texto provisional que ocupa').waitFor({timeout: 5000});
+    assert.equal((await capture.boundingBox()).y, restingY, 'el estado del dictado no cambia el alto');
+    await stopMicButton(page).click();
+    await micButton(page).waitFor({timeout: 5000});
+    assert.equal((await capture.boundingBox()).y, restingY, 'al terminar tampoco');
+    // Guardar (Ctrl+Enter dentro del propio campo: el foco no sale del dictado).
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await page.evaluate(() => window.voice.final('para guardar'));
+    await saveStatus(page, 'Cambios sin guardar');
+    await uatEditorOf(page).press('Control+Enter');
+    await statusWith(page, 'Resultado guardado.').waitFor({timeout: 5000});
+    assert.equal(uat.writes.length, 1);
+    await micButton(page).waitFor({timeout: 5000});
+    assert.equal(await running(), 0, 'el guardado detiene el dictado');
+    // Pasar a otra prueba.
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await navNext(page).click();
+    await page.getByRole('heading', {name: 'Caso dos'}).waitFor({timeout: 5000});
+    await micButton(page).waitFor();
+    assert.equal(await running(), 0, 'cambiar de prueba detiene el dictado');
+    // Volver a la lista.
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await page.getByRole('button', {name: '‹ Lista de pruebas'}).click();
+    await page.getByRole('heading', {name: 'Tus pruebas'}).waitFor({timeout: 5000});
+    assert.equal(await running(), 0, 'volver a la lista detiene el dictado');
+    await openCase(page, 'Caso uno');
+    // Abrir la revisión de la captura.
+    const image = await redImage(page);
+    await page.evaluate(source => (window.fixture.captureImage = source), image);
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await button(page, 'Capturar pantalla').click();
+    await page.getByRole('heading', {name: 'Revisa la captura'}).waitFor({timeout: 5000});
+    assert.equal(await running(), 0, 'abrir la revisión detiene el dictado');
+    assert.equal(await page.locator('.editor-wrap-uat').getByRole('button').count(), 0, 'con el campo bloqueado no hay micrófono');
+    await button(page, 'Descartar').click();
+    await micButton(page).waitFor({timeout: 5000});
+  });
+});
+
+test('UAT dictado: con un enlace que no permite comentarios no hay micrófono ni aviso, y el campo queda en solo lectura', async () => {
+  await voiceCase({voice: {permission: 'prompt'}}, async page => {
+    assert.equal(await uatEditorOf(page).getAttribute('contenteditable'), 'false');
+    assert.equal(await micButton(page).count(), 0);
+    assert.equal(await page.locator('.mic-notice').count(), 0);
+    await page.getByText('Este enlace no permite escribir comentarios.').waitFor();
+    assert.equal(await page.getByRole('heading', {name: 'Comentarios y evidencia'}).isVisible(), true, 'la etiqueta sigue');
+  }, {detail: makeUatDetail({session: {allowCommentEditing: false}})});
+});
+
+test('UAT dictado con permiso por conceder: el clic no inicia el reconocimiento, avisa, abre la página de permiso y al concederlo el siguiente clic dicta', async () => {
+  await voiceCase({voice: {permission: 'prompt'}}, async page => {
+    await micButton(page).click();
+    await statusWith(page, MIC_PROMPT).waitFor({timeout: 5000});
+    assert.deepEqual(await voiceState(page), {starts: 0, stops: 0, aborts: 0, running: 0, created: []}, 'no arrancó nada');
+    assert.equal(await page.locator('.editor-wrap-uat').getByRole('button').count(), 1);
+    assert.equal(await page.locator('.mic-notice').evaluate(element => !element.closest('.editor-wrap')), true, 'el aviso está debajo del campo, fuera de su contenedor');
+    await button(page, 'Permitir micrófono').click();
+    await until(async () => (await voiceState(page)).created.length === 1);
+    assert.deepEqual((await voiceState(page)).created, [PERMISSION_PAGE]);
+    // La persona concede el permiso en la otra pestaña: el panel lo detecta, cierra el aviso y lo informa.
+    await page.evaluate(() => window.voice.setPermission('granted'));
+    await statusWith(page, MIC_ALLOWED).waitFor({timeout: 5000});
+    assert.equal(await page.getByText(MIC_PROMPT).count(), 0, 'el aviso de permiso se cerró');
+    assert.equal((await voiceState(page)).starts, 0, 'el dictado no arranca solo');
+    await micButton(page).click();
+    await page.getByText('Escuchando…').waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).starts, 1, 'el siguiente clic sí dicta');
+    await page.evaluate(() => window.voice.final('ya con permiso'));
+    assert.match(await uatEditorOf(page).innerText(), /ya con permiso/);
+  });
+});
+
+test('UAT dictado: si el navegador no puede consultar el permiso se trata como por conceder y nunca se arranca sin avisar', async () => {
+  await voiceCase({voice: {permission: 'unavailable'}}, async page => {
+    await micButton(page).click();
+    await statusWith(page, MIC_PROMPT).waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).starts, 0);
+    await button(page, 'Permitir micrófono').click();
+    await until(async () => (await voiceState(page)).created.length === 1);
+    assert.deepEqual((await voiceState(page)).created, [PERMISSION_PAGE]);
+  });
+});
+
+test('UAT dictado con el micrófono bloqueado: explica cómo desbloquearlo, abre la misma página y no inicia el reconocimiento', async () => {
+  await voiceCase({voice: {permission: 'denied'}}, async page => {
+    await micButton(page).click();
+    await statusWith(page, MIC_DENIED).waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).starts, 0);
+    await button(page, 'Cómo desbloquearlo').click();
+    await until(async () => (await voiceState(page)).created.length === 1);
+    assert.deepEqual((await voiceState(page)).created, [PERMISSION_PAGE]);
+    // Desbloqueado en los ajustes del navegador: se avisa y se puede dictar.
+    await page.evaluate(() => window.voice.setPermission('granted'));
+    await statusWith(page, MIC_ALLOWED).waitFor({timeout: 5000});
+    await micButton(page).click();
+    await page.getByText('Escuchando…').waitFor({timeout: 5000});
+  });
+});
+
+test('UAT dictado: si el permiso se revoca mientras se dicta, el siguiente clic vuelve a avisar y «Detener dictado» sigue funcionando', async () => {
+  await voiceCase({voice: {permission: 'granted'}}, async page => {
+    await micButton(page).click();
+    await stopMicButton(page).waitFor();
+    await page.evaluate(() => window.voice.setPermission('denied'));
+    await stopMicButton(page).click();
+    await micButton(page).waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).stops, 1, 'detener no se bloquea');
+    await micButton(page).click();
+    await statusWith(page, MIC_DENIED).waitFor({timeout: 5000});
+    assert.equal((await voiceState(page)).starts, 1, 'no se vuelve a iniciar sin permiso');
+  });
+});
+
+test('UAT dictado sin soporte del navegador: el botón está deshabilitado con su explicación, sin avisos ni errores', async () => {
+  await voiceCase({voice: {speech: false, permission: 'granted'}, open: {viewport: {width: 400, height: 800}}}, async page => {
+    const mic = micButton(page);
+    assert.equal(await mic.isDisabled(), true);
+    await mic.locator('..').hover();
+    await page.getByText('Este navegador no admite dictado por voz. Puedes escribir manualmente.').waitFor({timeout: 5000});
+    await mic.click({force: true});
+    assert.equal(await page.locator('.mic-notice').count(), 0);
+    assert.equal((await voiceState(page)).starts, 0);
+    await uatEditorOf(page).fill('Puedo escribir');
+    await saveStatus(page, 'Cambios sin guardar');
+    assert.equal(await noHorizontalScroll(page), true);
+  });
+});
+
+test('UAT dictado: los errores del reconocimiento se ven bajo el campo y no rompen la maquetación', async () => {
+  await voiceCase({voice: {permission: 'granted'}, open: {viewport: {width: 360, height: 800}}}, async page => {
+    for (const [code, text] of [['not-allowed', 'Permiso denegado.'], ['no-speech', 'No se detectó voz.'], ['network', 'Falló la conexión con el servicio de dictado.']]) {
+      await micButton(page).click();
+      await stopMicButton(page).waitFor();
+      await page.evaluate(error => window.voice.fail(error), code);
+      const alert = page.locator('.editor-wrap-uat').getByRole('alert');
+      await alert.filter({hasText: text}).waitFor({timeout: 5000});
+      const box = await alert.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 360 + 0.5, `${code}: el error cabe en 360 px`);
+      assert.equal(await noHorizontalScroll(page), true, code);
+      await micButton(page).waitFor();
+    }
+  });
+});
+
+for (const percent of [100, 150]) {
+  for (const width of [360, 400, 700]) {
+    test(`UAT dictado: a ${percent} % de letra y ${width} px no hay desborde con el dictado activo ni con el aviso de permiso`, async () => {
+      await voiceCase({voice: {permission: 'granted'}, open: {viewport: {width, height: 900}}}, async page => {
+        await pickScale(page, percent);
+        await closeFontPanel(page);
+        const inside = async what => {
+          assert.equal(await noHorizontalScroll(page), true, `${what}: sin desplazamiento horizontal`);
+          const cut = await page.evaluate(() =>
+            Array.from(document.querySelectorAll('.editor-wrap-uat button, .mic-notice button, .editor-wrap-uat [role="status"], .editor-wrap-uat [role="alert"], .mic-notice')).filter(element => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 0 && (rect.left < -0.5 || rect.right > window.innerWidth + 0.5);
+            }).map(element => element.className || element.getAttribute('aria-label') || element.tagName),
+          );
+          assert.deepEqual(cut, [], `${what}: elementos cortados`);
+        };
+        await micButton(page).click();
+        await stopMicButton(page).waitFor();
+        await page.evaluate(() => {
+          window.voice.final('una frase dictada bastante larga para comprobar el ajuste de línea dentro del campo');
+          window.voice.interim('texto provisional todavía más largo que sigue y sigue sin parar para comprobar que se ajusta y no desborda');
+        });
+        await page.getByText('texto provisional todavía más largo').waitFor({timeout: 5000});
+        await inside('dictando con texto provisional');
+        const mic = await stopMicButton(page).boundingBox();
+        assert.ok(mic.width >= 35 * (percent === 150 ? 1.4 : 1) * 0.95, `el micrófono respeta el tamaño de letra (${mic.width})`);
+        await page.evaluate(() => window.voice.fail('network'));
+        await page.locator('.editor-wrap-uat').getByRole('alert').waitFor({timeout: 5000});
+        await inside('con un error del dictado');
+        // Aviso de permiso (por conceder) y, después, el de bloqueo.
+        await page.evaluate(() => window.voice.setPermission('prompt'));
+        await micButton(page).click();
+        await statusWith(page, MIC_PROMPT).waitFor({timeout: 5000});
+        await inside('con el aviso de permiso');
+        await page.evaluate(() => window.voice.setPermission('denied'));
+        await statusWith(page, MIC_DENIED).waitFor({timeout: 5000});
+        await inside('con el aviso de bloqueo');
+        const field = await uatEditorOf(page).boundingBox();
+        assert.ok(field.x + field.width <= width + 0.5, 'la caja de texto cabe');
+      });
+    });
+  }
+}
+
+test('Exploratoria con dictado simulado: no cambia (barra de formato y marcadores presentes, micrófono oculto)', async () => {
+  await harness.open(
+    explorerOptions({prepare: async (page, ctx) => {
+      await installVoice(page, {permission: 'granted'});
+      await exploratoryApi(page, ctx);
+    }}),
+    async page => {
+      await connectAndOpenRun(page);
+      for (const name of ['Negrita', 'Cursiva', 'Viñetas', 'Numeración', 'Checklist']) assert.equal(await page.getByRole('button', {name, exact: true}).isVisible(), true, name);
+      for (const name of ['Verificado', 'Advertencia', 'Error']) assert.equal(await page.getByRole('button', {name: new RegExp(name)}).isVisible(), true, name);
+      assert.equal(await page.locator('.editor-wrap-explorer [aria-label="Iniciar dictado"]').isVisible(), false);
+      assert.equal(await page.locator('.mic-notice').count(), 0);
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Página «Permitir micrófono para dictar»
+// ---------------------------------------------------------------------------------------------
+
+/** Abre la página de permiso (el HTML real de la extensión) con el micrófono simulado. */
+async function micPage(voice, run) {
+  await harness.open({viewport: {width: 420, height: 700}, prepare: page => installVoice(page, voice)}, async (page, ctx) => {
+    await page.goto(new URL('/mic-permission.html', page.url()).href);
+    await page.getByRole('heading', {name: 'Permitir micrófono para dictar'}).waitFor({timeout: 5000});
+    await run(page, ctx);
+  });
+}
+const micTracks = page => page.evaluate(() => window.voice.tracks.map(track => track.stopped));
+
+test('Página de permiso: no tiene scripts en línea ni controladores en atributos y explica el uso del micrófono', async () => {
+  await micPage({permission: 'prompt'}, async page => {
+    const html = await readFile(join(extensionDir, 'mic-permission.html'), 'utf8');
+    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'el HTML no tiene <script> en línea');
+    assert.ok(!/\son[a-z]+\s*=/i.test(html), 'ni controladores en atributos');
+    assert.ok(!/style\s*=/i.test(html), 'ni estilos en línea');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('script:not([src])').length), 0);
+    await page.getByText(/No graba ni guarda audio/).waitFor();
+    await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).waitFor();
+    assert.equal(await page.evaluate(() => window.voice.gumCalls), 0, 'no se pide el micrófono sin un clic');
+    assert.equal(await noHorizontalScroll(page), true);
+  });
+});
+
+test('Página de permiso: al conceder se detienen todas las pistas de inmediato, aparece «Listo…» y se intenta cerrar la pestaña', async () => {
+  await micPage({permission: 'prompt', mic: 'allow'}, async page => {
+    await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).click();
+    await page.getByText('Listo. Vuelve al panel de QA Tracker Assistant.').waitFor({timeout: 5000});
+    assert.deepEqual(await page.evaluate(() => window.voice.lastConstraints), {audio: true}, 'solo se pide audio');
+    assert.equal(await page.evaluate(() => window.voice.gumCalls), 1);
+    const tracks = await micTracks(page);
+    assert.equal(tracks.length, 2, 'la simulación creó dos pistas');
+    assert.deepEqual(tracks, [true, true], 'se llamó a stop() en cada pista');
+    await until(async () => (await page.evaluate(() => window.voice.tabCalls)).length === 1);
+    assert.deepEqual(await page.evaluate(() => window.voice.tabCalls), [['remove', 77]]);
+    assert.equal(await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).isVisible(), false, 'el botón se oculta al terminar');
+  });
+});
+
+test('Página de permiso: si no se puede cerrar la pestaña el mensaje se queda', async () => {
+  await micPage({permission: 'prompt', mic: 'allow'}, async page => {
+    await page.evaluate(() => {
+      window.chrome.tabs.remove = async () => {
+        throw new Error('no se puede cerrar');
+      };
+    });
+    await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).click();
+    await page.getByText('Listo. Vuelve al panel de QA Tracker Assistant.').waitFor({timeout: 5000});
+    await page.waitForTimeout(1300);
+    assert.equal(await page.getByText('Listo. Vuelve al panel de QA Tracker Assistant.').isVisible(), true);
+  });
+});
+
+test('Página de permiso: si la persona lo rechaza muestra los pasos y «Reintentar»', async () => {
+  await micPage({permission: 'prompt', mic: 'dismiss'}, async page => {
+    await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).click();
+    const problem = page.getByRole('alert');
+    await problem.getByText(/candado o de ajustes/).waitFor({timeout: 5000});
+    assert.match(await problem.innerText(), /Micrófono.*Permitir/s);
+    const retry = page.getByRole('button', {name: 'Reintentar', exact: true});
+    assert.equal(await retry.isEnabled(), true);
+    assert.deepEqual(await micTracks(page), [], 'no se abrió ninguna pista');
+    await retry.click();
+    assert.equal(await page.evaluate(() => window.voice.gumCalls), 2, 'Reintentar vuelve a pedirlo');
+  });
+});
+
+test('Página de permiso: si el micrófono está bloqueado lo explica al abrir y ofrece «Reintentar»', async () => {
+  await micPage({permission: 'denied', mic: 'block'}, async page => {
+    await page.getByRole('alert').getByText(/El micrófono está bloqueado/).waitFor({timeout: 5000});
+    assert.equal(await page.evaluate(() => window.voice.gumCalls), 0, 'no se pide nada sin un clic');
+    await page.getByRole('button', {name: 'Reintentar', exact: true}).click();
+    await page.getByRole('alert').getByText(/candado o de ajustes/).waitFor({timeout: 5000});
+    assert.equal(await page.evaluate(() => window.voice.gumCalls), 1);
+  });
+});
+
+test('Página de permiso: si no hay micrófono lo dice con claridad', async () => {
+  await micPage({permission: 'prompt', mic: 'none'}, async page => {
+    await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).click();
+    await page.getByRole('alert').getByText('No encontramos un micrófono.', {exact: false}).waitFor({timeout: 5000});
+    await page.getByRole('button', {name: 'Reintentar', exact: true}).waitFor();
   });
 });

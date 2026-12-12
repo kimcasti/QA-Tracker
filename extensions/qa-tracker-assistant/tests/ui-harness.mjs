@@ -31,12 +31,33 @@ export async function startHarness(prefix = 'qa-panel-') {
     jsx: 'automatic',
     define: {'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"'},
   });
+  // Página de permiso del micrófono (genera también mic-permission.css).
+  await build({
+    entryPoints: [join(dir, 'src/mic-permission-page.ts')],
+    bundle: true,
+    outfile: join(tmp, 'mic-permission.js'),
+    format: 'esm',
+    define: {'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"'},
+  });
   // Utilidades del editor de capturas (misma hoja que genera el build de la extensión).
   await writeFile(join(tmp, 'annotate.css'), await buildEditorStyles());
   const csp = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')).content_security_policy.extension_pages;
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Security-Policy', csp);
-    const file = {'/panel.js': 'panel.js', '/panel.css': 'panel.css', '/annotate.css': 'annotate.css'}[request.url] ?? null;
+    if (request.url === '/mic-permission.html') {
+      // El HTML real de la extensión, para comprobar también que no lleva scripts en línea.
+      response.setHeader('Content-Type', 'text/html');
+      response.end(await readFile(join(dir, 'mic-permission.html')));
+      return;
+    }
+    const file =
+      {
+        '/panel.js': 'panel.js',
+        '/panel.css': 'panel.css',
+        '/annotate.css': 'annotate.css',
+        '/mic-permission.js': 'mic-permission.js',
+        '/mic-permission.css': 'mic-permission.css',
+      }[request.url] ?? null;
     response.setHeader('Content-Type', file?.endsWith('js') ? 'text/javascript' : file ? 'text/css' : 'text/html');
     response.end(
       file
@@ -531,5 +552,109 @@ export function pixelOfDataUrl(page, dataUrl, x, y) {
       return Array.from(context.getImageData(x, y, 1, 1).data);
     },
     {dataUrl, x, y},
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dictado por voz y permiso del micrófono (simulados)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Simula el dictado y el permiso del micrófono (se llama en `prepare`, antes de abrir la página).
+ *
+ * options.permission  estado de `navigator.permissions.query({name:'microphone'})`: 'granted' | 'prompt' | 'denied',
+ *                     o 'unavailable' (la consulta lanza un error).
+ * options.speech      `false` = el navegador no tiene `webkitSpeechRecognition`.
+ * options.mic         qué hace `getUserMedia`: 'allow' (por defecto) | 'dismiss' | 'block' | 'none' (sin micrófono).
+ *
+ * En la página queda `window.voice`: instances (reconocimientos creados), starts, aborts, created (URLs que se
+ * pidieron abrir con `chrome.tabs.create`), queries, setPermission(estado) (dispara `change`), interim(texto),
+ * final(texto), fail(codigo); y para la página de permiso: gumCalls, tracks (cada pista con `stopped`) y
+ * tabCalls (cierre de la pestaña).
+ */
+export async function installVoice(page, {permission = 'granted', speech = true, mic = 'allow'} = {}) {
+  await page.addInitScript(
+    ({permission, speech, mic}) => {
+      const status = Object.assign(new EventTarget(), {state: permission});
+      const voice = {
+        instances: [],
+        starts: 0,
+        aborts: 0,
+        stops: 0,
+        created: [],
+        queries: 0,
+        gumCalls: 0,
+        tracks: [],
+        tabCalls: [],
+        setPermission(state) {
+          status.state = state;
+          status.dispatchEvent(new Event('change'));
+        },
+        active: () => [...voice.instances].reverse().find(item => item.running),
+        send(instance, items) {
+          const results = items.map(item => Object.assign([{transcript: item.text}], {isFinal: item.final}));
+          instance.onresult?.({resultIndex: 0, results});
+        },
+        final(text) {
+          const instance = voice.active();
+          instance.finals.push({text, final: true});
+          voice.send(instance, instance.finals);
+        },
+        interim(text) {
+          const instance = voice.active();
+          voice.send(instance, [...instance.finals, {text, final: false}]);
+        },
+        fail(error) {
+          voice.active().onerror?.({error});
+        },
+      };
+      window.voice = voice;
+      class FakeRecognition {
+        constructor() {
+          this.running = false;
+          this.finals = [];
+          voice.instances.push(this);
+        }
+        start() {
+          voice.starts++;
+          this.running = true;
+          setTimeout(() => this.onstart?.(), 0);
+        }
+        stop() {
+          voice.stops++;
+          setTimeout(() => {
+            this.running = false;
+            this.onend?.();
+          }, 0);
+        }
+        abort() {
+          voice.aborts++;
+          this.running = false;
+        }
+      }
+      window.webkitSpeechRecognition = speech ? FakeRecognition : undefined;
+      window.SpeechRecognition = undefined;
+      navigator.permissions.query = async descriptor => {
+        voice.queries++;
+        if (descriptor.name !== 'microphone' || permission === 'unavailable') throw new TypeError('no disponible');
+        return status;
+      };
+      window.chrome.runtime.getURL = path => 'chrome-extension://fixture-id/' + path;
+      window.chrome.tabs.create = async options => void voice.created.push(options.url);
+      window.chrome.tabs.getCurrent = async () => ({id: 77});
+      window.chrome.tabs.remove = async id => void voice.tabCalls.push(['remove', id]);
+      navigator.mediaDevices.getUserMedia = async constraints => {
+        voice.gumCalls++;
+        voice.lastConstraints = constraints;
+        if (mic === 'allow') {
+          const tracks = [{stopped: false, stop() { this.stopped = true; }}, {stopped: false, stop() { this.stopped = true; }}];
+          voice.tracks.push(...tracks);
+          return {getTracks: () => tracks};
+        }
+        const name = mic === 'none' ? 'NotFoundError' : 'NotAllowedError';
+        throw Object.assign(new Error(mic), {name});
+      };
+    },
+    {permission, speech, mic},
   );
 }

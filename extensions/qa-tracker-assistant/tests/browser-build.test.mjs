@@ -19,7 +19,7 @@ test('build creates a local-only loadable MV3 panel with optional approved hosts
  assert.deepEqual(m.optional_host_permissions,['https://qa-tracker-api.sandbox.digheontech.com/*','https://api-production-cd96.up.railway.app/*']);
  assert.equal(m.side_panel.default_path,'panel.html');assert.deepEqual(m.background,{service_worker:'background.js',type:'module'});
  assert.ok(!m.content_security_policy.extension_pages.includes('unsafe-eval'));assert.ok(!m.content_security_policy.extension_pages.includes('unsafe-inline'));
- for(const f of ['panel.html','panel.js','panel.css','annotate.css','background.js','LEEME.txt'])assert.ok(existsSync(join(out,f)),f);
+ for(const f of ['panel.html','panel.js','panel.css','annotate.css','background.js','LEEME.txt','mic-permission.html','mic-permission.js','mic-permission.css'])assert.ok(existsSync(join(out,f)),f);
  assert.equal(m.version,'0.2.0');
  assert.match(readFileSync(join(out,'LEEME.txt'),'utf8'),/Modo de desarrollador/);
  const html=readFileSync(join(out,'panel.html'),'utf8');assert.match(html,/src="panel.js"/);assert.match(html,/<link rel="stylesheet" href="annotate.css">/);assert.match(html,/<link rel="stylesheet" href="panel.css">/);assert.ok(!/https?:/.test(html));
@@ -66,4 +66,23 @@ test('the editor stylesheet only has scoped utilities: no reset, no layers, no g
  for(const head of heads)assert.ok(head.startsWith('.qa-capture-editor')||head.startsWith('@property --tw-'),'unscoped rule: '+head);
  assert.ok(!/(^|[}\s,])(html|body|button|input|img|canvas|h[1-6]|p|\*)\s*[{,]/.test(css),'no preflight element selectors');
  assert.ok(css.includes('.flex')&&css.includes('.fixed')&&css.includes('--spacing'));
+});
+
+test('the build ships the microphone permission page with its own bundled script, no inline code and no manifest change',()=>{
+ // The output folder was built by the first test in this file.
+ const html=readFileSync(join(out,'mic-permission.html'),'utf8');
+ assert.match(html,/<script type="module" src="mic-permission.js"><\/script>/);
+ assert.match(html,/<link rel="stylesheet" href="mic-permission.css">/);
+ assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html),'no inline script');
+ assert.ok(!/\son[a-z]+\s*=/i.test(html),'no inline event handlers');
+ assert.ok(!/https?:/.test(html),'nothing remote');
+ const m=JSON.parse(readFileSync(join(out,'manifest.json'),'utf8'));
+ // The page is opened by the extension itself (chrome.tabs.create), so it needs no web_accessible_resources, permission or CSP change.
+ assert.equal(m.web_accessible_resources,undefined);
+ assert.ok(!('commands' in m)&&!('optional_permissions' in m)&&!('content_scripts' in m));
+ assert.deepEqual(m.permissions,['activeTab','scripting','storage','sidePanel']);
+ assert.ok(!/audioCapture|microphone/i.test(JSON.stringify(m)),'the manifest does not mention the microphone');
+ const script=readFileSync(join(out,'mic-permission.js'),'utf8');
+ assert.ok(script.includes('getUserMedia'));
+ assert.ok(!/\beval\(|new Function\(/.test(script),'no eval in the page bundle');
 });

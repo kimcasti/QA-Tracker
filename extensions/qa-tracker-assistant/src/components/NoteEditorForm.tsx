@@ -74,7 +74,7 @@ export function NoteEditorForm(props: Props) {
 
       <RadioChips legend={t('editor.noteType')} options={typeOptions} value={draft.type} disabled={disabled} onChange={props.onType} />
 
-      <div className="editor-wrap" ref={editorRef} onPasteCapture={props.onImageInput} onDropCapture={props.onImageInput}>
+      <div className="editor-wrap editor-wrap-explorer" ref={editorRef} onPasteCapture={props.onImageInput} onDropCapture={props.onImageInput}>
         <EvidenceRichEditor
           key={editorVersion}
           aria-label={t('editor.contentLabel')}

@@ -78,7 +78,11 @@ https://.../uat/ y un código largo).
      resultado esperado. Haz la prueba en tu aplicación.
   5. En "Resultado" elige Aprobado, Fallido, Bloqueado o No ejecutado.
   6. En "Comentarios y evidencia" escribe lo que viste. Si el resultado es Fallido o
-     Bloqueado, cuenta qué pasó: ayuda mucho al equipo.
+     Bloqueado, cuenta qué pasó: ayuda mucho al equipo. El campo es sencillo, como
+     el de "agregar un comentario" de QA Tracker: sin barra de formato, solo la caja
+     de texto y, arriba a la derecha, el micrófono para dictar (ver "Dictar los
+     comentarios por voz", más abajo). Si el comentario ya traía formato (negritas,
+     listas, marcadores o imágenes) se sigue viendo completo y no se pierde al guardar.
   7. Si hace falta, adjunta una imagen: pulsa "Capturar pantalla" o pega una imagen
      con Ctrl+V (ver el apartado 5). La imagen queda dentro del comentario y se ve
      una sola vez; la primera imagen del comentario es la evidencia de la prueba.
@@ -101,6 +105,27 @@ No muestra resolución, entorno ni build. Es solo informativo: la extensión
 no detecta nada de tu navegador ni guarda ese dato. Si QA no lo definió, la línea no
 aparece. Cuando la evaluación ya está finalizada, la barra dice "Finalizada" en lugar
 de "Vence el …".
+
+DICTAR LOS COMENTARIOS POR VOZ (SOLO EN PRUEBAS UAT)
+
+  - Pulsa el micrófono de "Comentarios y evidencia" y habla en español. Lo que dices
+    se escribe en el comentario donde tenías el cursor, como texto normal, y la prueba
+    queda con "Cambios sin guardar" hasta que la guardes. Pulsa "Detener dictado" (el
+    micrófono en rojo) para terminar. El dictado también se detiene solo al guardar,
+    al pasar a otra prueba, al volver a la lista y al abrir "Revisa la captura".
+  - La primera vez, el navegador necesita tu permiso para usar el micrófono. El panel
+    lateral no puede mostrarte ese aviso, así que el panel te lo explica y, al pulsar
+    "Permitir micrófono", abre una pestaña donde el navegador te lo pregunta: pulsa
+    "Permitir micrófono" en esa pestaña y acepta el aviso. Se pide una sola vez; la
+    pestaña se cierra sola o puedes cerrarla tú, y al volver al panel un aviso dice
+    "Micrófono permitido. Pulsa el micrófono para dictar." (el dictado no empieza solo).
+    Si bloqueaste el micrófono, la pestaña te indica cómo desbloquearlo (candado o
+    ajustes junto a la barra de direcciones, "Micrófono", "Permitir").
+  - Privacidad: la extensión no graba ni guarda audio. El reconocimiento de voz lo
+    hace el servicio del propio navegador, que puede enviarle el audio mientras dictas.
+  - Si tu navegador no admite dictado por voz, el micrófono aparece desactivado y
+    puedes escribir el comentario a mano.
+  - La prueba exploratoria no cambia: sigue con su barra de formato y sin dictado.
 
 Algunos enlaces solo permiten cambiar el resultado, o solo escribir comentarios, o
 no permiten adjuntar imágenes. El panel te lo indica con un mensaje junto al campo

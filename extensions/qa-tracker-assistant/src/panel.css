@@ -944,14 +944,14 @@ img {
   flex-wrap: wrap;
 }
 
-/* Extension-only: hide the shared dictation block, including permission messages. */
-.editor-wrap div:has(> span > button[aria-label='Iniciar dictado']),
-.editor-wrap div:has(> span > button[aria-label='Detener dictado']) {
+/* Exploratoria: el dictado compartido se oculta (incluidos sus mensajes de permiso). En UAT se muestra: ver más abajo. */
+.editor-wrap-explorer div:has(> span > button[aria-label='Iniciar dictado']),
+.editor-wrap-explorer div:has(> span > button[aria-label='Detener dictado']) {
   display: none !important;
 }
 
 /* Reflow the reused toolbar locally; preserve its labels and keyboard controls. */
-.editor-wrap > .space-y-3 > div:first-child {
+.editor-wrap-explorer > .space-y-3 > div:first-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -962,7 +962,7 @@ img {
   border-radius: 8px;
 }
 
-.editor-wrap > .space-y-3 > div:first-child > div:first-child {
+.editor-wrap-explorer > .space-y-3 > div:first-child > div:first-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -992,6 +992,110 @@ img {
   padding: 2px 6px;
   font-size: calc(13rem / 15);
   line-height: calc(20rem / 13);
+}
+
+/*
+ * Comentarios y evidencia (UAT): como el campo «agregar un comentario» de la web. Fila superior con la etiqueta a la
+ * izquierda y el micrófono a la derecha, y debajo la caja de texto sin barra de formato. Las utilidades de Tailwind no
+ * existen en el panel, así que el maquetado del componente compartido se escribe aquí, en rem (siguen el tamaño de letra).
+ *
+ * Dos reglas que no se pueden romper:
+ * - El contenedor del dictado conserva su caja (nada de `display: contents` en él): el componente compartido mide su
+ *   visibilidad con getClientRects() y cancelaría el dictado.
+ * - El alto no puede cambiar al empezar o terminar el dictado: el dictado se cancela al pulsar fuera (pointerdown) y, si
+ *   el estado ocupara una línea que desaparece, los botones de debajo se moverían antes de soltar el clic y se perdería.
+ *   Por eso la línea de estado reserva su alto y se recorta a una línea; solo los errores pueden crecer.
+ */
+.editor-wrap-uat > .space-y-3 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* La fila de cabecera deja de ser una caja: la etiqueta queda arriba, la caja de texto en medio y el estado debajo. */
+.editor-wrap-uat > .space-y-3 > div:first-child {
+  display: contents;
+}
+
+.editor-wrap-uat h3 {
+  display: flex;
+  align-items: center;
+  order: 0;
+  min-height: calc(2.4rem + 5px);
+  padding: 5px 3rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.editor-wrap-uat > .space-y-3 > div:nth-child(2) {
+  order: 1;
+}
+
+/* Bloque de dictado: caja normal bajo la caja de texto; el micrófono sube a la derecha de la etiqueta. */
+.editor-wrap-uat > .space-y-3 > div:first-child > div {
+  order: 2;
+  min-width: 0;
+}
+
+.editor-wrap-uat > .space-y-3 > div:first-child > div > span:first-child {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+}
+
+.editor-wrap-uat .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0.25rem;
+}
+
+.editor-wrap-uat .ant-btn .anticon {
+  font-size: 1.1rem;
+}
+
+/* Micrófono activo: rojo y bien distinguible (el nombre accesible pasa a «Detener dictado»). */
+.editor-wrap-uat .ant-btn[aria-pressed='true'] {
+  color: #fff;
+  background: #b42318;
+  border-color: #b42318;
+}
+
+.editor-wrap-uat [role='status'],
+.editor-wrap-uat [role='alert'] {
+  display: block;
+  min-width: 0;
+  font-size: calc(13rem / 15);
+  line-height: 1.35;
+  text-align: right;
+}
+
+/* Estado («Escuchando…» y texto provisional): una sola línea con el alto siempre reservado. */
+.editor-wrap-uat [role='status'] {
+  min-height: calc(13rem / 15 * 1.35);
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-wrap-uat [role='status'] > span {
+  margin-left: 0.25rem;
+  font-style: italic;
+}
+
+.editor-wrap-uat [role='alert'] {
+  color: #b42318;
+  overflow-wrap: anywhere;
+}
+
+/* Aviso del permiso del micrófono, bajo el campo. */
+.mic-notice {
+  margin-top: 0.5rem;
 }
 
 /* Cierre de evaluación UAT */
