@@ -6,6 +6,7 @@ import {
   buildShape,
   clampMove,
   clampToImage,
+  COVER_COLOR,
   findShapeAt,
   hitTest,
   isTooSmall,
@@ -15,6 +16,9 @@ import {
   strokeWidth,
 } from '../src/modules/observations/widget/annotate/geometry';
 import * as H from '../src/modules/observations/widget/annotate/history';
+import { renderAnnotations } from '../src/modules/observations/widget/annotate/render';
+import { BASE_TOOLS, toolsFor } from '../src/modules/observations/widget/annotate/tools';
+import { widgetMessages } from '../src/modules/observations/widget/messages';
 import type { Shape } from '../src/modules/observations/widget/annotate/types';
 import { encodeJpeg, EncodeFailure, type EncodeCanvas } from '../src/modules/observations/embed/encode';
 
@@ -267,4 +271,95 @@ test('scrollForZoom conserva el punto de anclaje y se limita a los bordes', () =
   assert.equal(scrollForZoom({ ...base, scroll: 0, anchor: 8, oldSize: 1000, newSize: 2000 }), 0);
   assert.equal(scrollForZoom({ ...base, scroll: 600, anchor: 400, oldSize: 1000, newSize: 2000 }), (600 + 400 - 8) * 2 + 8 - 400);
   assert.equal(scrollForZoom({ ...base, scroll: 5, anchor: 5, oldSize: 0, newSize: 10 }), 0);
+});
+
+// ---- Herramienta «Tapar» (cover) ----
+const cover = (id: string, x: number, y: number, w: number, h: number): Shape => ({ id, type: 'cover', x, y, w, h });
+
+test('cover: buildShape crea un rectángulo sin color ni grosor y descarta los trazos pequeños', () => {
+  assert.equal(buildShape('cover', 'c', { x: 0, y: 0 }, { x: 3, y: 40 }, style, 6), null);
+  assert.equal(isTooSmall('cover', { x: 0, y: 0 }, { x: 100, y: 4 }, 6), true);
+  const made = buildShape('cover', 'c', { x: 50, y: 60 }, { x: 10, y: 20 }, style, 6);
+  assert.deepEqual(made, { id: 'c', type: 'cover', x: 10, y: 20, w: 40, h: 40 });
+  assert.equal(made && ('color' in made || 'size' in made), false);
+});
+
+test('cover: hitTest, mover, límites y orden de pintado como las demás formas', () => {
+  const c = cover('c', 10, 10, 40, 40);
+  assert.equal(hitTest(c, { x: 30, y: 30 }, 2), true);
+  assert.equal(hitTest(c, { x: 8, y: 30 }, 2), true);
+  assert.equal(hitTest(c, { x: 80, y: 30 }, 2), false);
+  assert.deepEqual(shapeBounds(c), { x: 10, y: 10, w: 40, h: 40 });
+  assert.deepEqual(moveShape(c, 5, -3), cover('c', 15, 7, 40, 40));
+  assert.deepEqual(clampMove(c, -50, 500, 100, 100), { x: -10, y: 50 });
+  assert.equal(findShapeAt([rect('r', 0, 0, 100, 100), c], { x: 30, y: 30 }, 2)?.id, 'c');
+});
+
+test('cover: añadir, seleccionar-borrar y deshacer pasan por el historial', () => {
+  let h = H.add(H.createHistory(), cover('c', 0, 0, 20, 20));
+  assert.equal(h.present.length, 1);
+  h = H.update(h, moveShape(h.present[0], 4, 4));
+  assert.deepEqual(h.present[0], cover('c', 4, 4, 20, 20));
+  h = H.remove(h, 'c');
+  assert.equal(h.present.length, 0);
+  h = H.undo(H.undo(h));
+  assert.deepEqual(h.present, [cover('c', 0, 0, 20, 20)]);
+  assert.deepEqual(H.redo(h).present[0], cover('c', 4, 4, 20, 20));
+});
+
+test('cover: se pinta opaco (también en exportación) y cubre píxeles parciales hacia fuera', () => {
+  const calls: { fillStyle: string; alpha: number; rect: number[] }[] = [];
+  const state = { fillStyle: '', globalAlpha: 1 };
+  const ctx = {
+    canvas: { width: 200, height: 100 },
+    clearRect() {},
+    drawImage() {},
+    save() {},
+    restore() {},
+    set fillStyle(value: string) {
+      state.fillStyle = value;
+    },
+    get fillStyle() {
+      return state.fillStyle;
+    },
+    set globalAlpha(value: number) {
+      state.globalAlpha = value;
+    },
+    get globalAlpha() {
+      return state.globalAlpha;
+    },
+    globalCompositeOperation: 'source-over',
+    fillRect(x: number, y: number, w: number, h: number) {
+      calls.push({ fillStyle: state.fillStyle, alpha: state.globalAlpha, rect: [x, y, w, h] });
+    },
+  } as unknown as CanvasRenderingContext2D;
+  renderAnnotations(ctx, {} as CanvasImageSource, [cover('c', 10.4, 20.6, 30.2, 10.1)], { forExport: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].fillStyle, COVER_COLOR);
+  assert.equal(COVER_COLOR, '#111827');
+  assert.equal(calls[0].alpha, 1);
+  assert.deepEqual(calls[0].rect, [10, 20, 31, 11]); // x: 10..41, y: 20..31 (redondeo hacia fuera)
+});
+
+test('cover: oculta por defecto; la barra del widget no cambia y con enableCover añade «Tapar» con la tecla C', () => {
+  const base = ['select', 'rect', 'oval', 'line', 'arrow', 'text', 'blur'];
+  assert.deepEqual(toolsFor().map(item => item.tool), base);
+  assert.deepEqual(toolsFor(false).map(item => item.tool), base);
+  assert.equal(toolsFor(false), BASE_TOOLS);
+  assert.deepEqual(toolsFor(true).map(item => item.tool), [...base, 'cover']);
+  const keys = toolsFor(true).map(item => item.key);
+  assert.equal(new Set(keys).size, keys.length, 'sin atajos repetidos');
+  assert.equal(toolsFor(true).find(item => item.tool === 'cover')?.key, 'C');
+  // Teclas que usa el editor para otra cosa (zoom) no se pisan.
+  assert.ok(!keys.some(key => ['+', '=', '-', '0'].includes(key)));
+});
+
+test('cover: hay texto de herramienta y de ayuda en español e inglés', () => {
+  for (const lang of ['es', 'en']) {
+    const editor = widgetMessages(lang).editor;
+    assert.ok(editor.tools.cover.length > 0);
+    assert.ok(editor.help.cover.length > 0);
+  }
+  assert.equal(widgetMessages('es').editor.tools.cover, 'Tapar');
+  assert.equal(widgetMessages('en').editor.tools.cover, 'Cover');
 });

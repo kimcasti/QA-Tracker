@@ -16,6 +16,7 @@ import {
 } from './geometry';
 import * as H from './history';
 import { flattenToDataUrl, measureText, renderAnnotations, textFont } from './render';
+import { toolsFor } from './tools';
 import { DEFAULT_ZOOM, fitWidthScale, nextZoom, scrollForZoom, ZOOM_LEVELS } from './zoom';
 import type { DrawTool, Point, Shape, StrokeSize, TextShape, Tool } from './types';
 
@@ -23,6 +24,8 @@ interface Props {
   original: string;
   initialShapes: Shape[];
   t: WidgetMessages;
+  /** Añade la herramienta «Tapar» (rectángulo opaco). Por defecto no: el widget no cambia. */
+  enableCover?: boolean;
   onSave(result: { dataUrl: string; shapes: Shape[] }): void;
   onCancel(): void;
 }
@@ -38,17 +41,16 @@ const COLORS = [
 
 const SIZES: StrokeSize[] = ['thin', 'medium', 'thick'];
 
-const TOOLS: { tool: Tool; key: string; icon: typeof Square }[] = [
-  { tool: 'select', key: 'V', icon: MousePointer2 },
-  { tool: 'rect', key: 'R', icon: Square },
-  { tool: 'oval', key: 'O', icon: Circle },
-  { tool: 'line', key: 'L', icon: Minus },
-  { tool: 'arrow', key: 'A', icon: MoveUpRight },
-  { tool: 'text', key: 'T', icon: Type },
-  { tool: 'blur', key: 'B', icon: EyeOff },
-];
-
-const KEY_TO_TOOL: Record<string, Tool> = Object.fromEntries(TOOLS.map(item => [item.key.toLowerCase(), item.tool]));
+const TOOL_ICONS: Record<Tool, typeof Square> = {
+  select: MousePointer2,
+  rect: Square,
+  oval: Circle,
+  line: Minus,
+  arrow: MoveUpRight,
+  text: Type,
+  blur: EyeOff,
+  cover: Square,
+};
 
 interface Draft {
   tool: DrawTool;
@@ -89,8 +91,13 @@ function isEditable(target: EventTarget | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true);
 }
 
-export default function ScreenshotEditor({ original, initialShapes, t, onSave, onCancel }: Props) {
+export default function ScreenshotEditor({ original, initialShapes, t, enableCover = false, onSave, onCancel }: Props) {
   const te = t.editor;
+  const tools = useMemo(() => toolsFor(enableCover), [enableCover]);
+  const keyToTool = useMemo(
+    () => Object.fromEntries(tools.map(item => [item.key.toLowerCase(), item.tool])) as Record<string, Tool>,
+    [tools],
+  );
   const [history, setHistory] = useState(() => H.createHistory(initialShapes));
   const [tool, setTool] = useState<Tool>('rect');
   const [color, setColor] = useState<string>(COLORS[0].value);
@@ -260,7 +267,7 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
     const now = performance.now();
     if (now - lastWheelRef.current < WHEEL_THROTTLE_MS) return;
     lastWheelRef.current = now;
-    const rect = stageRef.current.getBoundingClientRect();
+    const rect = stageRef.current!.getBoundingClientRect();
     zoomStep(event.deltaY < 0 ? 'in' : 'out', { x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
   useEffect(() => {
@@ -311,7 +318,7 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
   const applyStyle = (patch: { color?: string; size?: StrokeSize }) => {
     if (patch.color) setColor(patch.color);
     if (patch.size) setSize(patch.size);
-    if (!selectedShape || selectedShape.type === 'blur' || !image) return;
+    if (!selectedShape || selectedShape.type === 'blur' || selectedShape.type === 'cover' || !image) return;
     let next: Shape = { ...selectedShape, ...patch };
     if (next.type === 'text') {
       const box = measureText(next.text, next.size, image.naturalWidth);
@@ -322,12 +329,12 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
 
   // ---- Conversión de coordenadas ----
   const imagePerScreen = () => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    return rect.width > 0 ? imageRef.current.naturalWidth / rect.width : 1;
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return rect.width > 0 ? imageRef.current!.naturalWidth / rect.width : 1;
   };
   const toImagePoint = (event: ReactPointerEvent): Point => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    const img = imageRef.current;
+    const rect = canvasRef.current!.getBoundingClientRect();
+    const img = imageRef.current!;
     const k = rect.width > 0 ? img.naturalWidth / rect.width : 1;
     return clampToImage(
       { x: (event.clientX - rect.left) * k, y: (event.clientY - rect.top) * k },
@@ -508,7 +515,7 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
       applyZoom(DEFAULT_ZOOM);
       return;
     }
-    const next = KEY_TO_TOOL[key];
+    const next = keyToTool[key];
     if (next && key.length === 1 && !event.repeat) {
       event.preventDefault();
       chooseTool(next);
@@ -559,7 +566,7 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
   };
 
   const dirty = history.present !== initialRef.current;
-  const blurMode = tool === 'blur';
+  const blurMode = tool === 'blur' || tool === 'cover';
   const cursor = tool !== 'select' ? 'crosshair' : hoverShape ? 'move' : panning ? 'grabbing' : 'grab';
   const scale = image && display ? display.w / image.naturalWidth : 1;
 
@@ -583,7 +590,8 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2"
       >
         <div role="group" aria-label={te.toolsLabel} className="flex flex-wrap items-center gap-1">
-          {TOOLS.map(({ tool: id, key, icon: Icon }) => {
+          {tools.map(({ tool: id, key }) => {
+            const Icon = TOOL_ICONS[id];
             const active = tool === id;
             const name = te.tools[id];
             return (
@@ -592,7 +600,7 @@ export default function ScreenshotEditor({ original, initialShapes, t, onSave, o
                   type={active ? 'primary' : 'default'}
                   aria-pressed={active}
                   aria-label={name}
-                  icon={<Icon size={16} aria-hidden />}
+                  icon={<Icon size={16} aria-hidden fill={id === 'cover' ? 'currentColor' : 'none'} />}
                   disabled={saving}
                   onClick={() => chooseTool(id)}
                 />

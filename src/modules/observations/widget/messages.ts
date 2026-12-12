@@ -57,6 +57,7 @@ const es = {
       arrow: 'Flecha',
       text: 'Texto',
       blur: 'Desenfocar',
+      cover: 'Tapar',
     },
     colors: {
       red: 'Rojo',
@@ -75,6 +76,7 @@ const es = {
       arrow: 'Arrastra desde el origen hasta lo que quieres señalar.',
       text: 'Haz clic donde quieres escribir. Enter confirma, Esc cancela.',
       blur: 'Arrastra sobre la zona que quieres ocultar (nombres, datos de pacientes…).',
+      cover: 'Arrastra sobre lo que no debe verse: queda tapado con un bloque negro que no se puede leer.',
     },
     textPlaceholder: 'Escribe aquí',
     textLabel: 'Texto de la anotación',
@@ -183,6 +185,7 @@ const en: typeof es = {
       arrow: 'Arrow',
       text: 'Text',
       blur: 'Blur',
+      cover: 'Cover',
     },
     colors: {
       red: 'Red',
@@ -201,6 +204,7 @@ const en: typeof es = {
       arrow: 'Drag from the start to what you want to point out.',
       text: 'Click where you want to write. Enter confirms, Esc cancels.',
       blur: 'Drag over the area you want to hide (names, patient data…).',
+      cover: 'Drag over what must not be seen: it is covered with a solid black block that cannot be read.',
     },
     textPlaceholder: 'Type here',
     textLabel: 'Annotation text',

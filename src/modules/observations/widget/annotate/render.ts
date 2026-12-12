@@ -3,7 +3,7 @@
  * y la exportación (mismo dibujo sobre un canvas a tamaño natural).
  */
 import { encodeJpeg } from '../../embed/encode';
-import { arrowHead, blurBlockSize, fontSize, shapeBounds, strokeWidth, TEXT_LINE_HEIGHT } from './geometry';
+import { arrowHead, blurBlockSize, COVER_COLOR, fontSize, shapeBounds, strokeWidth, TEXT_LINE_HEIGHT } from './geometry';
 import type { Shape, StrokeSize, TextShape } from './types';
 
 export interface RenderOptions {
@@ -73,6 +73,18 @@ function drawBlur(ctx: CanvasRenderingContext2D, shape: Extract<Shape, { type: '
   ctx.restore();
 }
 
+/** Relleno opaco: los límites se redondean hacia fuera para no dejar píxeles a medias en los bordes. */
+function drawCover(ctx: CanvasRenderingContext2D, shape: Extract<Shape, { type: 'cover' }>) {
+  const x = Math.floor(shape.x);
+  const y = Math.floor(shape.y);
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = COVER_COLOR;
+  ctx.fillRect(x, y, Math.ceil(shape.x + shape.w) - x, Math.ceil(shape.y + shape.h) - y);
+  ctx.restore();
+}
+
 function drawText(ctx: CanvasRenderingContext2D, shape: TextShape, imageWidth: number) {
   const fs = fontSize(shape.size, imageWidth);
   ctx.save();
@@ -91,6 +103,7 @@ function drawText(ctx: CanvasRenderingContext2D, shape: TextShape, imageWidth: n
 
 function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, imageWidth: number) {
   if (shape.type === 'blur') return drawBlur(ctx, shape);
+  if (shape.type === 'cover') return drawCover(ctx, shape);
   if (shape.type === 'text') return drawText(ctx, shape, imageWidth);
   const width = strokeWidth(shape.size, imageWidth);
   ctx.save();

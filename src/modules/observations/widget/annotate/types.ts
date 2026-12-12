@@ -1,5 +1,5 @@
 /** Modelo del editor de anotaciones. Todas las coordenadas están en píxeles de la imagen original. */
-export type Tool = 'select' | 'rect' | 'oval' | 'line' | 'arrow' | 'text' | 'blur';
+export type Tool = 'select' | 'rect' | 'oval' | 'line' | 'arrow' | 'text' | 'blur' | 'cover';
 export type DrawTool = Exclude<Tool, 'select'>;
 export type StrokeSize = 'thin' | 'medium' | 'thick';
 
@@ -58,7 +58,13 @@ export interface BlurShape extends Box {
   type: 'blur';
 }
 
-export type Shape = RectShape | OvalShape | LineShape | ArrowShape | TextShape | BlurShape;
+/** Rectángulo relleno y opaco (sin color ni grosor): oculta de verdad lo que hay debajo. */
+export interface CoverShape extends Box {
+  id: string;
+  type: 'cover';
+}
+
+export type Shape = RectShape | OvalShape | LineShape | ArrowShape | TextShape | BlurShape | CoverShape;
 
 export interface Style {
   color: string;

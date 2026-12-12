@@ -1,6 +1,9 @@
 /** Geometría pura del editor (sin DOM). Coordenadas en píxeles de la imagen original. */
 import type { Box, DrawTool, Point, Shape, Style, StrokeSize } from './types';
 
+/** Color del rectángulo opaco de la herramienta «Tapar». */
+export const COVER_COLOR = '#111827';
+
 /** Un trazo más pequeño que esto (en píxeles de pantalla) se considera accidental. */
 export const MIN_SHAPE_SCREEN_PX = 6;
 export const MAX_TEXT_LENGTH = 200;
@@ -15,7 +18,7 @@ export function clampToImage(p: Point, width: number, height: number): Point {
 }
 
 /** `min` en píxeles de imagen. Cajas: se descartan si cualquiera de los lados es menor; líneas: por longitud. */
-export function isTooSmall(kind: 'rect' | 'oval' | 'blur' | 'line' | 'arrow', a: Point, b: Point, min: number): boolean {
+export function isTooSmall(kind: 'rect' | 'oval' | 'blur' | 'cover' | 'line' | 'arrow', a: Point, b: Point, min: number): boolean {
   if (kind === 'line' || kind === 'arrow') return Math.hypot(b.x - a.x, b.y - a.y) < min;
   const box = normalizeRect(a, b);
   return box.w < min || box.h < min;
@@ -61,12 +64,13 @@ export function distanceToSegment(p: Point, x1: number, y1: number, x2: number, 
   return Math.hypot(p.x - (x1 + t * dx), p.y - (y1 + t * dy));
 }
 
-/** Rectángulo y óvalo: borde o interior. Línea y flecha: distancia al segmento. Texto y desenfoque: su caja. */
+/** Rectángulo y óvalo: borde o interior. Línea y flecha: distancia al segmento. Texto, desenfoque y tapado: su caja. */
 export function hitTest(shape: Shape, p: Point, tol: number): boolean {
   switch (shape.type) {
     case 'rect':
     case 'text':
     case 'blur':
+    case 'cover':
       return inBox(shape, p, tol);
     case 'oval': {
       const rx = shape.w / 2 + tol;
@@ -140,6 +144,6 @@ export function buildShape(
     return { id, type: tool, x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: style.color, size: style.size };
   }
   const box = normalizeRect(a, b);
-  if (tool === 'blur') return { id, type: 'blur', ...box };
+  if (tool === 'blur' || tool === 'cover') return { id, type: tool, ...box };
   return { id, type: tool, ...box, color: style.color, size: style.size };
 }
