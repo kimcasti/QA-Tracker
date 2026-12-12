@@ -19,6 +19,8 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { aiEvidenceParagraph, replaceEvidenceText } from '../utils/aiEvidence';
 import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
+import { createEditableImage } from './evidenceEditableImage';
+import { prepareEditedImage, replaceImageSrc } from '../utils/evidenceImageEdit';
 import { hasCloudinaryConfigured, uploadImageToCloudinary } from '../services/cloudinaryService';
 import {
   hasMeaningfulEvidenceContent,
@@ -55,6 +57,11 @@ type EvidenceRichEditorProps = {
   inlineAttachment?: ReactNode;
   /** Avisos o regiones aria-live dentro de la caja, entre el contenido y la fila del pie. */
   inlineStatus?: ReactNode;
+  /**
+   * Añade a cada imagen la acción «Editar captura» (editor de capturas del widget). Por defecto `false`: el editor
+   * se comporta igual que siempre. Se lee al crear el editor; no cambia en caliente.
+   */
+  enableImageEditing?: boolean;
 };
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
@@ -137,6 +144,7 @@ export default function EvidenceRichEditor({
   inlineActions,
   inlineAttachment,
   inlineStatus,
+  enableImageEditing = false,
 }: EvidenceRichEditorProps) {
   const [interpreting, setInterpreting] = useState(false);
   const [suggestion, setSuggestion] = useState('');
@@ -145,6 +153,7 @@ export default function EvidenceRichEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const voiceScopeRef = useRef<HTMLDivElement>(null);
   const normalizedValue = useMemo(() => normalizeEvidenceHtml(value), [value]);
+  const editImageRef = useRef<(pos: number, trigger: HTMLButtonElement) => void>(() => undefined);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -164,7 +173,10 @@ export default function EvidenceRichEditor({
       TaskItem.configure({
         a11y: { checkboxLabel: node => `Completar tarea: ${node.textContent || 'Nueva tarea'}` },
       }),
-      Image.configure({
+      (enableImageEditing
+        ? createEditableImage({ onEdit: (pos, trigger) => editImageRef.current(pos, trigger) })
+        : Image
+      ).configure({
         inline: false,
         allowBase64: true,
       }),
@@ -214,6 +226,51 @@ export default function EvidenceRichEditor({
       },
     },
   });
+
+  const editingImage = useRef(false);
+  editImageRef.current = (pos, trigger) => {
+    if (!editor || disabled || !editor.isEditable || editingImage.current) return;
+    const node = editor.state.doc.nodeAt(pos);
+    if (node?.type.name !== 'image') return;
+    const originalSrc = String(node.attrs.src || '');
+    editingImage.current = true;
+    trigger.setAttribute('aria-busy', 'true');
+    // La posición se sigue mientras se edita: la imagen editada es siempre ESA, aunque la nota cambie.
+    let current = pos;
+    const track = ({ transaction }: { transaction: { mapping: { map: (value: number) => number } } }) => {
+      current = transaction.mapping.map(current);
+    };
+    editor.on('transaction', track);
+    void (async () => {
+      try {
+        const { openEvidenceImageEditor } = await import('./EvidenceImageEditorHost');
+        await openEvidenceImageEditor({
+          src: originalSrc,
+          commit: async result => {
+            const nextSrc = await prepareEditedImage(result, resolveImageSource);
+            if (editor.isDestroyed || !editor.isEditable || !nextSrc) throw new Error('IMAGE_EDIT_ABORTED');
+            const tr = replaceImageSrc(editor.state, current, originalSrc, nextSrc);
+            if (!tr) throw new Error('IMAGE_CHANGED');
+            editor.view.dispatch(tr);
+          },
+        });
+      } catch (error) {
+        console.error('Error editing evidence image:', error);
+      } finally {
+        editor.off('transaction', track);
+        editingImage.current = false;
+        trigger.removeAttribute('aria-busy');
+        if (!editor.isDestroyed) {
+          // El nodo se vuelve a crear al cambiar su `src`: el foco vuelve al botón de la imagen editada.
+          const dom = editor.view.nodeDOM(current) as HTMLElement | null;
+          const next = dom?.querySelector?.<HTMLButtonElement>('button.qa-evidence-image-edit');
+          if (next) next.focus();
+          else if (trigger.isConnected) trigger.focus();
+          else editor.commands.focus();
+        }
+      }
+    })();
+  };
 
   const checklistActive = useEditorState({
     editor,

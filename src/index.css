@@ -946,3 +946,51 @@
     transition: none !important;
   }
 }
+
+/* Acción «Editar captura» sobre las imágenes de las notas (solo con enableImageEditing). */
+.evidence-rich-editor .ProseMirror .qa-evidence-image {
+  position: relative;
+  display: flow-root;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.evidence-rich-editor .ProseMirror .qa-evidence-image.ProseMirror-selectednode img {
+  outline: 2px solid #38bdf8;
+  outline-offset: -2px;
+}
+
+.evidence-rich-editor .ProseMirror .qa-evidence-image-edit {
+  position: absolute;
+  top: calc(0.75rem + 6px);
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 9999px;
+  background: rgb(15 23 42 / 0.82);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.evidence-rich-editor .ProseMirror .qa-evidence-image:hover .qa-evidence-image-edit,
+.evidence-rich-editor .ProseMirror .qa-evidence-image.ProseMirror-selectednode .qa-evidence-image-edit,
+.evidence-rich-editor .ProseMirror .qa-evidence-image:focus-within .qa-evidence-image-edit {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.evidence-rich-editor .ProseMirror .qa-evidence-image-edit:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.evidence-rich-editor .ProseMirror[contenteditable='false'] .qa-evidence-image-edit {
+  display: none;
+}

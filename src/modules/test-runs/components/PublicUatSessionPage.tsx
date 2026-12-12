@@ -434,6 +434,7 @@ export default function PublicUatSessionPage() {
                       }
                     >
                       <EvidenceRichEditor
+                  enableImageEditing
                   voiceSessionKey={result.id}
                         value={draft.notes}
                         onChange={value =>

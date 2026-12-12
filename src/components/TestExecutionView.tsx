@@ -5383,6 +5383,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 >
                   <EvidenceRichEditorField
                     projectId={isEvidenceModalOpen ? projectId : undefined}
+                    enableImageEditing
                     aiRecordId={currentEvidenceRecord.id} voiceSessionKey={`${currentEvidenceRecord.id}:${isEvidenceModalOpen}`}
                     aiContext={JSON.stringify(activeEvidenceTestCase && {
                       title: activeEvidenceTestCase.title,

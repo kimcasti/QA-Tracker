@@ -3090,7 +3090,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   : undefined
               }
             >
-              <EvidenceRichEditorField voiceSessionKey={`${currentExecution?.id || ""}:${evidenceModalOpen}`}
+              <EvidenceRichEditorField enableImageEditing voiceSessionKey={`${currentExecution?.id || ""}:${evidenceModalOpen}`}
                 projectId={evidenceModalOpen ? selectedCycle?.projectId || projectId : undefined}
                 aiRecordId={currentExecution?.id}
                 aiContext={currentExecution?.functionalityName}
