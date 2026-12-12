@@ -1,0 +1,133 @@
+# QA Tracker Assistant 0.2.0 · extensión local MV3
+
+Panel lateral en español para Chrome/Edge 116+ (React + TypeScript, empaquetado con esbuild). Tiene dos flujos, elegidos desde la pantalla de Inicio:
+
+- **Pruebas UAT** (sin cuenta): abre el enlace público `/uat/<token>`, lista las pruebas asignadas, permite registrar resultado, comentario y evidencia en las que el enlace permita, y termina con «Finalizar evaluación» en el propio panel (resumen y confirmación; un solo envío verificado).
+- **Prueba exploratoria** (con la sesión de QA Tracker): conecta con la pestaña activa de QA Tracker, elige una ejecución exploratoria existente, toma notas con imágenes y permite pausar, reanudar y finalizar con guardados verificados.
+
+No crea ejecuciones ni casos, no reabre evaluaciones UAT finalizadas (eso lo hace un responsable de QA en la web) y no integra Jira. La guía para la persona usuaria está en `LEEME.txt` (se copia a `dist/`).
+
+## Compilar e instalar
+
+Desde la carpeta `client` de este repositorio, con sus dependencias ya instaladas:
+
+```sh
+node extensions/qa-tracker-assistant/scripts/build.mjs
+```
+
+Genera `extensions/qa-tracker-assistant/dist` con `manifest.json`, `panel.html`, `panel.js`, `panel.css`, `annotate.css`, `background.js`, `LEEME.txt` e `icons/`. No se carga ningún dotenv (`import.meta.env` se define como `{}`); React, Ant Design, Tiptap y DOMPurify se empaquetan localmente. No se instalan paquetes nuevos. `dist/` está ignorado por Git.
+
+En `chrome://extensions` o `edge://extensions` activa **Modo de desarrollador** y usa **Cargar descomprimida** con `dist`. El modo desarrollador debe seguir activado: si se desactiva, el navegador deshabilita la extensión. Un ZIP debe llevar el contenido de `dist` en su raíz; no es una extensión firmada ni de tienda.
+
+## Iconos
+
+El manifiesto declara `icons` (16, 32, 48 y 128 px) y `action.default_icon` (16 y 32 px), que apuntan a `icons/icon-*.png`; `scripts/build.mjs` copia la carpeta `icons/` a `dist/`. Son el logo de la web (`client/src/assets/logo.png`) recortado al emblema (escudo con lupa), porque el logo completo con su texto y su margen es ilegible a 16 o 32 px. Para regenerarlos (por ejemplo, si cambia el logo), desde `client`:
+
+```sh
+node extensions/qa-tracker-assistant/scripts/make-icons.mjs
+```
+
+El script usa el Chromium de Playwright (ya es dependencia; no hay `sharp` ni `jimp`) para dibujar el recorte en un canvas y reducirlo por mitades con remuestreo de calidad alta; escribe los cuatro PNG en `icons/`, que se versionan con la extensión. El recorte (`CROP`) está al principio del script. Si el manifiesto declara iconos, toda carpeta de prueba que copie el manifiesto debe incluir también `icons/` (lo hace `capture-browser.test.mjs`).
+
+## Ambiente planificado de la ejecución
+
+La barra de contexto muestra, debajo del título, una línea «Ambiente:» con lo que QA definió al planificar la ejecución. Es **solo lectura**: la extensión no detecta nada del navegador y no guarda nada.
+
+- Fuente: en UAT, los campos dentro de `testRun` de `GET /api/public-uat/:token`; en exploratoria, los atributos del test-run de `listRuns`/`loadRun` (llegan tal cual en `Run`). Campos leídos: `browser`, `browserVersion`, `deviceType`, `operatingSystem`, `osVersion` (la API puede enviar además resolución, entorno y build; la barra no los muestra). Todos son opcionales: una API que aún no los entrega (sandbox, producción) simplemente no muestra la línea.
+- Formato (`plannedEnvironment` en `format.ts`): navegador + versión, dispositivo, sistema operativo + versión (nada más: sin resolución, entorno ni build), separados por « · » y solo los que existan; si no hay ninguno de esos tres grupos no hay línea; no se repite el nombre si la versión ya empieza por él («Chrome 122»). Las etiquetas (Chrome, Escritorio, macOS…) están en `strings.ts` (`env.*`); un valor desconocido se muestra tal cual.
+- Todo es texto plano (nunca HTML), sin caracteres de control y recortado a 60 caracteres por campo. Para lectores de pantalla se lee «Ambiente: Chrome 122, Escritorio, …» (la versión visual con « · » va en `aria-hidden`).
+
+## UAT: una sola imagen por captura
+
+Al añadir una captura en una prueba UAT, la imagen queda solo dentro del comentario. Con un enlace que permite comentar y subir evidencia, `draft.evidenceImage` sigue a la primera imagen del comentario (como `derivePublicUatEvidencePayload` en la web): si la persona borra la imagen antes de guardar, la evidencia vuelve a lo guardado y no se envía. El recuadro «Evidencia» aparte solo se muestra cuando la evidencia no está ya en el comentario (el enlace no permite comentar, o es una evidencia guardada antes por otra vía), con el rótulo «Evidencia por guardar» si aún no está en el servidor y «Evidencia guardada» si sí. Escribir texto nunca recalcula la evidencia. Con la evaluación finalizada, la barra muestra «Finalizada» en lugar de «Vence el …».
+
+## Estructura de `src/`
+
+| Archivo | Qué hace |
+|---|---|
+| `panel.tsx` | Arranque y `<App/>`: estado global, cambio de vistas, restauración al abrir. |
+| `views/Home.tsx` | Inicio: tarjetas UAT y exploratoria; la tarjeta exploratoria sigue a la pestaña activa. |
+| `views/RunPicker.tsx` | Elegir ejecución: búsqueda sin tildes, «Este proyecto», bloque «Finalizadas». |
+| `views/ExplorerWorkspace.tsx` | Notas, editor, capturas, pausar/reanudar/finalizar, conflicto 409, guardado incierto. |
+| `views/UatWorkspace.tsx` | Lista «Tus pruebas», tarjeta «Cierre de evaluación» (`UatClosing`), vista de una prueba, guardado por campos cambiados, diálogo de cambios sin guardar. |
+| `components/` | `ContextBar`, `SaveStatus`, `Notice`, `ConfirmDialog`, `CapturePreview`, `NoteList`, `NoteEditorForm`, `UatList`, `UatClosing`, `UatCaseView`, `RadioChips`, `RichContent`, `Spinner`. |
+| `core.ts` | Perfiles, transporte HTTP (`makeApi`), escrituras verificadas (`writeNote`, `transitionRun`, `writeUat`, `completeUat`, `exclusive`, `pending`, `reconciles`). |
+| `browser.ts` | `connect()` (única lectura del JWT), `sanitizeEvidence`, `profileFromUrl`, `permissionOrigins`. |
+| `tab-context.ts` | `describeActiveTab` y `watchActiveTab`: solo leen la URL de la pestaña activa. |
+| `session-store.ts` | Conexión, último contexto y borradores en `chrome.storage.session`. |
+| `font-scale.ts`, `components/FontSizeControl.tsx` | Preferencia de tamaño de letra (lista de valores, lectura saneada, pasos, `--font-scale`) y el botón «Aa» con su desplegable. |
+| `hooks.ts` | `useDraftBackup` (respaldo automático con `flush` y `discard`), `useSaveState`, `useNotice`. |
+| `errors.ts`, `strings.ts`, `format.ts` | Explicación de errores en llano, todos los textos visibles, fechas y estados cortos. |
+| `capture.ts`, `image-input.ts`, `uat-link.ts`, `uat-types.ts`, `note-types.ts`, `background.ts`, `panel.css` | Captura de pantalla, pegado de imágenes, validación del enlace UAT, tipos, abrir el panel al pulsar el icono y estilos. |
+
+Reutiliza del cliente web (`client/src`) el editor `EvidenceRichEditor`, el modelo del cuaderno exploratorio y `parseExploratoryNotebook`; no se modifica nada fuera de esta carpeta.
+
+## Entornos y permisos
+
+| Entorno | Web | API |
+|---|---|---|
+| Local (localhost:3002) | `http://localhost:3002` | `http://localhost:1338` |
+| Local de pruebas (localhost:3000) | `http://localhost:3000` | `http://localhost:1337` |
+| Local (127.0.0.1:3002) | `http://127.0.0.1:3002` | `http://127.0.0.1:1338` |
+| Digheon (producción) | `https://qa-tracker-client.sandbox.digheontech.com` | `https://qa-tracker-api.sandbox.digheontech.com` |
+| QA Tracker (producción) | `https://www.qa-tracker.online` (UAT también en `https://qa-tracker.online`) | `https://api-production-cd96.up.railway.app` |
+
+El destino sale de la URL exacta de la pestaña activa (exploratoria) o del enlace UAT pegado; nunca se deduce una API a partir de un nombre de host arbitrario, y una URL desconocida no cae en local. Producción exige marcar una casilla antes de conectar. La interfaz muestra solo la etiqueta del entorno, no las URLs.
+
+Manifiesto: permisos `activeTab`, `scripting`, `storage`, `sidePanel`; hosts `localhost`, `127.0.0.1`, la web Digheon y `www.qa-tracker.online`; las dos APIs remotas son opcionales y se piden con un clic. No hay `tabs` ni `<all_urls>`. La CSP de las páginas (`script-src 'self'`, `connect-src` solo a las APIs listadas) no se relaja. Chrome no restringe puertos en patrones de host: el acceso local abarca también sus APIs, pero el código y la CSP mantienen los puertos exactos.
+
+### Imágenes y CSP (`img-src`)
+
+La directiva `img-src` del manifiesto admite únicamente imágenes propias (`'self'`), `data:`, `blob:` y las de `https://res.cloudinary.com/dpzwma6ep/`, que es donde la web sube las imágenes de los pasos de prueba y de las evidencias. Cualquier otra imagen externa (otra cuenta de Cloudinary, otro dominio, `http:`) queda bloqueada por la CSP y no se ve en el panel. Si otro entorno usa otra cuenta de Cloudinary, hay que añadir su prefijo (con la barra final) a `img-src` en `manifest.json`.
+
+## Revisión de capturas («Marcar o tapar»)
+
+`components/CapturePreview.tsx` muestra la vista previa tal como se añadiría. «Marcar o tapar» abre el mismo `ScreenshotEditor` que usa el widget «Enviar comentario» (se importa de `src/modules/observations/widget/annotate/`, no se copia) a pantalla completa, con las herramientas rectángulo, óvalo, línea, flecha, texto, desenfocar, **tapar**, deshacer/rehacer y zoom. Los textos del editor salen de `widgetMessages('es')`.
+
+- **Datos sensibles: usa «Tapar».** «Desenfocar» solo pixela; «Tapar» pinta un rectángulo opaco `#111827` (los píxeles originales desaparecen de la imagen resultante). «Tapar» es una herramienta opcional del editor compartido (`enableCover`, oculta por defecto: el widget no cambia) y la extensión la activa.
+- El origen se reduce a 1280 px de lado mayor antes de abrir la revisión. El editor aplana (origen + marcas) y la extensión vuelve a codificar con `encodeJpeg(..., {limit: 600000})`; si no cabe, muestra el aviso de imagen demasiado grande.
+- Las marcas se conservan mientras dura la revisión: al reabrir el editor se pueden mover, borrar o deshacer sobre la imagen original.
+- Mientras el editor está abierto, el resto del documento queda inerte (`inert`) y el editor vive en su propia raíz de React, así que ni Tab ni los atajos del panel (Ctrl+Enter) actúan por detrás. Al cerrarlo el foco vuelve a «Marcar o tapar».
+- **Estilos del editor.** El editor usa clases de Tailwind y la extensión no incluye Tailwind. `scripts/editor-styles.mjs` (llamado desde `scripts/build.mjs`) compila con `tailwindcss` y `@tailwindcss/node`/`@tailwindcss/oxide` (ya presentes en `node_modules`, sin dependencias nuevas ni red) SOLO las utilidades que aparecen en `src/modules/observations/widget/annotate/`, sin reset (preflight) y sin capas, y las limita al ámbito `.qa-capture-editor` (el contenedor del editor). Resultado: `dist/annotate.css`, enlazado desde `panel.html`. Al estar limitadas a ese ámbito no cambian nada del resto del panel, aunque otros componentes compartidos usen clases con nombres de Tailwind (hay una prueba que lo comprueba comparando los estilos calculados con y sin la hoja).
+
+## Invariantes de seguridad
+
+1. Sin formulario de contraseña. El JWT se lee solo con `connect()` (clave `qa_tracker_api_jwt` de la pestaña activa, mundo aislado) y vive en memoria y en `chrome.storage.session` con acceso `TRUSTED_CONTEXTS`; nunca en `storage.local/sync`, DOM, URL ni registros. Detectar o seguir pestañas nunca lee credenciales ni inyecta scripts.
+2. `chrome.permissions.request` solo se llama tras un clic de la persona. El enlace UAT público no envía credenciales.
+3. Todo HTML de la API o del portapapeles pasa por `sanitizeEvidence` antes de mostrarse (`RichContent`, editor) o enviarse.
+4. Las imágenes solo entran por la vista previa de revisión (captura o UNA imagen pegada PNG/JPG/WebP de hasta 8 MB) y se pueden marcar y tapar con el editor del widget («Marcar o tapar»); la imagen que se añade siempre es la aplanada (origen + marcas) y la original nunca sale del componente. Se rechazan HTML con `<img>`, archivos arrastrados y copias sin revisar; si el enlace UAT no permite evidencia, también se rechaza cualquier cambio de imágenes.
+5. En UAT solo se envían los campos que la persona cambió y que el enlace permite (`allowResultEditing`, `allowCommentEditing`, `allowEvidenceUpload`). Una recarga no convierte cambios remotos en cambios locales: lo no tocado sigue al servidor.
+6. El guardado en el servidor es siempre explícito (botón o Ctrl+Enter). Si queda incierto no se reenvía: se bloquea hasta «Comprobar guardado», que recarga y reconcilia sin duplicar.
+7. Los borradores respaldados (hasta 6, en `storage.session`) no son guardado: el aviso de «Guardado a las HH:mm» solo sale tras una escritura verificada. Tras guardar o descartar, el respaldo se elimina y no vuelve a escribirse hasta que la persona cambie algo.
+8. No se usan `window.confirm`, `alert` ni `prompt`: las confirmaciones son diálogos propios.
+
+## Tamaño de letra
+
+El botón «Tamaño de letra» (una «A», `FontSizeControl`) está arriba a la derecha de todas las pantallas: a la derecha del título en Inicio y en la primera fila de `ContextBar` (junto a «Inicio»/«Volver»/«Cambiar enlace») en el resto. Abre un desplegable propio con un `<input type="range">` (una «A» pequeña y una grande que avanzan un paso, valor «110 %» y «Restablecer»). Escala fija: 80, 90, 100 (por defecto), 110, 120, 130, 140 y 150 %; se aplica en vivo. Se cierra con Escape, clic fuera o volviendo a pulsar el botón, y el foco vuelve al botón.
+
+- **Cómo escala.** La variable `--font-scale` fija `:root { font-size: calc(15px * var(--font-scale)) }` y todos los tamaños de texto de `panel.css` están en `rem` (`calc(17rem / 15)` = 17 px a 100 %), así que a 100 % todo mide igual que antes. `body` fija `font-size: 1rem` de forma explícita (Chrome aplica 75 % a `body` en `chrome-extension://`). El tema de antd (`fontSize` del `ConfigProvider`, también el del editor de capturas) usa `14 * escala`, y el editor de capturas usa rem de Tailwind. No se usa `zoom` ni `transform: scale`. Iconos, bordes y rellenos siguen en px.
+- **Persistencia (única excepción a la regla de no persistir).** La escala se guarda SOLO como un número (p. ej. `1.3`) en `localStorage` de la página de la extensión, clave `qa-assistant.font-scale`, y solo desde `src/font-scale.ts`; se aplica de forma síncrona al arrancar. Al leer se valida contra la lista; cualquier otro valor, o un `localStorage` inaccesible, da 100 % sin error. Tokens, enlaces, borradores y sesión siguen en `chrome.storage.session`; no se usa `chrome.storage.local/sync`.
+
+## Pruebas
+
+Desde `client`:
+
+```sh
+node node_modules/typescript/bin/tsc -p extensions/qa-tracker-assistant/tsconfig.json --pretty false
+node extensions/qa-tracker-assistant/scripts/build.mjs
+node --test extensions/qa-tracker-assistant/tests/core.test.mjs extensions/qa-tracker-assistant/tests/api-contract.test.mjs extensions/qa-tracker-assistant/tests/browser.test.mjs extensions/qa-tracker-assistant/tests/capture.test.mjs extensions/qa-tracker-assistant/tests/errors.test.mjs extensions/qa-tracker-assistant/tests/tab-context.test.mjs extensions/qa-tracker-assistant/tests/session-store.test.mjs extensions/qa-tracker-assistant/tests/format.test.mjs extensions/qa-tracker-assistant/tests/font-scale.test.mjs
+node --test extensions/qa-tracker-assistant/tests/ui.test.mjs extensions/qa-tracker-assistant/tests/ui-smoke.test.mjs
+node --test extensions/qa-tracker-assistant/tests/browser-build.test.mjs extensions/qa-tracker-assistant/tests/browser-load.test.mjs extensions/qa-tracker-assistant/tests/browser-host-access.test.mjs extensions/qa-tracker-assistant/tests/capture-browser.test.mjs
+```
+
+- Las pruebas de lógica (`core`, `api-contract`, `browser`, `capture`, `errors`, `tab-context`, `session-store`, `format`, `font-scale`) no usan red ni navegador.
+- `ui.test.mjs` y `ui-smoke.test.mjs` comparten `ui-harness.mjs`: compilan el panel real con esbuild, lo sirven en local con la CSP del manifiesto y lo abren en Chromium (`channel: 'chromium'`) con un `window.chrome` simulado (el `storage.session` simulado devuelve copias con las claves reordenadas, como Chrome) y respuestas HTTP sintéticas interceptadas. Toda URL no prevista se aborta y hace fallar la prueba; también fallan un diálogo nativo, una llamada a `confirm/alert/prompt`, un error de página sin capturar o una petición con credenciales mal enviadas.
+- `browser-build`, `browser-load` y `browser-host-access` construyen la extensión en una carpeta temporal propia (`scripts/build.mjs <carpeta>`, ver `tests/build-fixture.mjs`) y la cargan en un perfil temporal de Chromium; `capture-browser` genera su propia carpeta. Ya no comparten `dist/`, así que pueden ejecutarse juntos y en paralelo sin competir (antes, reconstruir `dist/` mientras otro archivo lo cargaba provocaba tiempos de espera). Un build manual con `scripts/build.mjs` sin argumento sigue escribiendo en `dist/`. `capture-browser` usa Edge por defecto (`QA_CAPTURE_CHANNEL`); `browser-host-access` admite `QA_ASSISTANT_BROWSER_CHANNEL`.
+- Los temporales y perfiles viven bajo `%LOCALAPPDATA%/hermes/cache/scratch`, nunca en un perfil real. No ejecutes estas pruebas contra cuentas, enlaces ni entornos reales.
+
+## Límites no verificados
+
+- CORS y despliegue reales de cada API, credenciales y roles reales, y los avisos de permisos de cada navegador no se prueban sin contactar servicios reales.
+- La captura con permisos reales de una página de la persona usuaria solo se comprobó con una pestaña sintética.
+- Un borrador respaldado vive en `chrome.storage.session`: se pierde al cerrar el navegador o al recargar/actualizar la extensión.
+- Una nota guardada cuyo HTML termina en una imagen y no tiene el párrafo final vacío que emite el editor puede abrirse marcada como «Cambios sin guardar» sin que la persona haya escrito nada; no afecta a lo guardado.

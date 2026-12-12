@@ -1,0 +1,257 @@
+QA TRACKER ASSISTANT 0.2.0 - GUÍA PARA LA PERSONA USUARIA
+=========================================================
+
+QA Tracker Assistant es un panel que se abre al costado de tu navegador (Chrome o
+Edge) y te ayuda a trabajar con QA Tracker sin salir de la página que estás
+probando. Sirve para dos cosas:
+
+  - Pruebas UAT: validar las pruebas que te asignaron con un enlace.
+  - Prueba exploratoria: tomar notas y capturas mientras exploras una aplicación
+    (pensado para el equipo de QA).
+
+No te pide contraseña. Nunca escribas tu contraseña en el panel: no la necesita.
+
+
+1. INSTALAR LA EXTENSIÓN (Chrome o Edge)
+----------------------------------------
+
+Necesitas la carpeta de la extensión ya descomprimida (la que contiene el archivo
+"manifest.json" y este mismo archivo LEEME.txt). Si recibiste un archivo .zip,
+descomprímelo primero en una carpeta que no vayas a borrar ni mover: el navegador
+la usa cada vez que se abre.
+
+  1. Abre la página de extensiones:
+       - Chrome: escribe  chrome://extensions  en la barra de direcciones.
+       - Edge:   escribe  edge://extensions    en la barra de direcciones.
+  2. Activa el interruptor "Modo de desarrollador" (arriba a la derecha en Chrome,
+     abajo a la izquierda en Edge).
+  3. Pulsa "Cargar descomprimida" y elige la carpeta de la extensión.
+  4. Pulsa el icono de las piezas de rompecabezas de la barra del navegador y fija
+     (el alfiler) "QA Tracker Assistant" para tenerlo siempre a mano. Lo reconocerás
+     por el logo de QA Tracker (la lupa con el visto bueno).
+
+MUY IMPORTANTE: deja el "Modo de desarrollador" ACTIVADO. Si lo desactivas, el
+navegador deshabilita la extensión y deja de funcionar. Si pasa, vuelve a activar el
+modo y pulsa el interruptor de la extensión para encenderla otra vez.
+
+Si el navegador te recuerda al abrirlo que hay "extensiones en modo de desarrollador",
+puedes cerrar ese aviso: es normal para este tipo de instalación.
+
+
+2. ABRIR EL PANEL
+-----------------
+
+Pulsa el icono de QA Tracker Assistant en la barra del navegador. El panel se abre
+a un costado. Al abrirlo verás "¿Qué vas a probar?" con dos tarjetas: "Pruebas UAT" y
+"Prueba exploratoria".
+
+Si cierras el navegador, el panel olvida lo que estaba abierto y tendrás que volver
+a abrir tu prueba. Mientras el navegador siga abierto, el panel recuerda dónde
+estabas y vuelve a ese mismo lugar al abrirlo de nuevo.
+
+
+TAMAÑO DE LA LETRA: arriba a la derecha de cada pantalla hay un botón con una "A".
+Púlsalo y aparece un control deslizante con una "A" pequeña a la izquierda y una "A"
+grande a la derecha: muévelo (o pulsa las "A", o usa las flechas del teclado) para
+reducir o aumentar la letra de todo el panel, de 80 % a 150 % (100 % es el tamaño
+normal). El cambio se ve al instante. "Restablecer" vuelve a 100 %. Se cierra con Esc,
+al pulsar fuera o al volver a pulsar el botón. Tu elección se recuerda en este
+navegador (también al cerrarlo y abrirlo); no se envía a ningún servidor ni se
+comparte con nadie.
+
+
+3. PRUEBAS UAT, PASO A PASO
+---------------------------
+
+Usa esto si te compartieron un enlace de pruebas (se parece a
+https://.../uat/ y un código largo).
+
+  1. En la tarjeta "Pruebas UAT", pega el enlace en "Enlace de las pruebas".
+     Si tienes ese mismo enlace abierto en la pestaña activa, el panel lo detecta y
+     te ofrece el botón "Abrir estas pruebas": no hace falta pegar nada.
+  2. Pulsa "Abrir pruebas". El navegador puede pedirte un permiso para consultar
+     las pruebas: acéptalo. Sin ese permiso no se pueden abrir.
+  3. Verás "Tus pruebas": una lista numerada con el estado de cada una (No ejecutado,
+     Aprobado, Fallido o Bloqueado). Pulsa "Empezar" (o "Continuar con la siguiente
+     pendiente") o elige una prueba de la lista.
+  4. Dentro de una prueba lee la descripción, las precondiciones, los pasos y el
+     resultado esperado. Haz la prueba en tu aplicación.
+  5. En "Resultado" elige Aprobado, Fallido, Bloqueado o No ejecutado.
+  6. En "Comentarios y evidencia" escribe lo que viste. Si el resultado es Fallido o
+     Bloqueado, cuenta qué pasó: ayuda mucho al equipo.
+  7. Si hace falta, adjunta una imagen: pulsa "Capturar pantalla" o pega una imagen
+     con Ctrl+V (ver el apartado 5). La imagen queda dentro del comentario y se ve
+     una sola vez; la primera imagen del comentario es la evidencia de la prueba.
+     Si la quitas del comentario antes de guardar, no se envía. Si el enlace no
+     permite escribir comentarios pero sí evidencia, la imagen aparece aparte como
+     "Evidencia por guardar" y pasa a "Evidencia guardada" al guardar.
+  8. Pulsa "Guardar y siguiente" para guardar y pasar a la siguiente prueba, o
+     "Guardar resultado" para guardar y quedarte aquí. También funciona Ctrl+Enter.
+     Con "Anterior" y "Siguiente" puedes moverte entre pruebas sin guardar.
+  9. Con "‹ Lista de pruebas" vuelves a la lista. Con "Cambiar enlace" (arriba) cierras
+     estas pruebas en el panel y vuelves al inicio.
+
+Si intentas cambiar de prueba teniendo cambios sin guardar, el panel pregunta qué
+quieres hacer: "Guardar y continuar", "Descartar cambios" o "Seguir editando".
+
+Arriba, debajo del título, el panel puede mostrar "Ambiente:" con el navegador y su
+versión, el tipo de dispositivo y el sistema operativo y su versión que el equipo de QA
+definió al planificar la ejecución (por ejemplo, "Chrome 122 · Escritorio · Windows 11").
+No muestra resolución, entorno ni build. Es solo informativo: la extensión
+no detecta nada de tu navegador ni guarda ese dato. Si QA no lo definió, la línea no
+aparece. Cuando la evaluación ya está finalizada, la barra dice "Finalizada" en lugar
+de "Vence el …".
+
+Algunos enlaces solo permiten cambiar el resultado, o solo escribir comentarios, o
+no permiten adjuntar imágenes. El panel te lo indica con un mensaje junto al campo
+que está bloqueado.
+
+CÓMO CERRAR LA EVALUACIÓN UAT
+Cuando todas las pruebas tienen resultado, el panel te lo dice y puedes cerrarla ahí
+mismo, sin abrir el enlace en una pestaña:
+
+  1. Debajo de "Tus pruebas" está la tarjeta "Cierre de evaluación". Su botón
+     "Finalizar evaluación" se activa cuando todas las pruebas tienen resultado y no
+     quedan cambios sin guardar. Mientras tanto, el panel escribe debajo la razón (por
+     ejemplo, "Te faltan 2 pruebas por registrar.").
+  2. Al pulsarlo, el panel te muestra un resumen (cuántas aprobadas, fallidas y
+     bloqueadas) y te avisa si alguna prueba fallida o bloqueada no tiene comentario.
+  3. Confirma con "Finalizar evaluación" (o "Cancelar" para no enviar nada). Al
+     finalizar, el enlace queda cerrado: ya no se pueden cambiar resultados ni
+     comentarios. Si necesitas corregir algo después, pide a quien te compartió el
+     enlace que lo reabra.
+  4. Si no se puede confirmar si quedó finalizada (por ejemplo, se cayó la conexión),
+     el panel no lo reintenta solo: pulsa "Actualizar" para comprobar el estado.
+
+Si abres un enlace que ya está finalizado, la tarjeta muestra "Evaluación finalizada",
+la fecha de cierre y el resumen de resultados, y todo queda en solo lectura.
+
+
+4. PRUEBA EXPLORATORIA, PASO A PASO
+-----------------------------------
+
+Es para el equipo de QA. Necesitas tener la sesión iniciada en QA Tracker.
+
+  1. Abre QA Tracker en una pestaña del navegador e inicia sesión allí.
+  2. Vuelve a pulsar el icono de la extensión (o mira el panel, que ya está abierto).
+     En la tarjeta "Prueba exploratoria" aparecerá "QA Tracker detectado" con el
+     nombre del entorno. Si no aparece, comprueba que la pestaña activa sea la de
+     QA Tracker: el panel se actualiza solo al cambiar de pestaña.
+  3. Si es un entorno de producción, marca la casilla "Voy a trabajar con datos
+     reales (producción)". Sin marcarla no se puede conectar.
+  4. Pulsa "Conectar con QA Tracker" y acepta el permiso que pida el navegador. El
+     panel usa la sesión que ya tienes abierta; no te pide contraseña.
+  5. Elige una ejecución exploratoria de la lista (puedes buscarla por nombre o por
+     proyecto; si estás en la página de un proyecto verás primero "Este proyecto").
+     Las finalizadas están en el bloque plegado "Finalizadas".
+  6. Dentro de la ejecución:
+       - "Notas guardadas": ves tus notas más recientes. Pulsa una para leerla
+         completa o para "Editar nota". "Ver todas" muestra las demás.
+       - Elige la "Funcionalidad" y el "Tipo de nota" (Observación, Bug, Correcto,
+         Mejora o Pregunta).
+       - Escribe en "Contenido de la nota". Puedes dar formato, usar marcadores y pegar
+         una imagen. "Añadir título" te deja ponerle un título (en los Bug es
+         visible siempre).
+       - Pulsa "Guardar nota" (o Ctrl+Enter). Después de guardar, el editor queda
+         limpio para la siguiente nota.
+  7. "Pausar exploración" guarda tus notas y bloquea la edición hasta que reanudes.
+     "Finalizar exploración" guarda la nota en curso y deja la ejecución en solo
+     lectura: no podrás añadir nada más. Antes de finalizar, el panel te avisa si la
+     exploración no tiene conclusiones (escríbelas antes en QA Tracker).
+  8. Debajo del título de la ejecución, la línea "Ambiente:" (si QA la definió) muestra
+     dónde se planificó probar. Es solo de lectura.
+  9. Con "Volver a la lista" eliges otra ejecución; con "Inicio" y "Desconectar"
+     cierras la conexión del panel con QA Tracker.
+
+Si sales de la ejecución con una nota a medias, no pasa nada: el panel guarda un
+borrador y lo recupera cuando vuelvas.
+
+
+5. CAPTURAS DE PANTALLA, MARCAS Y TAPADO
+----------------------------------------
+
+Puedes adjuntar una imagen de dos formas:
+
+  - "Capturar pantalla": toma una imagen de la pestaña que estás viendo. Si el
+    navegador no puede hacerlo directamente, te mostrará su propio selector para
+    que elijas qué pestaña o ventana capturar. Si lo cancelas, no se añade nada.
+  - Pegar una imagen del portapapeles (Ctrl+V). Solo se admite UNA imagen cada vez
+    (PNG, JPG o WebP, de hasta 8 MB). No se admiten imágenes arrastradas ni copiadas
+    de una página web.
+
+En los dos casos aparece primero "Revisa la captura", con la imagen tal como se
+añadiría. Antes de añadirla, revisa que no muestre datos sensibles (nombres, correos,
+números). Pulsa "Marcar o tapar" para abrir el editor, el mismo que usa el botón
+"Enviar comentario" de QA Tracker: tiene rectángulo, óvalo, línea, flecha, texto,
+desenfocar, tapar, deshacer y rehacer, y zoom. Para datos sensibles usa "Tapar": deja un
+bloque negro opaco que oculta de verdad lo que había debajo ("Desenfocar" solo lo
+pixela). Con "Guardar" vuelves a la revisión con la imagen ya marcada; con "Cancelar"
+vuelves sin cambios. Si reabres el editor, tus marcas siguen ahí y las puedes mover,
+borrar o deshacer. Mientras el editor está abierto no se puede usar el resto del panel.
+Cuando la imagen esté bien, pulsa "Añadir a la nota" (o "Añadir a la prueba" en UAT) o
+"Descartar" para no añadirla. Hasta que la añadas o la descartes no puedes guardar,
+pausar ni finalizar.
+
+La imagen no se envía hasta que pulses el botón de guardar.
+
+
+6. QUÉ SIGNIFICAN LOS ESTADOS DE GUARDADO
+-----------------------------------------
+
+Arriba del panel siempre ves en qué punto está lo que escribiste:
+
+  - "Sin cambios": no has escrito nada nuevo desde el último guardado.
+  - "Cambios sin guardar": escribiste algo que todavía no está en QA Tracker. Pulsa
+    el botón de guardar.
+  - "Guardando…": se está enviando. Espera unos segundos.
+  - "Guardado a las HH:mm": está guardado en QA Tracker a esa hora.
+  - "No se guardó": hubo un error. Lo que escribiste sigue en pantalla; lee el aviso
+    y vuelve a intentarlo.
+  - "Sin confirmar": no pudimos saber si se guardó (por ejemplo, se cortó internet
+    justo al guardar). Pulsa "Comprobar guardado". No vuelvas a escribir la nota.
+
+Mientras tanto, el panel respalda tus borradores automáticamente en el navegador
+(hasta que lo cierres), pero ESO NO ES GUARDAR: solo está en QA Tracker lo que muestre
+"Guardado a las…".
+
+
+7. AVISOS Y QUÉ HACER
+---------------------
+
+  - "Recuperamos un borrador que no habías guardado." Es tu texto de la última vez.
+    Revísalo y guarda. Si no lo quieres, pulsa "Descartar borrador".
+  - "No pudimos respaldar el borrador en este navegador. Guarda la nota para no
+    perderla." El navegador no tiene espacio para el respaldo. Guarda ahora.
+  - "No pudimos confirmar si se guardó..." Pulsa "Comprobar guardado" y no escribas
+    la nota otra vez.
+  - "La ejecución cambió en otro lugar..." Alguien más la cambió (por ejemplo, en la
+    web). Pulsa "Actualizar": tu nota sigue ahí.
+  - "Tu sesión de QA Tracker caducó." Inicia sesión otra vez en QA Tracker y vuelve a
+    conectar. Tu borrador se conserva.
+  - "No hay conexión con QA Tracker..." Revisa tu internet y vuelve a intentarlo.
+    Lo que escribiste sigue en pantalla.
+  - "Ese enlace no es válido", "Este enlace venció o fue desactivado" o "No
+    encontramos pruebas con ese enlace": copia el enlace completo otra vez o pide
+    uno nuevo a quien te lo compartió.
+  - "Esta evaluación ya se cerró." Puedes consultar las pruebas, pero no cambiarlas.
+  - "Esta prueba ya no está asignada a tu enlace." Tu texto sigue en pantalla, pero
+    ya no se puede guardar: avisa a quien te compartió el enlace.
+  - "Sin tu permiso el navegador no puede conectar con QA Tracker": vuelve a pulsar el
+    botón y acepta el permiso que aparece.
+  - "No encontramos tu sesión en esa pestaña": inicia sesión en QA Tracker en esa
+    pestaña y vuelve a pulsar "Conectar con QA Tracker".
+
+
+8. DUDAS FRECUENTES
+-------------------
+
+  - ¿El panel guarda mi contraseña? No la pide ni la guarda.
+  - ¿Se ve muy pequeño o muy grande? Usa el botón "A" de arriba a la derecha para
+    cambiar el tamaño de la letra (80 % a 150 %). Se recuerda en este navegador.
+  - ¿Qué pasa si cierro el navegador? Se olvida lo que tenías abierto y los
+    borradores. Guarda antes de cerrar.
+  - ¿La extensión desapareció o dejó de funcionar? Revisa que el "Modo de
+    desarrollador" siga activado en la página de extensiones.
+  - ¿Cómo la actualizo? Si recibes una versión nueva, reemplaza la carpeta y pulsa el
+    icono de recargar de la extensión en la página de extensiones. Antes, guarda lo
+    que tengas pendiente: se pierden los borradores del panel.

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "QA Tracker Assistant",
+  "version": "0.2.0",
+  "description": "Panel lateral para pruebas UAT y exploratorias de QA Tracker.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://qa-tracker-client.sandbox.digheontech.com/*",
+    "https://www.qa-tracker.online/*"
+  ],
+  "optional_host_permissions": [
+    "https://qa-tracker-api.sandbox.digheontech.com/*",
+    "https://api-production-cd96.up.railway.app/*"
+  ],
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "action": {
+    "default_title": "Abrir QA Tracker Assistant",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; img-src 'self' data: blob: https://res.cloudinary.com/dpzwma6ep/; connect-src http://localhost:1338 http://localhost:1337 http://127.0.0.1:1338 https://qa-tracker-api.sandbox.digheontech.com https://api-production-cd96.up.railway.app;"
+  }
+}
