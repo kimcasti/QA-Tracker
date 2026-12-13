@@ -141,14 +141,14 @@ test('confirms reprocessing edits and allows changing type and priority', async 
   await page.getByRole('button', { name: 'Volver a la revisión' }).click();
   await expect(page.getByLabel('Título', { exact: true })).toHaveValue('Editado');
   await page.getByRole('combobox', { name: 'Tipo de prueba del caso 1' }).click();
-  await page.locator('.ant-select-dropdown:visible').getByText('Smoke', { exact: true }).click();
+  await page.locator('.ant-select-dropdown:visible').locator('.ant-select-item-option-content', { hasText: 'UAT' }).click();
   await page.getByRole('combobox', { name: 'Prioridad del caso 1' }).click();
   await page.locator('.ant-select-dropdown:visible').getByText('Alta', { exact: true }).click();
   await page.getByRole('button', { name: 'Crear 1 caso de prueba', exact: true }).click();
   await expect(page.getByText('Modal cerrado')).toBeVisible();
   expect(await page.evaluate(() => (window as any).saved[0])).toMatchObject({
     title: 'Editado',
-    testType: 'Smoke',
+    testType: 'UAT',
     priority: 'Alto',
   });
 });

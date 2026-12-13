@@ -18,7 +18,7 @@ test('marks manual cases from Pacientes and Usuarios and preserves other states'
   const obsolete = cases.find(row => row.title === 'Validar acceso usuario inactivo')!;
   for (const [row, status] of [[automated, 'automated'], [obsolete, 'obsolete']] as const) {
     const response = await request.put(`${api}/api/test-cases/${row.documentId}`, {
-      headers, data: { data: { title: row.title, automationStatus: status, isAutomated: status === 'automated' } },
+      headers, data: { data: { title: row.title, automationStatus: status, isAutomated: status === 'automated', organization: { documentId: seed.organizationDocumentId } } },
     });
     expect(response.ok()).toBeTruthy();
   }

@@ -10,6 +10,7 @@ type SeededAuth = {
 export type SeededQaFlow = {
   auth: SeededAuth;
   password: string;
+  organizationDocumentId: string;
   projectKey: string;
   projectName: string;
   testRunTitle: string;
@@ -505,6 +506,7 @@ export async function createSeededQaFlow(): Promise<SeededQaFlow> {
       user: signup.user,
     },
     password,
+    organizationDocumentId: orgId,
     projectKey,
     projectName,
     testRunTitle,
