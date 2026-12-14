@@ -5,6 +5,7 @@ import { ArrowLeftOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@
 import { appBranding } from '../assets/branding';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { Project, ProjectStatus } from '../types';
+import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { JiraProjectSettings } from '../modules/jira/components/JiraProjectSettings';
 
 const { Title, Text } = Typography;
@@ -18,6 +19,7 @@ interface EditProjectProps {
 
 const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) => {
   const { save: saveProject } = useProjects();
+  const { canAccessSettings } = useWorkspaceAccess();
   const [form] = Form.useForm();
   const [requirements, setRequirements] = useState<string[]>(project.coreRequirements || []);
   const [newRequirement, setNewRequirement] = useState('');
@@ -89,7 +91,7 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
           </div>
         </div>
 
-        <JiraProjectSettings projectKey={project.id} />
+        {canAccessSettings && <JiraProjectSettings projectKey={project.id} />}
         <Form form={form} layout="vertical" onFinish={handleSave} className="space-y-8">
           <Card className="rounded-2xl border-none shadow-sm overflow-hidden">
             <div className="mb-6 flex items-center gap-4">

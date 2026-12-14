@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { jiraService, type JiraIssueDraft } from '../services/jiraService';
 
 export function useJiraStatus(projectKey?: string) {
-  return useQuery({ queryKey: ['jira', projectKey], queryFn: () => jiraService.status(projectKey!), enabled: Boolean(projectKey), retry: false });
+  return useQuery({ queryKey: ['jira', projectKey], queryFn: () => jiraService.status(projectKey!), enabled: Boolean(projectKey), retry: false, refetchOnWindowFocus: query => (query.state.data?.configured ? true : 'always') });
 }
 export function useJiraProjects(projectKey: string, enabled: boolean) {
   return useQuery({ queryKey: ['jira-projects', projectKey], queryFn: () => jiraService.projects(projectKey), enabled, retry: false });

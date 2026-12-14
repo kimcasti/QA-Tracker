@@ -26,7 +26,7 @@ window.mount = (overrides = {}) => {
  }
  root.render(<Harness key={Math.random()} />);
 }; window.mount();`, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, outdir: scratch, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent', define: { 'import.meta.env': '{}' }, plugins: [{ name:'offline-jira-boundary', setup(build) { build.onLoad({filter:/modules[\\/]jira[\\/]hooks[\\/]useJira\.ts$/},()=>({contents:`
-export function useJiraStatus(){return {data:{sendingEnabled:true,destination:{site:'https://jira.example.test',projectKey:'QA',projectName:'Synthetic',issueTypeName:'Bug'}},refetch:async()=>{}};}
+export function useJiraStatus(){return {data:{configured:true,site:'https://jira.example.test/',sendingEnabled:true,destination:{site:'https://jira.example.test',projectKey:'QA',projectName:'Synthetic',issueTypeName:'Bug'}},refetch:async()=>{}};}
 export function useJiraCreate(){return {reset:()=>{},isPending:false,mutateAsync:async draft=>{window.jiraDraft=draft;window.server={...window.server,revision:window.server.revision+1,notes:window.server.notes.map(note=>note.id===draft.exploratoryNoteId?{...note,jiraIssueKey:'QA-789',jiraIssueUrl:'https://jira.example.test/browse/QA-789'}:note)};return {key:'QA-789',url:'https://jira.example.test/browse/QA-789'};}};}
 `,loader:'ts'})); } }] });
 const js = bundle.outputFiles.find(file => file.path.endsWith('.js')) || bundle.outputFiles[0];
