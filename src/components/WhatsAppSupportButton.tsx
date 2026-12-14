@@ -34,7 +34,10 @@ export function WhatsAppSupportButton() {
           window.open(getWhatsAppSupportUrl(), '_blank', 'noopener,noreferrer');
         }}
         icon={<WhatsAppIcon />}
+        aria-label="Consultar por WhatsApp"
         style={{
+          // Por debajo de modales y drawers de Ant (z-index 1000) para no tapar su pie en móvil.
+          zIndex: 900,
           insetInlineEnd: 24,
           bottom: 24,
           backgroundColor: '#16a34a',

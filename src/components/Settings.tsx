@@ -295,17 +295,18 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         editingItem ? { originalAutomationStatus: deriveAutomationStatus(editingItem as TestCaseTemplate) } : undefined);
     }
 
+    const isMasculineLabel = activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules';
     try {
       if (activeTab === 'sprints') await saveSprint(payload);
       else if (activeTab === 'roles') await saveRole(payload);
       else if (activeTab === 'modules') await saveModule(payload);
       else if (activeTab === 'templates') await saveTemplate(payload);
 
-      message.success(`${tabLabelMap[activeTab]} ${activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules' ? 'guardado' : 'guardada'} con éxito`);
+      message.success(`${tabLabelMap[activeTab]} ${isMasculineLabel ? 'guardado' : 'guardada'} con éxito`);
       closeModal();
     } catch (error) {
       console.error(`Error saving ${activeTab}:`, error);
-      message.error(`No se pudo guardar la ${tabLabelMap[activeTab].toLowerCase()}`);
+      message.error(`No se pudo guardar ${isMasculineLabel ? 'el' : 'la'} ${tabLabelMap[activeTab].toLowerCase()}`);
     }
   };
 

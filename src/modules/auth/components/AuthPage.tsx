@@ -13,6 +13,7 @@ import { NavyBackdropDecor, PUBLIC_NAVY_SURFACE } from '../../public/components/
 import { PublicShell, PUBLIC_CONTAINER } from '../../public/components/PublicShell';
 import { useAuthSession } from '../context/AuthSessionProvider';
 import { requestPasswordReset, resetPassword, fetchPublicInvitation, readInvitationToken, invitationProofForSubmit, authNavigationTarget } from '../services/authService';
+import { translateAuthError } from '../utils/authErrorMessages';
 import { AuthAside } from './auth/AuthAside';
 import { AuthLegalNotice } from './auth/AuthLegalNotice';
 import { usePublicDocumentTitle } from '../../public/hooks/usePublicDocumentTitle';
@@ -156,7 +157,7 @@ export default function AuthPage() {
       .catch(error => {
         if (!isCurrent) return;
         setInvitationContext(null);
-        setErrorMessage(toApiError(error).message);
+        setErrorMessage(translateAuthError(toApiError(error).message));
         if (isResetPasswordRoute) {
           setMode('reset-password');
         } else if (searchMode) {
@@ -328,7 +329,7 @@ export default function AuthPage() {
       navigate('/', { replace: true });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
-      setErrorMessage(toApiError(error).message);
+      setErrorMessage(translateAuthError(toApiError(error).message));
     } finally {
       setIsSubmitting(false);
     }
@@ -343,7 +344,7 @@ export default function AuthPage() {
       navigate('/', { replace: true });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
-      setErrorMessage(toApiError(error).message);
+      setErrorMessage(translateAuthError(toApiError(error).message));
     } finally {
       setIsSubmitting(false);
     }
@@ -360,7 +361,7 @@ export default function AuthPage() {
       );
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
-      setErrorMessage(toApiError(error).message);
+      setErrorMessage(translateAuthError(toApiError(error).message));
     } finally {
       setIsSubmitting(false);
     }
@@ -389,7 +390,7 @@ export default function AuthPage() {
       navigate(authNavigationTarget('login', invitationId, invitationToken), { replace: true });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
-      setErrorMessage(toApiError(error).message);
+      setErrorMessage(translateAuthError(toApiError(error).message));
     } finally {
       setIsSubmitting(false);
     }
