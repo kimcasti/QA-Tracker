@@ -60,6 +60,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
         : undefined,
     proposalSentAt: document.proposalSentAt || '',
     projectStartAt: document.projectStartAt || '',
+    applicationCreatedAt: document.applicationCreatedAt || '',
     contractNumber: document.contractNumber || '',
     proposalNumber: document.proposalNumber || '',
     currency: document.currency || '',

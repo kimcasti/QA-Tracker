@@ -195,6 +195,7 @@ export interface Project {
   version: string;
   status: ProjectStatus;
   createdAt: string;
+  applicationCreatedAt?: string;
   icon?: string;
   logo?: string; // Base64 image
   teamMembers?: string[];

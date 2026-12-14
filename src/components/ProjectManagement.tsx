@@ -10,7 +10,6 @@ import {
   Modal,
   Select,
   Space,
-  Statistic,
   Tag,
   Typography,
   message,
@@ -18,7 +17,6 @@ import {
 import type { MenuProps } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AppstoreOutlined,
   CalendarOutlined,
   CheckCircleFilled,
   EditOutlined,
@@ -107,45 +105,6 @@ function openProjectFromKeyboard(event: React.KeyboardEvent<HTMLDivElement>, onO
   if (event.key !== 'Enter' && event.key !== ' ') return;
   event.preventDefault();
   onOpen();
-}
-
-function WorkspaceMetricCard({
-  title,
-  value,
-  subtitle,
-  icon,
-  valueColor,
-}: {
-  title: string;
-  value: number;
-  subtitle: string;
-  icon: React.ReactNode;
-  valueColor: string;
-}) {
-  return (
-    <Card
-      variant="borderless"
-      className="h-full min-w-0 rounded-[24px] shadow-[0_18px_34px_rgba(15,35,95,0.08)]"
-      styles={{ body: { padding: 16 } }}
-      style={{
-        backgroundImage: `linear-gradient(135deg, ${softSurface(valueColor)} 0%, rgba(255,255,255,0.98) 48%, rgba(255,255,255,1) 100%)`,
-      }}
-    >
-      <Statistic
-        title={
-          <span className="block break-words text-[11px] font-bold uppercase leading-4 tracking-[0.08em] text-slate-400 sm:tracking-[0.2em]">
-            {title}
-          </span>
-        }
-        value={value}
-        prefix={icon}
-        styles={{ content: { color: valueColor, fontWeight: 700 } }}
-      />
-      <Text className="mt-1 block break-words text-xs leading-5 text-slate-500 sm:text-sm">
-        {subtitle}
-      </Text>
-    </Card>
-  );
 }
 
 export default function ProjectManagement({
@@ -420,52 +379,9 @@ export default function ProjectManagement({
 
   const visibleProjectsCount = filteredProjects.length;
 
-  const workspaceStats = useMemo(
-    () => [
-      {
-        key: 'total-projects',
-        title: 'Proyectos totales',
-        value: projectMetrics.totalProjects,
-        subtitle: 'portfolio registrado',
-        icon: <AppstoreOutlined />,
-        valueColor: qaPalette.primary,
-      },
-      {
-        key: 'active-projects',
-        title: 'Activos',
-        value: projectMetrics.activeProjects,
-        subtitle: 'operando hoy',
-        icon: <CheckCircleFilled />,
-        valueColor: qaPalette.functionalityStatus.completed,
-      },
-      {
-        key: 'visible-projects',
-        title: 'Visibles',
-        value: visibleProjectsCount,
-        subtitle:
-          searchTerm || statusFilter !== ALL_PROJECTS_FILTER
-            ? 'segun filtro actual'
-            : 'sin filtro aplicado',
-        icon: <FolderOpenOutlined />,
-        valueColor: qaPalette.accent,
-      },
-      {
-        key: 'members',
-        title: 'Colaboradores',
-        value: projectMetrics.distinctMembers,
-        subtitle: 'participantes distintos',
-        icon: <TeamOutlined />,
-        valueColor: qaPalette.secondary,
-      },
-    ],
-    [
-      projectMetrics.activeProjects,
-      projectMetrics.distinctMembers,
-      projectMetrics.totalProjects,
-      searchTerm,
-      statusFilter,
-      visibleProjectsCount,
-    ],
+  const isPortfolioFiltered = Boolean(searchTerm) || statusFilter !== ALL_PROJECTS_FILTER;
+  const summaryNumber = (value: number) => (
+    <span className="font-semibold text-qa-text">{value}</span>
   );
 
   const handleSaveOrganizationName = async () => {
@@ -554,23 +470,23 @@ export default function ProjectManagement({
                     <div>
                       <Title
                         level={1}
-                        className="!mb-3 !max-w-3xl !text-[2.1rem] !font-bold !leading-[1.08] !text-slate-900 sm:!text-[2.6rem]"
+                        className="!mb-3 !max-w-3xl !text-[2.1rem] !font-bold !leading-[1.08] !text-qa-text sm:!text-[2.6rem]"
                       >
                         Gestión de proyectos QA con identidad consistente y acceso claro.
                       </Title>
-                      <Paragraph className="mb-0 max-w-3xl text-[14px] leading-6 text-slate-500 sm:text-[15px]">
+                      <Paragraph className="mb-0 max-w-3xl text-[14px] leading-6 text-qa-secondary sm:text-[15px]">
                         Administra el portfolio, el equipo y el estado del plan desde una vista mas
                         clara y ordenada.
                       </Paragraph>
                     </div>
 
                     {isViewer ? (
-                      <div className="rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-3">
+                      <div className="rounded-2xl border border-qa-border/80 bg-white/70 px-4 py-3">
                         <Space size={[8, 8]} wrap>
                           <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
                             Solo lectura
                           </Tag>
-                          <Text className="text-slate-500">
+                          <Text className="text-qa-secondary">
                             Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni
                             editar.
                           </Text>
@@ -579,7 +495,7 @@ export default function ProjectManagement({
                     ) : null}
 
                     {!canCreateProjectsByRole ? (
-                      <Text className="block text-sm text-slate-500">
+                      <Text className="block text-sm text-qa-secondary">
                         {PROJECT_CREATION_ROLE_MESSAGE}
                       </Text>
                     ) : null}
@@ -617,10 +533,10 @@ export default function ProjectManagement({
                       <div className="flex flex-col gap-4">
                         <div className="flex flex-col gap-4">
                           <div>
-                            <Text className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                            <Text className="text-[11px] font-bold uppercase tracking-[0.16em] text-qa-secondary">
                               Organizacion activa
                             </Text>
-                            <Title level={3} className="!mb-0 !mt-2 !text-slate-900">
+                            <Title level={3} className="!mb-0 !mt-2 !text-qa-text">
                               {activeOrganization?.name || 'Organización actual'}
                             </Title>
                             <Space size={[8, 8]} wrap className="mt-3">
@@ -657,35 +573,35 @@ export default function ProjectManagement({
                           </div>
                         </div>
 
-                        <Text className="text-sm leading-6 text-slate-500">
+                        <Text className="text-sm leading-6 text-qa-secondary">
                           Centraliza el equipo, los proyectos y la configuracion principal del
                           workspace desde un solo bloque.
                         </Text>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="min-w-0 rounded-[20px] border border-slate-100 bg-white/85 px-4 py-4">
-                            <Text className="block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+                          <div className="min-w-0 rounded-[20px] border border-qa-border bg-white/85 px-4 py-4">
+                            <Text className="block text-[10px] font-bold uppercase tracking-[0.1em] text-qa-secondary">
                               Proyectos
                             </Text>
                             <div className="mt-2.5">
-                              <Text className="block text-[1.7rem] font-semibold leading-none text-slate-900">
+                              <Text className="block text-[1.7rem] font-semibold leading-none text-qa-text">
                                 {projectMetrics.totalProjects}
                               </Text>
-                              <Text className="mt-1.5 block text-[13px] leading-4 text-slate-500">
+                              <Text className="mt-1.5 block text-[13px] leading-4 text-qa-secondary">
                                 {projectMetrics.activeProjects} activos
                               </Text>
                             </div>
                           </div>
 
-                          <div className="min-w-0 rounded-[20px] border border-slate-100 bg-white/85 px-4 py-4">
-                            <Text className="block text-[10px] font-bold uppercase tracking-[0.05em] text-slate-400">
+                          <div className="min-w-0 rounded-[20px] border border-qa-border bg-white/85 px-4 py-4">
+                            <Text className="block text-[10px] font-bold uppercase tracking-[0.05em] text-qa-secondary">
                               Colaboradores
                             </Text>
                             <div className="mt-2.5">
-                              <Text className="block text-[1.7rem] font-semibold leading-none text-slate-900">
+                              <Text className="block text-[1.7rem] font-semibold leading-none text-qa-text">
                                 {projectMetrics.distinctMembers}
                               </Text>
-                              <Text className="mt-1.5 block text-[13px] leading-4 text-slate-500">
+                              <Text className="mt-1.5 block text-[13px] leading-4 text-qa-secondary">
                                 participantes distintos
                               </Text>
                             </div>
@@ -720,38 +636,51 @@ export default function ProjectManagement({
           styles={{ body: { padding: 16 } }}
         >
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,720px)] xl:items-start">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <Title level={3} className="!mb-1 !text-slate-900">
-                    {activeOrganization?.name || 'Organización actual'}
-                  </Title>
-                  <Button
-                    type="text"
-                    icon={<EditOutlined />}
-                    onClick={() => setIsEditOrganizationModalOpen(true)}
-                    disabled={!canEditOrganization}
-                    className="mt-[-2px] flex h-9 w-9 items-center justify-center rounded-xl text-slate-500"
-                    aria-label="Editar organización"
-                  />
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Title level={3} className="!mb-0 !text-qa-text">
+                      {activeOrganization?.name || 'Organización actual'}
+                    </Title>
+                    <Button
+                      type="text"
+                      icon={<EditOutlined />}
+                      onClick={() => setIsEditOrganizationModalOpen(true)}
+                      disabled={!canEditOrganization}
+                      className="flex !h-11 !w-11 shrink-0 items-center justify-center rounded-xl text-qa-secondary sm:!h-9 sm:!w-9"
+                      aria-label="Editar organización"
+                    />
+                  </div>
+                  <p className="m-0 text-sm text-qa-secondary">
+                    {isPortfolioFiltered ? (
+                      <>
+                        Mostrando {summaryNumber(visibleProjectsCount)} de{' '}
+                        {summaryNumber(projectMetrics.totalProjects)}{' '}
+                        {projectMetrics.totalProjects === 1 ? 'proyecto' : 'proyectos'}
+                      </>
+                    ) : (
+                      <>
+                        {summaryNumber(projectMetrics.totalProjects)}{' '}
+                        {projectMetrics.totalProjects === 1 ? 'proyecto' : 'proyectos'}
+                        {' · '}
+                        {summaryNumber(projectMetrics.activeProjects)}{' '}
+                        {projectMetrics.activeProjects === 1 ? 'activo' : 'activos'}
+                      </>
+                    )}
+                    {' · '}
+                    {summaryNumber(projectMetrics.distinctMembers)}{' '}
+                    {projectMetrics.distinctMembers === 1 ? 'colaborador' : 'colaboradores'}
+                  </p>
                 </div>
-                <Text className="text-slate-500">
-                  {filteredProjects.length} proyecto{filteredProjects.length === 1 ? '' : 's'}{' '}
-                  visibles
-                  {searchTerm || statusFilter !== ALL_PROJECTS_FILTER
-                    ? ' con los filtros actuales.'
-                    : ' en este portfolio.'}
-                </Text>
-              </div>
 
-              <div className="flex flex-col gap-2.5 xl:items-stretch">
-                <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-end">
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
                     onClick={onOpenCreateModal}
                     disabled={!canCreateProjectsInUi}
-                    className="h-10 rounded-2xl px-5 text-[15px] font-semibold xl:shrink-0 [&.ant-btn-disabled]:!opacity-100"
+                    className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto [&.ant-btn-disabled]:!opacity-100"
                     style={
                       !canCreateProjectsInUi
                         ? {
@@ -768,44 +697,43 @@ export default function ProjectManagement({
                     <Button
                       icon={<TeamOutlined />}
                       onClick={() => setIsTeamModalOpen(true)}
-                      className="h-10 rounded-2xl px-5 text-[15px] font-semibold xl:shrink-0"
+                      className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                     >
                       Gestionar equipo de trabajo
                     </Button>
                   ) : null}
-                  <Input
-                    allowClear
-                    size="large"
-                    placeholder="Buscar por nombre del proyecto, descripción o versión..."
-                    prefix={<SearchOutlined className="text-slate-400" />}
-                    value={searchTerm}
-                    onChange={event => setSearchTerm(event.target.value)}
-                    className="w-full rounded-2xl xl:min-w-[280px]"
-                  />
-                  <Select
-                    size="large"
-                    value={statusFilter}
-                    onChange={value => setStatusFilter(value)}
-                    options={filterOptions}
-                    className="w-full rounded-2xl xl:min-w-[180px]"
-                  />
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <Input
+                  allowClear
+                  size="large"
+                  placeholder="Buscar por nombre del proyecto, descripción o versión..."
+                  aria-label="Buscar proyectos"
+                  prefix={<SearchOutlined className="text-qa-muted" />}
+                  value={searchTerm}
+                  onChange={event => setSearchTerm(event.target.value)}
+                  className="w-full min-w-0 rounded-2xl max-sm:!h-11 sm:flex-1"
+                />
+                <Select
+                  size="large"
+                  value={statusFilter}
+                  onChange={value => setStatusFilter(value)}
+                  options={filterOptions}
+                  aria-label="Filtrar por estado"
+                  className="w-full rounded-2xl max-sm:[--ant-select-height:44px]! sm:w-52 sm:shrink-0"
+                />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 xl:grid-cols-4">
-              {workspaceStats.map(({ key, ...metric }) => (
-                <WorkspaceMetricCard key={key} {...metric} />
-              ))}
-            </div>
-
             {isViewer ? (
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3">
+              <div className="rounded-2xl border border-qa-border/80 bg-qa-bg/80 px-4 py-3">
                 <Space size={[8, 8]} wrap>
                   <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
                     Solo lectura
                   </Tag>
-                  <Text className="text-slate-500">
+                  <Text className="text-qa-secondary">
                     Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni editar.
                   </Text>
                 </Space>
@@ -813,7 +741,7 @@ export default function ProjectManagement({
             ) : null}
 
             {!canCreateProjectsByRole ? (
-              <Text className="block text-sm text-slate-500">{PROJECT_CREATION_ROLE_MESSAGE}</Text>
+              <Text className="block text-sm text-qa-secondary">{PROJECT_CREATION_ROLE_MESSAGE}</Text>
             ) : null}
 
             {canCreateProjectsByRole &&
@@ -845,6 +773,21 @@ export default function ProjectManagement({
           <div className="mt-3 grid gap-4 sm:mt-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         {filteredProjects.map(project => {
               const statusMeta = PROJECT_STATUS_META[project.status];
+              const cardText = project.purpose || project.description;
+              const applicationCreatedAt = dayjs(project.applicationCreatedAt || '');
+              const registeredAt = dayjs(project.createdAt || '');
+              const cardDate = applicationCreatedAt.isValid()
+                ? {
+                    label: `Creada ${applicationCreatedAt.format('DD MMM YYYY')}`,
+                    title: 'Fecha de creación de la aplicación',
+                  }
+                : registeredAt.isValid()
+                  ? {
+                      label: `Registrado ${registeredAt.format('DD MMM YYYY')}`,
+                      title:
+                        'Fecha de registro en QA Tracker. Indica la fecha de creación de la aplicación al editar el proyecto.',
+                    }
+                  : null;
               const projectAccessMemberCount = project.documentId
                 ? projectAccessCounts.get(project.documentId) || 0
                 : 0;
@@ -874,13 +817,13 @@ export default function ProjectManagement({
                     onKeyDown={event =>
                       openProjectFromKeyboard(event, () => onViewDetails(project))
                     }
-                    className="h-full w-full min-w-0 outline-none"
+                    className="h-full w-full min-w-0 rounded-[24px] outline-none focus-visible:ring-2 focus-visible:ring-qa-accent focus-visible:ring-offset-2"
                     aria-label={`Abrir proyecto ${project.name}`}
                   >
                     <Card
                       hoverable
                       variant="borderless"
-                      className="qa-surface-card h-full w-full cursor-pointer rounded-[24px] border border-slate-100/80 transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-qa-accent/40 hover:shadow-[0_28px_48px_rgba(16,42,67,0.12)]"
+                      className="qa-surface-card h-full w-full cursor-pointer rounded-[24px] border border-qa-border transition-all duration-300 hover:-translate-y-0.5 hover:border-qa-accent/40 hover:shadow-[0_28px_48px_rgba(16,42,67,0.12)] motion-reduce:transform-none motion-reduce:transition-none"
                       styles={{
                         body: {
                           padding: 14,
@@ -890,46 +833,60 @@ export default function ProjectManagement({
                         },
                       }}
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
                           {project.logo ? (
                             <Avatar
-                              size={42}
+                              size={44}
                               shape="square"
                               src={project.logo}
-                              className="border border-slate-100"
+                              className="shrink-0 border border-qa-border"
                             />
                           ) : (
                             <Avatar
-                              size={42}
+                              size={44}
                               shape="square"
                               src={appBranding.logoUrl}
-                              className="border border-slate-100"
+                              className="shrink-0 border border-qa-border"
                               style={{ borderRadius: 18 }}
                             >
                               {getInitials(project.name)}
                             </Avatar>
                           )}
 
-                          <div className="flex min-w-0 flex-col gap-1.5">
-                            <Tag
-                              variant="filled"
-                              className="m-0 w-fit rounded-full px-3 py-0.5 font-semibold"
-                              style={{
-                                color: statusMeta.color,
-                                backgroundColor: softSurface(statusMeta.color),
-                              }}
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <Paragraph
+                              ellipsis={{ rows: 2, tooltip: project.name }}
+                              className="!mb-0 !text-base !font-semibold !leading-6 !text-qa-text"
                             >
-                              <span className="mr-2">{statusMeta.icon}</span>
-                              {statusMeta.label}
-                            </Tag>
-                            <Tag
-                              variant="filled"
-                              className="m-0 w-fit rounded-full px-3 py-0.5 font-semibold text-slate-600"
-                              style={{ backgroundColor: softSurface(qaPalette.border) }}
-                            >
-                              {project.version}
-                            </Tag>
+                              {project.name}
+                            </Paragraph>
+                            {project.version || project.status !== ProjectStatus.ACTIVE ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {project.version ? (
+                                  <Tag
+                                    variant="filled"
+                                    className="m-0 w-fit rounded-full px-3 py-0.5 font-semibold !text-qa-secondary"
+                                    style={{ backgroundColor: softSurface(qaPalette.border) }}
+                                  >
+                                    {project.version}
+                                  </Tag>
+                                ) : null}
+                                {project.status !== ProjectStatus.ACTIVE ? (
+                                  <Tag
+                                    variant="filled"
+                                    className="m-0 w-fit rounded-full px-3 py-0.5 font-semibold"
+                                    style={{
+                                      color: statusMeta.color,
+                                      backgroundColor: softSurface(statusMeta.color),
+                                    }}
+                                  >
+                                    <span className="mr-2">{statusMeta.icon}</span>
+                                    {statusMeta.label}
+                                  </Tag>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         </div>
 
@@ -952,49 +909,40 @@ export default function ProjectManagement({
                             type="text"
                             icon={<MoreOutlined />}
                             onClick={event => event.stopPropagation()}
-                            className="rounded-full text-slate-500"
+                            aria-label={`Acciones de ${project.name}`}
+                            className="!h-11 !w-11 shrink-0 rounded-full !text-qa-secondary sm:!h-10 sm:!w-10"
                           />
                         </Dropdown>
                       </div>
 
-                      <div className="mt-4 flex-1 overflow-hidden">
-                        <div className="space-y-1">
+                      <div className="flex-1 pb-3">
+                        {cardText ? (
                           <Paragraph
-                            ellipsis={{ rows: 2, tooltip: project.name }}
-                            className="!mb-1 !text-base !font-semibold !leading-6 !text-slate-900"
+                            ellipsis={{ rows: 2, tooltip: cardText }}
+                            className="!mb-0 !mt-3 !text-sm !leading-6 !text-qa-secondary"
                           >
-                            {project.name}
+                            {cardText}
                           </Paragraph>
-                          <Paragraph
-                            ellipsis={{
-                              rows: 1,
-                              tooltip: project.purpose || 'Proyecto QA de la organización actual',
-                            }}
-                            className="!mb-0 !text-sm !leading-6 !text-slate-500"
-                          >
-                            {project.purpose || 'Proyecto QA de la organización actual'}
-                          </Paragraph>
-                        </div>
-
-                        <Paragraph
-                          ellipsis={{ rows: 3, tooltip: project.description }}
-                          className="!mb-0 !text-sm !leading-6 !text-slate-500"
-                        >
-                          {project.description}
-                        </Paragraph>
+                        ) : null}
                       </div>
 
-                      <div className="mt-3 rounded-[20px] border border-slate-100 bg-slate-50/80 px-3.5 py-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-                          <Space size={8}>
-                            <CalendarOutlined />
-                            <span>{dayjs(project.createdAt).format('DD MMM YYYY')}</span>
-                          </Space>
-                          <Space size={8}>
-                            <TeamOutlined />
-                            <span>{projectAccessMemberCount} miembros con acceso</span>
-                          </Space>
-                        </div>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-qa-border pt-3 text-xs text-qa-secondary">
+                        {cardDate ? (
+                          <span
+                            className="inline-flex items-center gap-1.5"
+                            title={cardDate.title}
+                          >
+                            <CalendarOutlined className="text-qa-muted" />
+                            <span>{cardDate.label}</span>
+                          </span>
+                        ) : null}
+                        <span className="inline-flex items-center gap-1.5">
+                          <TeamOutlined className="text-qa-muted" />
+                          <span>
+                            {projectAccessMemberCount}{' '}
+                            {projectAccessMemberCount === 1 ? 'miembro' : 'miembros'}
+                          </span>
+                        </span>
                       </div>
                     </Card>
                   </div>
@@ -1018,7 +966,7 @@ export default function ProjectManagement({
                   icon={<PlusOutlined />}
                   onClick={onOpenCreateModal}
                   disabled={!canCreateProjectsInUi}
-                  className="rounded-2xl px-5 font-semibold [&.ant-btn-disabled]:!border-sky-200 [&.ant-btn-disabled]:!bg-sky-100/90 [&.ant-btn-disabled]:!text-slate-600 [&.ant-btn-disabled]:!opacity-100"
+                  className="rounded-2xl px-5 font-semibold [&.ant-btn-disabled]:!border-qa-accent/30 [&.ant-btn-disabled]:!bg-qa-accent-soft/90 [&.ant-btn-disabled]:!text-qa-secondary [&.ant-btn-disabled]:!opacity-100"
                 >
                   Crear proyecto
                 </Button>
@@ -1028,8 +976,8 @@ export default function ProjectManagement({
         )}
 
         <PlanCenterSection
-          title="Controla capacidad, billing y crecimiento del workspace"
-          description="Revisa de un vistazo el uso del plan, el consumo mensual y el estado de cobro para crecer sin fricciones."
+          variant="compact"
+          title="Uso del plan"
           planLabel={formatPlanLabel(activeOrganizationPlan)}
           metrics={planUsageMetrics}
           metricsLoading={isPlanUsageLoading}

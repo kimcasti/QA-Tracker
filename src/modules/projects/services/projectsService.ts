@@ -55,6 +55,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
         : undefined,
     proposalSentAt: document.proposalSentAt || '',
     projectStartAt: document.projectStartAt || '',
+    applicationCreatedAt: document.applicationCreatedAt || '',
     contractNumber: document.contractNumber || '',
     proposalNumber: document.proposalNumber || '',
     currency: document.currency || '',
@@ -100,6 +101,9 @@ export async function saveProject(project: Project) {
     proposalType: project.proposalType || null,
     proposalSentAt: project.proposalSentAt || null,
     projectStartAt: project.projectStartAt || null,
+    ...(project.applicationCreatedAt !== undefined
+      ? { applicationCreatedAt: project.applicationCreatedAt || null }
+      : {}),
     contractNumber: project.contractNumber || null,
     proposalNumber: project.proposalNumber || null,
     currency: project.currency || null,

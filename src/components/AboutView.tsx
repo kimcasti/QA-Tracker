@@ -985,6 +985,10 @@ export default function AboutView({ project }: AboutViewProps) {
       description: project.description,
       version: project.version,
       status: project.status,
+      applicationCreatedAt:
+        project.applicationCreatedAt && dayjs(project.applicationCreatedAt).isValid()
+          ? dayjs(project.applicationCreatedAt)
+          : null,
       purpose: project.purpose,
       teamMembers: project.teamMembers || [],
       coreRequirements: (project.coreRequirements || []).join('\n'),
@@ -1348,6 +1352,9 @@ export default function AboutView({ project }: AboutViewProps) {
         description: String(values.description || '').trim(),
         version: String(values.version || '').trim(),
         status: values.status,
+        applicationCreatedAt: values.applicationCreatedAt
+          ? values.applicationCreatedAt.format('YYYY-MM-DD')
+          : '',
         purpose: String(values.purpose || '').trim(),
         teamMembers: Array.isArray(values.teamMembers)
           ? values.teamMembers.map((member: string) => member.trim()).filter(Boolean)
@@ -2303,6 +2310,25 @@ export default function AboutView({ project }: AboutViewProps) {
                     { label: 'Pausado', value: ProjectStatus.PAUSED },
                     { label: 'Completado', value: ProjectStatus.COMPLETED },
                   ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="applicationCreatedAt"
+                label="Fecha de creación de la aplicación"
+                extra="Opcional. Es la fecha en que se creó la aplicación que vas a probar."
+              >
+                <DatePicker
+                  size="large"
+                  format="DD/MM/YYYY"
+                  allowClear
+                  className="w-full"
+                  placeholder="Selecciona la fecha"
+                  disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
                 />
               </Form.Item>
             </Col>

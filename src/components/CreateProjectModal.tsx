@@ -1,9 +1,9 @@
 import VoiceTextArea from './VoiceTextArea';
 import { useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
-import { Alert, Button, Col, Form, Input, Modal, Row, Select, message } from 'antd';
+import { Alert, Button, Col, DatePicker, Form, Input, Modal, Row, Select, message } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { toApiError } from '../config/http';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
@@ -198,6 +198,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
     description: string;
     version: string;
     status: ProjectStatus;
+    applicationCreatedAt?: Dayjs | null;
     teamMembers?: string[];
   }) => {
     if (!canCreateProjectsInUi) {
@@ -223,6 +224,9 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
       version: values.version.trim(),
       status: values.status,
       createdAt: dayjs().format('YYYY-MM-DD'),
+      applicationCreatedAt: values.applicationCreatedAt
+        ? values.applicationCreatedAt.format('YYYY-MM-DD')
+        : '',
       teamMembers: normalizedMembers,
       icon: 'ProjectOutlined',
       purpose: '',
@@ -367,6 +371,25 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
                     { label: 'Pausado', value: ProjectStatus.PAUSED },
                     { label: 'Completado', value: ProjectStatus.COMPLETED },
                   ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="applicationCreatedAt"
+                label="Fecha de creación de la aplicación"
+                extra="Opcional. Es la fecha en que se creó la aplicación que vas a probar."
+              >
+                <DatePicker
+                  size="large"
+                  format="DD/MM/YYYY"
+                  allowClear
+                  className="w-full"
+                  placeholder="Selecciona la fecha"
+                  disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
                 />
               </Form.Item>
             </Col>

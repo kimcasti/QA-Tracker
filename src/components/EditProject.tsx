@@ -1,8 +1,10 @@
 import VoiceTextArea from './VoiceTextArea';
 import React, { useEffect, useState } from 'react';
-import { Button, Card, Col, Form, Input, List, Row, Select, Typography, message } from 'antd';
+import { Button, Card, Col, DatePicker, Form, Input, List, Row, Select, Typography, message } from 'antd';
+import dayjs from 'dayjs';
 import { ArrowLeftOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { appBranding } from '../assets/branding';
+import { toApiError } from '../config/http';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { Project, ProjectStatus } from '../types';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
@@ -30,6 +32,9 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
       version: project.version,
       status: project.status,
       purpose: project.purpose,
+      applicationCreatedAt: project.applicationCreatedAt && dayjs(project.applicationCreatedAt).isValid()
+        ? dayjs(project.applicationCreatedAt)
+        : null,
       businessRules: project.businessRules,
     });
   }, [form, project]);
@@ -38,6 +43,9 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
     const updatedProject: Project = {
       ...project,
       ...values,
+      applicationCreatedAt: values.applicationCreatedAt
+        ? values.applicationCreatedAt.format('YYYY-MM-DD')
+        : '',
       coreRequirements: requirements,
     };
 
@@ -47,7 +55,7 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
       onSave();
     } catch (error) {
       console.error('Error saving project:', error);
-      message.error('Error al guardar los cambios');
+      message.error(toApiError(error).message || 'Error al guardar los cambios');
     }
   };
 
@@ -131,6 +139,24 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
                     <Option value={ProjectStatus.PAUSED}>Pausado</Option>
                     <Option value={ProjectStatus.COMPLETED}>Completado</Option>
                   </Select>
+                </Form.Item>
+              </Col>
+            </Row>
+
+            <Row gutter={24}>
+              <Col xs={24} sm={12}>
+                <Form.Item
+                  name="applicationCreatedAt"
+                  label="Fecha de creación de la aplicación"
+                  extra="Opcional. Es la fecha en que se creó la aplicación que vas a probar."
+                >
+                  <DatePicker
+                    format="DD/MM/YYYY"
+                    allowClear
+                    className="h-10 w-full rounded-lg"
+                    placeholder="Selecciona la fecha"
+                    disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
+                  />
                 </Form.Item>
               </Col>
             </Row>

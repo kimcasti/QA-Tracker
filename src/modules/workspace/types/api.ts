@@ -54,6 +54,7 @@ export interface WorkspaceProjectDto {
   proposalType?: string | null;
   proposalSentAt?: string | null;
   projectStartAt?: string | null;
+  applicationCreatedAt?: string | null;
   contractNumber?: string | null;
   proposalNumber?: string | null;
   currency?: string | null;
