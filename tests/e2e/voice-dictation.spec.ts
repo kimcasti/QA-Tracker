@@ -13,13 +13,15 @@ test.beforeEach(async ({ page }) => {
       onerror: any;
       onend: any;
       onstart: any;
+      onsoundstart: any;
+      onspeechstart: any;
       resultCallback: any;
       aborted = false;
       stopped = false;
       start() {
         this.resultCallback = this.onresult;
         browser.recognitions.push(this);
-        this.onstart?.();
+        if (!browser.skipOnStart) this.onstart?.();
       }
       stop() { this.stopped = true; }
       abort() { this.aborted = true; }
@@ -312,6 +314,93 @@ test('external textarea changes cancel speech and reset insertion position', asy
   await field.getByRole('button', { name: 'Iniciar dictado' }).click();
   await emit(page, [{ text: 'nuevo', final: true }], 1);
   await expect(field.locator('textarea')).toHaveValue('Otro texto nuevo');
+});
+
+const NO_TEXT = 'No llegó texto del dictado. Comprueba que el micrófono correcto esté seleccionado y sin silenciar e inténtalo de nuevo.';
+const HEARD_NO_TEXT = 'Se detectó tu voz, pero el navegador no devolvió texto. Inténtalo de nuevo.';
+
+test.describe('no-result watchdog', () => {
+  test('warns and stops when nothing arrives within 15 s (onstart never fires)', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/__voice-dictation');
+    const field = page.getByTestId('plain');
+    await page.evaluate(() => { (window as any).skipOnStart = true; });
+    await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+    await page.clock.runFor(14000);
+    await expect(field.getByRole('alert')).toHaveCount(0);
+    await page.clock.runFor(1500);
+    await expect(field.getByRole('alert')).toHaveText(NO_TEXT);
+    await expect(field.getByRole('button', { name: 'Iniciar dictado' })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).recognitions[0].aborted)).toBe(true);
+  });
+
+  test('says the voice was detected when sound started but no text came', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/__voice-dictation');
+    const field = page.getByTestId('plain');
+    await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+    await page.evaluate(() => (window as any).recognitions[0].onsoundstart());
+    await page.clock.runFor(15500);
+    await expect(field.getByRole('alert')).toHaveText(HEARD_NO_TEXT);
+    await expect(field.getByRole('button', { name: 'Iniciar dictado' })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).recognitions[0].aborted)).toBe(true);
+  });
+
+  test.describe('Microsoft Edge', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0' });
+    test('mentions Edge and Chrome', async ({ page }) => {
+      await page.clock.install();
+      await page.goto('/__voice-dictation');
+      const field = page.getByTestId('plain');
+      await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+      await page.clock.runFor(15500);
+      await expect(field.getByRole('alert')).toContainText('Microsoft Edge');
+      await expect(field.getByRole('alert')).toContainText('Google Chrome');
+    });
+    test('network error gets the Edge hint', async ({ page }) => {
+      await page.goto('/__voice-dictation');
+      const field = page.getByTestId('plain');
+      await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+      await page.evaluate(() => (window as any).recognitions[0].onerror({ error: 'network' }));
+      await expect(field.getByRole('alert')).toContainText('Falló la conexión');
+      await expect(field.getByRole('alert')).toContainText('prueba con Google Chrome');
+    });
+  });
+
+  test('stops watching once a result arrives (long pauses are fine)', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/__voice-dictation');
+    const field = page.getByTestId('plain');
+    await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+    await page.clock.runFor(5000);
+    await emit(page, [{ text: 'hola', final: false }]);
+    await page.clock.runFor(40000);
+    await expect(field.getByRole('alert')).toHaveCount(0);
+    await expect(field.getByRole('button', { name: 'Detener dictado' })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).recognitions[0].aborted)).toBe(false);
+  });
+
+  test('stopping before the deadline never shows the no-text warning', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/__voice-dictation');
+    const field = page.getByTestId('plain');
+    await field.getByRole('button', { name: 'Iniciar dictado' }).click();
+    await page.clock.runFor(5000);
+    await field.getByRole('button', { name: 'Detener dictado' }).click();
+    await page.evaluate(() => (window as any).recognitions[0].onend());
+    await page.clock.runFor(30000);
+    await expect(field.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('cancelling (disable) before the deadline never shows the warning', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/__voice-dictation');
+    await page.getByTestId('plain').getByRole('button', { name: 'Iniciar dictado' }).click();
+    await page.clock.runFor(5000);
+    await page.evaluate(() => (window as any).controls.setRecord('other'));
+    await page.clock.runFor(30000);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 });
 
 test('unsupported browsers keep manual editing available', async ({ page }) => {
