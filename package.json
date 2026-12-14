@@ -14,7 +14,6 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "generate:lottie": "node scripts/generate-public-lottie.mjs",
     "docs:guia-widget": "node scripts/build-integration-guide.mjs",
     "publish:playwright": "node --import tsx ./scripts/publish-playwright-results.ts",
     "test:unit": "node scripts/run-unit-tests.mjs",
@@ -23,7 +22,6 @@
   },
   "dependencies": {
     "@ant-design/icons": "6.1.0",
-    "@fontsource-variable/archivo": "^5.3.1",
     "@google/genai": "^1.29.0",
     "@tailwindcss/vite": "^4.1.14",
     "@tanstack/react-query": "^5.79.0",
@@ -47,7 +45,6 @@
     "html2canvas": "^1.4.1",
     "i18next": "^25.8.18",
     "jspdf": "^4.2.0",
-    "lottie-web": "^5.13.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "pdf-lib": "^1.17.1",

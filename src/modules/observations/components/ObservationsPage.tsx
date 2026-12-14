@@ -56,14 +56,12 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
       title: t('observations.col.name'),
       dataIndex: 'reporterName',
       key: 'name',
-      width: 170,
       render: (value: string) => <span className="font-medium text-slate-800">{value}</span>,
     },
     {
       title: t('observations.col.email'),
       dataIndex: 'reporterEmail',
       key: 'email',
-      width: 200,
       render: (value: string) => <span className="break-all text-slate-600">{value}</span>,
     },
     {
@@ -94,7 +92,6 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
       title: t('observations.col.status'),
       dataIndex: 'status',
       key: 'status',
-      width: 170,
       render: (value: ObservationStatus, record) => (
         <ObservationStatusControl
           documentId={record.documentId}
@@ -108,13 +105,11 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
       title: t('observations.col.created'),
       dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 150,
       render: (value: string) => <span className="whitespace-nowrap">{dayjs(value).format('DD/MM/YYYY HH:mm')}</span>,
     },
     {
       title: t('observations.col.actions'),
       key: 'actions',
-      width: 90,
       align: 'center',
       render: (_value, record) => (
         <Tooltip title={t('observations.view_detail')}>
@@ -206,7 +201,7 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
           dataSource={data?.items ?? []}
           loading={isResolving || isLoading || isFetching}
           locale={{ emptyText: empty }}
-          scroll={{ x: 960 }}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize: OBSERVATIONS_PAGE_SIZE,

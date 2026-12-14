@@ -53,7 +53,6 @@ import { useBugs } from '../modules/bugs/hooks/useBugs';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useMeetingNotes } from '../modules/meeting-notes/hooks/useMeetingNotes';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
-import { canonicalizeParticipantValues } from '../modules/participant-directory/utils/participantOptions';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
 import {
   createExternalParticipant,
@@ -1012,8 +1011,6 @@ export default function AboutView({ project }: AboutViewProps) {
           .filter(Boolean)
       : project.teamMembers || [];
 
-    // Limpia errores y estado de validación de una apertura anterior.
-    meetingNoteForm.resetFields();
     meetingNoteForm.setFieldsValue({
       title: note?.title || '',
       date: note?.date || dayjs().format('YYYY-MM-DD'),
@@ -1224,20 +1221,12 @@ export default function AboutView({ project }: AboutViewProps) {
     try {
       const values = await meetingNoteForm.validateFields();
       setIsSavingMeetingNote(true);
-      const rawParticipants = Array.isArray(values.participants)
+      const normalizedParticipants = Array.isArray(values.participants)
         ? (values.participants as unknown[]).map(item => String(item || '').trim()).filter(Boolean)
         : String(values.participants || '')
             .split(',')
             .map(item => item.trim())
             .filter(Boolean);
-      const normalizedParticipants = canonicalizeParticipantValues(
-        rawParticipants,
-        participantDirectoryMembers.map(member => ({
-          value: member.fullName,
-          label: member.fullName,
-          searchText: '',
-        })),
-      );
 
       const dedupeByName = (names: string[]) => {
         const seen = new Set<string>();
@@ -2030,7 +2019,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     ) : null}
                     {!isViewer ? (
                       <IconActionButton
-                        onClick={() => openMeetingModal()}
+                        onClick={openMeetingModal}
                         label="Agregar minuta"
                         title="Agregar minuta"
                       >

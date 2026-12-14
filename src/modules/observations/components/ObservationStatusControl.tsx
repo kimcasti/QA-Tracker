@@ -53,13 +53,7 @@ export default function ObservationStatusControl({ documentId, status, projectDo
   };
 
   const handleConfirm = async () => {
-    let values: { conclusion: string };
-    try {
-      values = await form.validateFields();
-    } catch {
-      // El Form.Item ya muestra el mensaje de validación; el modal sigue abierto.
-      return;
-    }
+    const values = await form.validateFields();
     setModalError(null);
     try {
       await mutation.mutateAsync({ documentId, status: 'resolved', conclusion: values.conclusion.trim() });

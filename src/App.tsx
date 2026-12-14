@@ -48,9 +48,7 @@ const Settings = lazy(() => import('./components/Settings'));
 const AboutView = lazy(() => import('./components/AboutView'));
 const CreateProjectModal = lazy(() => import('./components/CreateProjectModal'));
 const AuthPage = lazy(() => import('./modules/auth/components/AuthPage'));
-const PublicLandingPage = lazy(
-  () => import('./modules/public/components/landing/LandingPage'),
-);
+const PublicLandingPage = lazy(() => import('./modules/auth/components/PublicLandingPage'));
 const PublicUatSessionPage = lazy(
   () => import('./modules/test-runs/components/PublicUatSessionPage'),
 );
@@ -286,7 +284,7 @@ export default function App() {
             className="h-14 w-14 rounded-2xl object-cover shadow-lg"
           />
           <Spin size="large" />
-          <Text type="secondary">Cargando tu espacio de QA…</Text>
+          <Text type="secondary">Loading your QA workspace...</Text>
         </div>
       </div>
     );
