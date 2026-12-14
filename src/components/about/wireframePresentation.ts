@@ -1,3 +1,10 @@
+/** Si el título ya trae su ordinal ("1. ", "2) ", "12. ") se respeta tal cual; si no, se antepone "N. " con N = step + 1. */
+export function formatWireframeScreenTitle(step: number, title: string): string {
+  const trimmed = title.trim();
+  if (/^\d{1,3}[.)]\s+/.test(trimmed)) return trimmed;
+  return `${step + 1}. ${trimmed}`.trimEnd();
+}
+
 // Presentation only: never rewrite the saved brief or historical artifact.
 export function compactFlowSummary(value?: string): string | undefined {
   if (!value?.trim()) return undefined;

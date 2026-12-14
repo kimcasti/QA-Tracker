@@ -1,10 +1,3 @@
-import {
-  DatabaseOutlined,
-  FileProtectOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons';
-import type { ReactNode } from 'react';
 
 export type LegalSection = {
   title: string;
@@ -13,22 +6,16 @@ export type LegalSection = {
 
 export type LegalDocument = {
   path: '/terminos' | '/privacidad' | '/uso-ia';
-  shortLabel: string;
-  navLabel: string;
   title: string;
   description: string;
   summary: string;
   note: string;
-  icon: ReactNode;
-  accentColor: string;
   sections: LegalSection[];
 };
 
 export const legalDocuments: LegalDocument[] = [
   {
     path: '/terminos',
-    shortLabel: 'T\u00e9rminos',
-    navLabel: 'T\u00e9rminos',
     title: 'T\u00e9rminos y Condiciones',
     description:
       'Estas condiciones explican de forma simple c\u00f3mo funciona QA Tracker, qu\u00e9 puedes esperar del servicio y c\u00f3mo cuidamos una relaci\u00f3n clara con cada organizaci\u00f3n.',
@@ -36,8 +23,6 @@ export const legalDocuments: LegalDocument[] = [
       'Buscamos que uses la plataforma con confianza, sin letra innecesariamente pesada y con reglas razonables para una herramienta SaaS moderna.',
     note:
       'Versi\u00f3n MVP inicial. Podemos actualizar estos t\u00e9rminos cuando el producto, planes o procesos evolucionen.',
-    icon: <FileProtectOutlined />,
-    accentColor: '#123F68',
     sections: [
       {
         title: 'Aceptaci\u00f3n del servicio',
@@ -114,8 +99,6 @@ export const legalDocuments: LegalDocument[] = [
   },
   {
     path: '/privacidad',
-    shortLabel: 'Privacidad',
-    navLabel: 'Privacidad',
     title: 'Pol\u00edtica de Privacidad',
     description:
       'Esta pol\u00edtica resume qu\u00e9 datos usa QA Tracker, para qu\u00e9 los usamos y c\u00f3mo intentamos protegerlos dentro de una operaci\u00f3n SaaS razonable.',
@@ -123,8 +106,6 @@ export const legalDocuments: LegalDocument[] = [
       'Queremos que tengas visibilidad clara sobre la informaci\u00f3n que entra a la plataforma y el uso que hacemos de ella para operar el servicio.',
     note:
       'Aplicamos medidas razonables de seguridad y seguimos ajustando controles a medida que crece el producto.',
-    icon: <SafetyCertificateOutlined />,
-    accentColor: '#149B8B',
     sections: [
       {
         title: 'Qu\u00e9 datos recopilamos',
@@ -209,8 +190,6 @@ export const legalDocuments: LegalDocument[] = [
   },
   {
     path: '/uso-ia',
-    shortLabel: 'Uso de IA',
-    navLabel: 'Uso de IA',
     title: 'Pol\u00edtica de Uso de IA',
     description:
       'QA Tracker incorpora funciones de IA para acelerar an\u00e1lisis, res\u00famenes y recomendaciones dentro de los flujos de calidad, pero siempre como apoyo asistencial.',
@@ -218,8 +197,6 @@ export const legalDocuments: LegalDocument[] = [
       'Queremos que la IA te ayude a avanzar m\u00e1s r\u00e1pido, sin venderla como reemplazo del criterio t\u00e9cnico o de la validaci\u00f3n humana.',
     note:
       'La IA en QA Tracker es una ayuda operativa. No constituye asesor\u00eda profesional, legal, t\u00e9cnica o regulatoria independiente.',
-    icon: <RobotOutlined />,
-    accentColor: '#6D5EF9',
     sections: [
       {
         title: 'C\u00f3mo funciona la IA en QA Tracker',
@@ -275,16 +252,13 @@ export const legalHighlights = [
   {
     title: 'Datos operativos',
     description: 'Tus proyectos, pruebas, bugs y reportes siguen siendo de tu organizaci\u00f3n.',
-    icon: <DatabaseOutlined />,
   },
   {
     title: 'Seguridad razonable',
     description: 'Aplicamos medidas pr\u00e1cticas para proteger acceso, almacenamiento y operaci\u00f3n.',
-    icon: <SafetyCertificateOutlined />,
   },
   {
     title: 'IA asistencial',
     description: 'La IA ayuda a analizar y redactar, pero no reemplaza validaci\u00f3n humana.',
-    icon: <RobotOutlined />,
   },
 ] as const;

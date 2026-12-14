@@ -25,3 +25,21 @@ test('associated case count uses singular and plural in Spanish and English', ()
     assert.equal(i18n.t('functionalities.deleteGuard.count', { lng, count }), expected);
   }
 });
+
+test('bulk delete title is pluralized and single delete has its own consequence copy', () => {
+  for (const [lng, count, expected] of [
+    ['es', 1, '¿Eliminar 1 funcionalidad seleccionada?'],
+    ['es', 3, '¿Eliminar 3 funcionalidades seleccionadas?'],
+    ['en', 1, 'Delete 1 selected functionality?'],
+    ['en', 3, 'Delete 3 functionalities selected?'],
+  ] as const) {
+    assert.equal(i18n.t('functionalities.bulkDelete.title', { lng, count }), expected);
+  }
+  assert.equal(es['functionalities.deleteGuard.consequence'], 'Se eliminará esta funcionalidad. Esta acción no se puede deshacer.');
+  assert.equal(en['functionalities.deleteGuard.consequence'], 'This functionality will be deleted. This action cannot be undone.');
+});
+
+test('FunctionalityList uses the singular consequence copy only for single delete', () => {
+  const source = readFileSync(new URL('../src/components/FunctionalityList.tsx', import.meta.url), 'utf8');
+  assert.match(source, /singleDelete \? t\('functionalities\.deleteGuard\.consequence'\) : t\('functionalities\.bulkDelete\.consequence'\)/);
+});

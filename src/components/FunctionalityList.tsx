@@ -2801,7 +2801,7 @@ export default function FunctionalityList({
         okButtonProps={{ danger: true }}
         centered
       >
-        <p>{t('functionalities.bulkDelete.consequence')}</p>
+        <p>{singleDelete ? t('functionalities.deleteGuard.consequence') : t('functionalities.bulkDelete.consequence')}</p>
       </Modal>
 
       <Modal

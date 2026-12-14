@@ -79,14 +79,16 @@ export default function BasicRichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!disabled);
+    // Cambiar si es editable no es un cambio de contenido: no debe emitir onUpdate/onChange.
+    editor.setEditable(!disabled, false);
   }, [disabled, editor]);
 
   useEffect(() => {
     if (!editor) return;
     if (editor.getHTML() === normalizedValue) return;
 
-    editor.commands.setContent(normalizedValue || '<p></p>');
+    // Sincronización externa del valor: no debe emitir onUpdate/onChange (tiptap v3).
+    editor.commands.setContent(normalizedValue || '<p></p>', { emitUpdate: false });
   }, [editor, normalizedValue]);
 
   return (

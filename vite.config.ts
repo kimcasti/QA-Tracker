@@ -51,6 +51,16 @@ function createManualChunks(id: string) {
     return undefined;
   }
 
+  // Fuentes de la parte pública: un trozo propio evita que caigan en `vendor` (carga inicial).
+  if (id.includes('/@fontsource')) {
+    return 'public-fonts';
+  }
+
+  // Reproductor Lottie de la parte pública: se carga con import() dinámico, nunca en `vendor`.
+  if (id.includes('/lottie-web/')) {
+    return 'public-lottie';
+  }
+
   if (id.includes('/pdf-lib/') || id.includes('/@pdf-lib/')) {
     return 'pdf-lib-vendor';
   }
