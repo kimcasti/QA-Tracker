@@ -272,6 +272,7 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
           onFinishFailed={onFinishFailed}
           onValuesChange={scheduleDraft}
           autoComplete="off"
+          noValidate
           className="flex h-full min-h-0 flex-col bg-white"
         >
           {renderHeader(true)}

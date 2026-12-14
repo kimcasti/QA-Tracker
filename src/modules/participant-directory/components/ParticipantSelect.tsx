@@ -6,6 +6,7 @@ import type { ParticipantDirectoryMember } from '../types/model';
 
 import {
   buildParticipantOptions,
+  canonicalizeParticipantValues,
   normalizeParticipantKey,
   type ParticipantOption,
   type ParticipantValueField,
@@ -52,6 +53,21 @@ export function ParticipantSelect({
     () => buildParticipantOptions(members, valueField, extraOptions),
     [extraOptions, members, valueField],
   );
+
+  const { onChange: onChangeProp, ...restProps } = props;
+
+  const handleChange: SelectProps<any, ParticipantDirectoryOption>['onChange'] = (value, option) => {
+    if (multiple && allowCustomOptions && Array.isArray(value)) {
+      // Miembros/externos del directorio primero; las manuales después.
+      const prioritized = [
+        ...options.filter(item => !item.isManual),
+        ...options.filter(item => item.isManual),
+      ];
+      onChangeProp?.(canonicalizeParticipantValues(value as string[], prioritized), option);
+      return;
+    }
+    onChangeProp?.(value, option);
+  };
 
   const optionsByValue = useMemo(
     () => new Map(options.map(option => [normalizeParticipantKey(option.value), option])),
@@ -155,7 +171,8 @@ export function ParticipantSelect({
         );
       }}
       tagRender={multiple ? renderTag : undefined}
-      {...props}
+      {...restProps}
+      onChange={handleChange}
     />
   );
 }
