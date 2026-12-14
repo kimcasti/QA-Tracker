@@ -249,8 +249,8 @@
   "observations.source.load_error": "The key could not be loaded.",
   "observations.source.save_error": "The key could not be generated.",
   "observations.source.recording_title": "Screen recording",
-  "observations.source.recording_switch": "Allow screen recording (5 seconds)",
-  "observations.source.recording_hint": "People using the application will be able to attach a 5-second clip without sound. The recording cannot be edited or blurred: turn it on only if the screens do not show sensitive data.",
+  "observations.source.recording_switch": "Allow screen recording (10 seconds)",
+  "observations.source.recording_hint": "People using the application will be able to attach a 10-second clip without sound. The recording cannot be edited or blurred: turn it on only if the screens do not show sensitive data.",
   "observations.source.recording_error": "The change could not be saved. Try again.",
   "observations.source.generated": "Key generated.",
   "observations.source.close": "Close"

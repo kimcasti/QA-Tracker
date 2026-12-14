@@ -42,7 +42,7 @@ export interface ObservationPage {
 export interface ObservationSource {
   ingestKey: string | null;
   createdAt: string | null;
-  /** Grabación de pantalla (5 s) activada para el proyecto. Servidor antiguo: false. */
+  /** Grabación de pantalla (10 s) activada para el proyecto. Servidor antiguo: false. */
   recordingEnabled: boolean;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Grabación de 5 segundos de la pestaña con getDisplayMedia + MediaRecorder (sin audio).
+ * Grabación de 10 segundos de la pestaña con getDisplayMedia + MediaRecorder (sin audio).
  * Reutiliza de capture.ts la clasificación de errores, la espera tras el diálogo del navegador y
  * el aviso de activación. Sin React ni dependencias.
  */
@@ -23,14 +23,14 @@ const TICK_MS = 200;
 export interface RecordHooks extends CaptureHooks {
   /** Empieza a grabar: se muestra el indicador. `stop` detiene la grabación antes de tiempo. */
   onStart?(stop: () => void): void;
-  /** Cuenta atrás en segundos (5, 4, 3, 2, 1). */
+  /** Cuenta atrás en segundos (10…1). */
   onTick?(seconds: number): void;
   /** Termina (también si falla): se oculta el indicador. */
   onEnd?(): void;
 }
 
 export interface RecordOptions {
-  /** Duración máxima en ms (por defecto 5000). */
+  /** Duración máxima en ms (por defecto 10000). */
   maxMs?: number;
 }
 

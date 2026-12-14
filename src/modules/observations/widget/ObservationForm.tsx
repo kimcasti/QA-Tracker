@@ -47,7 +47,7 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
   const [captureSource, setCaptureSource] = useState<{ original: string; shapes: Shape[] } | null>(null);
   const [editing, setEditing] = useState(false);
   const wasEditing = useRef(false);
-  // Grabación de 5 s: excluyente con la captura. Tampoco se guarda en el borrador.
+  // Grabación de 10 s: excluyente con la captura. Tampoco se guarda en el borrador.
   const [recording, setRecording] = useState<string | null>(null);
   const [recordStatus, setRecordStatus] = useState<RecordStatus>('idle');
   const [captureStatus, setCaptureStatus] = useState<CaptureStatus>('idle');

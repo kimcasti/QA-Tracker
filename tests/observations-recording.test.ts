@@ -53,15 +53,15 @@ test('containerOf quita los codecs', () => {
 });
 
 // ---- Lógica pura de la grabación ----
-test('remainingSeconds cuenta 5..1 y nunca baja de 0', () => {
-  assert.equal(RECORDING_MAX_MS, 5000);
-  assert.equal(remainingSeconds(0), 5);
-  assert.equal(remainingSeconds(1), 5);
-  assert.equal(remainingSeconds(1000), 4);
-  assert.equal(remainingSeconds(4500), 1);
-  assert.equal(remainingSeconds(5000), 0);
-  assert.equal(remainingSeconds(9000), 0);
-  assert.equal(remainingSeconds(-50), 5);
+test('remainingSeconds cuenta 10..1 y nunca baja de 0', () => {
+  assert.equal(RECORDING_MAX_MS, 10000);
+  assert.equal(remainingSeconds(0), 10);
+  assert.equal(remainingSeconds(1), 10);
+  assert.equal(remainingSeconds(1000), 9);
+  assert.equal(remainingSeconds(9500), 1);
+  assert.equal(remainingSeconds(10000), 0);
+  assert.equal(remainingSeconds(15000), 0);
+  assert.equal(remainingSeconds(-50), 10);
 });
 
 test('isRecordingTooShort: menos de ~800 ms o blob vacío', () => {
@@ -143,8 +143,8 @@ test('buildSubmitPayload sin grabación no incluye la clave recording', () => {
   assert.equal(buildSubmitPayload({ ...baseForm, screenshot: 'data:image/png;base64,AAAA' }).screenshot, 'data:image/png;base64,AAAA');
 });
 
-test('OBSERVATION_LIMITS.recording es 2 000 000', () => {
-  assert.equal(OBSERVATION_LIMITS.recording, 2_000_000);
+test('OBSERVATION_LIMITS.recording es 3 500 000', () => {
+  assert.equal(OBSERVATION_LIMITS.recording, 3_500_000);
 });
 
 // ---- Formulario del widget ----
@@ -179,7 +179,7 @@ test('isSafeRecordingSrc rechaza codecs, otros tipos, vacío y no cadenas', () =
   assert.equal(isSafeRecordingSrc(undefined), false);
 });
 
-test('isSafeRecordingSrc rechaza lo que pasa de 2 000 000 caracteres', () => {
+test('isSafeRecordingSrc rechaza lo que pasa del límite (3 500 000 caracteres)', () => {
   const prefix = 'data:video/webm;base64,';
   const atLimit = prefix + 'A'.repeat(OBSERVATION_LIMITS.recording - prefix.length);
   assert.equal(atLimit.length, OBSERVATION_LIMITS.recording);

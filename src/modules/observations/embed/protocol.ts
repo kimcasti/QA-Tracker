@@ -37,7 +37,7 @@ export interface SubmitFormData {
   category?: string;
   noteHtml?: string;
   screenshot?: string | null;
-  /** Grabación de 5 s (data URL). Excluyente con `screenshot`: si llegan ambas, gana la grabación. */
+  /** Grabación de 10 s (data URL). Excluyente con `screenshot`: si llegan ambas, gana la grabación. */
   recording?: string | null;
 }
 

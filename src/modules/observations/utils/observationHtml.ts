@@ -1,3 +1,5 @@
+import { OBSERVATION_LIMITS } from '../types/contract';
+
 // Saneado de HTML de observaciones. El HTML llega desde un endpoint público: el servidor ya lo sanea,
 // pero aquí se vuelve a sanear (lista blanca estricta) antes de usar dangerouslySetInnerHTML.
 const ALLOWED_TAGS = new Set([
@@ -12,7 +14,7 @@ const SCREENSHOT_SRC = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 // Sin `;codecs=`: es el mismo patrón exacto que valida el servidor.
 const RECORDING_SRC = /^data:video\/(webm|mp4);base64,[A-Za-z0-9+/=]+$/;
 /** Largo máximo del data URL de la grabación (igual que OBSERVATION_LIMITS.recording). */
-const RECORDING_SRC_MAX_LENGTH = 2_000_000;
+const RECORDING_SRC_MAX_LENGTH = OBSERVATION_LIMITS.recording;
 
 // El HTML viene de un endpoint público: una imagen remota arbitraria serviría de píxel de rastreo
 // de quien revisa la observación. Cloudinary es el único origen remoto que genera el editor

@@ -6,6 +6,14 @@ export type RecordStatus = 'idle' | 'recording' | 'denied' | 'unsupported' | 'fa
 
 export const RECORD_HELP_ID = 'obs-record-help';
 
+// El texto de ayuda es largo y el icono queda cerca del borde de un panel estrecho (320-760 px):
+// se acota el ancho al espacio visible del iframe y se alinea el borde derecho del tooltip con el del icono,
+// de modo que crezca hacia dentro del formulario. `autoAdjustOverflow` sigue activo como respaldo.
+const RECORD_TOOLTIP_STYLES = {
+  root: { maxWidth: 'min(240px, calc(100vw - 32px))' },
+  container: { overflowWrap: 'anywhere' as const },
+};
+
 interface ButtonProps {
   /** Grabación soportada por el navegador y activada en el proyecto. */
   enabled: boolean;
@@ -17,21 +25,31 @@ interface ButtonProps {
   t: WidgetMessages;
 }
 
-/** Botón «Grabar 5 segundos» junto al de la cámara. La ayuda va en `RecordingStatus` (descrita por aria-describedby). */
+/** Botón de solo icono «Grabar 10 segundos» junto al micrófono y la cámara; la ayuda va en el tooltip y en `RecordingStatus` (sr-only, aria-describedby). */
 export function RecordingButton({ enabled, hidden, status, disabled, onRecord, t }: ButtonProps) {
   if (!enabled || hidden) return null;
   return (
-    <Button
-      size="small"
-      htmlType="button"
-      icon={<VideoCameraOutlined />}
-      loading={status === 'recording'}
-      disabled={disabled}
-      onClick={onRecord}
-      aria-describedby={RECORD_HELP_ID}
+    <Tooltip
+      title={t.recordHelp}
+      trigger={['hover', 'focus']}
+      placement="topRight"
+      arrow={{ pointAtCenter: true }}
+      autoAdjustOverflow
+      styles={RECORD_TOOLTIP_STYLES}
     >
-      {t.record}
-    </Button>
+      <span>
+        <Button
+          size="small"
+          htmlType="button"
+          aria-label={t.record}
+          aria-describedby={RECORD_HELP_ID}
+          icon={<VideoCameraOutlined />}
+          loading={status === 'recording'}
+          disabled={disabled}
+          onClick={onRecord}
+        />
+      </span>
+    </Tooltip>
   );
 }
 
@@ -120,7 +138,7 @@ export function RecordingStatus({ enabled, hasRecording, hasEvidence, status, t 
   return (
     <div className="min-w-0">
       {enabled && !hasEvidence && (
-        <p id={RECORD_HELP_ID} className="m-0 mt-2 text-xs text-slate-500">{t.recordHelp}</p>
+        <p id={RECORD_HELP_ID} className="sr-only">{t.recordHelp}</p>
       )}
       {hasRecording && <Alert className="mt-2" type="warning" showIcon title={t.recordPrivacy} />}
       <div aria-live="polite">

@@ -1,7 +1,7 @@
 /** Lógica pura (sin DOM) de la grabación de pantalla; se separa de record.ts para probarla con node:test. */
 
 /** Duración máxima de la grabación. */
-export const RECORDING_MAX_MS = 5000;
+export const RECORDING_MAX_MS = 10000;
 /** Por debajo de esto se considera que no se grabó nada útil. */
 export const RECORDING_MIN_MS = 800;
 
@@ -32,7 +32,7 @@ export function containerOf(mime: string): RecordingContainer {
   return mime.trim().toLowerCase().startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
 }
 
-/** Segundos que se muestran en la cuenta atrás (5, 4, 3, 2, 1; nunca negativo). */
+/** Segundos que se muestran en la cuenta atrás (10…1; nunca negativo). */
 export function remainingSeconds(elapsedMs: number, maxMs: number = RECORDING_MAX_MS): number {
   const left = Math.max(0, maxMs - Math.max(0, elapsedMs));
   return Math.ceil(left / 1000);
