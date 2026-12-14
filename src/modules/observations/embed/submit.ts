@@ -83,17 +83,41 @@ export async function submitObservation(
   }
 }
 
+export type WidgetConfigOutcome =
+  | { status: 'ok'; recordingEnabled: boolean }
+  | { status: 'rejected'; reason: 'key' | 'origin' }
+  | { status: 'unknown' };
+
 /**
- * ¿Tiene el proyecto activada la grabación de pantalla? Cualquier fallo (401, red, CORS, servidor
- * antiguo con 404, tiempo agotado, cuerpo inesperado) equivale a `false`, en silencio.
+ * Decide qué significa la respuesta de `GET /api/observation-widget/config`:
+ * 200 con `data` → ok; 401 → clave; 403 → dominio; cualquier otra cosa (404, 429, 5xx, cuerpo sin `data`) → desconocido.
  */
-export async function fetchRecordingEnabled(
+export function classifyConfigResponse(status: number, body: unknown): WidgetConfigOutcome {
+  if (status === 401) return { status: 'rejected', reason: 'key' };
+  if (status === 403) return { status: 'rejected', reason: 'origin' };
+  if (status !== 200) return { status: 'unknown' };
+  const data = (body as { data?: unknown } | null | undefined)?.data;
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'unknown' };
+  return { status: 'ok', recordingEnabled: (data as { recordingEnabled?: unknown }).recordingEnabled === true };
+}
+
+/**
+ * Consulta la configuración pública del proyecto. Nunca rechaza: red caída, CORS, tiempo agotado o JSON
+ * inválido equivalen a `unknown`. `signal` externo permite cancelar al destruir el widget.
+ */
+export async function fetchWidgetConfig(
   config: { apiUrl: string; key: string },
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   timeoutMs: number = CONFIG_TIMEOUT_MS,
-): Promise<boolean> {
+  signal?: AbortSignal,
+): Promise<WidgetConfigOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     const response = await fetchImpl(`${config.apiUrl.replace(/\/+$/, '')}${OBSERVATION_CONFIG_PATH}`, {
       method: 'GET',
@@ -101,12 +125,20 @@ export async function fetchRecordingEnabled(
       credentials: 'omit',
       signal: controller.signal,
     });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { data?: { recordingEnabled?: unknown } };
-    return body?.data?.recordingEnabled === true;
+    if (response.status === 401 || response.status === 403) return classifyConfigResponse(response.status, null);
+    let body: unknown = null;
+    if (response.status === 200) {
+      try {
+        body = await response.json();
+      } catch {
+        return { status: 'unknown' };
+      }
+    }
+    return classifyConfigResponse(response.status, body);
   } catch {
-    return false;
+    return { status: 'unknown' };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onExternalAbort);
   }
 }

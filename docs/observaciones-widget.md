@@ -133,6 +133,15 @@ Otras opciones: `shortcuts`, `position` y `offset` (posición por defecto del bo
 - `frame-src`: origen de QA Tracker (el iframe `/widget.html`).
 - `connect-src`: origen de la API.
 
+### e) Controlar en qué entornos aparece el botón
+
+La misma etiqueta `<script>` (misma clave) puede ir en pruebas y en producción: QA Tracker decide dónde se ve el botón. Al cargar la página, el script consulta una sola vez `GET {apiUrl}/api/observation-widget/config` (con `Authorization: Bearer <clave>`, sin cookies y sin guardar nada entre cargas) y, hasta tener la respuesta (3 s como máximo), el botón no es visible ni enfocable.
+
+- **200:** el botón aparece. Solo se ve en los dominios listados en `OBSERVATION_WIDGET_ORIGINS` de la API.
+- **401 (clave inválida o revocada) o 403 (dominio no autorizado):** el widget no se muestra, no se reintenta y la consola avisa una vez con el prefijo `[qa-observaciones]`. El atajo Alt+Shift+O y `open()` no hacen nada.
+- **Cualquier otro resultado** (red caída, tiempo agotado, 404, 429, 5xx, respuesta inesperada): el botón se muestra igualmente, sin grabación. Un fallo del servidor no esconde el canal de comentarios. Un servidor antiguo con un dominio no autorizado da un error de red (CORS) y cae aquí.
+- El script se descarga y se ejecuta aunque no pinte nada.
+
 ## 3. Notas de privacidad
 
 La lista de lo que se recoge está en un único sitio, `CAPTURED_FIELDS` (`src/modules/observations/embed/collectContext.ts`), y es la misma que ve la persona, con sus valores actuales, antes de enviar: se consulta desde el icono de información de la cabecera del formulario ("¿Qué información se envía junto con tu comentario?").
@@ -197,7 +206,7 @@ Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi to
 
 Además de la foto, el formulario puede ofrecer **«Grabar 10 segundos»** (un botón de solo icono, junto al micrófono y la cámara, con un tooltip que explica la opción y avisa de los datos sensibles): un clip de la pestaña actual, sin sonido. Es opcional y está **desactivada por defecto**.
 
-- **Activación por proyecto:** en QA Tracker, módulo Observaciones, «Conectar aplicación», interruptor «Permitir grabación de pantalla (10 segundos)». La etiqueta de script no cambia: la opción se lee del servidor. El script de carga la consulta una vez por carga de página, al abrir el panel por primera vez: `GET {apiUrl}/api/observation-widget/config` con `Authorization: Bearer <clave>` → `{ "data": { "recordingEnabled": boolean } }` (tiempo límite de 3 s). Cualquier fallo (401, red, CORS, servidor antiguo con 404) equivale a `false`, en silencio. El botón solo aparece si, además, el navegador soporta `getDisplayMedia` y `MediaRecorder`.
+- **Activación por proyecto:** en QA Tracker, módulo Observaciones, «Conectar aplicación», interruptor «Permitir grabación de pantalla (10 segundos)». La etiqueta de script no cambia: la opción se lee del servidor. El script de carga la consulta una vez por carga de página, al iniciarse (la misma consulta que decide si el botón se muestra; ver 2.e): `GET {apiUrl}/api/observation-widget/config` con `Authorization: Bearer <clave>` → `{ "data": { "recordingEnabled": boolean } }` (tiempo límite de 3 s). Cualquier fallo (red, CORS, servidor antiguo con 404) equivale a `false`, en silencio. El botón solo aparece si, además, el navegador soporta `getDisplayMedia` y `MediaRecorder`.
 - **Límites:** 10 s como máximo (se puede detener antes; menos de ~0,8 s se descarta), sin audio, 1280 px de ancho máximo, 15 fps, ~1 Mbps y un data URL de hasta 3 500 000 caracteres (`OBSERVATION_LIMITS.recording`). Si lo supera, el formulario sugiere repetirlo con la pantalla más quieta o usar una foto.
 - **Formatos:** WebM (VP9 o VP8) y, en Safari, MP4. El data URL se envía con el contenedor, sin `;codecs=`: `data:video/webm;base64,…` o `data:video/mp4;base64,…`.
 - **Excluyente con la foto:** una observación lleva grabación o captura, nunca ambas (el servidor responde 400 si llegan las dos o si el proyecto no tiene la grabación activada). Tomar una foto descarta la grabación y al revés.
@@ -210,6 +219,7 @@ Además de la foto, el formulario puede ofrecer **«Grabar 10 segundos»** (un b
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
 | El botón no aparece | Clave con formato inválido, URL mal escrita o `VITE_OBSERVACIONES_ENABLED` distinto de `true` | Revisa la consola del navegador (`[qa-observaciones]`) |
+| El botón no aparece (aviso `401` o `403` en la consola) | Dominio no autorizado o clave inválida o revocada | Añade el dominio a `OBSERVATION_WIDGET_ORIGINS` en la API o copia de nuevo la clave en Observaciones → Conectar aplicación |
 | 401 al enviar | Clave inválida o revocada | Genera/copia de nuevo la clave en Observaciones → Conectar aplicación |
 | 403 al enviar | Dominio no habilitado | Añade el origen a `OBSERVATION_WIDGET_ORIGINS` en la API |
 | 429 al enviar | Demasiados envíos seguidos | Esperar un minuto |

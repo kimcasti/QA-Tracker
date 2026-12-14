@@ -36,10 +36,11 @@ import {
   type CapturedFieldView,
   type HostToIframeMessage,
 } from './protocol';
+import { createVisibilityGate, rejectionWarning } from './gate';
 import { isRecordingSupported, recordScreen, type RecordHooks } from './record';
 import { resolveShortcuts } from './shortcuts';
 import { createDraftStore, createUiStore } from './storage';
-import { buildSubmitPayload, fetchRecordingEnabled, submitObservation } from './submit';
+import { buildSubmitPayload, fetchWidgetConfig, submitObservation } from './submit';
 import { createTrail } from './trail';
 import type { ObservationReporter, ObservationWidgetConfig, ObservationWidgetHandle } from './types';
 import { validateConfig } from './validate';
@@ -197,7 +198,8 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   let destroyed = false;
   let mediaBusy = false; // captura o grabación en curso (no pueden ir a la vez)
   let recordingEnabled = false;
-  let recordingConfig: Promise<void> | null = null;
+  const gate = createVisibilityGate();
+  const configAbort = new AbortController();
   let stopRecording: (() => void) | null = null;
 
   // ---- DOM ----
@@ -208,6 +210,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   style.textContent = buildCss();
   const root = document.createElement('div');
   root.className = 'root';
+  root.hidden = true; // ni visible ni enfocable hasta que el servidor reconozca el dominio y la clave
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -499,22 +502,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   const capturedFields = (): CapturedFieldView[] =>
     CAPTURED_FIELDS.map(f => ({ id: f.id, label: f.label[lang], description: f.description[lang] }));
 
-  // Se pide una sola vez por carga de página, al abrir el panel por primera vez. Nunca rechaza.
-  function ensureRecordingConfig(): Promise<void> {
-    if (!recordingConfig) {
-      recordingConfig = isRecordingSupported()
-        ? fetchRecordingEnabled(config).then(enabled => {
-            recordingEnabled = enabled;
-          })
-        : Promise.resolve();
-    }
-    return recordingConfig;
-  }
-
-  async function sendInit() {
-    // El `init` espera la respuesta (o el tiempo límite de 3 s) para que el botón no aparezca de golpe.
-    await ensureRecordingConfig();
-    if (destroyed) return;
+  function sendInit() {
     post({
       ...envelope('init'),
       lang,
@@ -532,7 +520,6 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
 
   function ensureIframe() {
     if (iframe) return;
-    void ensureRecordingConfig();
     iframe = document.createElement('iframe');
     iframe.title = texts.panelTitle;
     iframe.setAttribute('allow', 'microphone');
@@ -659,10 +646,8 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     switch (data.type) {
       case 'ready':
         iframeReady = true;
-        // `opened` va después del `init` (que espera la configuración); si no, el iframe lo ignoraría.
-        void sendInit().then(() => {
-          if (isOpen && !destroyed) post(envelope('opened'));
-        });
+        sendInit();
+        if (isOpen) post(envelope('opened'));
         break;
       case 'draft':
         store.save(data.draft);
@@ -717,7 +702,12 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   }
 
   // El panel solo se cierra con «Cerrar» (mensaje `close` del iframe) o por la API; aquí abre o da el foco.
-  const openOrFocus = () => (isOpen ? iframe?.focus() : open());
+  // Abrir pasa siempre por la compuerta: pendiente = se abre al resolver; rechazado = no hace nada.
+  const requestOpen = () => {
+    if (destroyed) return;
+    if (gate.requestOpen() === 'now') open();
+  };
+  const openOrFocus = () => (isOpen ? iframe?.focus() : requestOpen());
   button.addEventListener('click', () => {
     if (suppressClick) {
       suppressClick = false;
@@ -727,6 +717,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   });
   const onKeydown = (event: KeyboardEvent) => {
     if (event.altKey && event.shiftKey && event.code === 'KeyO') {
+      if (gate.state === 'rejected') return;
       event.preventDefault();
       openOrFocus();
     }
@@ -734,7 +725,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   document.addEventListener('keydown', onKeydown);
 
   const handle: ObservationWidgetHandle = {
-    open,
+    open: requestOpen,
     close,
     setReporter(r) {
       reporterOverride = r;
@@ -746,6 +737,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      configAbort.abort(); // cancela la consulta de configuración en curso
       stopRecording?.();
       clearInterval(pollTimer);
       window.removeEventListener('popstate', onRouteSignal);
@@ -758,5 +750,21 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     },
   };
   activeHandle = handle;
+
+  // Una sola consulta de configuración por carga de página (sin caché entre cargas), lanzada al iniciar.
+  // Decide si el botón se muestra; no se reintenta y no se guarda nada en el almacenamiento.
+  void fetchWidgetConfig(config, undefined, undefined, configAbort.signal).then(outcome => {
+    if (destroyed) return;
+    const decision = gate.resolve(outcome, isRecordingSupported());
+    if (!decision.visible) {
+      if (outcome.status === 'rejected') console.warn(rejectionWarning(outcome.reason, window.location.origin));
+      handle.destroy();
+      return;
+    }
+    recordingEnabled = decision.recordingEnabled;
+    root.hidden = false; // aparece sin tomar el foco
+    applyWidth();
+    if (decision.openNow) open();
+  });
   return handle;
 }

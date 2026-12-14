@@ -18,7 +18,8 @@ import {
   isHostToIframeMessage,
   isIframeToHostMessage,
 } from '../src/modules/observations/embed/protocol';
-import { buildSubmitPayload, fetchRecordingEnabled } from '../src/modules/observations/embed/submit';
+import { buildSubmitPayload, classifyConfigResponse, fetchWidgetConfig } from '../src/modules/observations/embed/submit';
+import { createVisibilityGate, rejectionWarning } from '../src/modules/observations/embed/gate';
 import { buildSubmitForm } from '../src/modules/observations/widget/formLogic';
 import { isSafeRecordingSrc } from '../src/modules/observations/utils/observationHtml';
 import { OBSERVATION_LIMITS } from '../src/modules/observations/types/contract';
@@ -190,39 +191,123 @@ test('isSafeRecordingSrc rechaza lo que pasa del límite (3 500 000 caracteres)'
 // ---- Configuración remota ----
 const cfg = { apiUrl: 'https://api.example.com/', key: 'qao_k' };
 const respond = (status: number, body: unknown): typeof fetch =>
-  (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })) as typeof fetch;
 
-test('fetchRecordingEnabled lee data.recordingEnabled y envía Bearer a la ruta de configuración', async () => {
-  let seen: { url: string; headers: Record<string, string>; method?: string } | null = null;
-  const fetchImpl = (async (url: string, init: RequestInit) => {
-    seen = { url, headers: init.headers as Record<string, string>, method: init.method };
-    return new Response(JSON.stringify({ data: { recordingEnabled: true } }), { status: 200 });
-  }) as unknown as typeof fetch;
-  assert.equal(await fetchRecordingEnabled(cfg, fetchImpl), true);
-  assert.equal(seen!.url, 'https://api.example.com/api/observation-widget/config');
-  assert.equal(seen!.headers.Authorization, 'Bearer qao_k');
-  assert.equal(seen!.method, 'GET');
+test('fetchWidgetConfig envía Bearer, credentials omit y GET a la ruta de configuración (con y sin barra final)', async () => {
+  for (const apiUrl of ['https://api.example.com/', 'https://api.example.com', 'https://api.example.com///']) {
+    let seen: { url: string; init: RequestInit } | null = null;
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen = { url, init };
+      return new Response(JSON.stringify({ data: { recordingEnabled: true } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    assert.deepEqual(await fetchWidgetConfig({ apiUrl, key: 'qao_k' }, fetchImpl), { status: 'ok', recordingEnabled: true });
+    assert.equal(seen!.url, 'https://api.example.com/api/observation-widget/config');
+    assert.equal((seen!.init.headers as Record<string, string>).Authorization, 'Bearer qao_k');
+    assert.equal(seen!.init.credentials, 'omit');
+    assert.equal(seen!.init.method, 'GET');
+  }
 });
 
-test('fetchRecordingEnabled: false con false, estados de error y cuerpos inesperados', async () => {
-  assert.equal(await fetchRecordingEnabled(cfg, respond(200, { data: { recordingEnabled: false } })), false);
-  assert.equal(await fetchRecordingEnabled(cfg, respond(401, { error: {} })), false);
-  assert.equal(await fetchRecordingEnabled(cfg, respond(404, {})), false);
-  assert.equal(await fetchRecordingEnabled(cfg, respond(200, {})), false);
-  assert.equal(await fetchRecordingEnabled(cfg, respond(200, { data: { recordingEnabled: 'true' } })), false);
-  assert.equal(await fetchRecordingEnabled(cfg, respond(200, null)), false);
+test('fetchWidgetConfig clasifica 200 true/false, 401, 403 y el resto como desconocido', async () => {
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: true } })), { status: 'ok', recordingEnabled: true });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: false } })), { status: 'ok', recordingEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: {} })), { status: 'ok', recordingEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: 'true' } })), { status: 'ok', recordingEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(401, { error: {} })), { status: 'rejected', reason: 'key' });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(403, { error: {} })), { status: 'rejected', reason: 'origin' });
+  for (const status of [404, 429, 500, 502]) {
+    assert.deepEqual(await fetchWidgetConfig(cfg, respond(status, {})), { status: 'unknown' }, String(status));
+  }
 });
 
-test('fetchRecordingEnabled: error de red o tiempo agotado = false', async () => {
+test('fetchWidgetConfig: JSON inválido, sin data, red caída y timeout = desconocido', async () => {
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, 'esto no es json')), { status: 'unknown' });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, {})), { status: 'unknown' });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, null)), { status: 'unknown' });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: [] })), { status: 'unknown' });
   const failing = (async () => {
     throw new TypeError('network');
   }) as unknown as typeof fetch;
-  assert.equal(await fetchRecordingEnabled(cfg, failing), false);
+  assert.deepEqual(await fetchWidgetConfig(cfg, failing), { status: 'unknown' });
   const hanging = ((_url: string, init: RequestInit) =>
     new Promise((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
     })) as unknown as typeof fetch;
-  assert.equal(await fetchRecordingEnabled(cfg, hanging, 20), false);
+  assert.deepEqual(await fetchWidgetConfig(cfg, hanging, 20), { status: 'unknown' });
+});
+
+test('fetchWidgetConfig se cancela con la señal externa (destroy)', async () => {
+  const hanging = ((_url: string, init: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      if (init.signal?.aborted) return reject(new Error('aborted'));
+      init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    })) as unknown as typeof fetch;
+  const controller = new AbortController();
+  const pending = fetchWidgetConfig(cfg, hanging, 10_000, controller.signal);
+  controller.abort();
+  assert.deepEqual(await pending, { status: 'unknown' });
+  const already = new AbortController();
+  already.abort();
+  assert.deepEqual(await fetchWidgetConfig(cfg, hanging, 10_000, already.signal), { status: 'unknown' });
+});
+
+test('classifyConfigResponse es pura: solo 200 con data es ok', () => {
+  assert.deepEqual(classifyConfigResponse(200, { data: { recordingEnabled: true } }), { status: 'ok', recordingEnabled: true });
+  assert.deepEqual(classifyConfigResponse(201, { data: {} }), { status: 'unknown' });
+  assert.deepEqual(classifyConfigResponse(401, undefined), { status: 'rejected', reason: 'key' });
+  assert.deepEqual(classifyConfigResponse(403, undefined), { status: 'rejected', reason: 'origin' });
+});
+
+// ---- Compuerta de visibilidad ----
+test('compuerta: ok muestra el botón y recordingEnabled exige también soporte del navegador', () => {
+  const ok = { status: 'ok', recordingEnabled: true } as const;
+  assert.deepEqual(createVisibilityGate().resolve(ok, true), { visible: true, recordingEnabled: true, openNow: false });
+  assert.equal(createVisibilityGate().resolve(ok, false).recordingEnabled, false);
+  assert.equal(createVisibilityGate().resolve({ status: 'ok', recordingEnabled: false }, true).recordingEnabled, false);
+});
+
+test('compuerta: desconocido muestra el botón con grabación desactivada', () => {
+  const gate = createVisibilityGate();
+  assert.deepEqual(gate.resolve({ status: 'unknown' }, true), { visible: true, recordingEnabled: false, openNow: false });
+  assert.equal(gate.state, 'visible');
+});
+
+test('compuerta: rechazado oculta el widget y open no hace nada', () => {
+  for (const reason of ['key', 'origin'] as const) {
+    const gate = createVisibilityGate();
+    assert.equal(gate.state, 'pending');
+    assert.equal(gate.requestOpen(), 'deferred');
+    assert.deepEqual(gate.resolve({ status: 'rejected', reason }, true), { visible: false, recordingEnabled: false, openNow: false });
+    assert.equal(gate.state, 'rejected');
+    assert.equal(gate.requestOpen(), 'ignored');
+  }
+});
+
+test('compuerta: open() durante la espera se aplaza y se abre al resolver (ok o desconocido)', () => {
+  for (const outcome of [{ status: 'ok', recordingEnabled: false }, { status: 'unknown' }] as const) {
+    const gate = createVisibilityGate();
+    assert.equal(gate.requestOpen(), 'deferred');
+    assert.equal(gate.requestOpen(), 'deferred');
+    assert.equal(gate.resolve(outcome, true).openNow, true);
+    assert.equal(gate.requestOpen(), 'now');
+  }
+  const gate = createVisibilityGate();
+  assert.equal(gate.resolve({ status: 'unknown' }, true).openNow, false);
+});
+
+test('compuerta: una segunda resolución no cambia el estado', () => {
+  const gate = createVisibilityGate();
+  gate.resolve({ status: 'rejected', reason: 'key' }, true);
+  assert.equal(gate.resolve({ status: 'ok', recordingEnabled: true }, true).visible, false);
+  assert.equal(gate.state, 'rejected');
+});
+
+test('rejectionWarning nombra el caso y, para el dominio, OBSERVATION_WIDGET_ORIGINS', () => {
+  const key = rejectionWarning('key', 'https://app.example.com');
+  const origin = rejectionWarning('origin', 'https://app.example.com');
+  assert.ok(key.startsWith('[qa-observaciones]') && key.includes('401'));
+  assert.ok(origin.startsWith('[qa-observaciones]') && origin.includes('403'));
+  assert.ok(origin.includes('https://app.example.com') && origin.includes('OBSERVATION_WIDGET_ORIGINS'));
 });
 
 // ---- Mapeo del módulo de gestión ----
