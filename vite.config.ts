@@ -99,7 +99,16 @@ function createManualChunks(id: string) {
     return 'date-vendor';
   }
 
-  if (id.includes('/lucide-react/') || id.includes('/motion/') || id.includes('/swapy/')) {
+  // `motion` reexporta framer-motion, que depende de motion-dom y motion-utils: los cuatro
+  // deben ir juntos o se forma un ciclo vendor <-> ui-vendor.
+  if (
+    id.includes('/lucide-react/') ||
+    id.includes('/motion/') ||
+    id.includes('/framer-motion/') ||
+    id.includes('/motion-dom/') ||
+    id.includes('/motion-utils/') ||
+    id.includes('/swapy/')
+  ) {
     return 'ui-vendor';
   }
 
@@ -137,6 +146,15 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Un trozo circular (p. ej. vendor -> ui-vendor -> vendor) compila con código 0 pero
+      // deja la web en blanco en producción ("Cannot access 'X' before initialization"),
+      // así que se trata como error. Los demás avisos siguen el camino normal.
+      onwarn(warning, defaultHandler) {
+        if (warning.code === 'CIRCULAR_CHUNK' || /Circular chunk/i.test(warning.message)) {
+          throw new Error(`Build abortado: ${warning.message}`);
+        }
+        defaultHandler(warning);
+      },
       // Segunda entrada: formulario del widget de observaciones (iframe). El cargador
       // `observaciones.js` se compila aparte con vite.widget.config.ts.
       input: {
