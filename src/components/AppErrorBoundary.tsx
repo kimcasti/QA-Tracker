@@ -66,7 +66,7 @@ export class AppErrorBoundary extends React.Component<
             <Alert
               type="error"
               showIcon
-              message="Detalle tecnico"
+              title="Detalle tecnico"
               description={
                 <Typography.Text code>
                   {this.state.errorMessage || 'Unexpected application error.'}

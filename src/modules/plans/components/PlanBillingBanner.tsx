@@ -127,7 +127,7 @@ export function PlanBillingBanner({
         showIcon
         type="error"
         className="rounded-[24px]"
-        message="Tu plan volvio a Starter."
+        title="Tu plan volvio a Starter."
         description={
           <div className="flex flex-col gap-3">
             <Text className="text-sm text-slate-600">
@@ -166,7 +166,7 @@ export function PlanBillingBanner({
         showIcon
         type="info"
         className="rounded-[24px]"
-        message="Esta organizacion usa actualmente el plan Starter."
+        title="Esta organizacion usa actualmente el plan Starter."
         description="Si deseas recuperar funciones avanzadas, puedes reactivar un plan de pago cuando lo necesites. Tus datos actuales se mantienen seguros."
       />
     );

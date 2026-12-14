@@ -203,7 +203,7 @@ export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Pro
               : 'Esta ejecución no contiene casos automatizados con Playwright.' }}
           columns={[
             { title: 'Caso', dataIndex: 'title', width: '32%', render: (title: string) => <Typography.Text strong>{title}</Typography.Text> },
-            { title: 'Módulo', dataIndex: 'module', width: 150, render: (module: string) => <Tag bordered={false}>{module || 'Sin módulo'}</Tag> },
+            { title: 'Módulo', dataIndex: 'module', width: 150, render: (module: string) => <Tag variant="filled">{module || 'Sin módulo'}</Tag> },
             { title: 'Referencia', dataIndex: 'reference', render: (ref: string) => <Typography.Text type="secondary" style={{ fontFamily: 'monospace', fontSize: 12, overflowWrap: 'anywhere' }}>{ref || 'Sin referencia'}</Typography.Text> },
             { title: 'Vinculación', width: 180, render: (_, row) => problem(row) ? <Tag color="red">{problem(row)}</Tag> : <Tag color="green">Válida</Tag> },
           ]} />

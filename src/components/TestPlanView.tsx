@@ -711,7 +711,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
                 <TimePicker
                   className="w-full h-10 rounded-lg"
                   format="HH:mm"
-                  popupClassName="calendar-time-picker-popup"
+                  classNames={{ popup: { root: 'calendar-time-picker-popup' } }}
                 />
               </Form.Item>
             </Col>

@@ -73,7 +73,7 @@ export function JiraIssueButton({ projectKey, disabled, prepare, onCreated }: {
       }}>Vista previa del reporte <ArrowRightOutlined /></Button>}
       </div>
     </section>}
-    <Modal title="Revisar reporte para Jira" open={Boolean(draft)} onCancel={() => { if (!create.isPending) setDraft(undefined); }} closable={!create.isPending} maskClosable={!create.isPending} footer={<Space>
+    <Modal title="Revisar reporte para Jira" open={Boolean(draft)} onCancel={() => { if (!create.isPending) setDraft(undefined); }} closable={!create.isPending} mask={{ closable: !create.isPending }} footer={<Space>
       <Button disabled={create.isPending} onClick={() => setDraft(undefined)}>Cerrar</Button>
       <Button type="primary" disabled={!status.data?.sendingEnabled || Boolean(created)} loading={create.isPending} onClick={async () => {
         if (!draft) return;

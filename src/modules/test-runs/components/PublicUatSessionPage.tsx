@@ -214,7 +214,7 @@ export default function PublicUatSessionPage() {
           <Alert
             type="error"
             showIcon
-            message="No pudimos abrir esta evaluación UAT"
+            title="No pudimos abrir esta evaluación UAT"
             description={
               <div className="space-y-3">
                 <p>El enlace puede haber expirado, haber sido cerrado o no ser válido.</p>
@@ -287,7 +287,7 @@ export default function PublicUatSessionPage() {
               className="mt-9 rounded-2xl"
               type="info"
               showIcon
-              message="Indicaciones para la evaluación"
+              title="Indicaciones para la evaluación"
               description={data.session.deliveryNotes}
             />
           ) : null}

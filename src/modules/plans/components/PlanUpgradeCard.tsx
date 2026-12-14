@@ -58,7 +58,7 @@ export function PlanUpgradeCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Tag
-                  bordered={false}
+                  variant="filled"
                   className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-700"
                   style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)' }}
                 >
@@ -118,7 +118,7 @@ export function PlanUpgradeCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Tag
-                  bordered={false}
+                  variant="filled"
                   className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-700"
                   style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)' }}
                 >

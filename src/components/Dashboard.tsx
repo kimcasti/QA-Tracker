@@ -1598,7 +1598,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                           percent={item.percent}
                           showInfo={false}
                           strokeColor={accent}
-                          trailColor="rgba(148, 163, 184, 0.18)"
+                          railColor="rgba(148, 163, 184, 0.18)"
                           size={{ height: 8 }}
                           className="mt-4"
                         />

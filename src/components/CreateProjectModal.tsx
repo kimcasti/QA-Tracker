@@ -283,7 +283,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
             type={showUpgradeBox ? 'warning' : 'info'}
             showIcon
             className="rounded-2xl"
-            message={
+            title={
               showUpgradeBox
                 ? wasDowngradedToStarter
                   ? 'Tu plan volvió a Starter'
@@ -387,7 +387,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
               type="warning"
               showIcon
               className="mb-6 rounded-2xl"
-              message="No se pudieron cargar los participantes del workspace"
+              title="No se pudieron cargar los participantes del workspace"
               description="Cuando se recupere la lista podras seleccionarlos desde aqui."
             />
           ) : null}

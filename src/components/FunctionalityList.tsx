@@ -2794,7 +2794,7 @@ export default function FunctionalityList({
         confirmLoading={isBulkDeleting}
         cancelButtonProps={{ disabled: isBulkDeleting }}
         closable={!isBulkDeleting}
-        maskClosable={!isBulkDeleting}
+        mask={{ closable: !isBulkDeleting }}
         keyboard={!isBulkDeleting}
         okText={t('common.delete')}
         cancelText={t('common.cancel')}
@@ -2814,7 +2814,7 @@ export default function FunctionalityList({
           }
         }}
         closable={!isReordering}
-        maskClosable={!isReordering}
+        mask={{ closable: !isReordering }}
         keyboard={!isReordering}
         width={720}
         footer={[
@@ -3105,7 +3105,7 @@ export default function FunctionalityList({
           </Form.Item>
 
           <Form.Item label={<span className="font-semibold text-slate-600">Cobertura QA</span>}>
-            <Space direction="vertical" size={10}>
+            <Space orientation="vertical" size={10}>
               <Form.Item name="isCore" valuePropName="checked" noStyle>
                 <Checkbox>Marcar como Core</Checkbox>
               </Form.Item>

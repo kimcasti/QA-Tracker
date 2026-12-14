@@ -70,7 +70,7 @@ export function PublicUatLifecycleDialog({ target, onClose, projectId }: {
   };
   return <Modal open title={reopen ? 'Reabrir sesión UAT' : 'Cambiar fecha de caducidad'}
     onCancel={() => { if (!submitting.current) onClose(); }} onOk={() => void submit()} confirmLoading={pending}
-    cancelButtonProps={{ disabled: pending }} closable={!pending} maskClosable={false}
+    cancelButtonProps={{ disabled: pending }} closable={!pending} mask={{ closable: false }}
     okText={reopen ? 'Reabrir sesión UAT' : 'Guardar caducidad'}
     cancelText="Cancelar" okButtonProps={{ disabled: loading || !eligible || !mayManage || needsRefresh }}>
     <p className="mb-3 break-words font-semibold">{target.title}</p>

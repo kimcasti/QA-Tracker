@@ -1011,7 +1011,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               <Alert
                 type={getOrganizationAccessNotice(selectedOrganization.status).type}
                 showIcon
-                message={getOrganizationAccessNotice(selectedOrganization.status).message}
+                title={getOrganizationAccessNotice(selectedOrganization.status).message}
                 description={getOrganizationAccessNotice(selectedOrganization.status).description}
                 className="mb-4 rounded-2xl"
               />
@@ -1147,7 +1147,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               <Alert
                 type="info"
                 showIcon
-                message="Como leer los estados"
+                title="Como leer los estados"
                 description="Membresía inactiva: bloquea solo a ese usuario. Organización inactiva: suspende a todos los miembros de la organización hasta reactivarla."
                 className="mb-4 rounded-2xl"
               />
@@ -1208,7 +1208,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="info"
               showIcon
               className="rounded-2xl"
-              message={formatAuditActionLabel(selectedAuditLog.action)}
+              title={formatAuditActionLabel(selectedAuditLog.action)}
               description={formatAuditSummary(selectedAuditLog) || 'Sin resumen adicional.'}
             />
 
@@ -1354,7 +1354,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="info"
               showIcon
               className="rounded-2xl"
-              message={`Solicitud para ${selectedBillingRequest.organization?.name || 'organización sin nombre'}`}
+              title={`Solicitud para ${selectedBillingRequest.organization?.name || 'organización sin nombre'}`}
               description={`Plan solicitado: ${formatPlanLabel(selectedBillingRequest.requestedPlan)}. Solicitado por ${selectedBillingRequest.requestedBy?.email || selectedBillingRequest.requestedBy?.username || 'usuario desconocido'}.`}
             />
 
@@ -1386,7 +1386,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="warning"
               showIcon
               className="rounded-2xl"
-              message="Siguiente paso sugerido"
+              title="Siguiente paso sugerido"
               description="Cuando confirmes el pago, abre la organización para aplicar el plan solicitado, definir vencimiento y dejar el estado del plan en activo."
             />
 
@@ -1543,7 +1543,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             <Alert
               type="success"
               showIcon
-              message="Activacion guiada desde una solicitud comercial"
+              title="Activacion guiada desde una solicitud comercial"
               description={`Al guardar esta organización también marcaremos la solicitud de ${billingRequestActivationContext.organization?.name || 'la organización'} como completada.`}
               className="mb-4 rounded-2xl"
             />
@@ -1551,7 +1551,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           <Alert
             type="info"
             showIcon
-            message="Impacto del estado operativo"
+            title="Impacto del estado operativo"
             description="Si marcas la organización como inactiva, se suspende el acceso de todos sus miembros. Al volverla a activa, recuperan sus funcionalidades sin restauraciones manuales."
             className="mb-4 rounded-2xl"
           />

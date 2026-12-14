@@ -42,7 +42,7 @@ export function AutomationJobResults({ job, executionNumber }: { job: Automation
 
   return <Space orientation="vertical" size="middle" style={{ width: '100%', minWidth: 0 }}>
     <Image.PreviewGroup items={capture ? [capture] : []} preview={{
-      visible: Boolean(capture), onVisibleChange: visible => { if (!visible) setCapture(undefined); },
+      open: Boolean(capture), onOpenChange: open => { if (!open) setCapture(undefined); },
     }} />
     <Space wrap>{counts.filter(item => item.count > 0).map(item =>
       <Tag key={item.status} color={item.color}>{item.label}: {item.count}</Tag>)}</Space>

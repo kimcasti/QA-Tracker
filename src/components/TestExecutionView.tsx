@@ -548,7 +548,7 @@ function renderTestTypeTag(
   return (
     <div className="inline-flex items-center gap-1.5">
       {subtle ? (
-        <span className="text-xs font-normal text-slate-500">{type || 'Sin tipo'}</span>
+        <span className="text-xs font-normal text-qa-secondary">{type || 'Sin tipo'}</span>
       ) : (
         <Tag className="m-0 text-[11px] font-semibold uppercase" style={getTestTypeTagStyle(type)}>
           {type || 'Sin tipo'}
@@ -562,7 +562,7 @@ function renderTestTypeTag(
               : `${automationMeta.automatedCount} caso(s) automatizado(s)`
           }
         >
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-600">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-qa-accent-soft text-qa-primary">
             <ThunderboltOutlined className="text-[11px]" />
           </span>
         </Tooltip>
@@ -577,7 +577,7 @@ function compactMenuLabel(label: string) {
 
 function EvidenceRichEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-slate-400">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando editor...</div>}>
       <EvidenceRichEditor {...props} />
     </Suspense>
   );
@@ -602,12 +602,12 @@ function renderRichTextContent(value?: string | null) {
   const plainText = stripHtmlToText(value);
 
   if (!normalizedHtml || !plainText) {
-    return <p className="mt-1 text-sm text-slate-500">-</p>;
+    return <p className="mt-1 text-sm text-qa-secondary">-</p>;
   }
 
   return (
     <div
-      className="qa-rich-text-content mt-1 text-sm text-slate-700"
+      className="qa-rich-text-content mt-1 text-sm text-qa-text"
       ref={element => {
         element?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(checkbox => {
           checkbox.disabled = true;
@@ -630,14 +630,14 @@ function PlanningSectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-qa-border bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sm font-bold text-sky-700">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-qa-accent-soft text-sm font-bold text-qa-primary">
           {step}
         </div>
         <div>
-          <div className="text-sm font-semibold text-slate-800">{title}</div>
-          <div className="text-xs text-slate-500">{subtitle}</div>
+          <div className="text-sm font-semibold text-qa-text">{title}</div>
+          <div className="text-xs text-qa-secondary">{subtitle}</div>
         </div>
       </div>
       {children}
@@ -873,14 +873,14 @@ type AutomationSummaryMetric = {
 
 function renderAutomationSummaryMetrics(metrics: AutomationSummaryMetric[]) {
   if (metrics.length === 0) {
-    return <span className="text-sm text-slate-400">Sin novedades</span>;
+    return <span className="text-sm text-qa-secondary">Sin novedades</span>;
   }
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-sm leading-5">
       {metrics.map((metric, index) => (
         <React.Fragment key={`${metric.text}-${metric.toneClassName}`}>
-          {index > 0 ? <span className="text-slate-300">·</span> : null}
+          {index > 0 ? <span className="text-qa-border">·</span> : null}
           <span className={`inline-flex items-center gap-1 ${metric.toneClassName}`}>
             <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
             <span>{metric.text}</span>
@@ -903,7 +903,7 @@ function buildAutomationImportSummaryMetrics(
       : null,
     record.unmatchedReportReferenceCount > 0
       ? {
-          toneClassName: 'text-sky-600',
+          toneClassName: 'text-qa-primary',
           text: pluralizeAutomationSummaryLabel(record.unmatchedReportReferenceCount, 'extra'),
         }
       : null,
@@ -948,13 +948,13 @@ function renderAutomationHistorySummary(record: AutomationHistoryRow) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 py-1">
       <div className="space-y-0.5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-qa-secondary">
           Tests ejecutados
         </div>
         {renderAutomationSummaryMetrics(importMetrics)}
       </div>
       <div className="space-y-0.5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-qa-secondary">
           Resultados
         </div>
         {renderAutomationSummaryMetrics(resultMetrics)}
@@ -3334,7 +3334,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       footer: { flexShrink: 0 },
     },
   };
-  const testRunModalHeading = <span className="block pr-8 text-xl font-bold text-slate-800 break-words">{testRunModalTitle}</span>;
+  const testRunModalHeading = <span className="block pr-8 text-xl font-bold text-qa-text break-words">{testRunModalTitle}</span>;
 
   const validatePlanningStep = async (step: number) => {
     if (step === 0) {
@@ -3423,13 +3423,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           title="Información general"
           subtitle="Define el contexto principal de la ejecución antes de entrar al alcance."
         >
-          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-            <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+          <div className="mb-4 rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
+            <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
               Perfil recomendado
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selectedTestType ? (
-                <Tag className="m-0 rounded-full border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-semibold text-sky-700">
+                <Tag className="m-0 rounded-full border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold text-qa-primary">
                   {selectedTestType}
                 </Tag>
               ) : null}
@@ -3444,7 +3444,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </Tag>
               ) : null}
             </div>
-            <div className="mt-3 text-sm text-slate-500">
+            <div className="mt-3 text-sm text-qa-secondary">
               {currentTestTypeDefaults?.helperText ||
                 'Selecciona el tipo de prueba para cargar una guía inicial de riesgos y criterios.'}
             </div>
@@ -3539,23 +3539,23 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           subtitle="Selecciona el alcance funcional antes de entrar en detalles del ambiente."
         >
           <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+            <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
                 Módulos
               </div>
-              <div className="mt-1 text-2xl font-bold text-slate-800">{selectedModules.length}</div>
+              <div className="mt-1 text-2xl font-bold text-qa-text">{selectedModules.length}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+            <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
                 Funcionalidades
               </div>
-              <div className="mt-1 text-2xl font-bold text-slate-800">{selectedFuncIds.length}</div>
+              <div className="mt-1 text-2xl font-bold text-qa-text">{selectedFuncIds.length}</div>
             </div>
-{selectedTestType !== TestType.EXPLORATORY && (            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+{selectedTestType !== TestType.EXPLORATORY && (            <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
                 Casos incluidos
               </div>
-              <div className="mt-1 text-2xl font-bold text-slate-800">{selectedTestCaseCount}</div>
+              <div className="mt-1 text-2xl font-bold text-qa-text">{selectedTestCaseCount}</div>
             </div>)}
           </div>
 
@@ -3599,14 +3599,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           ) : null}
 
           {isEditingRunInfo ? (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+            <div className="rounded-lg border border-qa-border bg-qa-bg px-4 py-3 text-sm text-qa-secondary">
               En modo edición solo se actualiza la información general. Los módulos, funcionalidades
               y resultados actuales se conservan.
             </div>
           ) : selectedModules.length > 0 ? (
             <div className="mt-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
                   Funcionalidades seleccionables
                 </span>
                 <Space wrap>
@@ -3633,7 +3633,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   >
                     Seleccionar todas
                   </Button>
-                  <Divider type="vertical" />
+                  <Divider orientation="vertical" />
                   <Button
                     size="small"
                     type="link"
@@ -3688,12 +3688,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               ) : null}
 
               {selectedTestType === TestType.UAT ? (
-                <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                <div className="mb-4 rounded-2xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-primary-deep">
                   <div className="font-semibold">Ejecución UAT con alcance exclusivo</div>
-                  <div className="mt-1 text-blue-800">
+                  <div className="mt-1 text-qa-primary-deep">
                     Esta ejecución solo incluirá casos de prueba marcados como <strong>UAT</strong>.
                   </div>
-                  <div className="mt-1 text-xs text-blue-700">
+                  <div className="mt-1 text-xs text-qa-primary">
                     Si una funcionalidad no tiene casos UAT, seguirá visible como referencia pero no
                     podrá seleccionarse para la ejecución.
                   </div>
@@ -3735,9 +3735,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   return (
                     <div
                       key={moduleName}
-                      className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50"
+                      className="overflow-hidden rounded-xl border border-qa-border bg-qa-bg"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-qa-border bg-white px-4 py-2">
                         <Space wrap>
                           <Checkbox
                             disabled={executableFuncIds.length === 0}
@@ -3774,8 +3774,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                               }
                             }}
                           />
-                          <span className="text-sm font-bold text-slate-700">{moduleName}</span>
-                          <Tag className="m-0 rounded-full border-none bg-slate-100 text-[11px] text-slate-500">
+                          <span className="text-sm font-bold text-qa-text">{moduleName}</span>
+                          <Tag className="m-0 rounded-full border-none bg-qa-bg text-[11px] text-qa-secondary">
                             {selectedExecutableInModule.length} / {executableFuncIds.length}{' '}
                             {selectedTestType === TestType.EXPLORATORY ? 'del alcance' : 'ejecutables'}
                           </Tag>
@@ -3800,10 +3800,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                 <div
                                   className={`rounded-lg border p-2 transition-all ${
                                     selectedFuncIds.includes(item.id)
-                                      ? 'border-blue-200 bg-blue-50'
+                                      ? 'border-qa-accent/30 bg-qa-accent-soft'
                                       : isExecutable
-                                        ? 'border-slate-200 bg-white'
-                                        : 'border-slate-200 bg-slate-100'
+                                        ? 'border-qa-border bg-white'
+                                        : 'border-qa-border bg-qa-bg'
                                   }`}
                                 >
                                   <Checkbox
@@ -3829,16 +3829,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     }}
                                   >
                                     <div className="ml-1 flex flex-col">
-                                      <span className="text-xs font-bold leading-tight text-slate-800">
+                                      <span className="text-xs font-bold leading-tight text-qa-text">
                                         {item.id}
                                       </span>
                                       <span
-                                        className="max-w-[200px] truncate text-[11px] text-slate-500"
+                                        className="max-w-[200px] truncate text-[11px] text-qa-secondary"
                                         title={item.name}
                                       >
                                         {item.name}
                                       </span>
-                                      <span className="text-[11px] text-slate-400">
+                                      <span className="text-[11px] text-qa-secondary">
                                         {selectedTestType === TestType.EXPLORATORY ? 'Explorar mediante notas y evidencias' : isExecutable
                                           ? `${selectedCases.length} de ${testCaseCount} caso${testCaseCount === 1 ? '' : 's'} incluido${selectedCases.length === 1 ? '' : 's'}`
                                           : 'Sin casos compatibles con el filtro actual'}
@@ -3846,15 +3846,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     </div>
                                   </Checkbox>
                                   {selectedTestType !== TestType.EXPLORATORY && selectedFuncIds.includes(item.id) && isExecutable ? (
-                                    <div className="mt-3 space-y-2 border-t border-blue-100 pt-3">
-                                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    <div className="mt-3 space-y-2 border-t border-qa-accent/30 pt-3">
+                                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                                         Casos a ejecutar
                                       </span>
                                       {(filteredTestCasesByFunctionality.get(item.id) || []).map(
                                         testCase => (
                                           <Checkbox
                                             key={testCase.id}
-                                            className="flex w-full items-start rounded-md px-2 py-1 text-xs text-slate-600 transition-colors hover:bg-white"
+                                            className="flex w-full items-start rounded-md px-2 py-1 text-xs text-qa-secondary transition-colors hover:bg-white"
                                             checked={!excludedTestCaseIds.includes(testCase.id)}
                                             onChange={event => {
                                               setExcludedTestCaseIds(prev =>
@@ -3864,7 +3864,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                               );
                                             }}
                                           >
-                                            <span className="leading-5 text-slate-700">
+                                            <span className="leading-5 text-qa-text">
                                               {testCase.title}
                                             </span>
                                           </Checkbox>
@@ -3882,7 +3882,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   );
                 })}
                 {Object.keys(groupedFunctionalities).length === 0 && (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                  <div className="rounded-xl border border-dashed border-qa-border bg-qa-bg px-4 py-6 text-center text-sm text-qa-secondary">
                     No hay funcionalidades compatibles con el tipo de prueba en los módulos
                     seleccionados.
                   </div>
@@ -3891,14 +3891,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {(visibleAiSuggestions.length > 0 || aiSuggestionMode) && (
                 <Card
-                  className="mt-4 rounded-2xl border border-slate-200 shadow-none"
+                  className="mt-4 rounded-2xl border border-qa-border shadow-none"
                   styles={{ body: { padding: 16 } }}
                 >
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
                         <ThunderboltOutlined className="text-cyan-600" />
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-qa-text">
                           Funcionalidades sugeridas
                         </span>
                         <Tag
@@ -3939,14 +3939,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       return (
                         <div
                           key={suggestion.functionalityId}
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+                          className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <div className="text-sm font-semibold text-slate-800">
+                              <div className="text-sm font-semibold text-qa-text">
                                 {functionality.id} - {functionality.name}
                               </div>
-                              <div className="mt-1 text-xs text-slate-500">{suggestion.reason}</div>
+                              <div className="mt-1 text-xs text-qa-secondary">{suggestion.reason}</div>
                             </div>
                             <Button
                               size="small"
@@ -3969,7 +3969,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               )}
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-qa-border bg-qa-bg px-4 py-4 text-sm text-qa-secondary">
               Selecciona al menos un módulo para definir el alcance funcional de esta ejecución.
             </div>
           )}
@@ -4102,7 +4102,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const columns = [
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           NOMBRE DE LA PLANIFICACIÓN
         </span>
       ),
@@ -4128,7 +4128,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         return (
           <div className="flex flex-col gap-1">
             <Tooltip title={record.title}>
-              <Text strong className="block truncate text-slate-700">
+              <Text strong className="block truncate text-qa-text">
                 {record.title}
               </Text>
             </Tooltip>
@@ -4144,7 +4144,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               </Tooltip>
             ) : null}
             {record.testType === TestType.UAT ? (
-              <div className="min-w-0 space-y-1 break-words text-xs text-slate-600" data-testid="uat-access-editing">
+              <div className="min-w-0 space-y-1 break-words text-xs text-qa-secondary" data-testid="uat-access-editing">
                 <div><span className="font-semibold">Acceso público:</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).access}</div>
                 <div><span className="font-semibold">Edición del cliente:</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).editing}</div>
               </div>
@@ -4155,7 +4155,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           MÓDULOS
         </span>
       ),
@@ -4180,7 +4180,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           TESTER
         </span>
       ),
@@ -4195,7 +4195,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           ENVIRONMENT
         </span>
       ),
@@ -4208,7 +4208,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         record.environment === String(value),
       render: (env: Environment | undefined) =>
         env ? (
-          <Tag className="m-0 text-[11px] font-semibold bg-slate-100 border-slate-200 text-slate-600">
+          <Tag className="m-0 text-[11px] font-semibold bg-qa-bg border-qa-border text-qa-secondary">
             {env}
           </Tag>
         ) : (
@@ -4217,7 +4217,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           PROGRESO / ESTADO
         </span>
       ),
@@ -4227,7 +4227,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       filteredValue: tableFilters.status,
       onFilter: (value: boolean | React.Key, record: TestRun) => record.status === String(value),
       render: (_: any, record: TestRun) => {
-        if (record.testType === TestType.EXPLORATORY) return <div><Tag color="cyan">Exploración</Tag><div className="text-xs text-slate-500">{record.selectedFunctionalities.length} funcionalidades · {record.status === ExecutionStatus.FINAL ? 'Finalizada' : 'En curso'}</div></div>;
+        if (record.testType === TestType.EXPLORATORY) return <div><Tag color="cyan">Exploración</Tag><div className="text-xs text-qa-secondary">{record.selectedFunctionalities.length} funcionalidades · {record.status === ExecutionStatus.FINAL ? 'Finalizada' : 'En curso'}</div></div>;
         const total = record.totalResults ?? record.results.length;
         const executed =
           record.executedResults ??
@@ -4241,10 +4241,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               </span>
               <span>{percent}%</span>
             </div>
-            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500" style={{ width: `${percent}%` }} />
+            <div className="h-1.5 w-full bg-qa-bg rounded-full overflow-hidden">
+              <div className="h-full bg-qa-primary" style={{ width: `${percent}%` }} />
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-xs font-normal text-slate-500">
+            <div className="mt-1 flex items-center gap-1.5 text-xs font-normal text-qa-secondary">
               <span
                 aria-hidden="true"
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${record.status === ExecutionStatus.FINAL ? 'bg-green-500' : 'bg-orange-500'}`}
@@ -4261,7 +4261,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           FECHA DE CREACIÓN
         </span>
       ),
@@ -4273,7 +4273,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           ACCIONES
         </span>
       ),
@@ -4359,7 +4359,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 loading={openingRunId === record.id}
                 onClick={() => openTestRunDetail(record)}
                 className={
-                  record.status === ExecutionStatus.DRAFT ? 'text-amber-600' : 'text-blue-600'
+                  record.status === ExecutionStatus.DRAFT ? 'text-amber-600' : 'text-qa-primary'
                 }
               />
             </Tooltip>
@@ -4537,10 +4537,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       return saved;
     };
     return <div className="space-y-4 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-slate-600">{activeTestRun.description}</p>}</div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
       {!isViewer && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}</div>
-      {activeTestRun.results.length > 0 && <div className="rounded-lg border border-slate-200 p-3 text-sm text-slate-600">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
-      <Suspense fallback={<Spin tip="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={!isViewer && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
+      {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
+      <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={!isViewer && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
     </div>;
   }
@@ -4616,7 +4616,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               Volver
             </Button>
             <div className="min-w-0 flex-1">
-              <Title level={2} className="m-0 font-bold text-slate-800">
+              <Title level={2} className="m-0 font-bold text-qa-text">
                 Ejecución de Pruebas
               </Title>
               <div className="flex items-center gap-2">
@@ -4628,11 +4628,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     {hasActivePublicUatSession ? 'UAT PÚBLICA ACTIVA' : 'FINALIZADA'}
                   </Tag>
                 )}
-                <Title level={3} className="m-0 text-slate-800">
+                <Title level={3} className="m-0 text-qa-text">
                   {activeTestRun.title}
                 </Title>
               </div>
-              <Text type="secondary" className="text-xs text-slate-400">
+              <Text type="secondary" className="text-xs text-qa-secondary">
                 {formatCompactId(activeTestRun.id)} • {activeTestRun.sprint || 'Sin Sprint'} •{' '}
                 {activeTestRun.tester || 'Sin Tester'}
                 {activeTestRun.environment ? ` • ${activeTestRun.environment}` : ''}
@@ -4642,9 +4642,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-xs">
                   {activeTestRun.identifiedRisks?.length ? (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 text-slate-400">Riesgos:</span>
+                      <span className="shrink-0 text-qa-secondary">Riesgos:</span>
                       <Tooltip title={activeTestRun.identifiedRisks.map(risk => executionRiskLabelByValue.get(risk) || risk).join(', ')}>
-                        <span tabIndex={0} className="max-w-[280px] truncate text-slate-600">
+                        <span tabIndex={0} className="max-w-[280px] truncate text-qa-secondary">
                           {activeTestRun.identifiedRisks.map(risk => executionRiskLabelByValue.get(risk) || risk).join(', ')}
                         </span>
                       </Tooltip>
@@ -4652,9 +4652,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   ) : null}
                   {activeTestRun.exitCriteria?.length ? (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 text-slate-400">Criterios:</span>
+                      <span className="shrink-0 text-qa-secondary">Criterios:</span>
                       <Tooltip title={activeTestRun.exitCriteria.map(criteria => executionExitCriteriaLabelByValue.get(criteria) || criteria).join(', ')}>
-                        <span tabIndex={0} className="max-w-[360px] truncate text-slate-600">
+                        <span tabIndex={0} className="max-w-[360px] truncate text-qa-secondary">
                           {activeTestRun.exitCriteria.map(criteria => executionExitCriteriaLabelByValue.get(criteria) || criteria).join(', ')}
                         </span>
                       </Tooltip>
@@ -4667,20 +4667,20 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 activeTestRun.operatingSystem) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {activeTestRun.browser && (
-                    <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Navegador:</span>{' '}
+                    <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Navegador:</span>{' '}
                       {activeTestRun.browser}
                     </Tag>
                   )}
                   {activeTestRun.deviceType && (
-                    <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Dispositivo:</span>{' '}
+                    <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Dispositivo:</span>{' '}
                       {activeTestRun.deviceType}
                     </Tag>
                   )}
                   {activeTestRun.operatingSystem && (
-                    <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Sistema operativo:</span>{' '}
+                    <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Sistema operativo:</span>{' '}
                       {activeTestRun.operatingSystem}
                     </Tag>
                   )}
@@ -4717,7 +4717,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               trigger={['click']}
               placement="bottomRight"
               menu={{ items: managementItems }}
-              overlayClassName="[&_.ant-dropdown-menu]:min-w-[280px] [&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-2 [&_.ant-dropdown-menu-item]:rounded-lg [&_.ant-dropdown-menu-item-group-title]:text-xs [&_.ant-dropdown-menu-item-group-title]:font-semibold"
+              classNames={{ root: '[&_.ant-dropdown-menu]:min-w-[280px] [&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-2 [&_.ant-dropdown-menu-item]:rounded-lg [&_.ant-dropdown-menu-item-group-title]:text-xs [&_.ant-dropdown-menu-item-group-title]:font-semibold' }}
             >
               <Button icon={<ControlOutlined />} className="rounded-lg">
                 Gestionar <DownOutlined className="text-xs" />
@@ -4729,44 +4729,44 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         {/* Metrics Row */}
         <Row gutter={[20, 16]}>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
-                <BarChartOutlined className="text-slate-400 text-lg" />
+                <BarChartOutlined className="text-qa-muted text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
                   Total de pruebas
                 </div>
               </div>
-              <div className="text-2xl font-black text-slate-800">{executionResults.length}</div>
+              <div className="text-2xl font-black text-qa-text">{executionResults.length}</div>
             </Card>
           </Col>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-sky-50/30">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2 bg-qa-accent-soft/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
-                <CheckCircleOutlined className="text-sky-500 text-lg" />
+                <CheckCircleOutlined className="text-qa-primary text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
                   Automatizados
                 </div>
               </div>
-              <div className="text-2xl font-black text-sky-700">
+              <div className="text-2xl font-black text-qa-primary">
                 {executionAutomationMix.automated}
               </div>
             </Card>
           </Col>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-slate-50">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2 bg-qa-bg">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
-                <ClockCircleOutlined className="text-slate-500 text-lg" />
+                <ClockCircleOutlined className="text-qa-secondary text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
                   Manuales
                 </div>
               </div>
-              <div className="text-2xl font-black text-slate-700">
+              <div className="text-2xl font-black text-qa-text">
                 {executionAutomationMix.manual}
               </div>
             </Card>
           </Col>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-emerald-50/30">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2 bg-emerald-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CheckCircleOutlined className="text-emerald-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
@@ -4774,7 +4774,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
               </div>
               <div className="flex items-center justify-center gap-2">
-                <span className="text-2xl font-black text-slate-800">{passedCount}</span>
+                <span className="text-2xl font-black text-qa-text">{passedCount}</span>
                 <Text type="secondary" className="text-xs font-bold text-emerald-600">
                   (
                   {executionResults.length > 0
@@ -4786,7 +4786,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </Card>
           </Col>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-rose-50/30">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2 bg-rose-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CloseCircleOutlined className="text-rose-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
@@ -4797,7 +4797,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </Card>
           </Col>
           <Col xs={12} md={8} xl={4}>
-            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-amber-50/30">
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-qa-border text-center py-2 bg-amber-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <ClockCircleOutlined className="text-amber-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
@@ -4809,19 +4809,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           </Col>
         </Row>
 
-        <Card className="rounded-2xl shadow-sm border-slate-100 overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex flex-wrap items-end gap-4 bg-white">
+        <Card className="rounded-2xl shadow-sm border-qa-border overflow-hidden">
+          <div className="p-4 border-b border-qa-border flex flex-wrap items-end gap-4 bg-white">
             <Input
               placeholder="Buscar por módulo o funcionalidad..."
-              prefix={<SearchOutlined className="text-slate-400" />}
-              className="rounded-lg h-10 border-slate-200"
+              prefix={<SearchOutlined className="text-qa-muted" />}
+              className="rounded-lg h-10 border-qa-border"
               style={{ flex: '1 1 240px', minWidth: 0, maxWidth: 320 }}
               value={executionSearchText}
               onChange={e => setExecutionSearchText(e.target.value)}
             />
             <Space size={12} align="end" wrap className="max-w-full [&_.ant-btn]:h-10">
               <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="execution-automation-filter" className="text-xs text-slate-500">
+                <label htmlFor="execution-automation-filter" className="text-xs text-qa-secondary">
                   Automatización
                 </label>
                 <Select
@@ -4884,7 +4884,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             columns={[
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     MODULO
                   </span>
                 ),
@@ -4899,7 +4899,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 render: (_, record) => {
                   const func = functionalityById.get(record.functionalityId);
                   return (
-                    <Text strong className="text-slate-800">
+                    <Text strong className="text-qa-text">
                       {func?.module}
                     </Text>
                   );
@@ -4907,7 +4907,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     FUNCIONALIDAD / CASO
                   </span>
                 ),
@@ -4918,7 +4918,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   const func = functionalityById.get(record.functionalityId);
                   return (
                     <div className="flex flex-col">
-                      <Text className="text-slate-800 text-sm">{tc?.title}</Text>
+                      <Text className="text-qa-text text-sm">{tc?.title}</Text>
                       <Text type="secondary" className="text-[11px] opacity-60">
                         {func?.name}
                       </Text>
@@ -4928,7 +4928,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     AUTOMATIZACIÓN
                   </span>
                 ),
@@ -4947,9 +4947,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         {automationStatus}
                       </Tag>
                       {tc?.automationTool ? (
-                        <span className="text-[11px] text-slate-500">{tc.automationTool}</span>
+                        <span className="text-[11px] text-qa-secondary">{tc.automationTool}</span>
                       ) : (
-                        <span className="text-[11px] text-slate-400">Sin herramienta</span>
+                        <span className="text-[11px] text-qa-secondary">Sin herramienta</span>
                       )}
                     </div>
                   );
@@ -4957,7 +4957,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     EJECUTADO
                   </span>
                 ),
@@ -4972,7 +4972,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       className={`w-6 h-6 rounded-full flex items-center justify-center ${
                         !isReadOnly ? 'cursor-pointer' : 'cursor-not-allowed'
                       } transition-colors ${
-                        executed ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-300'
+                        executed ? 'bg-emerald-100 text-emerald-600' : 'bg-qa-bg text-qa-muted'
                       }`}
                       onClick={
                         !isReadOnly
@@ -4993,14 +4993,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     FECHA
                   </span>
                 ),
                 key: 'date',
                 width: '10%',
                 render: () => (
-                  <div className="flex flex-col text-[11px] text-slate-500 leading-tight">
+                  <div className="flex flex-col text-[11px] text-qa-secondary leading-tight">
                     <span>{dayjs().format('DD MMM,')}</span>
                     <span>{dayjs().format('YYYY')}</span>
                   </div>
@@ -5008,7 +5008,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     RESULTADO
                   </span>
                 ),
@@ -5034,7 +5034,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     ? 'bg-rose-500'
                                     : r === TestResult.BLOCKED
                                       ? 'bg-amber-500'
-                                      : 'bg-slate-300'
+                                      : 'bg-qa-border'
                               }`}
                             />
                             <span className="text-xs">{labelTestResult(r, t)}</span>
@@ -5063,7 +5063,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                           )}
                         </Tag>
                         {record.severity && (
-                          <Tag className="m-0 text-[11px] font-black uppercase bg-slate-800 text-white border-none px-1.5 rounded-sm">
+                          <Tag className="m-0 text-[11px] font-black uppercase bg-qa-primary-deep text-white border-none px-1.5 rounded-sm">
                             {record.severity}
                           </Tag>
                         )}
@@ -5074,7 +5074,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                     EVIDENCIA
                   </span>
                 ),
@@ -5084,7 +5084,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 render: (_, record) => (
                   <Button
                     type="link"
-                    className="text-blue-600 text-xs flex items-center gap-1 p-0 h-auto"
+                    className="text-qa-primary text-xs flex items-center gap-1 p-0 h-auto"
                     onClick={() => openEvidenceModal(record)}
                   >
                     {record.evidenceImage || record.notes ? (
@@ -5103,7 +5103,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 ? [
                     {
                       title: (
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                        <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
                           ACCIONES
                         </span>
                       ),
@@ -5137,7 +5137,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <button
                   type="button"
                   aria-label={expanded ? 'Ocultar detalle del caso' : 'Ver detalle del caso'}
-                  className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:text-sky-600"
+                  className="flex h-6 w-6 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition-colors hover:border-qa-accent/30 hover:text-qa-primary"
                   onClick={event => onExpand(record, event)}
                 >
                   {expanded ? (
@@ -5153,7 +5153,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 if (!testCase) return null;
 
                 return (
-                  <div className="rounded-xl bg-slate-50 p-5">
+                  <div className="rounded-xl bg-qa-bg p-5">
                     <div className="mb-4">
                       <Text strong>Descripción:</Text>
                       {renderRichTextContent(testCase.description)}
@@ -5186,7 +5186,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             }
           }}
           closable={!isSavingOrder}
-          maskClosable={!isSavingOrder}
+          mask={{ closable: !isSavingOrder }}
           keyboard={!isSavingOrder}
           width={720}
           footer={[
@@ -5212,7 +5212,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             el PDF.
           </Text>
           <List
-            className="max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200"
+            className="max-h-[55vh] overflow-y-auto rounded-xl border border-qa-border"
             dataSource={reorderDraft}
             locale={{ emptyText: 'No hay casos para ordenar.' }}
             renderItem={(result, index) => {
@@ -5225,7 +5225,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   key={result.id}
                   draggable={!isSavingOrder}
                   className={`cursor-grab px-4 py-3 transition ${
-                    isDragging ? 'bg-sky-50 opacity-60' : 'bg-white hover:bg-slate-50'
+                    isDragging ? 'bg-qa-accent-soft opacity-60' : 'bg-white hover:bg-qa-bg'
                   } ${isSavingOrder ? 'cursor-not-allowed' : 'active:cursor-grabbing'}`}
                   onDragStart={event => {
                     setDraggedResultId(result.id);
@@ -5242,12 +5242,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   onDragEnd={() => setDraggedResultId(null)}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-qa-accent-soft text-xs font-bold text-qa-primary">
                       {index + 1}
                     </span>
-                    <MenuOutlined className="shrink-0 text-slate-400" />
+                    <MenuOutlined className="shrink-0 text-qa-muted" />
                     <div className="min-w-0">
-                      <Text strong className="block truncate text-slate-800">
+                      <Text strong className="block truncate text-qa-text">
                         {testCase?.title || result.testCaseTitle || 'Caso de prueba'}
                       </Text>
                       <Text type="secondary" className="block truncate text-xs">
@@ -5262,7 +5262,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           />
         </Modal>
         {!isReadOnly && !isViewer && (
-          <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+          <div className="p-6 bg-qa-bg border-t border-qa-border flex justify-end gap-3">
             <RunAutomationButton
               key={activeTestRun.id}
               runId={activeTestRun.id}
@@ -5300,7 +5300,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   onClick={() => void handleSaveExecution(ExecutionStatus.FINAL)}
                   disabled={notExecutedCount > 0 || isFinalizingExecution}
                   loading={isFinalizingExecution}
-                  className="rounded-lg h-10 px-8 bg-blue-600"
+                  className="rounded-lg h-10 px-8"
                 >
                   Finalizar Ejecución
                 </Button>
@@ -5314,14 +5314,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           open={isModalOpen}
           onCancel={isSubmittingTestRun ? undefined : resetTestRunModal}
           closable={!isSubmittingTestRun}
-          maskClosable={!isSubmittingTestRun}
+          mask={{ closable: !isSubmittingTestRun }}
           keyboard={!isSubmittingTestRun}
           {...testRunModalLayout}
           footer={testRunModalFooter}
         >
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
             {isSubmittingTestRun && (
-              <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">
+              <div className="flex items-center gap-3 rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-qa-primary-deep">
                 <Spin size="small" />
                 <span className="text-sm font-medium">
                   {isEditingRunInfo
@@ -5336,7 +5336,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
         {/* Evidence Modal */}
         <Modal
-          title={<span className="text-lg font-bold text-slate-800">Evidencia de Ejecución</span>}
+          title={<span className="text-lg font-bold text-qa-text">Evidencia de Ejecución</span>}
           open={isEvidenceModalOpen}
           onCancel={restoreEvidenceChanges}
           width={1440}
@@ -5353,7 +5353,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 key="save"
                 type="primary"
                 onClick={handleSaveEvidence}
-                className="rounded-lg bg-blue-600"
+                className="rounded-lg"
               >
                 Guardar Evidencia
               </Button>
@@ -5362,14 +5362,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         >
           {currentEvidenceRecord && (
             <div key={currentEvidenceRecord.testCaseId} className="space-y-5 py-2">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div className="bg-qa-bg p-3 rounded-xl border border-qa-border">
                 <Text
                   type="secondary"
                   className="text-[11px] font-bold uppercase tracking-widest block mb-1"
                 >
                   Funcionalidad
                 </Text>
-                <Text strong className="text-slate-800">
+                <Text strong className="text-qa-text">
                   {activeEvidenceTestCase?.id} - {activeEvidenceTestCase?.title}
                 </Text>
               </div>
@@ -5379,7 +5379,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <section aria-label="Notas y evidencia" className="execution-evidence-notes">
                 <Form.Item
                   name="evidence"
-                  label={<span className="font-semibold text-slate-600">Notas de Ejecución</span>}
+                  label={<span className="font-semibold text-qa-secondary">Notas de Ejecución</span>}
                 >
                   <EvidenceRichEditorField
                     projectId={isEvidenceModalOpen ? projectId : undefined}
@@ -5399,7 +5399,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 {isFailureEvidenceRequired && (
                   <section aria-label="Reporte de Bug"
                     className="execution-evidence-bug">
-                      <h3 className="mb-4 flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
+                      <h3 className="mb-4 flex items-center gap-2 text-xs font-bold text-qa-secondary uppercase tracking-widest">
                         <span>Reporte de Bug</span>
                         <Tooltip
                           title="Al registrar un bug desde una prueba fallida, se creará o actualizará automáticamente en el Historial de Bugs con estado inicial Pendiente."
@@ -5412,7 +5412,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                             shape="circle"
                             aria-label="Información sobre el registro de bugs"
                             icon={<InfoCircleOutlined />}
-                            className="!text-slate-400 hover:!text-sky-600"
+                            className="!text-qa-muted hover:!text-qa-primary"
                           />
                         </Tooltip>
                       </h3>
@@ -5420,19 +5420,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     <Form.Item
                       name="bugTitle"
                       required
-                      label={<span className="font-semibold text-slate-600">Título del Bug</span>}
+                      label={<span className="font-semibold text-qa-secondary">Título del Bug</span>}
                       rules={[{ required: true, whitespace: true, max: 255, message: 'El título del bug es obligatorio y admite hasta 255 caracteres.' }]}
                     >
                       <Input
                         placeholder="Resume el error detectado"
                         disabled={isReadOnly}
-                        className="rounded-lg border-slate-200"
+                        className="rounded-lg border-qa-border"
                       />
                     </Form.Item>
 
                     <Form.Item
                       name="severity"
-                      label={<span className="font-semibold text-slate-600">Severidad</span>}
+                      label={<span className="font-semibold text-qa-secondary">Severidad</span>}
                     >
                       <Select
                         className="w-full rounded-lg"
@@ -5444,12 +5444,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
                     <Form.Item
                       name="bugLink"
-                      label={<span className="font-semibold text-slate-600">Link al Bug</span>}
+                      label={<span className="font-semibold text-qa-secondary">Link al Bug</span>}
                     >
                       <Input
                         placeholder="https://jira.atlassian.net/browse/..."
                         disabled={isReadOnly}
-                        className="rounded-lg border-slate-200"
+                        className="rounded-lg border-qa-border"
                       />
                     </Form.Item>
 
@@ -5511,19 +5511,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     onChange={value => setAutomationImportTool(value)}
                   />
                 </div>
-                <div className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-slate-600">
+                <div className="rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
                   QA Tracker hará match solo por `automationReference` para evitar falsos positivos.
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                <div className="rounded-xl border border-qa-border bg-white px-4 py-3 text-sm text-qa-secondary">
                   {importGuide.matchRule}
                 </div>
-                <details className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                  <summary className="cursor-pointer list-none text-sm font-medium text-slate-700">
+                <details className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
+                  <summary className="cursor-pointer list-none text-sm font-medium text-qa-text">
                     Ver estructura esperada del JSON
                   </summary>
                   <div className="mt-3 space-y-3">
-                    <div className="text-xs text-slate-500">
-                      <span className="font-semibold text-slate-700">Estados interpretados:</span>{' '}
+                    <div className="text-xs text-qa-secondary">
+                      <span className="font-semibold text-qa-text">Estados interpretados:</span>{' '}
                       {importGuide.supportedStatuses}
                     </div>
                     <div className="flex justify-end">
@@ -5539,7 +5539,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         Copiar ejemplo
                       </Button>
                     </div>
-                    <pre className="overflow-x-auto rounded-xl bg-slate-900/95 p-3 text-xs text-slate-100">
+                    <pre className="overflow-x-auto rounded-xl bg-qa-primary-deep/95 p-3 text-xs text-white">
                       <code>{importGuide.example}</code>
                     </pre>
                   </div>
@@ -5601,11 +5601,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     {playwrightImportSummary.unmatchedExecutionCases.length}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                     Referencias extra
                   </div>
-                  <div className="mt-1 text-2xl font-bold text-slate-800">
+                  <div className="mt-1 text-2xl font-bold text-qa-text">
                     {playwrightImportSummary.unmatchedReportReferences.length}
                   </div>
                 </div>
@@ -5621,7 +5621,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {playwrightImportSummary.matchedExecutionCases.length > 0 && (
                 <div>
-                  <div className="mb-2 text-sm font-semibold text-slate-800">
+                  <div className="mb-2 text-sm font-semibold text-qa-text">
                     Casos actualizados
                   </div>
                   <List
@@ -5631,9 +5631,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     renderItem={item => (
                       <List.Item>
                         <div className="flex w-full flex-col gap-1 md:flex-row md:items-center md:justify-between">
-                          <span className="text-sm text-slate-700">
+                          <span className="text-sm text-qa-text">
                             {item.testCaseTitle}
-                            <span className="ml-2 text-xs text-slate-400">{item.reference}</span>
+                            <span className="ml-2 text-xs text-qa-secondary">{item.reference}</span>
                           </span>
                           <Tag color="green" className="m-0 w-fit">
                             {item.status}
@@ -5647,7 +5647,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {playwrightImportSummary.missingReferenceCases.length > 0 && (
                 <div>
-                  <div className="mb-2 text-sm font-semibold text-slate-800">
+                  <div className="mb-2 text-sm font-semibold text-qa-text">
                     Casos automatizados sin referencia
                   </div>
                   <List
@@ -5661,7 +5661,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {playwrightImportSummary.unmatchedExecutionCases.length > 0 && (
                 <div>
-                  <div className="mb-2 text-sm font-semibold text-slate-800">
+                  <div className="mb-2 text-sm font-semibold text-qa-text">
                     Casos de la ejecución sin match en{' '}
                     {labelAutomationImportTool(automationImportTool)}
                   </div>
@@ -5672,7 +5672,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     renderItem={item => (
                       <List.Item>
                         {item.testCaseTitle}
-                        <span className="ml-2 text-xs text-slate-400">{item.reference}</span>
+                        <span className="ml-2 text-xs text-qa-secondary">{item.reference}</span>
                       </List.Item>
                     )}
                   />
@@ -5681,7 +5681,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {playwrightImportSummary.unmatchedReportReferences.length > 0 && (
                 <div>
-                  <div className="mb-2 text-sm font-semibold text-slate-800">
+                  <div className="mb-2 text-sm font-semibold text-qa-text">
                     Referencias del JSON sin caso asociado
                   </div>
                   <List
@@ -5695,7 +5695,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               {playwrightImportSummary.duplicateReportReferences.length > 0 && (
                 <div>
-                  <div className="mb-2 text-sm font-semibold text-slate-800">
+                  <div className="mb-2 text-sm font-semibold text-qa-text">
                     Referencias duplicadas dentro del JSON
                   </div>
                   <List
@@ -5726,10 +5726,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       <div className="flex flex-wrap justify-between items-start gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <Title level={2} className="m-0 font-bold text-slate-800">
+          <Title level={2} className="m-0 font-bold text-qa-text">
             Planificación y Ejecución de Pruebas
           </Title>
-          <Text type="secondary" className="text-slate-500">
+          <Text type="secondary" className="text-qa-secondary">
             Planifica el alcance de las pruebas, crea ejecuciones y monitorea sus resultados.
           </Text>
         </div>
@@ -5746,7 +5746,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       </div>
 
       {isPlanningNoticeVisible && (
-        <Card className="relative mb-6 rounded-2xl border-sky-100 bg-sky-50/70 shadow-sm">
+        <Card className="relative mb-6 rounded-2xl border-qa-accent/30 bg-qa-accent-soft/70 shadow-sm">
           <Button
             type="text"
             icon={<CloseOutlined />}
@@ -5756,14 +5756,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             className="!absolute right-2 top-2"
           />
           <div className="flex items-start gap-4 pr-6">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-qa-primary shadow-sm">
               <InfoCircleOutlined className="text-lg" />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-slate-800">
+              <div className="text-sm font-semibold text-qa-text">
                 Planifica antes de ejecutar
               </div>
-              <div className="mt-1 text-sm text-slate-500">
+              <div className="mt-1 text-sm text-qa-secondary">
                 Selecciona los módulos impactados, identifica las funcionalidades aplicables y elige
                 los casos de prueba que formarán parte de la validación.
                 <br />
@@ -5783,12 +5783,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             children: (
               <div className="space-y-6">
                 <Card
-                  className="rounded-2xl shadow-sm border-slate-100"
+                  className="rounded-2xl shadow-sm border-qa-border"
                   title={
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 flex-col gap-1 max-sm:whitespace-normal">
-                        <span className="text-slate-800 font-bold">Historial de Ejecuciones</span>
-                        <span className="text-xs text-slate-400">
+                        <span className="text-qa-text font-bold">Historial de Ejecuciones</span>
+                        <span className="text-xs text-qa-secondary">
                           Usa los filtros nativos de la tabla en estado, tipo de prueba y
                           environment.
                         </span>
@@ -5796,7 +5796,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       <Button
                         onClick={clearNativeTableFilters}
                         disabled={!hasActiveNativeTableFilters}
-                        className="self-start rounded-lg h-9 px-4 text-slate-500 sm:self-auto"
+                        className="self-start rounded-lg h-9 px-4 text-qa-secondary sm:self-auto"
                       >
                         Limpiar filtros tabla
                       </Button>
@@ -5822,11 +5822,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             children: (
               <div className="space-y-6">
                 <Card
-                  className="rounded-2xl shadow-sm border-slate-100"
+                  className="rounded-2xl shadow-sm border-qa-border"
                   title={
                     <div className="flex flex-col gap-1 max-sm:whitespace-normal">
-                      <span className="text-slate-800 font-bold">Historial de Automatización</span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-qa-text font-bold">Historial de Automatización</span>
+                      <span className="text-xs text-qa-secondary">
                         Registro de importaciones automáticas por ejecución, herramienta y match
                         aplicado.
                       </span>
@@ -5848,7 +5848,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         key: 'runTitle',
                         render: (_, record: AutomationHistoryRow) => (
                           <div className="flex flex-col gap-1">
-                            <span className="font-medium text-slate-700">{record.runTitle}</span>
+                            <span className="font-medium text-qa-text">{record.runTitle}</span>
                             <div className="flex flex-wrap gap-2">
                               {renderTestTypeTag(record.runType)}
                               <Tag color="default">{labelExecutionStatus(record.runStatus, t)}</Tag>
@@ -5903,9 +5903,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     expandable={{
                       rowExpandable: record => record.matchedCases.length > 0,
                       expandedRowRender: record => (
-                        <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+                        <div className="space-y-3 rounded-xl bg-qa-bg p-4">
                           {renderAutomationHistorySummary(record)}
-                          <div className="text-sm font-semibold text-slate-700">
+                          <div className="text-sm font-semibold text-qa-text">
                             Casos actualizados en esta importación
                           </div>
                           <List
@@ -5916,7 +5916,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                               <List.Item>
                                 <div className="flex w-full flex-col gap-2 md:flex-row md:items-center md:justify-between">
                                   <div className="flex flex-col gap-2">
-                                    <span className="text-sm font-medium text-slate-700">
+                                    <span className="text-sm font-medium text-qa-text">
                                       {item.testCaseTitle}
                                     </span>
                                     <div className="flex flex-wrap gap-2">
@@ -5964,7 +5964,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       {publicUatLifecycleTarget && <PublicUatLifecycleDialog key={publicUatLifecycleTarget.id + publicUatLifecycleTarget.mode} projectId={projectId} target={publicUatLifecycleTarget} onClose={() => setPublicUatLifecycleTarget(null)} />}
       <Modal
-        title={<span className="text-lg font-bold text-slate-800">Generar enlace público UAT</span>}
+        title={<span className="text-lg font-bold text-qa-text">Generar enlace público UAT</span>}
         open={isPublicUatModalOpen}
         onCancel={closePublicUatActivationModal}
         confirmLoading={isActivatingPublicUatSession}
@@ -5972,8 +5972,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         okText="Activar y copiar enlace"
         cancelText="Cancelar"
       >
-        <div className="mb-4 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-slate-600">
-          <p className="m-0 font-semibold text-slate-800">
+        <div className="mb-4 rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
+          <p className="m-0 font-semibold text-qa-text">
             {selectedPublicUatRun?.title || 'Ejecución UAT'}
           </p>
           <p className="m-0 mt-1">
@@ -6042,7 +6042,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               onChange={value => setAutomationImportTool(value)}
             />
           </div>
-          <div className="rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-slate-600">
+          <div className="rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
             QA Tracker hará match solo por `automationReference` para evitar falsos positivos.
           </div>
           <Upload accept=".json" beforeUpload={handleImportPlaywrightFile} showUploadList={false}>
@@ -6059,7 +6059,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       <Modal
         title={
-          <span className="text-lg font-bold text-slate-800">Estado de sesión pública UAT</span>
+          <span className="text-lg font-bold text-qa-text">Estado de sesión pública UAT</span>
         }
         open={Boolean(publicUatStatusModalRun)}
         onCancel={closePublicUatStatusModal}
@@ -6090,53 +6090,53 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             <Spin />
           </div>
         ) : publicUatStatusInfo ? (
-          <div className="space-y-4 text-sm text-slate-600">
-            <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <div className="space-y-4 text-sm text-qa-secondary">
+            <div className="rounded-xl border border-qa-border bg-qa-bg p-4">
               <div className="space-y-2 break-words">
-                <div><span className="font-semibold text-slate-800">Ejecución:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).execution}</div>
-                <div><span className="font-semibold text-slate-800">Acceso público:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).access}</div>
-                <div><span className="font-semibold text-slate-800">Edición del cliente:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).editing}</div>
+                <div><span className="font-semibold text-qa-text">Ejecución:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).execution}</div>
+                <div><span className="font-semibold text-qa-text">Acceso público:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).access}</div>
+                <div><span className="font-semibold text-qa-text">Edición del cliente:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).editing}</div>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              <p className="mt-3 text-xs leading-relaxed text-qa-secondary">
                 Ampliar la caducidad recupera el acceso de un enlace vencido, pero no elimina el bloqueo por finalización ni la revocación.
                 {' '}Reabrir habilita la edición según los permisos configurados y devuelve la ejecución a En curso; si el enlace venció, requiere una fecha futura.
               </p>
-              <div className="mt-3 space-y-1 break-words border-t border-slate-200 pt-3 text-xs">
-                <div className="font-semibold text-slate-700">Permisos configurados (no anulan los bloqueos):</div>
+              <div className="mt-3 space-y-1 break-words border-t border-qa-border pt-3 text-xs">
+                <div className="font-semibold text-qa-text">Permisos configurados (no anulan los bloqueos):</div>
                 <div>Resultados: {publicUatStatusInfo.allowResultEditing !== false ? 'Permitido' : 'No permitido'}</div>
                 <div>Evidencias: {publicUatStatusInfo.allowEvidenceUpload !== false ? 'Permitido' : 'No permitido'}</div>
                 <div>Comentarios: {publicUatStatusInfo.allowCommentEditing !== false ? 'Permitido' : 'No permitido'}</div>
               </div>
               <div className="mt-3 space-y-1">
                 <div>
-                  <span className="font-semibold text-slate-800">Nombre de la ejecución:</span>{' '}
+                  <span className="font-semibold text-qa-text">Nombre de la ejecución:</span>{' '}
                   {publicUatStatusModalRun?.title}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800">Participante:</span>{' '}
+                  <span className="font-semibold text-qa-text">Participante:</span>{' '}
                   {publicUatStatusInfo.participant?.name || 'No definido'}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800">Correo:</span>{' '}
+                  <span className="font-semibold text-qa-text">Correo:</span>{' '}
                   {publicUatStatusInfo.participant?.email || 'No definido'}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800">Activada:</span>{' '}
+                  <span className="font-semibold text-qa-text">Activada:</span>{' '}
                   {formatPublicSessionDate(publicUatStatusInfo.activatedAt)}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800">Caducidad del acceso público:</span>{' '}
+                  <span className="font-semibold text-qa-text">Caducidad del acceso público:</span>{' '}
                   {formatPublicSessionDate(publicUatStatusInfo.expiresAt)}
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-800">Último acceso:</span>{' '}
+                  <span className="font-semibold text-qa-text">Último acceso:</span>{' '}
                   {formatPublicSessionDate(publicUatStatusInfo.lastAccessedAt, 'Sin accesos aún')}
                 </div>
               </div>
             </div>
           </div>
         ) : (
-          <div className="py-6 text-sm text-slate-500">
+          <div className="py-6 text-sm text-qa-secondary">
             Esta ejecución aún no tiene una sesión pública asociada.
           </div>
         )}
@@ -6147,14 +6147,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         open={isModalOpen}
         onCancel={isSubmittingTestRun ? undefined : resetTestRunModal}
         closable={!isSubmittingTestRun}
-        maskClosable={!isSubmittingTestRun}
+        mask={{ closable: !isSubmittingTestRun }}
         keyboard={!isSubmittingTestRun}
         {...testRunModalLayout}
         footer={testRunModalFooter}
       >
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
           {isSubmittingTestRun && (
-            <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">
+            <div className="flex items-center gap-3 rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-qa-primary-deep">
               <Spin size="small" />
               <span className="text-sm font-medium">
                 {isEditingRunInfo

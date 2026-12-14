@@ -126,7 +126,7 @@ const SMOKE_CYCLE_DEFAULTS = {
 
 function EvidenceRichEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-slate-400">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando editor...</div>}>
       <EvidenceRichEditor {...props} />
     </Suspense>
   );
@@ -144,14 +144,14 @@ function PlanningSectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-qa-border bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-sm font-bold text-orange-700">
           {step}
         </div>
         <div>
-          <div className="text-sm font-semibold text-slate-800">{title}</div>
-          <div className="text-xs text-slate-500">{subtitle}</div>
+          <div className="text-sm font-semibold text-qa-text">{title}</div>
+          <div className="text-xs text-qa-secondary">{subtitle}</div>
         </div>
       </div>
       {children}
@@ -653,12 +653,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     colorClassName: string,
     items: Functionality[],
   ) => (
-    <div className="rounded-xl border border-slate-200 overflow-hidden">
-      <div className={`px-4 py-3 border-b border-slate-100 ${colorClassName}`}>
+    <div className="rounded-xl border border-qa-border overflow-hidden">
+      <div className={`px-4 py-3 border-b border-qa-border ${colorClassName}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-800 mb-1">{title}</p>
-            <p className="text-xs text-slate-500 mb-0">{subtitle}</p>
+            <p className="text-sm font-semibold text-qa-text mb-1">{title}</p>
+            <p className="text-xs text-qa-secondary mb-0">{subtitle}</p>
           </div>
           <Space size={8} wrap>
             {items.filter(item => !hasFunctionalTestCases(item.id, functionalityIdsWithTestCases))
@@ -678,7 +678,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
       </div>
 
       {items.length > 0 ? (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-qa-border">
           {groupItemsByModule(items).map(group => {
             const selectedItemsInModule = group.items.filter(item =>
               selectedFunctionalityIds.includes(item.id),
@@ -687,19 +687,19 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
             return (
               <div key={`${title}-${group.module}`} className="px-4 py-4">
-                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex flex-col gap-3 rounded-xl border border-qa-border bg-qa-bg/70 p-3">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Tag color="geekblue" className="m-0">
                           {group.module}
                         </Tag>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-qa-secondary">
                           {selectedItemsInModule.length}/{group.items.length} funcionalidades
                           seleccionadas
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mb-0 mt-2">
+                      <p className="text-xs text-qa-secondary mb-0 mt-2">
                         Asigna una QA al módulo y las funcionalidades heredarán ese valor.
                       </p>
                     </div>
@@ -716,7 +716,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     />
                   </div>
 
-                  <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                  <div className="divide-y divide-qa-border rounded-lg border border-qa-border bg-white">
                     {group.items.map(item => {
                       const isSelected = selectedFunctionalityIds.includes(item.id);
                       const effectiveSelection = getEffectiveAssignmentSelection(
@@ -728,7 +728,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       return (
                         <label
                           key={item.id}
-                          className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50 transition-colors"
+                          className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-qa-bg transition-colors"
                         >
                           <Checkbox
                             className="mt-1"
@@ -745,7 +745,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-sm font-semibold text-slate-800">
+                                  <span className="text-sm font-semibold text-qa-text">
                                     {item.name}
                                   </span>
                                   {!hasFunctionalTestCases(
@@ -777,7 +777,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                                   }
                                 />
                                 {isSelected && (
-                                  <div className="mt-2 text-[11px] text-slate-400">
+                                  <div className="mt-2 text-[11px] text-qa-secondary">
                                     {hasIndividualOverride
                                       ? 'Override individual para esta funcionalidad.'
                                       : moduleSelection
@@ -798,7 +798,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           })}
         </div>
       ) : (
-        <div className="px-4 py-5 text-sm text-slate-400">
+        <div className="px-4 py-5 text-sm text-qa-secondary">
           No hay funcionalidades en esta categoría.
         </div>
       )}
@@ -821,7 +821,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
   const columns: ColumnsType<RegressionCycle> = [
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">CICLO</span>
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">CICLO</span>
       ),
       dataIndex: 'cycleId',
       key: 'cycleId',
@@ -855,7 +855,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
         </div>
       ),
       filterIcon: filtered => (
-        <SearchOutlined className={filtered ? 'text-blue-500' : 'text-slate-300'} />
+        <SearchOutlined className={filtered ? 'text-qa-primary' : 'text-qa-muted'} />
       ),
       onFilter: (value: boolean | React.Key, record: RegressionCycle) =>
         (record.cycleId || '').toLowerCase().includes(String(value).toLowerCase()),
@@ -871,7 +871,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">FECHA</span>
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">FECHA</span>
       ),
       dataIndex: 'date',
       key: 'date',
@@ -928,14 +928,14 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
       },
       render: (date: string) => (
         <div className="flex flex-col">
-          <span className="text-slate-700 font-medium">{dayjs(date).format('DD MMM')}</span>
-          <span className="text-slate-400 text-xs">{dayjs(date).format('YYYY')}</span>
+          <span className="text-qa-text font-medium">{dayjs(date).format('DD MMM')}</span>
+          <span className="text-qa-secondary text-xs">{dayjs(date).format('YYYY')}</span>
         </div>
       ),
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           SPRINT
         </span>
       ),
@@ -949,7 +949,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           TOTAL TEST
         </span>
       ),
@@ -959,7 +959,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           APROBADOS
         </span>
       ),
@@ -973,7 +973,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           FALLIDOS
         </span>
       ),
@@ -987,21 +987,21 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           PENDIENTES
         </span>
       ),
       dataIndex: 'pending',
       key: 'pending',
       render: (val: number) => (
-        <div className="bg-slate-50 text-slate-500 px-3 py-1 rounded-lg font-bold inline-block">
+        <div className="bg-qa-bg text-qa-secondary px-3 py-1 rounded-lg font-bold inline-block">
           {val || 0}
         </div>
       ),
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           % APROB.
         </span>
       ),
@@ -1014,15 +1014,15 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             size="small"
             showInfo={false}
             strokeColor={rate >= 85 ? '#10b981' : rate >= 70 ? '#f59e0b' : '#ef4444'}
-            trailColor="#f1f5f9"
+            railColor="#f1f5f9"
           />
-          <span className="font-bold text-slate-700">{rate}%</span>
+          <span className="font-bold text-qa-text">{rate}%</span>
         </div>
       ),
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
           ACCIONES
         </span>
       ),
@@ -1032,7 +1032,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           <Button
             icon={<EyeOutlined />}
             onClick={() => setSelectedCycleId(record.id)}
-            className="rounded-lg border-slate-200 text-slate-600"
+            className="rounded-lg border-qa-border text-qa-secondary"
           >
             Ver Detalle
           </Button>
@@ -1040,7 +1040,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             <Button
               icon={<SettingOutlined />}
               onClick={() => handleEdit(record)}
-              className="rounded-lg border-slate-200 text-slate-600"
+              className="rounded-lg border-qa-border text-qa-secondary"
             >
               Editar
             </Button>
@@ -1486,7 +1486,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   setExecutionDrafts({});
                   setSelectedCycleId(null);
                 }}
-                className="rounded-xl h-10 w-10 shrink-0 flex items-center justify-center border-slate-200"
+                className="rounded-xl h-10 w-10 shrink-0 flex items-center justify-center border-qa-border"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-3 [&>span]:hidden">
@@ -1501,17 +1501,17 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   >
                     {selectedCycle.status === 'FINALIZADA' ? 'Finalizada' : 'En Progreso'}
                   </Tag>
-                  <span className="text-slate-400 text-sm">
+                  <span className="text-qa-secondary text-sm">
                     • {selectedCycle.sprint || 'Sin Sprint'}
                   </span>
                   {selectedCycle.tester && (
-                    <span className="text-slate-400 text-sm">• {selectedCycle.tester}</span>
+                    <span className="text-qa-secondary text-sm">• {selectedCycle.tester}</span>
                   )}
                   {selectedCycle.environment && (
-                    <span className="text-slate-400 text-sm">• {selectedCycle.environment}</span>
+                    <span className="text-qa-secondary text-sm">• {selectedCycle.environment}</span>
                   )}
                   {selectedCycle.buildVersion && (
-                    <span className="text-slate-400 text-sm">
+                    <span className="text-qa-secondary text-sm">
                       • Build {selectedCycle.buildVersion}
                     </span>
                   )}
@@ -1523,8 +1523,8 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   {selectedCycle.note}
                 </Paragraph>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                    <span className="font-semibold text-slate-500">Sprint:</span>{' '}
+                  <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                    <span className="font-semibold text-qa-secondary">Sprint:</span>{' '}
                     {selectedCycle.sprint || 'Sin Sprint'}
                   </Tag>
                   {(() => {
@@ -1533,40 +1533,40 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
                     return (
                       <Tooltip title={testerSummary.tooltip}>
-                        <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                          <span className="font-semibold text-slate-500">Tester:</span>{' '}
+                        <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                          <span className="font-semibold text-qa-secondary">Tester:</span>{' '}
                           {testerSummary.label}
                         </Tag>
                       </Tooltip>
                     );
                   })()}
                   {selectedCycle.environment && (
-                    <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Entorno:</span>{' '}
+                    <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Entorno:</span>{' '}
                       {selectedCycle.environment}
                     </Tag>
                   )}
                   {selectedCycle.buildVersion && (
-                    <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Build:</span>{' '}
+                    <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Build:</span>{' '}
                       {selectedCycle.buildVersion}
                     </Tag>
                   )}
                   {selectedCycle.browser && (
-                    <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Navegador:</span>{' '}
+                    <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Navegador:</span>{' '}
                       {selectedCycle.browser}
                     </Tag>
                   )}
                   {selectedCycle.deviceType && (
-                    <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Dispositivo:</span>{' '}
+                    <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Dispositivo:</span>{' '}
                       {selectedCycle.deviceType}
                     </Tag>
                   )}
                   {selectedCycle.operatingSystem && (
-                    <Tag className="rounded-full border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                      <span className="font-semibold text-slate-500">Sistema operativo:</span>{' '}
+                    <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
+                      <span className="font-semibold text-qa-secondary">Sistema operativo:</span>{' '}
                       {selectedCycle.operatingSystem}
                     </Tag>
                   )}
@@ -1578,7 +1578,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Button
                   icon={<RollbackOutlined />}
                   onClick={() => void handleReopenCycle(selectedCycle)}
-                  className="rounded-xl h-11 px-4 border-slate-200 text-slate-600 font-semibold"
+                  className="rounded-xl h-11 px-4 border-qa-border text-qa-secondary font-semibold"
                 >
                   Reabrir Ciclo
                 </Button>
@@ -1587,14 +1587,14 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Button
                   icon={<SettingOutlined />}
                   onClick={() => handleEdit(selectedCycle)}
-                  className="rounded-xl h-11 px-4 border-slate-200 text-slate-600 font-semibold"
+                  className="rounded-xl h-11 px-4 border-qa-border text-qa-secondary font-semibold"
                 >
                   Editar Info
                 </Button>
               )}
               <Button
                 icon={<FileTextOutlined />}
-                className="rounded-xl h-11 px-6 border-slate-200 text-slate-600 font-semibold"
+                className="rounded-xl h-11 px-6 border-qa-border text-qa-secondary font-semibold"
                 onClick={() =>
                   void runTrackedExport({
                     projectId: projectId || '',
@@ -1620,7 +1620,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       disabled={selectedCycle.pending > 0}
                       className={`rounded-xl h-11 px-8 font-bold ${
                         selectedCycle.pending > 0
-                          ? 'border-slate-200 bg-slate-100 text-slate-500 shadow-none'
+                          ? 'border-qa-border bg-qa-bg text-qa-secondary shadow-none'
                           : 'bg-emerald-600 hover:bg-emerald-700 border-none text-white shadow-lg shadow-emerald-200'
                       }`}
                       onClick={() => void handleFinalizeCycle(selectedCycle)}
@@ -1635,10 +1635,10 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
           <Row gutter={[20, 16]}>
             <Col xs={12} md={6}>
-              <Card className="rounded-2xl border-slate-100 shadow-sm">
+              <Card className="rounded-2xl border-qa-border shadow-sm">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center">
-                    <BarChartOutlined className="text-slate-400 text-xl" />
+                  <div className="w-12 h-12 bg-qa-bg rounded-2xl flex items-center justify-center">
+                    <BarChartOutlined className="text-qa-muted text-xl" />
                   </div>
                   <div>
                     <Text
@@ -1647,7 +1647,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     >
                       Total de pruebas
                     </Text>
-                    <div className="text-2xl font-bold text-slate-800 leading-none mt-1">
+                    <div className="text-2xl font-bold text-qa-text leading-none mt-1">
                       {selectedCycle.totalTests}
                     </div>
                   </div>
@@ -1655,7 +1655,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               </Card>
             </Col>
             <Col xs={12} md={6}>
-              <Card className="rounded-2xl border-slate-100 shadow-sm">
+              <Card className="rounded-2xl border-qa-border shadow-sm">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center">
                     <CheckCircleOutlined className="text-emerald-500 text-xl" />
@@ -1684,7 +1684,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               </Card>
             </Col>
             <Col xs={12} md={6}>
-              <Card className="rounded-2xl border-slate-100 shadow-sm">
+              <Card className="rounded-2xl border-qa-border shadow-sm">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-red-50 rounded-2xl flex items-center justify-center">
                     <CloseCircleOutlined className="text-red-500 text-xl" />
@@ -1704,7 +1704,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               </Card>
             </Col>
             <Col xs={12} md={6}>
-              <Card className="rounded-2xl border-slate-100 shadow-sm">
+              <Card className="rounded-2xl border-qa-border shadow-sm">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center">
                     <ClockCircleOutlined className="text-amber-500 text-xl" />
@@ -1740,7 +1740,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       >
                         Riesgos del ciclo
                       </Text>
-                      <div className="mt-1 text-sm text-slate-500">
+                      <div className="mt-1 text-sm text-qa-secondary">
                         Contexto que justifica este smoke antes de ejecutar.
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -1776,7 +1776,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       >
                         Criterios de salida
                       </Text>
-                      <div className="mt-1 text-sm text-slate-500">
+                      <div className="mt-1 text-sm text-qa-secondary">
                         La vara minima para cerrar este ciclo con confianza.
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -1802,13 +1802,13 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             </Row>
           )}
 
-          <Card className="rounded-2xl border-slate-100 shadow-sm">
+          <Card className="rounded-2xl border-qa-border shadow-sm">
             <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="flex w-full min-w-0 items-center gap-4 md:max-w-md md:flex-1">
                 <Input
-                  prefix={<SearchOutlined className="text-slate-400" />}
+                  prefix={<SearchOutlined className="text-qa-muted" />}
                   placeholder="Buscar por módulo, funcionalidad o tester..."
-                  className="h-11 rounded-xl bg-slate-50 border-none"
+                  className="h-11 rounded-xl bg-qa-bg border-none"
                   value={detailSearch}
                   onChange={e => setDetailSearch(e.target.value)}
                 />
@@ -1847,15 +1847,15 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               columns={[
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">MODULO</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">MODULO</span>
                   ),
                   dataIndex: 'module',
                   key: 'module',
-                  render: m => <span className="font-bold text-slate-800">{m}</span>,
+                  render: m => <span className="font-bold text-qa-text">{m}</span>,
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">
                       FUNCIONALIDAD
                     </span>
                   ),
@@ -1867,13 +1867,13 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
                     return (
                       <div>
-                        <div className="text-slate-800 font-medium">{n}</div>
+                        <div className="text-qa-text font-medium">{n}</div>
                         {functionality && (
                           <div className="mt-2">{renderReasonTags(functionality)}</div>
                         )}
                         {assignmentLabel && (
                           <div className="mt-2">
-                            <Tag className="m-0 rounded-full border-slate-200 bg-slate-50 text-slate-500">
+                            <Tag className="m-0 rounded-full border-qa-border bg-qa-bg text-qa-secondary">
                               Asignada a {assignmentLabel}
                             </Tag>
                           </div>
@@ -1884,7 +1884,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">
                       EJECUTADO
                     </span>
                   ),
@@ -1897,7 +1897,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
                     return (
                       <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center ${!rowReadOnly ? 'cursor-pointer' : 'cursor-not-allowed'} transition-colors ${draftRecord.executed ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-300'}`}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center ${!rowReadOnly ? 'cursor-pointer' : 'cursor-not-allowed'} transition-colors ${draftRecord.executed ? 'bg-emerald-100 text-emerald-600' : 'bg-qa-bg text-qa-muted'}`}
                         onClick={
                           !rowReadOnly
                             ? () =>
@@ -1918,7 +1918,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">FECHA</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">FECHA</span>
                   ),
                   dataIndex: 'date',
                   key: 'date',
@@ -1926,7 +1926,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     const draftRecord = mergeExecutionDraft(record);
 
                     return (
-                      <span className="text-slate-400">
+                      <span className="text-qa-secondary">
                         {draftRecord.date ? dayjs(draftRecord.date).format('DD MMM, YYYY') : '—'}
                       </span>
                     );
@@ -1934,7 +1934,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">
                       RESULTADO
                     </span>
                   ),
@@ -1976,7 +1976,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                           className="w-32"
                           variant="borderless"
                           disabled={rowReadOnly}
-                          dropdownStyle={{ borderRadius: '12px' }}
+                          styles={{ popup: { root: { borderRadius: '12px' } } }}
                           options={Object.values(TestResult).map(r => ({
                             label: (
                               <div className="flex items-center gap-2">
@@ -1988,7 +1988,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                                         ? 'bg-red-500'
                                         : r === TestResult.BLOCKED
                                           ? 'bg-amber-500'
-                                          : 'bg-slate-300'
+                                          : 'bg-qa-border'
                                   }`}
                                 />
                                 <span
@@ -1999,7 +1999,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                                         ? 'text-red-600'
                                         : r === TestResult.BLOCKED
                                           ? 'text-amber-600'
-                                          : 'text-slate-400'
+                                          : 'text-qa-secondary'
                                   }
                                 >
                                   {labelTestResult(r, t)}
@@ -2049,7 +2049,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">
                       EVIDENCIA
                     </span>
                   ),
@@ -2062,7 +2062,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
                     return (
                       <div
-                        className={`flex items-center gap-2 font-medium ${hasEvidence ? 'text-orange-500 hover:text-orange-700' : rowReadOnly ? 'text-slate-300 cursor-not-allowed' : 'text-orange-500 hover:text-orange-700'}`}
+                        className={`flex items-center gap-2 font-medium ${hasEvidence ? 'text-orange-500 hover:text-orange-700' : rowReadOnly ? 'text-qa-muted cursor-not-allowed' : 'text-orange-500 hover:text-orange-700'}`}
                       >
                         {hasEvidence ? (
                           <div
@@ -2081,7 +2081,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                           </div>
                         ) : (
                           <div
-                            className={`flex items-center gap-1 ${draftRecord.result === TestResult.FAILED ? 'text-red-500' : 'text-slate-400'}`}
+                            className={`flex items-center gap-1 ${draftRecord.result === TestResult.FAILED ? 'text-red-500' : 'text-qa-secondary'}`}
                             onClick={e => {
                               e.stopPropagation();
                               setCurrentExecution(draftRecord);
@@ -2100,7 +2100,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">ACCIÓN</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">ACCIÓN</span>
                   ),
                   key: 'save',
                   align: 'center',
@@ -2175,7 +2175,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             showIcon
             type="info"
             className="rounded-2xl border-orange-100 bg-orange-50/70 shadow-sm"
-            message="Historial y compatibilidad"
+            title="Historial y compatibilidad"
             description={
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <span>
@@ -2193,17 +2193,17 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             }
           />
 
-          <Card className="mb-6 rounded-2xl border-sky-100 bg-sky-50/70 shadow-sm">
+          <Card className="mb-6 rounded-2xl border-qa-accent/30 bg-qa-accent-soft/70 shadow-sm">
             <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-qa-primary shadow-sm">
                 <InfoCircleOutlined className="text-lg" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-800">
+                <div className="text-sm font-semibold text-qa-text">
                   Los ciclos de smoke se basan en las funcionalidades registradas como alcance
                   crítico del proyecto.
                 </div>
-                <div className="mt-1 text-sm text-slate-500">
+                <div className="mt-1 text-sm text-qa-secondary">
                   QA Tracker usa esas funcionalidades para validar rápidamente los flujos esenciales
                   y dejar trazabilidad del resultado operativo del ciclo en un solo lugar.
                 </div>
@@ -2219,7 +2219,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <div className="w-8 h-8 bg-orange-600 rounded-lg flex items-center justify-center">
                   <BarChartOutlined className="text-white" />
                 </div>
-                <span className="font-bold text-slate-800 text-lg">Último Smoke Test</span>
+                <span className="font-bold text-qa-text text-lg">Último Smoke Test</span>
                 <Tag
                   color="orange"
                   className="rounded-full px-3 font-bold border-orange-200 bg-orange-50 text-orange-600"
@@ -2230,16 +2230,16 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
               <Row gutter={[16, 16]}>
                 <Col xs={12} md={8} xl={5}>
-                  <Card className="rounded-2xl border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                  <Card className="rounded-2xl border-qa-border shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex justify-between items-start">
                       <div>
                         <Text
                           type="secondary"
-                          className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                          className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
                           Total de pruebas
                         </Text>
-                        <div className="text-3xl font-bold text-slate-800 mt-1">
+                        <div className="text-3xl font-bold text-qa-text mt-1">
                           {latestCycle.totalTests}
                         </div>
                       </div>
@@ -2253,12 +2253,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   </Card>
                 </Col>
                 <Col xs={12} md={8} xl={5}>
-                  <Card className="rounded-2xl border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                  <Card className="rounded-2xl border-qa-border shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex justify-between items-start">
                       <div>
                         <Text
                           type="secondary"
-                          className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                          className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
                           Aprobados
                         </Text>
@@ -2281,12 +2281,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   </Card>
                 </Col>
                 <Col xs={12} md={8} xl={5}>
-                  <Card className="rounded-2xl border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                  <Card className="rounded-2xl border-qa-border shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex justify-between items-start">
                       <div>
                         <Text
                           type="secondary"
-                          className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                          className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
                           Fallidos
                         </Text>
@@ -2307,12 +2307,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   </Card>
                 </Col>
                 <Col xs={12} md={8} xl={5}>
-                  <Card className="rounded-2xl border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                  <Card className="rounded-2xl border-qa-border shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex justify-between items-start">
                       <div>
                         <Text
                           type="secondary"
-                          className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                          className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
                           Bloqueados
                         </Text>
@@ -2333,12 +2333,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   </Card>
                 </Col>
                 <Col xs={24} md={8} xl={4}>
-                  <Card className="rounded-2xl border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                  <Card className="rounded-2xl border-qa-border shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex justify-between items-start">
                       <div>
                         <Text
                           type="secondary"
-                          className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                          className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
                           Aprobación
                         </Text>
@@ -2357,11 +2357,11 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           )}
 
           <Card
-            className="rounded-2xl border-slate-100 shadow-sm"
+            className="rounded-2xl border-qa-border shadow-sm"
             title={
               <div className="flex flex-col gap-1">
-                <span className="text-slate-800 font-bold">Historial de Smoke Tests</span>
-                <span className="text-xs text-slate-400">
+                <span className="text-qa-text font-bold">Historial de Smoke Tests</span>
+                <span className="text-xs text-qa-secondary">
                   Usa los filtros nativos en ciclo, fecha y sprint.
                 </span>
               </div>
@@ -2370,7 +2370,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               <Button
                 onClick={clearNativeTableFilters}
                 disabled={!hasActiveNativeTableFilters}
-                className="rounded-lg h-9 px-4 text-slate-500"
+                className="rounded-lg h-9 px-4 text-qa-secondary"
               >
                 Limpiar filtros tabla
               </Button>
@@ -2392,7 +2392,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           </Card>
             </>
           ) : (
-            <Card className="rounded-2xl border-slate-100 shadow-sm">
+            <Card className="rounded-2xl border-qa-border shadow-sm">
               <div className="py-6">
                 <Empty description="No hay ciclos históricos de smoke para este proyecto." />
                 <div className="mt-4 flex justify-center">
@@ -2404,7 +2404,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     Crear ejecución desde Ejecución de Pruebas
                   </Button>
                 </div>
-                <div className="mt-4 text-center text-sm text-slate-500">
+                <div className="mt-4 text-center text-sm text-qa-secondary">
                   Cuando este proyecto tenga ciclos legacy, se mostrarán aquí para consulta y
                   compatibilidad histórica.
                 </div>
@@ -2416,7 +2416,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
       <Modal
         title={
-          <span className="text-lg font-bold text-slate-800">
+          <span className="text-lg font-bold text-qa-text">
             {editingCycle ? 'Editar Ciclo de Smoke' : 'Registrar Nuevo Ciclo de Smoke'}
           </span>
         }
@@ -2437,7 +2437,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           loading: isSaving,
         }}
         cancelButtonProps={{ disabled: isSaving }}
-        maskClosable={!isSaving}
+        mask={{ closable: !isSaving }}
         keyboard={!isSaving}
       >
         <Form
@@ -2451,7 +2451,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               className="mb-4 rounded-2xl"
               type="info"
               showIcon
-              message="Solo se muestran funcionalidades completadas"
+              title="Solo se muestran funcionalidades completadas"
               description="Las sugerencias y la selección del ciclo consideran únicamente funcionalidades en estado Completed."
             />
           ) : null}
@@ -2469,7 +2469,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       ? 'border-orange-200 bg-orange-50 shadow-sm'
                       : isComplete
                         ? 'border-emerald-100 bg-emerald-50'
-                        : 'border-slate-200 bg-slate-50'
+                        : 'border-qa-border bg-qa-bg'
                   }`}
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
@@ -2479,16 +2479,16 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                           ? 'bg-orange-100 text-orange-700'
                           : isComplete
                             ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-white text-slate-500'
+                            : 'bg-white text-qa-secondary'
                       }`}
                     >
                       {index + 1}
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
                       {isComplete ? 'Listo' : isCurrent ? 'Actual' : 'Pendiente'}
                     </span>
                   </div>
-                  <div className="text-xs font-semibold text-slate-700">{section.label}</div>
+                  <div className="text-xs font-semibold text-qa-text">{section.label}</div>
                 </div>
               );
             })}
@@ -2504,7 +2504,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="cycleId"
-                    label={<span className="font-semibold text-slate-600">ID del Ciclo</span>}
+                    label={<span className="font-semibold text-qa-secondary">ID del Ciclo</span>}
                     rules={[{ required: true }]}
                   >
                     <Input placeholder="Ej: S-01" className="h-10 rounded-lg" />
@@ -2513,7 +2513,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="status"
-                    label={<span className="font-semibold text-slate-600">Estado</span>}
+                    label={<span className="font-semibold text-qa-secondary">Estado</span>}
                     rules={[{ required: true }]}
                   >
                     <Select className="h-10 rounded-lg">
@@ -2524,7 +2524,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="date"
-                    label={<span className="font-semibold text-slate-600">Fecha de Inicio</span>}
+                    label={<span className="font-semibold text-qa-secondary">Fecha de Inicio</span>}
                     rules={[{ required: true }]}
                   >
                     <DatePicker className="w-full h-10 rounded-lg" />
@@ -2536,7 +2536,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12}>
                   <Form.Item
                     name="sprint"
-                    label={<span className="font-semibold text-slate-600">Sprint</span>}
+                    label={<span className="font-semibold text-qa-secondary">Sprint</span>}
                     rules={[{ required: true, message: 'Selecciona un sprint' }]}
                   >
                     <Select
@@ -2549,12 +2549,12 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12}>
                   <Form.Item
                     label={
-                      <span className="font-semibold text-slate-600">
+                      <span className="font-semibold text-qa-secondary">
                         Funcionalidades a Incluir
                       </span>
                     }
                   >
-                    <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                    <div className="bg-qa-bg p-3 rounded-lg border border-qa-border">
                       <span className="text-orange-600 font-bold">
                         {editingCycle
                           ? selectedCycle?.executions?.length || 0
@@ -2574,7 +2574,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="tester"
-                    label={<span className="font-semibold text-slate-600">Tester</span>}
+                    label={<span className="font-semibold text-qa-secondary">Tester</span>}
                     rules={[{ required: true }]}
                   >
                     <ParticipantSelect
@@ -2590,7 +2590,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="environment"
-                    label={<span className="font-semibold text-slate-600">Environment</span>}
+                    label={<span className="font-semibold text-qa-secondary">Environment</span>}
                     rules={[{ required: true }]}
                   >
                     <Select
@@ -2607,7 +2607,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="buildVersion"
-                    label={<span className="font-semibold text-slate-600">Build version</span>}
+                    label={<span className="font-semibold text-qa-secondary">Build version</span>}
                   >
                     <Input placeholder="Ej: v1.2.3 (1234)" className="h-10 rounded-lg" />
                   </Form.Item>
@@ -2618,7 +2618,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="browser"
-                    label={<span className="font-semibold text-slate-600">Navegador</span>}
+                    label={<span className="font-semibold text-qa-secondary">Navegador</span>}
                   >
                     <Select
                       allowClear
@@ -2632,7 +2632,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   <Form.Item
                     name="deviceType"
                     label={
-                      <span className="font-semibold text-slate-600">Tipo de dispositivo</span>
+                      <span className="font-semibold text-qa-secondary">Tipo de dispositivo</span>
                     }
                   >
                     <Select
@@ -2646,7 +2646,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="operatingSystem"
-                    label={<span className="font-semibold text-slate-600">Sistema operativo</span>}
+                    label={<span className="font-semibold text-qa-secondary">Sistema operativo</span>}
                   >
                     <Select
                       allowClear
@@ -2663,7 +2663,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   <Form.Item
                     name="browserVersion"
                     label={
-                      <span className="font-semibold text-slate-600">Versión del navegador</span>
+                      <span className="font-semibold text-qa-secondary">Versión del navegador</span>
                     }
                   >
                     <Input placeholder="Ej: Chrome 122" className="h-10 rounded-lg" />
@@ -2673,7 +2673,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   <Form.Item
                     name="osVersion"
                     label={
-                      <span className="font-semibold text-slate-600">
+                      <span className="font-semibold text-qa-secondary">
                         Versión del sistema operativo
                       </span>
                     }
@@ -2685,7 +2685,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   <Form.Item
                     name="resolution"
                     label={
-                      <span className="font-semibold text-slate-600">Resolución de pantalla</span>
+                      <span className="font-semibold text-qa-secondary">Resolución de pantalla</span>
                     }
                   >
                     <Input placeholder="Ej: 1920x1080" className="h-10 rounded-lg" />
@@ -2696,7 +2696,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               <Form.Item
                 name="note"
                 label={
-                  <span className="font-semibold text-slate-600">Objetivo del Smoke Test</span>
+                  <span className="font-semibold text-qa-secondary">Objetivo del Smoke Test</span>
                 }
               >
                 <VoiceTextArea voiceSessionKey={`${editingCycle?.id || 'new'}:${isModalOpen}`}
@@ -2714,11 +2714,11 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             >
               <Row gutter={16} className="mb-4">
                 <Col xs={24} sm={12} md={8}>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                  <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
                       Modulos relacionados
                     </div>
-                    <div className="mt-2 text-2xl font-bold text-slate-800">
+                    <div className="mt-2 text-2xl font-bold text-qa-text">
                       {selectedModuleCount}
                     </div>
                   </div>
@@ -2734,11 +2734,11 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   </div>
                 </Col>
                 <Col xs={24} sm={12} md={8}>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                  <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
                       Casos incluidos
                     </div>
-                    <div className="mt-2 text-2xl font-bold text-slate-800">
+                    <div className="mt-2 text-2xl font-bold text-qa-text">
                       {selectedTestCaseCount}
                     </div>
                   </div>
@@ -2748,7 +2748,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
               {!editingCycle ? (
                 <div className="mt-4">
                   <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase block min-w-0">
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase block min-w-0">
                       Sugerencia Automatica de Funcionalidades
                     </span>
                     <Space size={8} wrap>
@@ -2782,7 +2782,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     </Space>
                   </div>
 
-                  <Space direction="vertical" size={12} className="w-full">
+                  <Space orientation="vertical" size={12} className="w-full">
                     {renderSuggestionSection(
                       'Obligatorias',
                       'Funcionalidades core marcadas para smoke.',
@@ -2798,32 +2798,32 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                     {renderSuggestionSection(
                       'Opcionales',
                       'Cobertura adicional para ampliar la validación rápida.',
-                      'bg-slate-50',
+                      'bg-qa-bg',
                       filterByModule(smokeOptionalFuncs),
                     )}
                   </Space>
                 </div>
               ) : (
                 <div className="mt-4">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase block mb-3">
+                  <span className="text-[11px] font-bold text-qa-secondary uppercase block mb-3">
                     Vista Previa de Funcionalidades
                   </span>
-                  <Space direction="vertical" size={12} className="w-full mb-3">
+                  <Space orientation="vertical" size={12} className="w-full mb-3">
                     {editingExecutionGroups.map(group => (
                       <div
                         key={`edit-module-${group.module}`}
-                        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col gap-3 rounded-xl border border-qa-border bg-qa-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <Tag color="geekblue" className="m-0">
                               {group.module}
                             </Tag>
-                            <span className="text-xs text-slate-500">
+                            <span className="text-xs text-qa-secondary">
                               {group.items.length} funcionalidades
                             </span>
                           </div>
-                          <div className="mt-1 text-[11px] text-slate-400">
+                          <div className="mt-1 text-[11px] text-qa-secondary">
                             La asignación del módulo se puede sobrescribir por funcionalidad en la
                             tabla.
                           </div>
@@ -2839,7 +2839,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                       </div>
                     ))}
                   </Space>
-                  <div className="max-h-[200px] overflow-y-auto rounded-lg border border-slate-100">
+                  <div className="max-h-[200px] overflow-y-auto rounded-lg border border-qa-border">
                     <Table
                       dataSource={(selectedCycle?.executions || []).map(execution => ({
                         id: execution.id,
@@ -2858,14 +2858,14 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                           dataIndex: 'module',
                           key: 'module',
                           render: m => (
-                            <span className="text-xs font-bold text-slate-700">{m}</span>
+                            <span className="text-xs font-bold text-qa-text">{m}</span>
                           ),
                         },
                         {
                           title: 'Funcionalidad',
                           dataIndex: 'name',
                           key: 'name',
-                          render: n => <span className="text-xs text-slate-500">{n}</span>,
+                          render: n => <span className="text-xs text-qa-secondary">{n}</span>,
                         },
                         {
                           title: 'Tester asignado',
@@ -2940,7 +2940,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
         title={
           <div className="flex items-center gap-2">
             <FileTextOutlined className="text-orange-500" />
-            <span className="text-lg font-bold text-slate-800">Evidencia de Ejecución</span>
+            <span className="text-lg font-bold text-qa-text">Evidencia de Ejecución</span>
           </div>
         }
         open={evidenceModalOpen}
@@ -3052,7 +3052,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
       >
         <div className="space-y-6 py-4">
           {currentExecution && (
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <div className="bg-qa-bg p-4 rounded-xl border border-qa-border">
               <Row gutter={16}>
                 <Col xs={24} sm={12}>
                   <Text
@@ -3072,7 +3072,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                   >
                     Módulo
                   </Text>
-                  <Text strong className="text-slate-700">
+                  <Text strong className="text-qa-text">
                     {currentExecution.module}
                   </Text>
                 </Col>
@@ -3084,7 +3084,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 >
                   Funcionalidad
                 </Text>
-                <Text strong className="text-slate-800">
+                <Text strong className="text-qa-text">
                   {currentExecution.functionalityName}
                 </Text>
               </div>
@@ -3095,7 +3095,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             <Form.Item
               name="evidence"
               required={isFailureEvidenceRequired}
-              label={<span className="font-semibold text-slate-600">Notas / Observaciones</span>}
+              label={<span className="font-semibold text-qa-secondary">Notas / Observaciones</span>}
               rules={
                 isFailureEvidenceRequired
                   ? [{ required: true, message: 'Las notas de ejecución son obligatorias.' }]
@@ -3118,7 +3118,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
             {isFailureEvidenceRequired && (
               <>
                 <Divider titlePlacement="left" className="!m-0 !mb-4">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-xs font-bold text-qa-secondary uppercase tracking-widest">
                     Reporte de Bug
                   </span>
                 </Divider>
@@ -3126,7 +3126,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Form.Item
                   name="bugTitle"
                   required
-                  label={<span className="font-semibold text-slate-600">Título del bug</span>}
+                  label={<span className="font-semibold text-qa-secondary">Título del bug</span>}
                   rules={[{ required: true, message: 'El título del bug es obligatorio.' }]}
                 >
                   <Input
@@ -3139,7 +3139,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
                 <Form.Item
                   name="severity"
                   required
-                  label={<span className="font-semibold text-slate-600">Severidad</span>}
+                  label={<span className="font-semibold text-qa-secondary">Severidad</span>}
                   rules={[{ required: true, message: 'La severidad es obligatoria.' }]}
                 >
                   <Select
@@ -3152,7 +3152,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
                 <Form.Item
                   name="bugLink"
-                  label={<span className="font-semibold text-slate-600">Link al Bug</span>}
+                  label={<span className="font-semibold text-qa-secondary">Link al Bug</span>}
                 >
                   <Input
                     placeholder="https://..."

@@ -207,7 +207,7 @@ export function BulkPasteCasesModal({
       title="Pegar casos en bloque"
       width={960}
       onCancel={close}
-      maskClosable={false}
+      mask={{ closable: false }}
       keyboard={!saving}
       closable={!saving}
       footer={[

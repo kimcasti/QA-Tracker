@@ -140,7 +140,7 @@ export function PlanUsageCard({
                 key={item.key}
                 showIcon
                 type={item.tone === 'danger' ? 'error' : 'warning'}
-                message={item.message}
+                title={item.message}
                 className="rounded-2xl"
               />
             ))}

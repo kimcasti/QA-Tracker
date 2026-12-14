@@ -65,7 +65,7 @@ export class StoryMapErrorBoundary extends React.Component<
           <Alert
             type="warning"
             showIcon
-            message="Detalle técnico"
+            title="Detalle técnico"
             description={
               <Typography.Text code>{this.state.errorMessage || 'Unknown error'}</Typography.Text>
             }

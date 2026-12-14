@@ -528,7 +528,7 @@ export function OrganizationTeamModal({
           <Alert
             type="error"
             showIcon
-            message="No se pudo cargar el equipo"
+            title="No se pudo cargar el equipo"
             description={toApiError(error).message}
           />
         ) : null}
@@ -569,14 +569,14 @@ export function OrganizationTeamModal({
               className="mt-5"
               type="info"
               showIcon
-              message="Solo Owner y QA Lead pueden gestionar miembros e invitaciones."
+              title="Solo Owner y QA Lead pueden gestionar miembros e invitaciones."
             />
           ) : !canManageOrganizationAccess ? (
             <Alert
               className="mt-5"
               type="info"
               showIcon
-              message="Solo el Owner puede invitar, cambiar roles y desactivar accesos."
+              title="Solo el Owner puede invitar, cambiar roles y desactivar accesos."
             />
           ) : (
             <Card size="small" className="mt-5 rounded-[20px]" styles={{ body: { padding: 20 } }}>
@@ -592,7 +592,7 @@ export function OrganizationTeamModal({
                 className="mb-4"
                 type={requiresProjectAssignment ? 'warning' : 'info'}
                 showIcon
-                message={
+                title={
                   requiresProjectAssignment
                     ? 'Manager y Viewer requieren al menos un proyecto asignado desde la invitacion.'
                     : 'Owner, QA Lead y QA Engineer mantienen acceso según su rol organizacional.'
@@ -685,7 +685,7 @@ export function OrganizationTeamModal({
                   className="mt-4"
                   type="error"
                   showIcon
-                  message="No hay proyectos disponibles para asignar."
+                  title="No hay proyectos disponibles para asignar."
                   description="Crea o habilita al menos un proyecto antes de invitar managers o viewers."
                 />
               ) : null}
@@ -743,7 +743,7 @@ export function OrganizationTeamModal({
               className="mb-4"
               type={data.invitationEmailHealth.manualShareRecommended ? 'warning' : 'info'}
               showIcon
-              message="Estado del correo de invitaciones"
+              title="Estado del correo de invitaciones"
               description={data.invitationEmailHealth.summary}
             />
           ) : null}
@@ -803,7 +803,7 @@ export function OrganizationTeamModal({
             <Alert
               type="warning"
               showIcon
-              message="No hay proyectos disponibles para asignar."
+              title="No hay proyectos disponibles para asignar."
             />
           ) : null}
         </Form>

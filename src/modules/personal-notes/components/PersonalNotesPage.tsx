@@ -319,7 +319,7 @@ export default function PersonalNotesPage() {
                 type="error"
                 showIcon
                 className="rounded-2xl"
-                message="No se pudieron cargar tus notas"
+                title="No se pudieron cargar tus notas"
                 description={toApiError(error).message}
               />
             ) : isLoading ? (

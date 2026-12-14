@@ -136,7 +136,7 @@ export default function CatalogComparisonDrawer({ projectId, onClose }: { projec
     </Drawer>
     <Modal rootClassName="catalog-review" centered title={<div className="catalog-title"><span className="catalog-title-icon"><CheckCircleOutlined aria-hidden="true" /></span><div>Revisar asignaciones de referencias<div className="catalog-title-caption">Un último vistazo antes de guardar tus vínculos</div></div></div>} open={reviewOpen} onCancel={() => { if (!assign.isPending) setReviewOpen(false); }}
       onOk={() => void save()} okText="Guardar vínculos" cancelText="Cancelar" confirmLoading={assign.isPending} okButtonProps={{ disabled: !selected.length }}
-      cancelButtonProps={{ disabled: assign.isPending }} maskClosable={!assign.isPending} closable={!assign.isPending} width={900}
+      cancelButtonProps={{ disabled: assign.isPending }} mask={{ closable: !assign.isPending }} closable={!assign.isPending} width={900}
       footer={(_, { OkBtn, CancelBtn }) => <div className="catalog-review-footer"><div><strong>{selected.length} {selected.length === 1 ? 'vínculo listo' : 'vínculos listos'} para guardar</strong><span>Los cambios se aplican al confirmar.</span></div><Space><CancelBtn /><OkBtn /></Space></div>}>
       <div className="catalog-review-intro"><Typography.Paragraph>Revisa qué referencia tendrá cada caso. Cada caso admite una sola referencia.</Typography.Paragraph><Tag color="cyan">Playwright</Tag></div>
       <div className="catalog-review-list">{selected.map(row => <article className="catalog-review-card" key={row.reference}>

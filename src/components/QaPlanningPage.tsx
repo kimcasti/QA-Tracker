@@ -256,8 +256,8 @@ const RISK_DOT_CLASSNAMES: Record<RiskLevel, string> = {
 const PRIORITY_BADGE_CLASSNAMES: Record<Priority, string> = {
   [Priority.CRITICAL]: 'border-red-200 bg-red-50 text-red-700',
   [Priority.HIGH]: 'border-orange-200 bg-orange-50 text-orange-700',
-  [Priority.MEDIUM]: 'border-sky-200 bg-sky-50 text-sky-700',
-  [Priority.LOW]: 'border-slate-200 bg-slate-50 text-slate-600',
+  [Priority.MEDIUM]: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
+  [Priority.LOW]: 'border-qa-border bg-qa-bg text-qa-secondary',
 };
 
 function getAutomationStatusBadgeClassName(status: AutomationStatus) {
@@ -270,7 +270,7 @@ function getAutomationStatusBadgeClassName(status: AutomationStatus) {
       return 'border-rose-200 bg-rose-50 text-rose-700';
     case AutomationStatus.NOT_AUTOMATED:
     default:
-      return 'border-slate-200 bg-slate-50 text-slate-600';
+      return 'border-qa-border bg-qa-bg text-qa-secondary';
   }
 }
 
@@ -284,7 +284,7 @@ function getAutomationResultBadgeClassName(status?: AutomationResultStatus) {
       return 'border-amber-200 bg-amber-50 text-amber-700';
     case AutomationResultStatus.UNKNOWN:
     default:
-      return 'border-slate-200 bg-slate-50 text-slate-600';
+      return 'border-qa-border bg-qa-bg text-qa-secondary';
   }
 }
 
@@ -307,13 +307,13 @@ function getQaStrategyRecommendationLabel(category: QaStrategyCandidateCategory)
 function getQaStrategyRecommendationBadgeClassName(category: QaStrategyCandidateCategory) {
   switch (category) {
     case 'ui_automation':
-      return 'border-blue-200 bg-blue-50 text-blue-700';
+      return 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary';
     case 'api_postman':
       return 'border-emerald-200 bg-emerald-50 text-emerald-700';
     case 'performance_k6':
       return 'border-violet-200 bg-violet-50 text-violet-700';
     case 'already_covered':
-      return 'border-slate-200 bg-slate-100 text-slate-700';
+      return 'border-qa-border bg-qa-bg text-qa-text';
     case 'not_recommended':
     default:
       return 'border-amber-200 bg-amber-50 text-amber-700';
@@ -328,7 +328,7 @@ function getQaStrategyPriorityBadgeClassName(priority: QaStrategyCandidatePriori
       return 'border-amber-200 bg-amber-50 text-amber-700';
     case 'low':
     default:
-      return 'border-slate-200 bg-slate-50 text-slate-600';
+      return 'border-qa-border bg-qa-bg text-qa-secondary';
   }
 }
 
@@ -370,8 +370,8 @@ function truncateText(value: string, maxLength: number) {
 const PRIORITY_TEXT_CLASSNAMES: Record<Priority, string> = {
   [Priority.CRITICAL]: 'text-red-700',
   [Priority.HIGH]: 'text-orange-700',
-  [Priority.MEDIUM]: 'text-sky-700',
-  [Priority.LOW]: 'text-slate-600',
+  [Priority.MEDIUM]: 'text-qa-primary',
+  [Priority.LOW]: 'text-qa-secondary',
 };
 
 const IMPACT_BADGE_CLASSNAMES: Record<ImpactLevel, string> = {
@@ -387,30 +387,30 @@ const PROBABILITY_BADGE_CLASSNAMES: Record<ProbabilityLevel, string> = {
 };
 
 const STATUS_CHIP_CLASSNAMES: Partial<Record<TestStatus, string>> = {
-  [TestStatus.BACKLOG]: 'border-slate-200 bg-slate-50 text-slate-600',
-  [TestStatus.IN_PROGRESS]: 'border-blue-200 bg-blue-50 text-blue-700',
+  [TestStatus.BACKLOG]: 'border-qa-border bg-qa-bg text-qa-secondary',
+  [TestStatus.IN_PROGRESS]: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
   [TestStatus.COMPLETED]: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   [TestStatus.MVP]: 'border-amber-200 bg-amber-50 text-amber-700',
-  [TestStatus.FAILED]: 'border-blue-200 bg-blue-50 text-blue-700',
+  [TestStatus.FAILED]: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
 };
 
 const STATUS_BADGE_CONFIG: Partial<Record<TestStatus, { bg: string; text: string; dot: string }>> =
   {
-    [TestStatus.BACKLOG]: { bg: 'bg-slate-100', text: 'text-slate-600', dot: 'bg-slate-400' },
-    [TestStatus.IN_PROGRESS]: { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-500' },
+    [TestStatus.BACKLOG]: { bg: 'bg-qa-bg', text: 'text-qa-secondary', dot: 'bg-qa-secondary' },
+    [TestStatus.IN_PROGRESS]: { bg: 'bg-qa-accent-soft', text: 'text-qa-primary', dot: 'bg-qa-primary' },
     [TestStatus.COMPLETED]: {
       bg: 'bg-emerald-100',
       text: 'text-emerald-700',
       dot: 'bg-emerald-500',
     },
     [TestStatus.MVP]: { bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500' },
-    [TestStatus.FAILED]: { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-500' },
+    [TestStatus.FAILED]: { bg: 'bg-qa-accent-soft', text: 'text-qa-primary', dot: 'bg-qa-primary' },
   };
 
 const FALLBACK_STATUS_BADGE_CONFIG = {
-  bg: 'bg-gray-100',
-  text: 'text-gray-600',
-  dot: 'bg-gray-400',
+  bg: 'bg-qa-bg',
+  text: 'text-qa-secondary',
+  dot: 'bg-qa-secondary',
 };
 
 const MOJIBAKE_PATTERN = /Ãƒ.|Ã‚/g;
@@ -514,7 +514,7 @@ function getCoverageImpactText(type: 'isCore' | 'isRegression' | 'isSmoke') {
 function MetricCard({ label, value, valueClassName }: MetricCardProps) {
   return (
     <Col xs={12} sm={12} lg={4}>
-      <Card className="h-full rounded-2xl border-slate-100 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <Card className="h-full rounded-2xl border-qa-border shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
         <Text type="secondary" className="break-words text-xs font-semibold uppercase tracking-wider">
           {label}
         </Text>
@@ -539,10 +539,10 @@ function RecommendationCard({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-full w-full cursor-pointer rounded-2xl border px-4 py-4 text-left transition duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 motion-safe:hover:-translate-y-0.5 ${
+      className={`h-full w-full cursor-pointer rounded-2xl border px-4 py-4 text-left transition duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qa-primary focus-visible:ring-offset-2 motion-safe:hover:-translate-y-0.5 ${
         active
-          ? 'border-sky-300 bg-sky-50 ring-1 ring-sky-200 shadow-[0_10px_28px_rgba(14,116,144,0.10)]'
-          : 'border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50/50'
+          ? 'border-qa-accent bg-qa-accent-soft ring-1 ring-qa-accent/30 shadow-[0_10px_28px_rgba(14,116,144,0.10)]'
+          : 'border-qa-border bg-white hover:border-qa-accent/30 hover:bg-qa-accent-soft/50'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -553,8 +553,8 @@ function RecommendationCard({
             {icon}
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-semibold leading-5 text-slate-800">{label}</div>
-            <div className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{description}</div>
+            <div className="text-sm font-semibold leading-5 text-qa-text">{label}</div>
+            <div className="mt-1 line-clamp-2 text-xs leading-5 text-qa-secondary">{description}</div>
           </div>
         </div>
         <div className={`rounded-full px-2.5 py-1 text-xs font-bold ${toneClassName}`}>{count}</div>
@@ -584,8 +584,8 @@ function InlineChipSelect<TValue extends string>({
     key: option.value,
     label: (
       <div className="py-0.5 pr-2">
-        <div className="text-xs font-semibold text-slate-700">{option.label}</div>
-        <div className="mt-1 whitespace-normal text-[11px] leading-4 text-slate-400">
+        <div className="text-xs font-semibold text-qa-text">{option.label}</div>
+        <div className="mt-1 whitespace-normal text-[11px] leading-4 text-qa-secondary">
           {getDescription(option.value)}
         </div>
       </div>
@@ -602,7 +602,7 @@ function InlineChipSelect<TValue extends string>({
         selectedKeys: [value],
         onClick: ({ key }) => onSelect(key as TValue),
       }}
-      overlayClassName="[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2"
+      classNames={{ root: '[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2' }}
     >
       <button
         type="button"
@@ -768,7 +768,7 @@ function getCoverageChipClassName(key: 'core' | 'smoke' | 'regression') {
     case 'regression':
       return 'border-violet-200 bg-violet-50 text-violet-700';
     default:
-      return 'border-slate-200 bg-slate-50 text-slate-600';
+      return 'border-qa-border bg-qa-bg text-qa-secondary';
   }
 }
 
@@ -778,7 +778,7 @@ function getCoverageChipIcon(key: 'core' | 'smoke' | 'regression') {
   switch (key) {
     case 'core':
       return (
-        <span className={`${iconClassName} text-sky-600`}>
+        <span className={`${iconClassName} text-qa-primary`}>
           <Building2 size={13} strokeWidth={2} />
         </span>
       );
@@ -1201,9 +1201,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         key: 'without_coverage' as RecommendationKey,
         label: 'Sin clasificación QA',
         description: 'Funcionalidades sin marca en Core business, Smoke o Regresión.',
-        icon: <Info size={12} className="text-blue-500" />,
-        outlineClassName: 'border-blue-200 bg-blue-50 text-blue-600',
-        toneClassName: 'bg-slate-100 text-slate-700',
+        icon: <Info size={12} className="text-qa-primary" />,
+        outlineClassName: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
+        toneClassName: 'bg-qa-bg text-qa-text',
       },
       {
         key: 'recent_changes' as RecommendationKey,
@@ -1211,7 +1211,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         description: 'Funcionalidades con actualización funcional reciente para revisar primero.',
         icon: <RefreshCw size={12} className="text-emerald-500" />,
         outlineClassName: 'border-emerald-200 bg-emerald-50 text-emerald-600',
-        toneClassName: 'bg-sky-50 text-sky-700',
+        toneClassName: 'bg-qa-accent-soft text-qa-primary',
       },
       {
         key: 'automation_candidates' as RecommendationKey,
@@ -2348,19 +2348,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     () => [
       {
         title: (
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">ID</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">ID</span>
         ),
         dataIndex: 'id',
         key: 'id',
         align: 'center',
         width: 92,
         render: (value: string) => (
-          <span className="whitespace-nowrap font-medium text-slate-700">{value}</span>
+          <span className="whitespace-nowrap font-medium text-qa-text">{value}</span>
         ),
       },
       {
         title: (
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Módulo
           </span>
         ),
@@ -2376,7 +2376,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Funcionalidad
           </span>
         ),
@@ -2393,7 +2393,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <div className="flex min-w-0 max-w-[360px] flex-col gap-1">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Tooltip title={value}>
-                  <span className="block truncate text-sm font-medium leading-5 text-slate-700">
+                  <span className="block truncate text-sm font-medium leading-5 text-qa-text">
                     {value}
                   </span>
                 </Tooltip>
@@ -2405,7 +2405,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         : `${automatedCount} caso(s) automatizado(s)`
                     }
                   >
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-600 ring-1 ring-sky-200">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-qa-accent-soft text-qa-primary ring-1 ring-qa-accent/30">
                       <ThunderboltOutlined className="text-[11px]" />
                     </span>
                   </Tooltip>
@@ -2413,7 +2413,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
               {recentChangeLabel ? (
                 <Tooltip title={`Último cambio funcional: ${record.lastFunctionalChangeAt}`}>
-                  <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
+                  <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-2 py-0.5 text-[11px] font-medium text-qa-primary">
                     <Clock3 size={11} strokeWidth={2} />
                     <span className="truncate">{recentChangeLabel}</span>
                   </span>
@@ -2425,7 +2425,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Casos
           </span>
         ),
@@ -2446,7 +2446,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   openTestCaseDrawer(record);
                 }}
                 className={`!px-2 text-sm font-semibold hover:underline ${
-                  count > 0 ? 'text-slate-700' : 'text-amber-700'
+                  count > 0 ? 'text-qa-text' : 'text-amber-700'
                 }`}
               >
                 {count}
@@ -2457,7 +2457,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Cobertura
           </span>
         ),
@@ -2482,14 +2482,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           ? 'Smoke: validar en cada release'
                           : 'Regresión: revalidar ante cambios'
                     } placement="top">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-qa-text">
                       {getCoverageChipIcon(item.key)}
                       <span>{item.label}</span>
                     </span>
                   </Tooltip>
                 ))
               ) : (
-                <span className="inline-flex h-6 items-center rounded-full border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-500">
+                <span className="inline-flex h-6 items-center rounded-full border border-qa-border bg-qa-bg px-2 text-[11px] font-semibold text-qa-secondary">
                   Sin cobertura
                 </span>
               )}
@@ -2499,7 +2499,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Prioridad
           </span>
         ),
@@ -2517,8 +2517,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <Tooltip
             title={`${getPriorityVisualLabel(priority).label}: definir orden de ejecución`}
             placement="top"
-            overlayStyle={INFO_TOOLTIP_OVERLAY_STYLE}
-            overlayInnerStyle={INFO_TOOLTIP_INNER_STYLE}
+            styles={{ root: INFO_TOOLTIP_OVERLAY_STYLE, container: INFO_TOOLTIP_INNER_STYLE }}
           >
             <div onClick={event => event.stopPropagation()}>
               <Dropdown
@@ -2532,7 +2531,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         <span className={PRIORITY_TEXT_CLASSNAMES[value]}>
                           {getPriorityVisualLabel(value).icon}
                         </span>
-                        <span className="text-xs font-semibold text-slate-700">
+                        <span className="text-xs font-semibold text-qa-text">
                           {getPriorityVisualLabel(value).label}
                         </span>
                       </div>
@@ -2542,7 +2541,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   selectedKeys: [priority],
                   onClick: ({ key }) => void saveRowUpdate(record, { priority: key as Priority }),
                 }}
-                overlayClassName="[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2"
+                classNames={{ root: '[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2' }}
               >
                 <button
                   type="button"
@@ -2550,7 +2549,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${PRIORITY_TEXT_CLASSNAMES[priority]} ${
                     isViewer || isRowSaving(record.documentId || record.id)
                       ? 'cursor-not-allowed opacity-70'
-                      : 'hover:bg-slate-100 hover:opacity-85'
+                      : 'hover:bg-qa-bg hover:opacity-85'
                   }`}
                 >
                   {getPriorityVisualLabel(priority).icon}
@@ -2562,7 +2561,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Impacto
           </span>
         ),
@@ -2574,8 +2573,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <Tooltip
             title={repairMojibakeText(getImpactLevelText(impact))}
             placement="topLeft"
-            overlayStyle={INFO_TOOLTIP_OVERLAY_STYLE}
-            overlayInnerStyle={INFO_TOOLTIP_INNER_STYLE}
+            styles={{ root: INFO_TOOLTIP_OVERLAY_STYLE, container: INFO_TOOLTIP_INNER_STYLE }}
           >
             <div onClick={event => event.stopPropagation()}>
               <InlineChipSelect
@@ -2592,7 +2590,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Probabilidad
           </span>
         ),
@@ -2604,8 +2602,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <Tooltip
             title={repairMojibakeText(getProbabilityImpactText(probability))}
             placement="topLeft"
-            overlayStyle={INFO_TOOLTIP_OVERLAY_STYLE}
-            overlayInnerStyle={INFO_TOOLTIP_INNER_STYLE}
+            styles={{ root: INFO_TOOLTIP_OVERLAY_STYLE, container: INFO_TOOLTIP_INNER_STYLE }}
           >
             <div onClick={event => event.stopPropagation()}>
               <InlineChipSelect
@@ -2622,7 +2619,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Riesgo
           </span>
         ),
@@ -2643,7 +2640,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       },
       {
         title: (
-          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
             Estado
           </span>
         ),
@@ -2657,7 +2654,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         render: (status: TestStatus) => {
           const config = STATUS_BADGE_CONFIG[status] || FALLBACK_STATUS_BADGE_CONFIG;
           const statusChipClassName =
-            STATUS_CHIP_CLASSNAMES[status] || 'border-slate-200 bg-slate-50 text-slate-600';
+            STATUS_CHIP_CLASSNAMES[status] || 'border-qa-border bg-qa-bg text-qa-secondary';
 
           return (
             <div
@@ -2718,9 +2715,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const columnSettingsContent = React.useMemo(
     () => (
       <div className="w-[min(260px,calc(100vw-4rem))] space-y-3">
-        <div className="border-b border-slate-100 pb-2">
-          <div className="text-sm font-semibold text-slate-800">Columnas visibles</div>
-          <div className="mt-1 text-xs leading-5 text-slate-500">
+        <div className="border-b border-qa-border pb-2">
+          <div className="text-sm font-semibold text-qa-text">Columnas visibles</div>
+          <div className="mt-1 text-xs leading-5 text-qa-secondary">
             Elige qué columnas quieres ver en la tabla. Esta preferencia se guarda automáticamente.
           </div>
         </div>
@@ -2733,7 +2730,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               <label
                 key={option.key}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 transition ${
-                  disableToggle ? 'cursor-not-allowed opacity-60' : 'hover:bg-slate-50'
+                  disableToggle ? 'cursor-not-allowed opacity-60' : 'hover:bg-qa-bg'
                 }`}
               >
                 <Checkbox
@@ -2741,13 +2738,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   disabled={disableToggle}
                   onChange={() => handleVisibleColumnToggle(option.key)}
                 />
-                <span className="text-sm text-slate-700">{option.label}</span>
+                <span className="text-sm text-qa-text">{option.label}</span>
               </label>
             );
           })}
         </div>
-        <div className="flex items-center justify-between border-t border-slate-100 pt-2">
-          <span className="text-xs text-slate-500">{visibleColumnCount} columnas activas</span>
+        <div className="flex items-center justify-between border-t border-qa-border pt-2">
+          <span className="text-xs text-qa-secondary">{visibleColumnCount} columnas activas</span>
           <Button type="link" size="small" className="px-0" onClick={restoreAllColumns}>
             Mostrar todas
           </Button>
@@ -2766,7 +2763,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             trigger="click"
             placement="bottomRight"
             content={columnSettingsContent}
-            overlayClassName="[&_.ant-popover-inner]:rounded-2xl [&_.ant-popover-inner]:p-4"
+            classNames={{ root: '[&_.ant-popover-inner]:rounded-2xl [&_.ant-popover-inner]:p-4' }}
           >
             <Button
               type="text"
@@ -2789,7 +2786,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <Button
               size="small"
               aria-label={`Ver detalle de ${record.name}`}
-              className="rounded-full border-slate-200 px-1.5 text-xs font-medium text-slate-700"
+              className="rounded-full border-qa-border px-1.5 text-xs font-medium text-qa-text"
               onClick={() => setSelectedFunctionality(record)}
             >
               ...
@@ -2815,7 +2812,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           aria-label={
             expanded ? 'Ocultar detalle de la funcionalidad' : 'Ver detalle de la funcionalidad'
           }
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:text-sky-600"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition-colors hover:border-qa-accent/30 hover:text-qa-primary"
           onClick={event => onExpand(record, event)}
         >
           {expanded ? (
@@ -2826,51 +2823,51 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         </button>
       ),
       expandedRowRender: record => (
-        <div className="rounded-2xl bg-slate-50 p-5">
+        <div className="rounded-2xl bg-qa-bg p-5">
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             <div>
               <Text strong>Funcionalidad</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">{record.name}</Paragraph>
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">{record.name}</Paragraph>
             </div>
             <div>
               <Text strong>Módulo</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.module || 'N/A'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Sprint</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.sprint || 'N/A'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Roles autorizados</Text>
-              <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm text-qa-text">
                 {record.roles.length > 0 ? record.roles.join(', ') : 'Sin roles registrados.'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Jira</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.jiraIssueKey || record.jiraTaskUrl || 'Sin vínculo Jira.'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Último cambio funcional</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.lastFunctionalChangeAt || 'No marcado.'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Fecha de entrega</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.deliveryDate || 'N/A'}
               </Paragraph>
             </div>
             <div>
               <Text strong>Unidad de entrega</Text>
-              <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
+              <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.deliveryUnitName || 'N/A'}
               </Paragraph>
             </div>
@@ -2886,7 +2883,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       <div className="space-y-5">
         <div
           data-testid="qa-bulk-drawer-header"
-          className="relative rounded-[24px] border border-slate-100 bg-white p-4 shadow-sm"
+          className="relative rounded-[24px] border border-qa-border bg-white p-4 shadow-sm"
         >
             <Button type="text" className="!absolute right-3 top-3" onClick={() => setIsBulkDrawerOpen(false)}>
               Cerrar
@@ -2895,17 +2892,17 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <div className="grid grid-cols-1 items-start gap-5 pt-1 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-2">
-              <Title level={5} className="!mb-1 !mt-0 text-slate-800">
+              <Title level={5} className="!mb-1 !mt-0 text-qa-text">
                 Alcance de la evaluación
               </Title>
               <Tooltip title="Selecciona las funcionalidades para evaluar su cobertura, riesgo y prioridad.">
-                <button type="button" aria-label="Información sobre el alcance de la evaluación" className="inline-flex text-slate-400 hover:text-sky-600 focus-visible:outline-2 focus-visible:outline-sky-600">
+                <button type="button" aria-label="Información sobre el alcance de la evaluación" className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                   <InfoCircleOutlined aria-hidden="true" />
                 </button>
               </Tooltip>
             </div>
 
-              <label htmlFor="qa-bulk-module-filter" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="qa-bulk-module-filter" className="block text-sm font-medium text-qa-text">
                 Filtrar por módulos
               </label>
               <Select
@@ -2954,7 +2951,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <div className="flex items-center gap-2">
                     <Text strong className="block">Clasificación de cobertura</Text>
                     <Tooltip title="Define qué categorías aplican a las funcionalidades seleccionadas. Una funcionalidad puede pertenecer a varias. Sin selección se conserva la clasificación actual. Pulsa de nuevo una opción para deshacerla; excluir solo quita esa categoría.">
-                      <button type="button" aria-label="Información sobre la clasificación de cobertura" className="inline-flex text-slate-400 hover:text-sky-600 focus-visible:outline-2 focus-visible:outline-sky-600">
+                      <button type="button" aria-label="Información sobre la clasificación de cobertura" className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                         <InfoCircleOutlined aria-hidden="true" />
                       </button>
                     </Tooltip>
@@ -2969,7 +2966,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       {
                         key: 'isCore' as const, label: 'Core business', icon: Building2,
                         description: 'Funcionalidades esenciales del negocio.',
-                        iconClassName: 'text-sky-600',
+                        iconClassName: 'text-qa-primary',
                       },
                       {
                         key: 'isSmoke' as const, label: 'Smoke', icon: Flame,
@@ -2984,15 +2981,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     ].map(item => (
                       <div
                         key={item.key}
-                        className="min-w-0 rounded-xl border border-slate-100 bg-white px-3 py-2"
+                        className="min-w-0 rounded-xl border border-qa-border bg-white px-3 py-2"
                       >
                         <div className="flex flex-col items-start gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2" title={item.description}>
                               <item.icon size={15} aria-hidden="true" className={`shrink-0 ${item.iconClassName}`} />
-                              <span id={`bulk-coverage-${item.key}`} className="text-sm font-medium text-slate-700">{item.label}</span>
+                              <span id={`bulk-coverage-${item.key}`} className="text-sm font-medium text-qa-text">{item.label}</span>
                             </div>
-                            <span className="mt-1 block text-xs font-normal text-slate-500">
+                            <span className="mt-1 block text-xs font-normal text-qa-secondary">
                               {filteredBulkFunctionalities.filter(functionality => functionality[item.key]).length} de{' '}
                               {filteredBulkFunctionalities.length} incluidas
                             </span>
@@ -3039,7 +3036,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   </div>
                   <div
                     data-testid="qa-bulk-summary"
-                    className="px-4 py-3 text-sm text-slate-600"
+                    className="px-4 py-3 text-sm text-qa-secondary"
                   >
                     Se aplicarán {bulkChangesCount} cambios configurados a {filteredBulkFunctionalities.length} funcionalidades.
                     {bulkEditDraft.markAutomationCandidates && <div className="mt-1">
@@ -3054,7 +3051,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     <div className="flex items-center gap-2">
                       <Text strong>Prioridad</Text>
                       <Tooltip title="Indica qué funcionalidades deben atenderse primero al planificar las pruebas. Una prioridad más alta ayuda a dar preferencia a su validación; no cambia su estado de desarrollo.">
-                        <button type="button" aria-label="Qué significa la prioridad" className="inline-flex items-center text-slate-400 hover:text-sky-600 focus-visible:outline-2 focus-visible:outline-sky-600">
+                        <button type="button" aria-label="Qué significa la prioridad" className="inline-flex items-center text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                           <InfoCircleOutlined aria-hidden="true" />
                         </button>
                       </Tooltip>
@@ -3098,7 +3095,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
             </div>
           </div>
-          <div data-testid="qa-candidate-section" className="mt-4 min-w-0 rounded-xl border border-slate-100 p-3">
+          <div data-testid="qa-candidate-section" className="mt-4 min-w-0 rounded-xl border border-qa-border p-3">
             <Checkbox checked={Boolean(bulkEditDraft.markAutomationCandidates)}
               disabled={isBulkSaving || areTestCasesPending || hasTestCasesError || !filteredBulkFunctionalities.length}
               onChange={event => { setCandidateSaveError(''); setBulkEditDraft(current => ({ ...current, markAutomationCandidates: event.target.checked })); }}>
@@ -3128,7 +3125,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
         <div
           data-testid="qa-bulk-selected-list"
-          className="rounded-[24px] border border-slate-100 bg-white p-4 shadow-sm"
+          className="rounded-[24px] border border-qa-border bg-white p-4 shadow-sm"
         >
           <div className="flex items-center justify-between gap-3">
             <Text strong>Selecciona las funcionalidades candidatas</Text>
@@ -3163,7 +3160,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 key: tab.key,
                 label: `${tab.label} (${selectedCount}/${available.length})`,
                 children: (
-                  <div className="grid max-h-[45vh] grid-cols-1 gap-2 overflow-y-auto rounded-2xl border border-slate-100 bg-slate-50 p-3 md:grid-cols-2">
+                  <div className="grid max-h-[45vh] grid-cols-1 gap-2 overflow-y-auto rounded-2xl border border-qa-border bg-qa-bg p-3 md:grid-cols-2">
                     <div className="col-span-full pb-1">
                       <Checkbox
                         checked={allRowsSelected}
@@ -3189,7 +3186,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     {rows.map(item => (
                       <div
                         key={item.documentId || item.id}
-                        className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-white px-3 py-2"
+                        className="flex min-w-0 items-start gap-3 rounded-xl border border-qa-border bg-white px-3 py-2"
                       >
                         <Checkbox
                           checked={selectedRowKeys.includes(item.documentId || item.id)}
@@ -3205,11 +3202,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           }}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="break-words text-sm font-semibold text-slate-800">{item.name}</div>
-                          <div className="mt-1 text-xs text-slate-500">
+                          <div className="break-words text-sm font-semibold text-qa-text">{item.name}</div>
+                          <div className="mt-1 text-xs text-qa-secondary">
                             {item.id} · {item.module || 'Sin módulo'}
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-qa-secondary">
                             {areTestCasesPending ? 'Cargando casos…' : hasTestCasesError ? (
                               <span>No se pudieron consultar los casos</span>
                             ) : (testCaseCountByFunctionality.get(item.id) || 0) > 0 ? (
@@ -3227,7 +3224,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   // This same-origin tab inherits the app's sessionStorage login.
                                   rel="opener"
                                   aria-label={`Crear caso para ${item.name} (abre otra pestaña)`}
-                                  className="font-medium text-sky-700 underline-offset-2 hover:underline focus-visible:underline"
+                                  className="font-medium text-qa-primary underline-offset-2 hover:underline focus-visible:underline"
                                 >
                                   Crear caso ↗
                                 </a>
@@ -3246,7 +3243,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
         <div
           data-testid="qa-bulk-actions"
-          className="sticky bottom-0 z-10 rounded-[24px] border border-slate-100 bg-white/95 p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.05)] backdrop-blur"
+          className="sticky bottom-0 z-10 rounded-[24px] border border-qa-border bg-white/95 p-4 shadow-[0_-8px_24px_rgba(15,23,42,0.05)] backdrop-blur"
         >
           <div className="flex flex-wrap justify-start gap-3">
             <Button
@@ -3276,15 +3273,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       <div className="space-y-3">
         <div
           data-testid="qa-detail-header"
-          className="rounded-[24px] border border-slate-100 bg-white p-3"
+          className="rounded-[24px] border border-qa-border bg-white p-3"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-qa-bg text-qa-secondary">
                 <Building2 className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <Title level={4} className="!mb-1 !mt-0 text-slate-800">
+                <Title level={4} className="!mb-1 !mt-0 text-qa-text">
                   {selectedFunctionality.name}
                 </Title>
                 <Text type="secondary">
@@ -3318,54 +3315,54 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Casos
               </div>
               <div className="mt-1.5 flex items-center gap-1.5">
-                <span className="text-base font-bold leading-none text-slate-800">
+                <span className="text-base font-bold leading-none text-qa-text">
                   {selectedFunctionalityCasesCount}
                 </span>
-                <span className="text-[11px] text-slate-500">registrados</span>
+                <span className="text-[11px] text-qa-secondary">registrados</span>
               </div>
             </div>
-            <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Prioridad
               </div>
               <div
                 className={`mt-1.5 flex items-center gap-1.5 text-xs font-semibold ${PRIORITY_TEXT_CLASSNAMES[selectedFunctionality.priority]}`}
               >
                 {getPriorityVisualLabel(selectedFunctionality.priority).icon}
-                <span className="text-slate-800">
+                <span className="text-qa-text">
                   {labelPriority(selectedFunctionality.priority, t)}
                 </span>
               </div>
             </div>
-            <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Riesgo
               </div>
-              <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-qa-text">
                 <span
                   className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-sm ${RISK_DOT_CLASSNAMES[selectedFunctionality.riskLevel]}`}
                 />
                 {labelRisk(selectedFunctionality.riskLevel, t)}
               </div>
             </div>
-            <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Score QA
               </div>
               <div
                 className="mt-1 flex items-center gap-2"
                 title="Basado en cobertura y casos"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-blue-100 text-sm font-bold text-blue-700">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-qa-accent/30 text-sm font-bold text-qa-primary">
                   {selectedFunctionalityQaScore.value}
                 </div>
                 <div className="min-w-0">
-                  <div className="whitespace-nowrap text-xs font-semibold text-slate-800">
+                  <div className="whitespace-nowrap text-xs font-semibold text-qa-text">
                     {selectedFunctionalityQaScore.label}
                   </div>
                 </div>
@@ -3389,7 +3386,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 <div className="space-y-5">
                   <div
                     data-testid="qa-detail-coverage"
-                    className="rounded-[20px] border border-slate-100 bg-white p-3"
+                    className="rounded-[20px] border border-qa-border bg-white p-3"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <Text strong>Cobertura QA</Text>
@@ -3412,7 +3409,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           getCoverageSummary(selectedFunctionality).map(item => (
                             <span
                               key={item.key}
-                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-900"
+                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-qa-text"
                             >
                               {getCoverageChipIcon(item.key)}
                               {item.label}
@@ -3428,13 +3425,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         id="qa-detail-classification"
                         hidden={!isClassificationExpanded}
                         data-testid="qa-detail-classification"
-                        className="mt-4 border-t border-slate-100 pt-4"
+                        className="mt-4 border-t border-qa-border pt-4"
                       >
-                        <div className="text-sm font-semibold text-slate-800">Clasificación QA</div>
+                        <div className="text-sm font-semibold text-qa-text">Clasificación QA</div>
 
                         <div className="mt-4 space-y-4">
                           <div className="grid gap-3 md:grid-cols-2">
-                            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                            <div className="rounded-2xl border border-qa-border bg-qa-bg/70 p-4">
                               <div className="flex flex-col gap-3">
                                 <Text strong className="block">
                                   Prioridad
@@ -3466,7 +3463,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   }
                                 />
 
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs text-qa-secondary">
                                   {getPriorityImpactText(detailEditDraft.priority)}
                                 </div>
                               </div>
@@ -3491,7 +3488,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           </div>
 
                           <div className="grid gap-3 md:grid-cols-2">
-                            <div className="rounded-2xl border border-slate-100 bg-white p-4">
+                            <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex flex-col gap-3">
                                 <Text strong className="block">
                                   Impacto
@@ -3513,12 +3510,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   }
                                 />
 
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs text-qa-secondary">
                                   {getImpactLevelText(detailEditDraft.impactLevel)}
                                 </div>
                               </div>
                             </div>
-                            <div className="rounded-2xl border border-slate-100 bg-white p-4">
+                            <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex flex-col gap-3">
                                 <Text strong>Probabilidad</Text>
 
@@ -3538,14 +3535,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   }
                                 />
 
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs text-qa-secondary">
                                   {getProbabilityImpactText(detailEditDraft.probabilityLevel)}
                                 </div>
                               </div>
                             </div>
                           </div>
 
-                          <div className="rounded-2xl border border-slate-100 bg-white p-3">
+                          <div className="rounded-2xl border border-qa-border bg-white p-3">
                             <Text strong>Cobertura (editar)</Text>
                             <div className="mt-3 grid gap-3 sm:grid-cols-2">
                               <Checkbox
@@ -3610,7 +3607,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           </div>
 
                           <div className="grid gap-3 md:grid-cols-2">
-                            <div className="rounded-2xl border border-slate-100 bg-white p-4">
+                            <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex items-center gap-4">
                                 <Text strong className="whitespace-nowrap">
                                   Estado
@@ -3645,7 +3642,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
                   <div
                     data-testid="qa-detail-cases"
-                    className="rounded-[20px] border border-slate-100 bg-white p-3"
+                    className="rounded-[20px] border border-qa-border bg-white p-3"
                   >
                     <Text strong>Casos de prueba</Text>
                     <div className="mt-2">
@@ -3666,18 +3663,18 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </div>
                   </div>
 
-                  <div className="rounded-[20px] border border-sky-100 bg-[linear-gradient(180deg,rgba(239,246,255,0.95),rgba(255,255,255,1))] p-3">
+                  <div className="rounded-[20px] border border-qa-accent/30 bg-[linear-gradient(180deg,rgba(239,246,255,0.95),rgba(255,255,255,1))] p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-sm font-semibold text-slate-800">Recomendación QA</div>
-                        <div className="mt-1 text-sm text-slate-500">
+                        <div className="text-sm font-semibold text-qa-text">Recomendación QA</div>
+                        <div className="mt-1 text-sm text-qa-secondary">
                           Sugerencias basadas en cobertura, riesgo y cambios recientes.
                         </div>
                       </div>
                     </div>
                     <div className="mt-4 space-y-3">
                       {selectedFunctionalityGuidance.recommendations.map(item => (
-                        <div key={item} className="flex items-start gap-2 text-sm text-slate-700">
+                        <div key={item} className="flex items-start gap-2 text-sm text-qa-text">
                           <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                             <Check className="h-3.5 w-3.5" />
                           </span>
@@ -3697,18 +3694,18 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </div>
                   </div>
 
-                  <div className="rounded-[20px] border border-slate-100 bg-white p-3">
-                    <div className="text-sm font-semibold text-slate-800">Motivo de clasificación</div>
+                  <div className="rounded-[20px] border border-qa-border bg-white p-3">
+                    <div className="text-sm font-semibold text-qa-text">Motivo de clasificación</div>
                     <div className="mt-3 space-y-2">
                       {selectedFunctionalityGuidance.reasons.length > 0 ? (
                         selectedFunctionalityGuidance.reasons.map(reason => (
-                          <div key={reason} className="flex items-start gap-2 text-sm text-slate-600">
-                            <span className="mt-[7px] h-1.5 w-1.5 rounded-full bg-slate-400" />
+                          <div key={reason} className="flex items-start gap-2 text-sm text-qa-secondary">
+                            <span className="mt-[7px] h-1.5 w-1.5 rounded-full bg-qa-secondary" />
                             <span>{reason}</span>
                           </div>
                         ))
                       ) : (
-                        <div className="text-sm text-slate-500">
+                        <div className="text-sm text-qa-secondary">
                           No hay observaciones adicionales para esta clasificación.
                         </div>
                       )}
@@ -3722,48 +3719,48 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               key: 'automation',
               label: 'Automatización',
               children: selectedFunctionalityAutomationSummary ? (
-                <div className="rounded-[20px] border border-slate-100 bg-white p-3">
+                <div className="rounded-[20px] border border-qa-border bg-white p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-semibold text-slate-800">Automatización</div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-sm font-semibold text-qa-text">Automatización</div>
+                      <div className="text-xs text-qa-secondary">
                         Resumen operativo de automatización para esta funcionalidad.
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
-                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
+                      <span className="inline-flex rounded-full border border-qa-border bg-qa-bg px-3 py-1 text-xs font-semibold text-qa-text">
                         {selectedFunctionalityAutomationSummary.automatedCoverage}% automatizada
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <div className="rounded-2xl border border-qa-border px-3 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Automatizadas
                       </div>
-                      <div className="mt-1 text-lg font-semibold text-slate-800">
+                      <div className="mt-1 text-lg font-semibold text-qa-text">
                         {selectedFunctionalityAutomationSummary.byStatus.automated}
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <div className="rounded-2xl border border-qa-border px-3 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Candidatas
                       </div>
-                      <div className="mt-1 text-lg font-semibold text-slate-800">
+                      <div className="mt-1 text-lg font-semibold text-qa-text">
                         {selectedFunctionalityAutomationSummary.byStatus.candidate}
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <div className="rounded-2xl border border-qa-border px-3 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Herramienta líder
                       </div>
-                      <div className="mt-1 text-sm font-medium text-slate-700">
+                      <div className="mt-1 text-sm font-medium text-qa-text">
                         {selectedFunctionalityAutomationSummary.leadingTool || 'Sin definir'}
                       </div>
                     </div>
-                    <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <div className="rounded-2xl border border-qa-border px-3 py-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Último estado
                       </div>
                       <div className="mt-1">
@@ -3814,8 +3811,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   {selectedFunctionalityAutomationSummary.highlightedCases.length > 0 ? (
                     <div className="mt-4 space-y-2">
                       {selectedFunctionalityAutomationSummary.highlightedCases.map(testCase => (
-                        <div key={testCase.id} className="rounded-2xl border border-slate-100 px-3 py-3">
-                          <div className="text-sm font-medium text-slate-700">{testCase.title}</div>
+                        <div key={testCase.id} className="rounded-2xl border border-qa-border px-3 py-3">
+                          <div className="text-sm font-medium text-qa-text">{testCase.title}</div>
                           <div className="mt-1 flex flex-wrap gap-2 text-xs">
                             <span
                               className={`inline-flex rounded-full border px-2 py-1 font-semibold ${getAutomationStatusBadgeClassName(
@@ -3825,7 +3822,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               {deriveAutomationStatus(testCase)}
                             </span>
                             {testCase.automationTool ? (
-                              <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-1 font-medium text-slate-600">
+                              <span className="inline-flex rounded-full border border-qa-border bg-qa-bg px-2 py-1 font-medium text-qa-secondary">
                                 {testCase.automationTool}
                               </span>
                             ) : null}
@@ -3839,14 +3836,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               </span>
                             ) : null}
                           </div>
-                          <div className="mt-1 text-xs text-slate-500">
+                          <div className="mt-1 text-xs text-qa-secondary">
                             {testCase.automationReference || 'Sin referencia registrada'}
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-4 text-sm text-slate-500">
+                    <div className="mt-4 text-sm text-qa-secondary">
                       Aún no hay metadata de automatización destacada en los casos de esta funcionalidad.
                     </div>
                   )}
@@ -3858,46 +3855,46 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               label: 'Información adicional',
               children: (
                 <div>
-                  <div className="rounded-[20px] border border-slate-100 bg-white p-3">
-                    <div className="text-sm font-semibold text-slate-800">Información adicional</div>
+                  <div className="rounded-[20px] border border-qa-border bg-white p-3">
+                    <div className="text-sm font-semibold text-qa-text">Información adicional</div>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Sprint
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.sprint || 'Sin sprint'}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Último cambio
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.lastFunctionalChangeAt || 'No marcado'}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Roles
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.roles.length > 0
                             ? selectedFunctionality.roles.join(', ')
                             : 'Sin roles'}
                         </div>
                       </div>
-                      <div className="min-w-0 rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="min-w-0 rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Jira
                         </div>
-                        <div className="mt-1 min-w-0 text-sm font-medium text-slate-700">
+                        <div className="mt-1 min-w-0 text-sm font-medium text-qa-text">
                           {selectedFunctionality.jiraTaskUrl ? (
                             <a
                               href={selectedFunctionality.jiraTaskUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="block break-all text-blue-600 hover:text-blue-700"
+                              className="block break-all text-qa-primary hover:text-qa-primary"
                             >
                               {selectedFunctionality.jiraTaskUrl}
                             </a>
@@ -3908,27 +3905,27 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           )}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Unidad de entrega
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.deliveryUnitName || 'N/A'}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Fecha de entrega
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.deliveryDate || 'N/A'}
                         </div>
                       </div>
-                      <div className="rounded-2xl border border-slate-100 px-3 py-3">
-                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <div className="rounded-2xl border border-qa-border px-3 py-3">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                           Módulo
                         </div>
-                        <div className="mt-1 text-sm font-medium text-slate-700">
+                        <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.module || 'Sin módulo'}
                         </div>
                       </div>
@@ -3943,7 +3940,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         {detailEditDraft && isClassificationExpanded && hasDetailChanges && !isViewer ? (
           <div
             data-testid="qa-detail-actions"
-            className="sticky bottom-0 z-10 rounded-[20px] border border-slate-100 bg-white/95 p-3 backdrop-blur"
+            className="sticky bottom-0 z-10 rounded-[20px] border border-qa-border bg-white/95 p-3 backdrop-blur"
           >
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="hidden flex-1 sm:block" />
@@ -3965,11 +3962,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       </div>
     ) : (
       <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
-        <FileSearchOutlined className="text-3xl text-slate-300" />
-        <div className="mt-3 text-base font-semibold text-slate-700">
+        <FileSearchOutlined className="text-3xl text-qa-muted" />
+        <div className="mt-3 text-base font-semibold text-qa-text">
           Selecciona una funcionalidad
         </div>
-        <div className="mt-1 max-w-[240px] text-sm text-slate-500">
+        <div className="mt-1 max-w-[240px] text-sm text-qa-secondary">
           Haz click en una fila para ver su resumen QA y acceder a los casos de prueba.
         </div>
       </div>
@@ -3982,8 +3979,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         key: 'functionality',
         render: (_, record) => (
           <div className="min-w-[240px]">
-            <div className="font-semibold text-slate-800">{record.functionalityName}</div>
-            <div className="text-xs text-slate-500">{record.module}</div>
+            <div className="font-semibold text-qa-text">{record.functionalityName}</div>
+            <div className="text-xs text-qa-secondary">{record.module}</div>
           </div>
         ),
       },
@@ -3992,9 +3989,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         key: 'coverage',
         width: 180,
         render: (_, record) => (
-          <div className="text-sm text-slate-700">
+          <div className="text-sm text-qa-text">
             <div>{record.currentCoverage.totalCases} casos</div>
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-qa-secondary">
               {record.currentCoverage.automatedCases} auto · {record.currentCoverage.candidateCases}{' '}
               candidatas
             </div>
@@ -4022,7 +4019,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         key: 'tool',
         width: 140,
         render: (_, record) => (
-          <span className="text-sm font-medium text-slate-700">
+          <span className="text-sm font-medium text-qa-text">
             {getQaStrategyToolLabel(record.recommendedTool)}
           </span>
         ),
@@ -4048,14 +4045,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <Tooltip
               title="Score IA de 0 a 100 que estima qué tan fuerte es la recomendación según riesgo, cobertura y contexto funcional."
             >
-              <InfoCircleOutlined className="text-slate-400" />
+              <InfoCircleOutlined className="text-qa-muted" />
             </Tooltip>
           </span>
         ),
         dataIndex: 'score',
         key: 'score',
         width: 90,
-        render: value => <span className="font-semibold text-slate-800">{value}</span>,
+        render: value => <span className="font-semibold text-qa-text">{value}</span>,
       },
     ],
     [],
@@ -4065,7 +4062,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     <div className="mx-auto w-full min-w-0 max-w-[1520px] space-y-6 pb-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Title level={2} className="!m-0 text-slate-800">
+          <Title level={2} className="!m-0 text-qa-text">
             Estrategia QA
           </Title>
           <Text type="secondary">
@@ -4075,11 +4072,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       </div>
 
       <Row gutter={[20, 20]} wrap={!isMdUp} className="pb-1 md:overflow-x-auto">
-        <MetricCard label="Total visibles" value={metrics.total} valueClassName="text-slate-800" />
+        <MetricCard label="Total visibles" value={metrics.total} valueClassName="text-qa-text" />
         <MetricCard
           label="Sin cobertura"
           value={metrics.withoutCoverage}
-          valueClassName="text-slate-700"
+          valueClassName="text-qa-text"
         />
         <MetricCard label="Smoke" value={metrics.smoke} valueClassName="text-orange-600" />
         <MetricCard label="Regresión" value={metrics.regression} valueClassName="text-violet-600" />
@@ -4096,7 +4093,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         onChange={setActivePlanningTab}
         renderTabBar={(tabBarProps, DefaultTabBar) => (
           <div className="mb-4 min-w-0">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-slate-200 pb-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-qa-border pb-2">
               <DefaultTabBar {...tabBarProps} style={{ margin: 0, flex: '0 0 auto' }} />
               <div
                 className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:ml-auto md:w-auto md:justify-end [&>*]:shrink-0"
@@ -4131,7 +4128,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <Button
                     onClick={handleClearTableFilters}
                     disabled={!hasActiveTableFilters}
-                    className="inline-flex h-10 items-center justify-center rounded-xl border-slate-200 px-4 text-slate-600 shadow-sm hover:!border-rose-300 hover:!text-rose-700 sm:w-auto"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border-qa-border px-4 text-qa-secondary shadow-sm hover:!border-rose-300 hover:!text-rose-700 sm:w-auto"
                   >
                     Limpiar filtros
                   </Button>
@@ -4140,19 +4137,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   aria-expanded={isRecommendationsExpanded}
                   aria-controls="qa-recommendations-content"
                   onClick={() => setIsRecommendationsExpanded(expanded => !expanded)}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-slate-200 px-3 text-slate-600 shadow-sm hover:!border-sky-300 hover:!text-sky-700 sm:w-auto"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
                 >
                   Recomendaciones QA
                 </Button>
                 <Button
                   icon={<CommentOutlined />}
                   onClick={() => setIsProjectCommentsOpen(true)}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-slate-200 px-3 text-slate-600 shadow-sm hover:!border-sky-300 hover:!text-sky-700 sm:w-auto"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
                   aria-label="Abrir comentarios del proyecto"
                 >
                   Comentarios
                   {projectComments.length > 0 ? (
-                    <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-sky-100 px-1.5 text-[11px] font-bold text-sky-700">
+                    <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-bold text-qa-primary">
                       {projectComments.length}
                     </span>
                   ) : null}
@@ -4170,7 +4167,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         icon={<MenuOutlined />}
                         disabled={isModuleReorderBlocked}
                         onClick={openFunctionalityReorderModal}
-                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-slate-200 px-3 text-slate-600 shadow-sm hover:!border-sky-300 hover:!text-sky-700 sm:w-auto"
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
                       >
                         Ordenar funcionalidades
                       </Button>
@@ -4179,10 +4176,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 ) : null}
               </div>
             </div>
-            <section id="qa-recommendations-content" hidden={!isRecommendationsExpanded} className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/40 p-4">
+            <section id="qa-recommendations-content" hidden={!isRecommendationsExpanded} className="mt-4 rounded-2xl border border-qa-border bg-qa-bg/40 p-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <Title level={5} className="!mb-1 !mt-0 text-slate-800">
+                  <Title level={5} className="!mb-1 !mt-0 text-qa-text">
                     Recomendaciones QA
                   </Title>
                   <Text type="secondary" className="text-sm">
@@ -4214,15 +4211,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <div
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                       activeRecommendation
-                        ? 'border border-sky-200 bg-sky-50 text-sky-700'
-                        : 'border border-slate-200 bg-slate-50 text-slate-600'
+                        ? 'border border-qa-accent/30 bg-qa-accent-soft text-qa-primary'
+                        : 'border border-qa-border bg-qa-bg text-qa-secondary'
                     }`}
                   >
                     {activeRecommendation
                       ? `${visibleFunctionalities.length} funcionalidades filtradas por recomendación`
                       : 'Sin recomendación aplicada'}
                   </div>
-                  <div className="rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700">
+                  <div className="rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1.5 text-xs font-semibold text-qa-primary">
                     El filtro se aplica a la tabla y a las gráficas.
                   </div>
                 </div>
@@ -4238,26 +4235,26 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             children: (
               <div className="min-w-0 space-y-4">
                 {!isViewer && selectedRowKeys.length > 0 ? (
-                  <Card className="mb-3 mt-4 rounded-2xl border border-sky-300 shadow-sm shadow-sky-100/70">
+                  <Card className="mb-3 mt-4 rounded-2xl border border-qa-accent/30 shadow-sm shadow-qa-accent/30">
                     <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                       <div className="flex min-w-0 flex-wrap items-center gap-3">
-                        <div className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-sky-700 text-white shadow-sm">
+                        <div className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-qa-primary-hover text-white shadow-sm">
                           <Check size={14} strokeWidth={2.75} />
                         </div>
-                        <div className="text-sm font-semibold text-slate-800">
+                        <div className="text-sm font-semibold text-qa-text">
                           {selectedRowKeys.length} funcionalidades seleccionadas
                         </div>
                         <Button
                           type="link"
-                          className="px-0 text-sm font-medium text-sky-600"
+                          className="px-0 text-sm font-medium text-qa-primary"
                           disabled={isBulkSaving}
                           onClick={() => setSelectedRowKeys([])}
                         >
                           Limpiar selección
                         </Button>
                         {isBulkSaving ? (
-                          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
-                            <span className="h-2 w-2 animate-pulse rounded-full bg-sky-500" />
+                          <div className="inline-flex items-center gap-2 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-xs font-semibold text-qa-primary">
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-qa-primary" />
                             Guardando cambios...
                           </div>
                         ) : null}
@@ -4334,10 +4331,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               }
                             },
                           }}
-                          overlayClassName="[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2"
+                          classNames={{ root: '[&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-1 [&_.ant-dropdown-menu-item]:rounded-xl [&_.ant-dropdown-menu-item]:px-3 [&_.ant-dropdown-menu-item]:py-2' }}
                         >
                           <Button
-                            className="inline-flex h-10 items-center gap-2 rounded-xl border-slate-200 px-4 text-sm font-medium text-slate-700"
+                            className="inline-flex h-10 items-center gap-2 rounded-xl border-qa-border px-4 text-sm font-medium text-qa-text"
                             disabled={isBulkSaving}
                           >
                             Cobertura
@@ -4364,7 +4361,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         />
 
                         <Button
-                          className="inline-flex h-10 items-center gap-2 rounded-xl border-slate-200 px-4 text-sm font-medium text-slate-700"
+                          className="inline-flex h-10 items-center gap-2 rounded-xl border-qa-border px-4 text-sm font-medium text-qa-text"
                           disabled={isBulkSaving}
                           onClick={() =>
                             void saveBulkUpdate(
@@ -4381,10 +4378,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 ) : null}
 
                 <div className="grid min-w-0 grid-cols-1 gap-6">
-                  <Card className="w-full min-w-0 max-w-full rounded-2xl border-slate-100 shadow-sm">
+                  <Card className="w-full min-w-0 max-w-full rounded-2xl border-qa-border shadow-sm">
                     <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
                       <div className="min-w-0 flex-1">
-                        <Title level={5} className="!mb-1 !mt-0 text-slate-800">
+                        <Title level={5} className="!mb-1 !mt-0 text-qa-text">
                           Tabla de cobertura
                         </Title>
                         <Text type="secondary" className="text-sm">
@@ -4408,7 +4405,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           <Tooltip title="Evalúa la cobertura, el riesgo y la prioridad de las funcionalidades para definir el alcance de la planificación de pruebas.">
                             <Button
                               icon={<FileSearchOutlined aria-hidden="true" />}
-                              className="rounded-xl border-sky-200 text-sky-700"
+                              className="rounded-xl border-qa-accent/30 text-qa-primary"
                               disabled={isBulkSaving}
                               onClick={() => {
                                 setSelectedFunctionality(null);
@@ -4426,9 +4423,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
 
                     {activeRecommendation ? (
-                      <div className="mb-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 shadow-sm">
+                      <div className="mb-4 rounded-2xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-primary-deep shadow-sm">
                         <div className="font-semibold">Vista filtrada por recomendación QA</div>
-                        <div className="mt-1 text-sky-700">
+                        <div className="mt-1 text-qa-primary">
                           Estás viendo solo funcionalidades priorizadas por la alerta activa.
                         </div>
                       </div>
@@ -4474,7 +4471,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             : 'No hay funcionalidades registradas para este proyecto.',
                       }}
                       onChange={(_, filters) => handleTableChange(filters)}
-                      className="[&_.ant-table-container]:rounded-2xl [&_.ant-table]:text-slate-700 [&_.ant-table-thead>tr>th]:sticky [&_.ant-table-thead>tr>th]:top-0 [&_.ant-table-thead>tr>th]:z-10 [&_.ant-table-thead>tr>th]:bg-sky-50 [&_.ant-table-thead>tr>th]:px-2.5 [&_.ant-table-thead>tr>th]:py-3 [&_.ant-table-tbody>tr:hover>td]:bg-sky-50/40 [&_.ant-table-tbody>tr>td]:px-2.5 [&_.ant-table-tbody>tr>td]:py-1.5 [&_.ant-table-tbody>tr>td]:align-middle [&_.ant-table-tbody>tr>td]:border-b-slate-100"
+                      className="[&_.ant-table-container]:rounded-2xl [&_.ant-table]:text-qa-text [&_.ant-table-thead>tr>th]:sticky [&_.ant-table-thead>tr>th]:top-0 [&_.ant-table-thead>tr>th]:z-10 [&_.ant-table-thead>tr>th]:bg-qa-accent-soft [&_.ant-table-thead>tr>th]:px-2.5 [&_.ant-table-thead>tr>th]:py-3 [&_.ant-table-tbody>tr:hover>td]:bg-qa-accent-soft/40 [&_.ant-table-tbody>tr>td]:px-2.5 [&_.ant-table-tbody>tr>td]:py-1.5 [&_.ant-table-tbody>tr>td]:align-middle [&_.ant-table-tbody>tr>td]:border-b-qa-border"
                     />
 
                     <Modal
@@ -4487,7 +4484,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         }
                       }}
                       closable={!isFunctionalityReordering}
-                      maskClosable={!isFunctionalityReordering}
+                      mask={{ closable: !isFunctionalityReordering }}
                       keyboard={!isFunctionalityReordering}
                       width={720}
                       footer={[
@@ -4512,7 +4509,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         Arrastra las funcionalidades para definir la secuencia del módulo. El orden se aplicará al guardar.
                       </Text>
                       <List
-                        className="max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200"
+                        className="max-h-[55vh] overflow-y-auto rounded-xl border border-qa-border"
                         dataSource={functionalityReorderDraft}
                         locale={{ emptyText: 'No hay funcionalidades para ordenar.' }}
                         renderItem={(functionality, index) => {
@@ -4523,7 +4520,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               key={functionality.id}
                               draggable={!isFunctionalityReordering}
                               className={`cursor-grab px-4 py-3 transition ${
-                                isDragging ? 'bg-sky-50 opacity-60' : 'bg-white hover:bg-slate-50'
+                                isDragging ? 'bg-qa-accent-soft opacity-60' : 'bg-white hover:bg-qa-bg'
                               } ${
                                 isFunctionalityReordering ? 'cursor-not-allowed' : 'active:cursor-grabbing'
                               }`}
@@ -4545,12 +4542,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               onDragEnd={() => setDraggedFunctionalityId(null)}
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-qa-accent-soft text-xs font-bold text-qa-primary">
                                   {index + 1}
                                 </span>
-                                <MenuOutlined className="shrink-0 text-slate-400" />
+                                <MenuOutlined className="shrink-0 text-qa-muted" />
                                 <div className="min-w-0">
-                                  <Text strong className="block truncate text-slate-800">
+                                  <Text strong className="block truncate text-qa-text">
                                     {functionality.name || 'Funcionalidad'}
                                   </Text>
                                   <Text type="secondary" className="block truncate text-xs">
@@ -4565,7 +4562,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </Modal>
                   </Card>
                   {false ? (
-                    <Card className="hidden rounded-2xl border-slate-100 shadow-sm xl:sticky xl:top-6 xl:block">
+                    <Card className="hidden rounded-2xl border-qa-border shadow-sm xl:sticky xl:top-6 xl:block">
                       {sidePanelContent}
                     </Card>
                   ) : null}
@@ -4618,7 +4615,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       {selectedFunctionality ? (
                         <React.Suspense
                           fallback={
-                            <div className="py-6 text-center text-sm text-slate-400">
+                            <div className="py-6 text-center text-sm text-qa-secondary">
                               Cargando casos de prueba...
                             </div>
                           }
@@ -4672,7 +4669,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
-                      <Title level={5} className="!mb-1 !mt-0 text-slate-800">
+                      <Title level={5} className="!mb-1 !mt-0 text-qa-text">
                         Visión analítica QA
                       </Title>
                       <Text type="secondary" className="text-sm">
@@ -4687,11 +4684,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   </div>
 
                   <div className="grid gap-4 xl:grid-cols-2">
-                    <Card className="rounded-2xl border-slate-100 shadow-sm">
+                    <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4 flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">Cobertura por tipo</div>
-                          <div className="mt-1 text-sm text-slate-500">
+                          <div className="text-sm font-semibold text-qa-text">Cobertura por tipo</div>
+                          <div className="mt-1 text-sm text-qa-secondary">
                             Distribución visible entre Core business, Regresión, Smoke y sin cobertura.
                           </div>
                         </div>
@@ -4723,7 +4720,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           {analytics.coverageByType.map((entry, index) => (
                             <div
                               key={entry.name}
-                              className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2"
+                              className="flex items-center justify-between rounded-2xl border border-qa-border bg-qa-bg px-3 py-2"
                             >
                               <div className="flex items-center gap-2">
                                 <span
@@ -4733,19 +4730,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                       COVERAGE_CHART_COLORS[index % COVERAGE_CHART_COLORS.length],
                                   }}
                                 />
-                                <span className="text-sm font-medium text-slate-700">{entry.name}</span>
+                                <span className="text-sm font-medium text-qa-text">{entry.name}</span>
                               </div>
-                              <span className="text-sm font-semibold text-slate-800">{entry.value}</span>
+                              <span className="text-sm font-semibold text-qa-text">{entry.value}</span>
                             </div>
                           ))}
                         </div>
                       </div>
                     </Card>
 
-                    <Card className="rounded-2xl border-slate-100 shadow-sm">
+                    <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4">
-                        <div className="text-sm font-semibold text-slate-800">Distribución de prioridad</div>
-                        <div className="mt-1 text-sm text-slate-500">
+                        <div className="text-sm font-semibold text-qa-text">Distribución de prioridad</div>
+                        <div className="mt-1 text-sm text-qa-secondary">
                           Balance actual de prioridades dentro del alcance visible.
                         </div>
                       </div>
@@ -4772,11 +4769,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       </div>
                     </Card>
 
-                    <Card className="rounded-2xl border-slate-100 shadow-sm">
+                    <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">Pruebas y automatización por módulo</div>
-                          <div className="mt-1 text-sm text-slate-500">
+                          <div className="text-sm font-semibold text-qa-text">Pruebas y automatización por módulo</div>
+                          <div className="mt-1 text-sm text-qa-secondary">
                             Funcionalidades del alcance visible · Estado actual. Distingue funcionalidades con casos, clasificación QA y casos automatizados.
                           </div>
                         </div>
@@ -4798,45 +4795,45 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         {visibleModuleCoverage.map(item => (
                           <div
                             key={item.module}
-                            className="rounded-2xl border border-slate-100 bg-slate-50/60 px-4 py-3"
+                            className="rounded-2xl border border-qa-border bg-qa-bg/60 px-4 py-3"
                           >
                             <div className="mb-3 flex items-center justify-between gap-3">
-                              <span className="truncate text-sm font-medium text-slate-700">
+                              <span className="truncate text-sm font-medium text-qa-text">
                                 {item.module}
                               </span>
-                              <span className="text-xs font-semibold text-slate-500">
+                              <span className="text-xs font-semibold text-qa-secondary">
                                 {item.total} funcionalidades
                               </span>
                             </div>
                             <div className="mb-2 flex items-center justify-between gap-3 text-[11px]">
-                              <span className="font-semibold text-slate-600">Funcionalidades con casos</span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-qa-secondary">Funcionalidades con casos</span>
+                              <span className="font-semibold text-qa-text">
                                 {item.testedPercent}% ({item.tested}/{item.total})
                               </span>
                             </div>
-                            <div className="h-2.5 rounded-full bg-slate-100">
+                            <div className="h-2.5 rounded-full bg-qa-bg">
                               <div
-                                className="h-2.5 rounded-full bg-gradient-to-r from-sky-500 to-cyan-400"
+                                className="h-2.5 rounded-full bg-gradient-to-r from-qa-primary to-cyan-400"
                                 style={{ width: `${item.testedPercent}%` }}
                               />
                             </div>
                             <div className="mb-2 mt-3 flex items-center justify-between gap-3 text-[11px]">
-                              <span className="font-semibold text-slate-600">
+                              <span className="font-semibold text-qa-secondary">
                                 Funcionalidades con clasificación QA y casos
                               </span>
-                              <span className="font-semibold text-slate-700">
+                              <span className="font-semibold text-qa-text">
                                 {item.classifiedAndTestedPercent}% ({item.classifiedAndTested}/{item.total})
                               </span>
                             </div>
-                            <div className="h-2.5 rounded-full bg-slate-100">
+                            <div className="h-2.5 rounded-full bg-qa-bg">
                               <div
                                 className="h-2.5 rounded-full bg-gradient-to-r from-violet-500 to-emerald-400"
                                 style={{ width: `${item.classifiedAndTestedPercent}%` }}
                               />
                             </div>
                             <div className="mb-2 mt-3 flex items-center justify-between gap-3 text-[11px]">
-                              <span className="font-semibold text-slate-600">Casos automatizados</span>
-                              <span className="shrink-0 font-semibold text-slate-700">
+                              <span className="font-semibold text-qa-secondary">Casos automatizados</span>
+                              <span className="shrink-0 font-semibold text-qa-text">
                                 {item.totalCases === 0 ? 'Sin casos' : `${item.automatedPercent}% (${item.automatedCases}/${item.totalCases})`}
                               </span>
                             </div>
@@ -4849,7 +4846,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               size={{ height: 10 }}
                               className="!mb-0 !block"
                             />
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-qa-secondary">
                               <span>
                                 Clasificadas QA: {item.qaCovered} de {item.total}
                               </span>
@@ -4858,24 +4855,24 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           </div>
                         ))}
                         {visibleModuleCoverage.length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                          <div className="rounded-2xl border border-dashed border-qa-border bg-qa-bg px-4 py-6 text-center text-sm text-qa-secondary">
                             No hay módulos para el filtro seleccionado.
                           </div>
                         ) : null}
                       </div>
                     </Card>
 
-                    <Card className="rounded-2xl border-slate-100 shadow-sm">
+                    <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4">
-                        <div className="text-sm font-semibold text-slate-800">
+                        <div className="text-sm font-semibold text-qa-text">
                           Mapa de riesgo vs. cobertura
                         </div>
-                        <div className="mt-1 text-sm text-slate-500">
+                        <div className="mt-1 text-sm text-qa-secondary">
                           Identifica rápido dónde siguen las mayores brechas QA.
                         </div>
                       </div>
-                      <div className="overflow-hidden rounded-2xl border border-slate-100">
-                        <div className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] bg-slate-50 text-[11px] font-semibold text-slate-500">
+                      <div className="overflow-hidden rounded-2xl border border-qa-border">
+                        <div className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] bg-qa-bg text-[11px] font-semibold text-qa-secondary">
                           <div className="px-3 py-2">Riesgo</div>
                           <div className="px-3 py-2 text-center">Sin cobertura</div>
                           <div className="px-3 py-2 text-center">Cobertura simple</div>
@@ -4884,9 +4881,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         {analytics.riskCoverageMatrix.map(row => (
                           <div
                             key={row.risk}
-                            className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] border-t border-slate-100"
+                            className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] border-t border-qa-border"
                           >
-                            <div className="flex items-center px-3 py-3 text-sm font-semibold text-slate-700">
+                            <div className="flex items-center px-3 py-3 text-sm font-semibold text-qa-text">
                               {row.risk}
                             </div>
                             {row.cells.map((value, index) => {
@@ -4930,10 +4927,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="mb-2 inline-flex rounded-full border border-violet-100 bg-violet-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-700">
+              <div className="mb-2 inline-flex rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-qa-primary">
                 IA aplicada a estrategia QA
               </div>
-              <Title level={4} className="!mb-1 !mt-0 text-slate-800">
+              <Title level={4} className="!mb-1 !mt-0 text-qa-text">
                 Análisis de candidatos
               </Title>
               <Text type="secondary">
@@ -4962,12 +4959,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           </div>
 
           {isAiAnalysisLoading ? (
-            <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-3xl border border-slate-100 bg-slate-50">
+            <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-3xl border border-qa-border bg-qa-bg">
               <Spin size="large" />
-              <div className="text-sm font-medium text-slate-700">
+              <div className="text-sm font-medium text-qa-text">
                 Analizando funcionalidades candidatas...
               </div>
-              <div className="max-w-[420px] text-center text-sm text-slate-500">
+              <div className="max-w-[420px] text-center text-sm text-qa-secondary">
                 La IA está revisando la cobertura actual para sugerir qué conviene llevar a UI,
                 Postman o k6.
               </div>
@@ -4980,7 +4977,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     key: 'actionable' as AiMetricFilter,
                     label: 'Candidatas accionables',
                     value: aiRecommendationMetrics.actionableCount,
-                    badge: 'border-sky-200 bg-sky-50 text-sky-700',
+                    badge: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
                     helper: `${aiRecommendationMetrics.uiCount} UI · ${aiRecommendationMetrics.postmanCount} Postman · ${aiRecommendationMetrics.k6Count} k6`,
                   },
                   {
@@ -4994,7 +4991,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     key: 'covered' as AiMetricFilter,
                     label: 'Ya cubiertas',
                     value: aiRecommendationMetrics.coveredCount,
-                    badge: 'border-slate-200 bg-slate-100 text-slate-700',
+                    badge: 'border-qa-border bg-qa-bg text-qa-text',
                     helper: 'sin acción inmediata',
                   },
                   {
@@ -5013,8 +5010,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       }
                       className={`w-full rounded-2xl border bg-white p-4 text-left shadow-sm transition ${
                         aiMetricFilter === item.key
-                          ? 'border-sky-300 ring-2 ring-sky-100'
-                          : 'border-slate-100 hover:border-slate-200'
+                          ? 'border-qa-accent ring-2 ring-qa-accent/30'
+                          : 'border-qa-border hover:border-qa-border'
                       }`}
                     >
                       <div
@@ -5022,8 +5019,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       >
                         {item.label}
                       </div>
-                      <div className="mt-3 text-2xl font-bold text-slate-800">{item.value}</div>
-                      <div className="mt-2 text-xs text-slate-500">{item.helper}</div>
+                      <div className="mt-3 text-2xl font-bold text-qa-text">{item.value}</div>
+                      <div className="mt-2 text-xs text-qa-secondary">{item.helper}</div>
                     </button>
                   </Col>
                 ))}
@@ -5034,7 +5031,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <button
                     type="button"
                     onClick={() => setAiMetricFilter('all')}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-300"
+                    className="rounded-full border border-qa-border bg-white px-3 py-1.5 text-xs font-medium text-qa-secondary hover:border-qa-border"
                   >
                     Mostrar todo
                   </button>
@@ -5072,7 +5069,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 />
               </div>
 
-              <div className="rounded-2xl border border-slate-100">
+              <div className="rounded-2xl border border-qa-border">
                 <Table<QaStrategyCandidateRecommendation>
                   rowKey={record => record.functionalityId}
                   columns={aiRecommendationColumns}
@@ -5083,13 +5080,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       ? ''
                       : record.recommendedCategory === 'not_recommended'
                         ? ''
-                        : 'bg-sky-50/50'
+                        : 'bg-qa-accent-soft/50'
                   }
                   expandable={{
                     expandIcon: ({ expanded, onExpand, record }) => (
                       <button
                         type="button"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-sky-300 hover:text-sky-600"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition hover:border-qa-accent/30 hover:text-qa-primary"
                         onClick={event => onExpand(record, event)}
                         aria-label={expanded ? 'Ocultar detalle' : 'Ver detalle'}
                       >
@@ -5099,7 +5096,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     expandedRowRender: record => (
                       <div className="space-y-3">
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">
+                          <div className="text-sm font-semibold text-qa-text">
                             Razones de la recomendación
                           </div>
                           <div className="mt-2 space-y-2">
@@ -5107,19 +5104,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               record.reasons.map(reason => (
                                 <div
                                   key={reason}
-                                  className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
+                                  className="rounded-2xl border border-qa-border bg-qa-bg px-3 py-2 text-sm text-qa-text"
                                 >
                                   {reason}
                                 </div>
                               ))
                             ) : (
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-qa-secondary">
                                 Sin explicación adicional.
                               </span>
                             )}
                           </div>
                         </div>
-                        <div className="text-sm font-semibold text-slate-800">
+                        <div className="text-sm font-semibold text-qa-text">
                           Casos relacionados
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -5127,16 +5124,16 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             record.relatedTestCases.map(testCase => (
                               <span
                                 key={testCase.id}
-                                className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
+                                className="rounded-2xl border border-qa-border bg-qa-bg px-3 py-2 text-xs text-qa-secondary"
                               >
-                                <span className="font-semibold text-slate-700">{testCase.title}</span>
+                                <span className="font-semibold text-qa-text">{testCase.title}</span>
                                 {testCase.automationStatus
                                   ? ` · ${testCase.automationStatus}`
                                   : ''}
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-qa-secondary">
                               No se asociaron casos específicos en esta recomendación.
                             </span>
                           )}
@@ -5153,11 +5150,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
             </>
           ) : (
-            <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-6 py-12 text-center">
-              <div className="text-base font-semibold text-slate-700">
+            <div className="rounded-3xl border border-dashed border-qa-border bg-qa-bg px-6 py-12 text-center">
+              <div className="text-base font-semibold text-qa-text">
                 Aún no hay resultados de IA para mostrar.
               </div>
-              <div className="mt-2 text-sm text-slate-500">
+              <div className="mt-2 text-sm text-qa-secondary">
                 Ejecuta el análisis para clasificar funcionalidades candidatas a UI, Postman o
                 k6 según la cobertura actual.
               </div>

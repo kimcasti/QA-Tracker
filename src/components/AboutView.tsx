@@ -1483,7 +1483,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     <div className="min-w-0 space-y-3">
                       <Space size={[8, 8]} wrap>
                         <Tag
-                          bordered={false}
+                          variant="filled"
                           className="rounded-full px-3 py-1 font-semibold"
                           style={{
                             color: qaPalette.primary,
@@ -1493,7 +1493,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           Project Overview
                         </Tag>
                         <Tag
-                          bordered={false}
+                          variant="filled"
                           className="rounded-full px-3 py-1 font-semibold"
                           style={{
                             color: qaPalette.accent,
@@ -1503,7 +1503,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           Proyecto
                         </Tag>
                         <Tag
-                          bordered={false}
+                          variant="filled"
                           className="rounded-full px-3 py-1 font-semibold"
                           style={{
                             color: statusMeta.color,
@@ -1590,7 +1590,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   type="info"
                   showIcon
                   className="rounded-2xl"
-                  message="Cargando contexto del proyecto"
+                  title="Cargando contexto del proyecto"
                   description="Estamos reuniendo funcionalidades, casos, bugs y minutas asociadas."
                 />
               ) : null}
@@ -1693,13 +1693,13 @@ export default function AboutView({ project }: AboutViewProps) {
                                       </Text>
                                     </div>
                                     <Space size={8} wrap>
-                                      <Tag bordered={false} color="cyan">
+                                      <Tag variant="filled" color="cyan">
                                         {getBillingModeLabel(service.billingMode)}
                                       </Tag>
-                                      <Tag bordered={false} color="green">
+                                      <Tag variant="filled" color="green">
                                         Mensual {formatCurrency(service.monthlyCost)}
                                       </Tag>
-                                      <Tag bordered={false} color="gold">
+                                      <Tag variant="filled" color="gold">
                                         Total {formatCurrency(service.totalCost)}
                                       </Tag>
                                     </Space>
@@ -2085,7 +2085,7 @@ export default function AboutView({ project }: AboutViewProps) {
                               <div className="min-w-0 flex-1">
                                 <div className="mb-2 flex flex-wrap items-center gap-2">
                                   <Tag
-                                    bordered={false}
+                                    variant="filled"
                                     className="m-0 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]"
                                     style={{
                                       color: qaPalette.primary,
@@ -2134,7 +2134,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             <Tooltip
                               placement="bottomLeft"
                               mouseEnterDelay={0.2}
-                              overlayClassName="max-w-[360px]"
+                              classNames={{ root: 'max-w-[360px]' }}
                               title={
                                 <div className="max-w-[360px] whitespace-pre-wrap text-sm leading-6">
                                   {stripHtmlToText(note.notes) || 'Sin notas registradas.'}
@@ -2174,7 +2174,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   percent={stats.documentationScore}
                   showInfo={false}
                   strokeColor={qaPalette.accent}
-                  trailColor="rgba(255,255,255,0.16)"
+                  railColor="rgba(255,255,255,0.16)"
                   size={{ height: 8 }}
                 />
                 <Text className="mt-4 block !text-white/80">
@@ -2367,7 +2367,7 @@ export default function AboutView({ project }: AboutViewProps) {
             type="info"
             showIcon
             className="rounded-2xl"
-            message="Resultado reutilizable"
+            title="Resultado reutilizable"
             description="Este contenido queda asociado al proyecto actual para que puedas reabrirlo y copiarlo cuando lo necesites."
           />
 

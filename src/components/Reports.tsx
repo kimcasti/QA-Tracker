@@ -462,25 +462,25 @@ const ReadonlyAiTextBlock: React.FC<{
   const paragraphs = splitAiParagraphs(content);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4">
+    <div className="rounded-2xl border border-qa-border bg-qa-bg px-5 py-4">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-500 shadow-sm">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-qa-secondary shadow-sm">
           {icon}
         </span>
-        <Text strong className="text-sm text-slate-800">
+        <Text strong className="text-sm text-qa-text">
           {title}
         </Text>
       </div>
       {paragraphs.length > 0 ? (
         <div className="space-y-2">
           {paragraphs.map(paragraph => (
-            <Paragraph key={paragraph} className="!mb-0 text-sm leading-7 text-slate-700">
+            <Paragraph key={paragraph} className="!mb-0 text-sm leading-7 text-qa-text">
               {paragraph}
             </Paragraph>
           ))}
         </div>
       ) : (
-        <Text className="text-sm leading-7 text-slate-400">{emptyText}</Text>
+        <Text className="text-sm leading-7 text-qa-secondary">{emptyText}</Text>
       )}
     </div>
   );
@@ -492,12 +492,12 @@ const ReadonlyAiObjectivesBlock: React.FC<{
   const items = extractAiBulletItems(content);
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4">
+    <div className="rounded-2xl border border-qa-border bg-qa-bg px-5 py-4">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-slate-500 shadow-sm">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-qa-secondary shadow-sm">
           <FlagOutlined className="text-sm" />
         </span>
-        <Text strong className="text-sm text-slate-800">
+        <Text strong className="text-sm text-qa-text">
           Objetivos detectados
         </Text>
       </div>
@@ -505,12 +505,12 @@ const ReadonlyAiObjectivesBlock: React.FC<{
         <div className="space-y-2">
           {items.map(item => (
             <div key={item} className="rounded-xl border border-white bg-white/90 px-4 py-3">
-              <Text className="text-sm leading-7 text-slate-700">{item}</Text>
+              <Text className="text-sm leading-7 text-qa-text">{item}</Text>
             </div>
           ))}
         </div>
       ) : (
-        <Text className="text-sm leading-7 text-slate-400">
+        <Text className="text-sm leading-7 text-qa-secondary">
           Aqui se mostraran los objetivos generados con base exclusiva en esta unidad.
         </Text>
       )}
@@ -538,11 +538,11 @@ const AiInsightCard: React.FC<{
         >
           {tone.icon}
         </span>
-        <Text strong className="text-sm text-slate-800">
+        <Text strong className="text-sm text-qa-text">
           {title}
         </Text>
       </div>
-      <Text className="block text-sm leading-7 text-slate-700">
+      <Text className="block text-sm leading-7 text-qa-text">
         {normalizeAiText(description) || emptyText}
       </Text>
     </div>
@@ -557,11 +557,11 @@ const AiPremiumTeaserCard: React.FC<{
   isGenerating: boolean;
   onGenerate: () => void;
 }> = ({ title, description, ctaLabel, canUseAi, isGenerating, onGenerate }) => (
-  <div className="rounded-2xl border border-slate-200 bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_55%,#eff6ff_100%)] px-5 py-5">
+  <div className="rounded-2xl border border-qa-border bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_55%,#eff6ff_100%)] px-5 py-5">
     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Tag className="m-0 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-[11px] font-semibold text-blue-700">
+          <Tag className="m-0 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold text-qa-primary">
             <SafetyCertificateOutlined /> Premium IA
           </Tag>
           {!canUseAi ? (
@@ -570,10 +570,10 @@ const AiPremiumTeaserCard: React.FC<{
             </Tag>
           ) : null}
         </div>
-        <Text strong className="mb-2 block text-base text-slate-900">
+        <Text strong className="mb-2 block text-base text-qa-text">
           {title}
         </Text>
-        <Paragraph className="!mb-0 max-w-3xl text-sm leading-7 text-slate-600">
+        <Paragraph className="!mb-0 max-w-3xl text-sm leading-7 text-qa-secondary">
           {description}
         </Paragraph>
       </div>
@@ -581,7 +581,7 @@ const AiPremiumTeaserCard: React.FC<{
         onClick={() => onGenerate()}
         loading={isGenerating}
         icon={canUseAi ? <SafetyCertificateOutlined /> : <LockOutlined />}
-        className="report-ai-action-button shrink-0 rounded-full border-blue-200 bg-white/90 px-4"
+        className="report-ai-action-button shrink-0 rounded-full border-qa-accent/30 bg-white/90 px-4"
       >
         {ctaLabel}
       </Button>
@@ -661,12 +661,12 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
 
   return (
     <Card
-      className={`rounded-3xl border-slate-100 shadow-sm ${
+      className={`rounded-3xl border-qa-border shadow-sm ${
         hasAnalysis ? '' : 'report-print-hide-when-empty'
       }`}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-slate-800">
+        <div className="flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
             Análisis técnico con IA
@@ -685,7 +685,7 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
       </div>
       {hasAnalysis ? (
         <div className="space-y-4">
-          <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-slate-500">
+          <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-qa-secondary">
             La IA interpreta este reporte con base exclusiva en sus métricas, alcance y señales
             de riesgo para devolver una lectura técnica alineada al objetivo del informe.
           </Paragraph>
@@ -721,14 +721,14 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
               emptyText="Aqui se mostraran recomendaciones accionables generadas para esta unidad."
             />
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white px-5 py-5">
-            <div className="mb-3 flex items-center gap-2 text-slate-700">
+          <div className="rounded-2xl border border-qa-border bg-white px-5 py-5">
+            <div className="mb-3 flex items-center gap-2 text-qa-text">
               <ReadOutlined />
               <Text strong>Lectura completa</Text>
             </div>
             <div className="space-y-3">
               {splitAiParagraphs(analysis).map(paragraph => (
-                <Paragraph key={paragraph} className="!mb-0 text-sm leading-7 text-slate-700">
+                <Paragraph key={paragraph} className="!mb-0 text-sm leading-7 text-qa-text">
                   {paragraph}
                 </Paragraph>
               ))}
@@ -801,12 +801,12 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
 
   return (
     <Card
-      className={`rounded-3xl border-slate-100 shadow-sm ${
+      className={`rounded-3xl border-qa-border shadow-sm ${
         hasAnalysis ? '' : 'report-print-hide-when-empty'
       }`}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-slate-800">
+        <div className="flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
             Analisis ejecutivo y tecnico con IA
@@ -825,7 +825,7 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
       </div>
       {hasAnalysis ? (
         <>
-          <Paragraph className="!mb-4 max-w-4xl text-sm leading-7 text-slate-500">
+          <Paragraph className="!mb-4 max-w-4xl text-sm leading-7 text-qa-secondary">
             Este bloque sintetiza el estado de la ejecución con una lectura profesional, facil de revisar
             y lista para compartir en PDF con clientes o lideres tecnicos.
           </Paragraph>
@@ -833,28 +833,28 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
             {insightCards.map(card => (
               <div
                 key={card.title}
-                className="rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-4"
+                className="rounded-2xl border border-qa-border bg-qa-bg/80 px-4 py-4"
               >
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   {card.title}
                 </Text>
-                <Text strong className="mt-2 block text-base text-slate-900">
+                <Text strong className="mt-2 block text-base text-qa-text">
                   {card.value}
                 </Text>
                 {card.helper ? (
-                  <Text className="mt-1 block text-xs leading-6 text-slate-500">
+                  <Text className="mt-1 block text-xs leading-6 text-qa-secondary">
                     {card.helper}
                   </Text>
                 ) : null}
               </div>
             ))}
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white px-5 py-5">
-            <div className="mb-3 flex items-center gap-2 text-slate-700">
+          <div className="rounded-2xl border border-qa-border bg-white px-5 py-5">
+            <div className="mb-3 flex items-center gap-2 text-qa-text">
               <FileTextOutlined />
               <Text strong>Lectura de la ejecución</Text>
             </div>
-            <div className="min-h-[280px] whitespace-pre-line text-sm leading-7 text-slate-700">
+            <div className="min-h-[280px] whitespace-pre-line text-sm leading-7 text-qa-text">
               {analysis}
             </div>
           </div>
@@ -886,7 +886,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   <Card
     hoverable
     className={`relative overflow-hidden transition-all duration-300 border-2 ${
-      selected ? 'border-blue-500 bg-blue-50/30' : 'border-slate-100'
+      selected ? 'border-qa-primary bg-qa-accent-soft/30' : 'border-qa-border'
     }`}
     onClick={() => onSelect(type)}
   >
@@ -894,7 +894,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
       <div className="absolute inset-0 z-10 rounded-[inherit] bg-white/55 backdrop-blur-[1px]" />
     )}
     {selected && (
-      <div className="absolute top-3 right-3 text-blue-500 text-xl">
+      <div className="absolute top-3 right-3 text-qa-primary text-xl">
         <CheckCircleFilled />
       </div>
     )}
@@ -908,7 +908,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
     <div className="flex flex-col gap-4">
       <div
         className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl ${
-          selected ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-400'
+          selected ? 'bg-qa-primary text-white' : 'bg-qa-bg text-qa-muted'
         }`}
       >
         {icon}
@@ -1173,14 +1173,14 @@ const QAStatusSummary: React.FC<{
   return (
     <div
       id="report-content"
-      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-slate-100"
+      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-qa-border"
     >
-      <div className="flex flex-wrap justify-between items-start gap-4 border-b border-slate-100 pb-6">
+      <div className="flex flex-wrap justify-between items-start gap-4 border-b border-qa-border pb-6">
         <div>
           <Title level={3} className="!mb-1">
             Resumen de Estado QA
           </Title>
-          <Space wrap split={<Divider type="vertical" />}>
+          <Space wrap separator={<Divider orientation="vertical" />}>
             <Text type="secondary">
               <CalendarOutlined /> {dayjs(testRun.executionDate).format('DD MMM, YYYY')}
             </Text>
@@ -1200,22 +1200,22 @@ const QAStatusSummary: React.FC<{
 
       <Row gutter={[24, 16]}>
         <Col xs={12} md={6}>
-          <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
+          <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
               title="Tasa de aprobación"
               value={summary.passRate}
               suffix="%"
-              valueStyle={{ color: '#10b981', fontWeight: 800 }}
+              styles={{ content: { color: '#10b981', fontWeight: 800 } }}
             />
             <Progress percent={summary.passRate} showInfo={false} strokeColor="#10b981" />
           </Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
+          <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
               title="Total pruebas"
               value={summary.totalTests}
-              valueStyle={{ fontWeight: 800 }}
+              styles={{ content: { fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
               Incluidas en esta ejecución
@@ -1223,11 +1223,11 @@ const QAStatusSummary: React.FC<{
           </Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
+          <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
               title="Bugs encontrados"
               value={testRunBugs.length}
-              valueStyle={{ color: '#ef4444', fontWeight: 800 }}
+              styles={{ content: { color: '#ef4444', fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
               Bugs vinculados a la ejecución
@@ -1235,12 +1235,12 @@ const QAStatusSummary: React.FC<{
           </Card>
         </Col>
         <Col xs={12} md={6}>
-          <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
+          <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
               title="Cobertura automatizada de casos"
               value={automationRate}
               suffix="%"
-              valueStyle={{ color: '#2563eb', fontWeight: 800 }}
+              styles={{ content: { color: '#2563eb', fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
               {automatedCount} con cobertura automática / {manualCount} sin cobertura automática
@@ -1251,7 +1251,7 @@ const QAStatusSummary: React.FC<{
 
       <Row gutter={[32, 24]} className="report-print-stack-row mt-2">
         <Col xs={24} lg={12} className="!px-1">
-          <Card title="Distribución de resultados" className="rounded-2xl border-slate-100 h-full">
+          <Card title="Distribución de resultados" className="rounded-2xl border-qa-border h-full">
             <div className="h-[250px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -1279,14 +1279,14 @@ const QAStatusSummary: React.FC<{
                     className="inline-block h-3 w-3 rounded-sm"
                     style={{ backgroundColor: entry.color }}
                   />
-                  <span className="text-sm text-slate-600">{entry.name}</span>
+                  <span className="text-sm text-qa-secondary">{entry.name}</span>
                 </div>
               ))}
             </div>
           </Card>
         </Col>
         <Col xs={24} lg={12} className="!px-1">
-          <Card title="Métricas de calidad" className="rounded-2xl border-slate-100 h-full">
+          <Card title="Métricas de calidad" className="rounded-2xl border-qa-border h-full">
             <div className="space-y-4">
               {qualityMetrics.map((metric, index) => (
                 <React.Fragment key={metric.label}>
@@ -1312,7 +1312,7 @@ const QAStatusSummary: React.FC<{
       />
 
       <div className="pt-3">
-        <Card title="Detalle de ejecución" className="rounded-2xl border-slate-100 overflow-hidden">
+        <Card title="Detalle de ejecución" className="rounded-2xl border-qa-border overflow-hidden">
         <Table
           scroll={{ x: 'max-content' }}
           dataSource={testRun.results.map(result => {
@@ -1614,9 +1614,9 @@ const QAProgressReport: React.FC<{
   return (
     <div
       id="report-content"
-      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-slate-100"
+      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-qa-border"
     >
-      <div className="border-b border-slate-100 pb-6 flex justify-between items-end">
+      <div className="border-b border-qa-border pb-6 flex justify-between items-end">
         <div>
           <Title level={3} className="!mb-1">
             Reporte de Progreso QA
@@ -1633,7 +1633,7 @@ const QAProgressReport: React.FC<{
         )}
       </div>
 
-      <Card title="Tendencia de tasa de aprobación (%)" className="rounded-2xl border-slate-100">
+      <Card title="Tendencia de tasa de aprobación (%)" className="rounded-2xl border-qa-border">
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData}>
@@ -1668,7 +1668,7 @@ const QAProgressReport: React.FC<{
       <div className="px-2 pt-2">
         <Row gutter={[36, 24]}>
         <Col xs={24} lg={12} className="!px-2">
-          <Card title="Métricas de evolución" className="rounded-2xl border-slate-100">
+          <Card title="Métricas de evolución" className="rounded-2xl border-qa-border">
             <div className="space-y-6">
               <div>
                 <div className="flex justify-between mb-2">
@@ -1720,7 +1720,7 @@ const QAProgressReport: React.FC<{
           </Card>
         </Col>
         <Col xs={24} lg={12} className="!px-2">
-          <Card title="Hitos recientes" className="rounded-2xl border-slate-100">
+          <Card title="Hitos recientes" className="rounded-2xl border-qa-border">
             <div className="space-y-4">
               {recentMilestones.map(cycle => {
                 const summary = getTestRunSummary(cycle);
@@ -1993,9 +1993,9 @@ const ProjectStatusReport: React.FC<{
   return (
     <div
       id="report-content"
-      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-slate-100"
+      className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-qa-border"
     >
-      <div className="border-b border-slate-100 pb-6 flex justify-between items-end">
+      <div className="border-b border-qa-border pb-6 flex justify-between items-end">
         <div>
           <Title level={3} className="!mb-1">
             Reporte de Estado del Proyecto
@@ -2014,7 +2014,7 @@ const ProjectStatusReport: React.FC<{
 
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={15}>
-          <Card title="Avance por categoría" className="rounded-2xl border-slate-100 h-full">
+          <Card title="Avance por categoría" className="rounded-2xl border-qa-border h-full">
             <div className="mb-4 flex flex-wrap gap-2">
               {barData.map(item => (
                 <Tag
@@ -2044,15 +2044,15 @@ const ProjectStatusReport: React.FC<{
           </Card>
         </Col>
         <Col xs={24} lg={9}>
-          <Card title="Resumen ejecutivo" className="rounded-2xl border-slate-100 h-full">
+          <Card title="Resumen ejecutivo" className="rounded-2xl border-qa-border h-full">
             <div className="space-y-5">
-              <div className="rounded-2xl bg-slate-50 px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="rounded-2xl bg-qa-bg px-5 py-4">
+                <div className="text-xs font-bold uppercase tracking-wider text-qa-secondary">
                   Progreso general
                 </div>
                 <div className="mt-2 flex items-end justify-between">
-                  <span className="text-4xl font-bold text-slate-800">{stats.progress}%</span>
-                  <span className="text-sm font-semibold text-slate-500">
+                  <span className="text-4xl font-bold text-qa-text">{stats.progress}%</span>
+                  <span className="text-sm font-semibold text-qa-secondary">
                     {stats.completed}/{stats.total || 0}
                   </span>
                 </div>
@@ -2101,7 +2101,7 @@ const ProjectStatusReport: React.FC<{
         </Col>
       </Row>
 
-      <Card title="Análisis de riesgos" className="rounded-2xl border-slate-100">
+      <Card title="Análisis de riesgos" className="rounded-2xl border-qa-border">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-4 bg-rose-50 rounded-2xl border border-rose-100">
             <div className="flex items-center gap-2 mb-2 text-rose-700">
@@ -2129,14 +2129,14 @@ const ProjectStatusReport: React.FC<{
                 : 'No hay pruebas pendientes ni bloqueadas en las ejecuciones filtradas.'}
             </Text>
           </div>
-          <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100">
-            <div className="flex items-center gap-2 mb-2 text-blue-700">
+          <div className="p-4 bg-qa-accent-soft rounded-2xl border border-qa-accent/30">
+            <div className="flex items-center gap-2 mb-2 text-qa-primary">
               <BugOutlined />
-              <Text strong className="!text-blue-900">
+              <Text strong className="!text-qa-primary-deep">
                 Riesgo de calidad
               </Text>
             </div>
-            <Text className="text-xs text-blue-700">
+            <Text className="text-xs text-qa-primary">
               {stats.activeBugsCount > 0
                 ? `Hay ${stats.activeBugsCount} bugs activos y una tasa promedio de aprobación de ${stats.averagePassRate}%.`
                 : `No hay bugs activos y la tasa promedio de aprobación de las ejecuciones es ${stats.averagePassRate}%.`}
@@ -2145,7 +2145,7 @@ const ProjectStatusReport: React.FC<{
         </div>
       </Card>
 
-      <Card title="Métricas de automatización" className="rounded-2xl border-slate-100">
+      <Card title="Métricas de automatización" className="rounded-2xl border-qa-border">
         <div className="mb-3 flex flex-wrap gap-2">
           <Tag>{sprint ? `Funcionalidades entregadas en Sprint ${sprint.replace(/^sprint\s*/i, '').trim()}` : 'Todo el proyecto · Estado actual'}</Tag>
           <Tag>{sprint ? `Ejecuciones finalizadas en Sprint ${sprint.replace(/^sprint\s*/i, '').trim()}` : 'Resultados automáticos registrados · Todo el proyecto'}</Tag>
@@ -2159,7 +2159,7 @@ const ProjectStatusReport: React.FC<{
         </Paragraph>
         <Row gutter={[20, 20]}>
           <Col xs={24} lg={8}>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4 h-full">
+            <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-4 py-4 h-full">
               <AutomationModuleCoverage
                 functionalities={stats.automationPortfolio.scopedFunctionalities}
                 testCases={stats.automationPortfolio.scopedTestCases}
@@ -2168,7 +2168,7 @@ const ProjectStatusReport: React.FC<{
             </div>
           </Col>
           <Col xs={24} lg={8}>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4 h-full">
+            <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-4 py-4 h-full">
               <Text strong>Casos automatizados por funcionalidad</Text>
               <div className="mt-4 space-y-3">
                 {stats.automationPortfolio.functionalityCoverage.length > 0 ? (
@@ -2188,7 +2188,7 @@ const ProjectStatusReport: React.FC<{
             </div>
           </Col>
           <Col xs={24} lg={8}>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4 h-full">
+            <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-4 py-4 h-full">
               <Text strong>Aprobación de resultados automáticos</Text>
               <div className="mt-4 space-y-3">
                 {automationJobs.isError || historiesError || testRunsError ? (
@@ -2600,14 +2600,14 @@ const DeliveryUnitProgressReport: React.FC<{
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-3xl border-slate-200 shadow-sm print:shadow-none">
-        <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-6 py-8">
-          <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 pb-6">
+      <Card className="overflow-hidden rounded-3xl border-qa-border shadow-sm print:shadow-none">
+        <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-6 py-8">
+          <div className="flex flex-wrap items-start justify-between gap-6 border-b border-qa-border pb-6">
             <div className="space-y-3">
-              <Text className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+              <Text className="text-xs font-semibold uppercase tracking-[0.22em] text-qa-secondary">
                 Reporte de progreso
               </Text>
-              <Title level={2} className="!mb-0 !text-slate-900">
+              <Title level={2} className="!mb-0 !text-qa-text">
                 {selectedDeliveryUnit.name}
               </Title>
               <Space wrap size={[8, 8]}>
@@ -2616,33 +2616,33 @@ const DeliveryUnitProgressReport: React.FC<{
                 {selectedDeliveryUnit.periodLabel ? <Tag>{selectedDeliveryUnit.periodLabel}</Tag> : null}
               </Space>
             </div>
-            <div className="grid min-w-[260px] grid-cols-1 gap-3 text-sm text-slate-600 md:grid-cols-2">
+            <div className="grid min-w-[260px] grid-cols-1 gap-3 text-sm text-qa-secondary md:grid-cols-2">
               <div>
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   Proyecto
                 </Text>
                 <Text strong>{projectName || 'Proyecto actual'}</Text>
               </div>
               <div>
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   Fecha de generación
                 </Text>
                 <Text strong>{generatedAtLabel}</Text>
               </div>
               <div>
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   Periodo
                 </Text>
                 <Text strong>{periodText}</Text>
               </div>
               <div>
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   Propuesta
                 </Text>
                 <Text strong>{selectedDeliveryUnit.proposalName || 'No definida'}</Text>
               </div>
               <div>
-                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
                   Responsable
                 </Text>
                 <Text strong>{selectedDeliveryUnit.proposalOwner || 'No definido'}</Text>
@@ -2661,10 +2661,10 @@ const DeliveryUnitProgressReport: React.FC<{
           </div>
 
           <div className="mt-5 space-y-2">
-            <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
               Alcance de la unidad
             </Text>
-            <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-slate-600">
+            <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-qa-secondary">
               {selectedDeliveryUnit.baseDescription || 'Sin descripcion base registrada.'}
             </Paragraph>
           </div>
@@ -2672,22 +2672,22 @@ const DeliveryUnitProgressReport: React.FC<{
       </Card>
 
       <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-12">
-        <Card className="rounded-2xl border-slate-100 md:col-span-3">
+        <Card className="rounded-2xl border-qa-border md:col-span-3">
           <Statistic title="Funcionalidades" value={scopedFunctionalities.length} />
         </Card>
-        <Card className="rounded-2xl border-slate-100 md:col-span-3">
+        <Card className="rounded-2xl border-qa-border md:col-span-3">
           <Statistic title="Completadas" value={completedCount} />
         </Card>
-        <Card className="rounded-2xl border-slate-100 md:col-span-3">
+        <Card className="rounded-2xl border-qa-border md:col-span-3">
           <Statistic title="En progreso" value={inProgressCount} />
         </Card>
-        <Card className="rounded-2xl border-slate-100 md:col-span-3">
+        <Card className="rounded-2xl border-qa-border md:col-span-3">
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>
-              <Text className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <Text className="block text-xs font-semibold uppercase tracking-wider text-qa-secondary">
                 Avance general
               </Text>
-              <Title level={3} className="!mb-0 !text-slate-900">
+              <Title level={3} className="!mb-0 !text-qa-text">
                 {progressPercent}%
               </Title>
             </div>
@@ -2697,16 +2697,16 @@ const DeliveryUnitProgressReport: React.FC<{
             percent={progressPercent}
             showInfo={false}
             strokeColor="#2563eb"
-            trailColor="#e2e8f0"
+            railColor="#e2e8f0"
             strokeWidth={12}
           />
         </Card>
       </div>
 
       <div className="pt-3">
-        <Card className="rounded-3xl border-slate-100 shadow-sm">
+        <Card className="rounded-3xl border-qa-border shadow-sm">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-slate-800">
+          <div className="flex items-center gap-2 text-qa-text">
             <CheckCircleOutlined />
             <Title level={4} className="!mb-0">
               Resumen ejecutivo
@@ -2720,21 +2720,21 @@ const DeliveryUnitProgressReport: React.FC<{
             Generar resumen IA
           </Button>
         </div>
-        <Paragraph className="!mb-5 max-w-4xl text-base leading-8 text-slate-600">
+        <Paragraph className="!mb-5 max-w-4xl text-base leading-8 text-qa-secondary">
           {executiveSummary}
         </Paragraph>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-slate-400">Pendientes / backlog</Text>
-            <Text strong className="text-base text-slate-900">{pendingCount}</Text>
+          <div className="rounded-2xl border border-qa-border bg-qa-bg/80 px-4 py-4">
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Pendientes / backlog</Text>
+            <Text strong className="text-base text-qa-text">{pendingCount}</Text>
           </div>
-          <div className="rounded-2xl border border-slate-100 bg-rose-50/60 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-slate-400">Bugs activos</Text>
-            <Text strong className="text-base text-slate-900">{activeBugs.length}</Text>
+          <div className="rounded-2xl border border-qa-border bg-rose-50/60 px-4 py-4">
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Bugs activos</Text>
+            <Text strong className="text-base text-qa-text">{activeBugs.length}</Text>
           </div>
-          <div className="rounded-2xl border border-slate-100 bg-emerald-50/50 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-slate-400">Casos asociados</Text>
-            <Text strong className="text-base text-slate-900">{scopedTestCases.length}</Text>
+          <div className="rounded-2xl border border-qa-border bg-emerald-50/50 px-4 py-4">
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Casos asociados</Text>
+            <Text strong className="text-base text-qa-text">{scopedTestCases.length}</Text>
           </div>
         </div>
         </Card>
@@ -2742,11 +2742,11 @@ const DeliveryUnitProgressReport: React.FC<{
 
       <div className="pt-3">
         <Card
-          className={`rounded-3xl border-slate-100 shadow-sm ${
+          className={`rounded-3xl border-qa-border shadow-sm ${
             hasAiSummaryContent ? '' : 'report-print-hide-when-empty'
           }`}
         >
-        <div className="mb-4 flex items-center gap-2 text-slate-800">
+        <div className="mb-4 flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
             Resumen asistido por IA
@@ -2781,8 +2781,8 @@ const DeliveryUnitProgressReport: React.FC<{
       </div>
 
       <div className="pt-3">
-        <Card className="rounded-3xl border-slate-100 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 text-slate-800">
+        <Card className="rounded-3xl border-qa-border shadow-sm">
+        <div className="mb-4 flex items-center gap-2 text-qa-text">
           <FolderOpenOutlined />
           <Title level={4} className="!mb-0">
             Actividades realizadas
@@ -2793,20 +2793,20 @@ const DeliveryUnitProgressReport: React.FC<{
             {selectedActivities.map((activity, index) => (
               <div key={activity.documentId || activity.id} className="flex gap-4">
                 <div className="flex w-10 flex-col items-center">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-qa-accent-soft text-qa-primary">
                     <CalendarOutlined />
                   </div>
                   {index < selectedActivities.length - 1 ? (
-                    <div className="mt-2 h-full w-px bg-slate-200" />
+                    <div className="mt-2 h-full w-px bg-qa-border" />
                   ) : null}
                 </div>
                 <div
-                  className="flex-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-5 py-4"
+                  className="flex-1 rounded-2xl border border-qa-border bg-qa-bg/70 px-5 py-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Text strong className="text-slate-800">{activity.name}</Text>
+                    <Text strong className="text-qa-text">{activity.name}</Text>
                     {selectedDeliveryUnit.periodLabel ? (
-                      <Tag className="rounded-full border-none bg-slate-100 px-3 py-1 text-xs text-slate-500">
+                      <Tag className="rounded-full border-none bg-qa-bg px-3 py-1 text-xs text-qa-secondary">
                         {selectedDeliveryUnit.periodLabel}
                       </Tag>
                     ) : null}
@@ -2825,7 +2825,7 @@ const DeliveryUnitProgressReport: React.FC<{
       </div>
 
       <div className="pt-3">
-        <Card className="rounded-3xl border-slate-100 shadow-sm">
+        <Card className="rounded-3xl border-qa-border shadow-sm">
         <div className="mb-4 flex items-center justify-between gap-3">
           <Title level={4} className="!mb-0">
             Funcionalidades incluidas en esta unidad de entrega
@@ -2848,7 +2848,7 @@ const DeliveryUnitProgressReport: React.FC<{
               title: 'Funcionalidad',
               dataIndex: 'functionality',
               key: 'functionality',
-              render: (value: string) => <Text strong className="text-slate-800">{value}</Text>,
+              render: (value: string) => <Text strong className="text-qa-text">{value}</Text>,
             },
             { title: 'Modulo', dataIndex: 'module', key: 'module' },
             {
@@ -3081,7 +3081,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           <Button
             icon={<ArrowLeftOutlined />}
             onClick={() => setView('CONFIG')}
-            className="rounded-xl border-slate-200 hover:text-blue-500"
+            className="rounded-xl border-qa-border hover:text-qa-primary"
           >
             Volver a configuración
           </Button>
@@ -3234,9 +3234,9 @@ export default function Reports({ projectId }: { projectId: string }) {
         onContactEnterprise={() => handleEnterpriseClick()}
       />
 
-      <Card className="rounded-3xl border-slate-100 shadow-sm overflow-hidden">
-        <div className="p-6 bg-slate-50/50 border-b border-slate-100">
-          <div className="flex items-center gap-2 font-bold text-slate-700">
+      <Card className="rounded-3xl border-qa-border shadow-sm overflow-hidden">
+        <div className="p-6 bg-qa-bg/50 border-b border-qa-border">
+          <div className="flex items-center gap-2 font-bold text-qa-text">
             <FilterOutlined /> Configuración de filtros
           </div>
         </div>
@@ -3245,7 +3245,7 @@ export default function Reports({ projectId }: { projectId: string }) {
               {selectedVariant !== 'DELIVERY_UNIT_PROGRESS_REPORT' && (
                 <Col xs={24} md={selectedVariant === 'QA_STATUS_SUMMARY' ? 12 : 24}>
                   <div className="space-y-2">
-                    <Text strong className="text-xs uppercase tracking-wider text-slate-500">
+                    <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
                       Seleccionar Sprint
                     </Text>
                     <Select
@@ -3268,7 +3268,7 @@ export default function Reports({ projectId }: { projectId: string }) {
             {selectedVariant === 'QA_STATUS_SUMMARY' && (
               <Col xs={24} md={12}>
                 <div className="space-y-2">
-                  <Text strong className="text-xs uppercase tracking-wider text-slate-500">
+                  <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
                       Seleccionar Ejecución
                   </Text>
                   <Select
@@ -3288,7 +3288,7 @@ export default function Reports({ projectId }: { projectId: string }) {
               <>
                 <Col xs={24} md={12}>
                   <div className="space-y-2">
-                    <Text strong className="text-xs uppercase tracking-wider text-slate-500">
+                    <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
                       Filtrar por Propuesta
                     </Text>
                     <Select
@@ -3309,7 +3309,7 @@ export default function Reports({ projectId }: { projectId: string }) {
                 </Col>
                 <Col xs={24} md={12}>
                   <div className="space-y-2">
-                    <Text strong className="text-xs uppercase tracking-wider text-slate-500">
+                    <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
                       Seleccionar Unidad de Entrega
                     </Text>
                     <Select
@@ -3336,10 +3336,10 @@ export default function Reports({ projectId }: { projectId: string }) {
           <Divider className="my-8" />
 
           <div className="flex justify-end gap-4">
-            <Button className="h-12 px-8 rounded-xl border-slate-200 font-medium">Cancelar</Button>
+            <Button className="h-12 px-8 rounded-xl border-qa-border font-medium">Cancelar</Button>
             <Button
               type="primary"
-              className="h-12 px-10 rounded-xl bg-blue-600 hover:bg-blue-700 border-none font-bold shadow-lg shadow-blue-200"
+              className="h-12 px-10 rounded-xl border-none font-bold shadow-lg shadow-qa-primary/20"
               onClick={handleGenerate}
             >
               Generar Reporte

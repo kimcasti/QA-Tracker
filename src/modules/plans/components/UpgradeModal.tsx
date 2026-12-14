@@ -91,7 +91,7 @@ export function UpgradeModal({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
               <Tag
-                bordered={false}
+                variant="filled"
                 className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#6D5EF9]"
                 style={{ backgroundColor: 'rgba(109,94,249,0.12)' }}
               >
@@ -137,7 +137,7 @@ export function UpgradeModal({
                 <div className="mb-5 flex items-start justify-between gap-3">
                   <div>
                     <Tag
-                      bordered={false}
+                      variant="filled"
                       className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em]"
                       style={{
                         color: isGrowth ? '#6D5EF9' : isEnterprise ? '#B45309' : qaPalette.primary,

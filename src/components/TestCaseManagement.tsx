@@ -1006,7 +1006,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   return (
     <>
       {functionalityDocumentId && writeBlocked ? (
-        <Alert type="warning" showIcon message="Resultado del guardado incierto"
+        <Alert type="warning" showIcon title="Resultado del guardado incierto"
           description="No vuelvas a enviar el caso. Recarga los casos para reconciliar el resultado; se descartará el formulario pendiente."
           action={<Button loading={writePending} disabled={writePending} onClick={() => {
             void reconcileWrites().then(() => {
@@ -1169,7 +1169,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           showIcon
           closable
           onClose={() => setAiGenerationError(null)}
-          message="No se pudo completar la generación con IA"
+          title="No se pudo completar la generación con IA"
           description={aiGenerationError}
           action={
             <Button
@@ -1211,7 +1211,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           type="info"
           showIcon
           closable
-          message="Utiliza plantillas para estandarizar tus casos de prueba."
+          title="Utiliza plantillas para estandarizar tus casos de prueba."
           description="Las plantillas se configuran por módulo y permiten acelerar la creación de casos manteniendo consistencia entre funcionalidades."
         />
       </div>
@@ -1334,7 +1334,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     type="error"
                     showIcon
                     className="mb-4"
-                    message="No pudimos cargar los casos de prueba en este momento."
+                    title="No pudimos cargar los casos de prueba en este momento."
                     description={
                       loadErrorMessage
                         ? `${loadErrorMessage} Si ya habías registrado casos, esto puede ser un fallo temporal del backend y no una pérdida de datos.`
@@ -1551,7 +1551,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           }
         }}
         closable={!isReordering}
-        maskClosable={!isReordering}
+        mask={{ closable: !isReordering }}
         keyboard={!isReordering}
         width={720}
         footer={[
@@ -1701,7 +1701,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     className="sm:col-span-2"
                     showIcon
                     type={isAutomationObsolete ? 'warning' : 'info'}
-                    message={automationStatusGuidance[effectiveAutomationStatus]}
+                    title={automationStatusGuidance[effectiveAutomationStatus]}
                   />
 
                   {showAutomationImplementationFields ? (

@@ -411,7 +411,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
               key: 'status',
               width: '16%',
               render: (_, record: QABug) => (
-                <Space direction="vertical" size={6}>
+                <Space orientation="vertical" size={6}>
                   <Tag
                     className="m-0 rounded-full px-3 font-bold uppercase text-[11px]"
                     style={softTagStyle(bugStatusColors[record.status])}

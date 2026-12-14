@@ -23,6 +23,6 @@ export default function JiraOAuthCallback() {
     }).catch(error => setError(error instanceof Error ? error.message : 'No se pudo completar la autorización.'));
   }, [cache, navigate]);
   return <main className="min-h-screen bg-slate-50 px-4 py-10"><Card title="Conectar con Jira" className="mx-auto max-w-xl">
-    {error ? <Alert type="error" title="No se completó la conexión" description={error} action={<Button onClick={() => navigate('/settings/integrations', { replace: true })}>Volver</Button>} /> : <Spin tip="Comprobando autorización…"><div className="h-24" /></Spin>}
+    {error ? <Alert type="error" title="No se completó la conexión" description={error} action={<Button onClick={() => navigate('/settings/integrations', { replace: true })}>Volver</Button>} /> : <Spin description="Comprobando autorización…"><div className="h-24" /></Spin>}
   </Card></main>;
 }
