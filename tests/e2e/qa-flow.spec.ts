@@ -45,7 +45,7 @@ test.describe.serial('QA Tracker seeded visual flow', () => {
     const bugsCard = page.locator('.ant-card').filter({ hasText: 'Bugs activos' }).first();
     const regressionCoverageCard = page
       .locator('.ant-card')
-      .filter({ hasText: 'Alcance regresion' })
+      .filter({ hasText: 'Alcance regresión' })
       .first();
     const smokeCoverageCard = page.locator('.ant-card').filter({ hasText: 'Alcance smoke' }).first();
 

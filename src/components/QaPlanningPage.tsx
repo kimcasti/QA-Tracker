@@ -106,6 +106,7 @@ import {
 } from '../i18n/labels';
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 const { Title, Text, Paragraph } = Typography;
 const { useBreakpoint } = Grid;
@@ -512,9 +513,9 @@ function getCoverageImpactText(type: 'isCore' | 'isRegression' | 'isSmoke') {
 
 function MetricCard({ label, value, valueClassName }: MetricCardProps) {
   return (
-    <Col xs={24} sm={12} lg={4}>
+    <Col xs={12} sm={12} lg={4}>
       <Card className="h-full rounded-2xl border-slate-100 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-        <Text type="secondary" className="text-xs font-semibold uppercase tracking-wider">
+        <Text type="secondary" className="break-words text-xs font-semibold uppercase tracking-wider">
           {label}
         </Text>
         <div className={`mt-2 text-3xl font-bold ${valueClassName}`}>{value}</div>
@@ -606,7 +607,7 @@ function InlineChipSelect<TValue extends string>({
       <button
         type="button"
         disabled={disabled}
-        className={`relative inline-flex h-6 w-full min-w-0 items-center justify-center gap-1 rounded-full border px-3 pr-7 text-[10px] font-semibold leading-none transition ${chipClassName} ${
+        className={`relative inline-flex h-6 w-full min-w-0 items-center justify-center gap-1 rounded-full border px-3 pr-7 text-[11px] font-semibold leading-none transition ${chipClassName} ${
           disabled ? 'cursor-not-allowed opacity-70' : 'hover:brightness-95'
         }`}
       >
@@ -833,6 +834,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const openedCaseLink = React.useRef<string | null>(null);
   const { t } = useTranslation();
   const screens = useBreakpoint();
+  const isMdUp = useMediaQuery('(min-width: 768px)');
   const { isViewer, activeRoleCode } = useWorkspaceAccess();
   const canCompareReferences = ['owner', 'qa-lead', 'qa-engineer'].includes(activeRoleCode);
   const { data: projectComments = [] } = useProjectComments(projectId);
@@ -2411,7 +2413,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
               {recentChangeLabel ? (
                 <Tooltip title={`Último cambio funcional: ${record.lastFunctionalChangeAt}`}>
-                  <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700">
+                  <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
                     <Clock3 size={11} strokeWidth={2} />
                     <span className="truncate">{recentChangeLabel}</span>
                   </span>
@@ -2480,14 +2482,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           ? 'Smoke: validar en cada release'
                           : 'Regresión: revalidar ante cambios'
                     } placement="top">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-900">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900">
                       {getCoverageChipIcon(item.key)}
                       <span>{item.label}</span>
                     </span>
                   </Tooltip>
                 ))
               ) : (
-                <span className="inline-flex h-6 items-center rounded-full border border-slate-200 bg-slate-50 px-2 text-[10px] font-semibold text-slate-500">
+                <span className="inline-flex h-6 items-center rounded-full border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-500">
                   Sin cobertura
                 </span>
               )}
@@ -2659,7 +2661,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
           return (
             <div
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold leading-none ${statusChipClassName}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold leading-none ${statusChipClassName}`}
             >
               <span className={`h-2 w-2 rounded-full ${config.dot}`} />
               {labelTestStatus(status, t)}
@@ -2715,7 +2717,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
   const columnSettingsContent = React.useMemo(
     () => (
-      <div className="w-[260px] space-y-3">
+      <div className="w-[min(260px,calc(100vw-4rem))] space-y-3">
         <div className="border-b border-slate-100 pb-2">
           <div className="text-sm font-semibold text-slate-800">Columnas visibles</div>
           <div className="mt-1 text-xs leading-5 text-slate-500">
@@ -3317,7 +3319,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Casos
               </div>
               <div className="mt-1.5 flex items-center gap-1.5">
@@ -3328,7 +3330,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
             </div>
             <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Prioridad
               </div>
               <div
@@ -3341,7 +3343,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
             </div>
             <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Riesgo
               </div>
               <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800">
@@ -3352,7 +3354,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </div>
             </div>
             <div className="min-h-[68px] rounded-xl bg-slate-50/80 px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                 Score QA
               </div>
               <div
@@ -4072,7 +4074,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         </div>
       </div>
 
-      <Row gutter={[20, 20]} wrap={false} className="overflow-x-auto pb-1">
+      <Row gutter={[20, 20]} wrap={!isMdUp} className="pb-1 md:overflow-x-auto">
         <MetricCard label="Total visibles" value={metrics.total} valueClassName="text-slate-800" />
         <MetricCard
           label="Sin cobertura"
@@ -4097,7 +4099,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-slate-200 pb-2">
               <DefaultTabBar {...tabBarProps} style={{ margin: 0, flex: '0 0 auto' }} />
               <div
-                className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:shrink-0"
+                className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 md:ml-auto md:w-auto md:justify-end [&>*]:shrink-0"
               >
                   <Select
                     mode="multiple"
@@ -4117,14 +4119,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     showSearch
                     optionFilterProp="label"
                     maxTagCount="responsive"
-                    style={{ width: 240 }}
+                    className="!w-full sm:!w-60"
                   />
                   <Input.Search
                     allowClear
                     placeholder="Buscar por funcionalidad"
                     value={searchTerm}
                     onChange={event => setSearchTerm(event.target.value)}
-                    style={{ width: 220 }}
+                    className="!w-full sm:!w-[220px]"
                   />
                   <Button
                     onClick={handleClearTableFilters}
@@ -4570,7 +4572,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <Drawer
                     title={isBulkDrawerOpen ? 'Cobertura de QA' : 'Detalle QA'}
                     placement="right"
-                    width={
+                    size={
                       isBulkDrawerOpen
                         ? screens.lg
                           ? '80vw'
@@ -4873,7 +4875,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         </div>
                       </div>
                       <div className="overflow-hidden rounded-2xl border border-slate-100">
-                        <div className="grid grid-cols-[92px_repeat(3,1fr)] bg-slate-50 text-[11px] font-semibold text-slate-500">
+                        <div className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] bg-slate-50 text-[11px] font-semibold text-slate-500">
                           <div className="px-3 py-2">Riesgo</div>
                           <div className="px-3 py-2 text-center">Sin cobertura</div>
                           <div className="px-3 py-2 text-center">Cobertura simple</div>
@@ -4882,7 +4884,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         {analytics.riskCoverageMatrix.map(row => (
                           <div
                             key={row.risk}
-                            className="grid grid-cols-[92px_repeat(3,1fr)] border-t border-slate-100"
+                            className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] border-t border-slate-100"
                           >
                             <div className="flex items-center px-3 py-3 text-sm font-semibold text-slate-700">
                               {row.risk}

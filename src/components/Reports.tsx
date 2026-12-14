@@ -1175,12 +1175,12 @@ const QAStatusSummary: React.FC<{
       id="report-content"
       className="space-y-6 bg-white p-8 rounded-3xl shadow-sm border border-slate-100"
     >
-      <div className="flex justify-between items-start border-b border-slate-100 pb-6">
+      <div className="flex flex-wrap justify-between items-start gap-4 border-b border-slate-100 pb-6">
         <div>
           <Title level={3} className="!mb-1">
             Resumen de Estado QA
           </Title>
-          <Space split={<Divider type="vertical" />}>
+          <Space wrap split={<Divider type="vertical" />}>
             <Text type="secondary">
               <CalendarOutlined /> {dayjs(testRun.executionDate).format('DD MMM, YYYY')}
             </Text>
@@ -1198,8 +1198,8 @@ const QAStatusSummary: React.FC<{
         </div>
       </div>
 
-      <Row gutter={24}>
-        <Col span={6}>
+      <Row gutter={[24, 16]}>
+        <Col xs={12} md={6}>
           <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
             <Statistic
               title="Tasa de aprobación"
@@ -1210,7 +1210,7 @@ const QAStatusSummary: React.FC<{
             <Progress percent={summary.passRate} showInfo={false} strokeColor="#10b981" />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
             <Statistic
               title="Total pruebas"
@@ -1222,7 +1222,7 @@ const QAStatusSummary: React.FC<{
             </Text>
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
             <Statistic
               title="Bugs encontrados"
@@ -1234,7 +1234,7 @@ const QAStatusSummary: React.FC<{
             </Text>
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card className="rounded-2xl border-slate-100 bg-slate-50/50">
             <Statistic
               title="Cobertura automatizada de casos"
@@ -1314,6 +1314,7 @@ const QAStatusSummary: React.FC<{
       <div className="pt-3">
         <Card title="Detalle de ejecución" className="rounded-2xl border-slate-100 overflow-hidden">
         <Table
+          scroll={{ x: 'max-content' }}
           dataSource={testRun.results.map(result => {
             const testCase = testCaseMap.get(result.testCaseId);
             const functionality = testCase
@@ -2011,8 +2012,8 @@ const ProjectStatusReport: React.FC<{
         )}
       </div>
 
-      <Row gutter={24}>
-        <Col span={15}>
+      <Row gutter={[24, 24]}>
+        <Col xs={24} lg={15}>
           <Card title="Avance por categoría" className="rounded-2xl border-slate-100 h-full">
             <div className="mb-4 flex flex-wrap gap-2">
               {barData.map(item => (
@@ -2042,7 +2043,7 @@ const ProjectStatusReport: React.FC<{
             </div>
           </Card>
         </Col>
-        <Col span={9}>
+        <Col xs={24} lg={9}>
           <Card title="Resumen ejecutivo" className="rounded-2xl border-slate-100 h-full">
             <div className="space-y-5">
               <div className="rounded-2xl bg-slate-50 px-5 py-4">
@@ -2839,6 +2840,7 @@ const DeliveryUnitProgressReport: React.FC<{
           </Space>
         </div>
         <Table
+          scroll={{ x: 'max-content' }}
           dataSource={reportRows}
           pagination={false}
           columns={[
@@ -3075,7 +3077,7 @@ export default function Reports({ projectId }: { projectId: string }) {
   if (view === 'REPORT') {
     return (
       <div className="report-page-shell max-w-6xl mx-auto space-y-6 pb-12">
-        <div className="report-print-toolbar flex items-center justify-between">
+        <div className="report-print-toolbar flex flex-wrap items-center justify-between gap-2">
           <Button
             icon={<ArrowLeftOutlined />}
             onClick={() => setView('CONFIG')}
@@ -3083,7 +3085,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           >
             Volver a configuración
           </Button>
-          <Space>
+          <Space wrap>
             <Button
               type="primary"
               icon={<PrinterOutlined />}
@@ -3239,9 +3241,9 @@ export default function Reports({ projectId }: { projectId: string }) {
           </div>
         </div>
         <div className="p-8">
-          <Row gutter={24}>
+          <Row gutter={[24, 16]}>
               {selectedVariant !== 'DELIVERY_UNIT_PROGRESS_REPORT' && (
-                <Col span={selectedVariant === 'QA_STATUS_SUMMARY' ? 12 : 24}>
+                <Col xs={24} md={selectedVariant === 'QA_STATUS_SUMMARY' ? 12 : 24}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-slate-500">
                       Seleccionar Sprint
@@ -3264,7 +3266,7 @@ export default function Reports({ projectId }: { projectId: string }) {
                 </Col>
               )}
             {selectedVariant === 'QA_STATUS_SUMMARY' && (
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <div className="space-y-2">
                   <Text strong className="text-xs uppercase tracking-wider text-slate-500">
                       Seleccionar Ejecución
@@ -3284,7 +3286,7 @@ export default function Reports({ projectId }: { projectId: string }) {
             )}
             {selectedVariant === 'DELIVERY_UNIT_PROGRESS_REPORT' && (
               <>
-                <Col span={12}>
+                <Col xs={24} md={12}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-slate-500">
                       Filtrar por Propuesta
@@ -3305,7 +3307,7 @@ export default function Reports({ projectId }: { projectId: string }) {
                     />
                   </div>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} md={12}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-slate-500">
                       Seleccionar Unidad de Entrega

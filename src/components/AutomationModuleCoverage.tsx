@@ -40,7 +40,7 @@ export function AutomationModuleCoverage({ functionalities, testCases, scopeLabe
           ))}
         </ul>
       )}
-      <Modal open={Boolean(selected)} title={`Casos de ${selected?.name || ''}`} onCancel={() => setSelectedModule(null)} footer={null} width={760} styles={{ body: { maxHeight: '65vh', overflowY: 'auto', overflowWrap: 'anywhere' } }}>
+      <Modal open={Boolean(selected)} title={`Casos de ${selected?.name || ''}`} onCancel={() => setSelectedModule(null)} footer={null} width={760} styles={{ body: { maxHeight: '65dvh', overflowY: 'auto', overflowWrap: 'anywhere' } }}>
         {selected ? (
           <div className="min-w-0 space-y-3">
             <p className="m-0 text-sm text-slate-600">Solo lectura · {scopeLabel}</p>

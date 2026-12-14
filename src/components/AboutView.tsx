@@ -1447,7 +1447,7 @@ export default function AboutView({ project }: AboutViewProps) {
             <div className="flex flex-col gap-8">
               <div className="flex flex-col gap-6">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="flex items-start gap-5">
+                  <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row">
                     <div className="relative shrink-0 group">
                       <Avatar
                         size={96}
@@ -1480,7 +1480,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       ) : null}
                     </div>
 
-                    <div className="space-y-3">
+                    <div className="min-w-0 space-y-3">
                       <Space size={[8, 8]} wrap>
                         <Tag
                           bordered={false}
@@ -1515,7 +1515,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       </Space>
 
                       <div>
-                        <Title level={2} className="!mb-2 !text-slate-950">
+                        <Title level={2} className="!mb-2 !text-[length:clamp(1.5rem,6vw,1.875rem)] !text-slate-950 break-words">
                           {project.name}
                         </Title>
                         <Space size={16} wrap className="text-sm text-slate-500">

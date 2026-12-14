@@ -90,10 +90,12 @@
 
 .qa-workspace-shell {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .qa-workspace-stage {
   min-height: calc(100vh - 64px);
+  min-height: calc(100dvh - 64px);
 }
 
 .qa-workspace-sider {
@@ -101,6 +103,7 @@
   top: 64px;
   align-self: flex-start;
   height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -133,6 +136,7 @@
 
 .qa-workspace-content {
   min-height: calc(100vh - 64px);
+  min-height: calc(100dvh - 64px);
   background:
     radial-gradient(circle at top right, rgba(23, 182, 211, 0.14) 0%, transparent 24%),
     linear-gradient(

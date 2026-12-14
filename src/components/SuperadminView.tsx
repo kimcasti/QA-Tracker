@@ -833,7 +833,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       title: 'Acciones',
       key: 'actions',
       render: (_: unknown, record: SuperadminInvitation) => (
-        <Space>
+        <Space wrap>
           <Button
             size="small"
             icon={<MailOutlined />}
@@ -919,8 +919,8 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="space-y-2">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0 space-y-2">
           <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
             Volver
           </Button>
@@ -943,8 +943,8 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       </div>
 
       <Card className="rounded-[28px] border border-slate-100 shadow-[0_18px_48px_rgba(15,35,95,0.08)]">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
+        <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
             <Title level={4} className="!mb-1">
               Solicitudes de upgrade
             </Title>
@@ -966,6 +966,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           dataSource={billingRequestsQuery.data || []}
           loading={billingRequestsQuery.isLoading}
           pagination={{ pageSize: 6 }}
+          scroll={{ x: 'max-content' }}
           locale={{
             emptyText: <Empty description="No hay solicitudes comerciales registradas." />,
           }}
@@ -973,14 +974,14 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       </Card>
 
       <Card className="rounded-[28px] border border-slate-100 shadow-[0_18px_48px_rgba(15,35,95,0.08)]">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <Input
             allowClear
             prefix={<SearchOutlined />}
             placeholder="Buscar por organización o slug"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
-            className="max-w-md"
+            className="w-full md:max-w-md"
           />
           {isFetching ? <Spin size="small" /> : null}
         </div>
@@ -991,6 +992,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           dataSource={filteredOrganizations}
           loading={isLoading}
           pagination={{ pageSize: 8 }}
+          scroll={{ x: 'max-content' }}
           locale={{
             emptyText: <Empty description="No hay organizaciones para mostrar." />,
           }}
@@ -1001,7 +1003,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
         title={selectedOrganization ? `Detalle: ${selectedOrganization.name}` : 'Detalle de organización'}
         open={Boolean(selectedOrganization)}
         onClose={() => setSelectedOrganization(null)}
-        width={920}
+        size="min(920px, 100vw)"
       >
         {selectedOrganization ? (
           <div className="space-y-6">
@@ -1154,6 +1156,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 columns={membershipColumns}
                 dataSource={membershipsQuery.data?.memberships || []}
                 loading={membershipsQuery.isLoading}
+                scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
                   emptyText: <Empty description="No hay membresías en esta organización." />,
@@ -1167,6 +1170,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 columns={invitationColumns}
                 dataSource={invitationsQuery.data?.invitations || []}
                 loading={invitationsQuery.isLoading}
+                scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
                   emptyText: <Empty description="No hay invitaciones pendientes." />,
@@ -1180,6 +1184,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 columns={auditLogColumns}
                 dataSource={auditLogsQuery.data?.logs || []}
                 loading={auditLogsQuery.isLoading}
+                scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
                   emptyText: <Empty description="No hay eventos de auditoría todavía." />,

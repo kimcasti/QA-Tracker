@@ -301,7 +301,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       else if (activeTab === 'modules') await saveModule(payload);
       else if (activeTab === 'templates') await saveTemplate(payload);
 
-      message.success(`${tabLabelMap[activeTab]} guardada con éxito`);
+      message.success(`${tabLabelMap[activeTab]} ${activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules' ? 'guardado' : 'guardada'} con éxito`);
       closeModal();
     } catch (error) {
       console.error(`Error saving ${activeTab}:`, error);
@@ -594,7 +594,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       title: 'ACTIVIDADES',
       key: 'activities',
       render: (_: unknown, record: DeliveryUnit) => (
-        <Tag className="rounded-full border-none bg-blue-50 px-3 py-0.5 text-blue-600">
+        <Tag className="rounded-full border-none bg-qa-accent-soft px-3 py-0.5 text-qa-primary">
           {Array.isArray(record.activities) && record.activities.length > 0
             ? `${record.activities.length} seleccionada(s)`
             : 'Sin actividades'}
@@ -712,8 +712,8 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       />
 
       <Card className="rounded-2xl border-gray-100">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <Title level={4}>Unidades de entrega</Title>
             <Text type="secondary">
               Crea fases, servicios, hitos o mantenimientos reutilizables para asignar funcionalidades y generar reportes.
@@ -724,7 +724,6 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => handleOpenDeliveryUnitModal()}
-              className="bg-blue-600"
             >
               Nueva unidad
             </Button>
@@ -737,14 +736,15 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           rowKey={record => record.documentId || record.id}
           pagination={false}
           locale={{ emptyText: 'No hay unidades de entrega configuradas para este proyecto.' }}
+          scroll={{ x: 'max-content' }}
           className="overflow-hidden rounded-2xl border border-slate-100"
           rowClassName={() => 'align-top'}
         />
       </Card>
 
       <Card className="rounded-2xl border-gray-100">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <div>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <Title level={4}>Plantillas de actividades de entrega</Title>
             <Text type="secondary">
               Configura el catálogo operativo reusable por proyecto para luego seleccionarlo en cada unidad de entrega.
@@ -775,7 +775,6 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                 type="primary"
                 icon={<PlusOutlined />}
                 onClick={() => handleOpenDeliveryActivityModal()}
-                className="bg-blue-600"
               >
                 Nueva actividad
               </Button>
@@ -791,7 +790,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           locale={{ emptyText: 'No hay actividades operativas configuradas para este proyecto.' }}
           className="overflow-hidden rounded-2xl border border-slate-100"
           rowClassName={() => 'align-top'}
-          scroll={{ y: 480 }}
+          scroll={{ x: 'max-content', y: 480 }}
         />
       </Card>
     </div>
@@ -802,20 +801,20 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     if (activeTab === 'sprints') {
       return (
         <div className="mt-6">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <Title level={4}>Gestión de sprints</Title>
               <Text type="secondary">
                 Administra los periodos de trabajo y ciclos de desarrollo del proyecto.
               </Text>
             </div>
             {!isViewer ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()} className="bg-blue-600">
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
                 Nuevo Sprint
               </Button>
             ) : null}
           </div>
-          <Table columns={sprintColumns} dataSource={sprints} rowKey="id" pagination={false} className="overflow-hidden rounded-lg border border-gray-100" />
+          <Table columns={sprintColumns} dataSource={sprints} rowKey="id" pagination={false} scroll={{ x: 'max-content' }} className="overflow-hidden rounded-lg border border-gray-100" />
         </div>
       );
     }
@@ -823,20 +822,20 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     if (activeTab === 'roles') {
       return (
         <div className="mt-6">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <Title level={4}>Gestión de roles</Title>
               <Text type="secondary">
                 Define los roles de usuario que interactúan con las funcionalidades del sistema.
               </Text>
             </div>
             {!isViewer ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()} className="bg-blue-600">
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
                 Nuevo Rol
               </Button>
             ) : null}
           </div>
-          <Table columns={roleColumns} dataSource={roles} rowKey="id" pagination={false} className="overflow-hidden rounded-lg border border-gray-100" />
+          <Table columns={roleColumns} dataSource={roles} rowKey="id" pagination={false} scroll={{ x: 'max-content' }} className="overflow-hidden rounded-lg border border-gray-100" />
         </div>
       );
     }
@@ -844,20 +843,20 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     if (activeTab === 'modules') {
       return (
         <div className="mt-6">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <Title level={4}>Gestión de módulos</Title>
               <Text type="secondary">
                 Organiza las funcionalidades del sistema por módulos lógicos.
               </Text>
             </div>
             {!isViewer ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()} className="bg-blue-600">
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
                 Nuevo módulo
               </Button>
             ) : null}
           </div>
-          <Table columns={moduleColumns} dataSource={modules} rowKey="id" pagination={false} className="overflow-hidden rounded-lg border border-gray-100" />
+          <Table columns={moduleColumns} dataSource={modules} rowKey="id" pagination={false} scroll={{ x: 'max-content' }} className="overflow-hidden rounded-lg border border-gray-100" />
         </div>
       );
     }
@@ -868,15 +867,15 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
     return (
       <div className="mt-6">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
               <Title level={4}>Gestión de plantillas</Title>
               <Text type="secondary">
                 Organiza las plantillas de casos de prueba asociadas a los módulos del proyecto.
               </Text>
           </div>
           {!isViewer ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()} className="bg-blue-600">
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
               Nueva Plantilla
             </Button>
           ) : null}
@@ -892,7 +891,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             <Text type="secondary">Cargando plantillas...</Text>
           </div>
         ) : templates.length > 0 ? (
-          <Table columns={templateColumns} dataSource={templates} rowKey="id" pagination={false} className="overflow-hidden rounded-lg border border-gray-100" />
+          <Table columns={templateColumns} dataSource={templates} rowKey="id" pagination={false} scroll={{ x: 'max-content' }} className="overflow-hidden rounded-lg border border-gray-100" />
         ) : (
           <div className="rounded-lg border border-gray-100 bg-gray-50 py-12 text-center">
             <Text type="secondary">No hay plantillas disponibles. Crea una nueva.</Text>
@@ -911,7 +910,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         <Select
           value={activeTab}
           onChange={handleTabChange}
-          className="min-w-[260px]"
+          className="min-w-0 sm:min-w-[260px]"
           options={sectionOptions.map(section => ({
             value: section.key,
             label: section.label,
@@ -922,7 +921,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <div className="relative z-0">{renderTabContent()}</div>
 
       <Modal
-        title={editingItem ? `Editar ${tabLabelMap[activeTab]}` : `Nueva ${tabLabelMap[activeTab]}`}
+        title={editingItem ? `Editar ${tabLabelMap[activeTab]}` : `${activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules' ? 'Nuevo' : 'Nueva'} ${tabLabelMap[activeTab]}`}
         open={isModalVisible}
         onCancel={closeModal}
         closeIcon={
@@ -984,7 +983,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           )}
 
           {activeTab === 'templates' && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Form.Item name="name" label="Nombre de la plantilla" rules={[{ required: true, message: 'Campo requerido' }]} className="col-span-2">
                 <Input placeholder="Ej: Módulo Agencia -- revisión" />
               </Form.Item>
@@ -1040,7 +1039,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           <div className="mt-6 flex justify-end gap-2">
             <Button onClick={closeModal}>Cancelar</Button>
             {!isViewer ? (
-              <Button type="primary" htmlType="submit" className="bg-blue-600">
+              <Button type="primary" htmlType="submit">
                 Guardar
               </Button>
             ) : null}
@@ -1209,7 +1208,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           <div className="mt-6 flex justify-end gap-2">
             <Button onClick={closeDeliveryUnitModal}>Cancelar</Button>
             {!isViewer ? (
-              <Button type="primary" htmlType="submit" className="bg-blue-600" loading={isSavingDeliveryUnit}>
+              <Button type="primary" htmlType="submit" loading={isSavingDeliveryUnit}>
                 Guardar unidad
               </Button>
             ) : null}
@@ -1274,7 +1273,6 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
               <Button
                 type="primary"
                 htmlType="submit"
-                className="bg-blue-600"
                 loading={isSavingDeliveryActivityTemplate}
               >
                 Guardar actividad

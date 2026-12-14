@@ -125,7 +125,7 @@ function WorkspaceMetricCard({
   return (
     <Card
       variant="borderless"
-      className="h-full rounded-[24px] shadow-[0_18px_34px_rgba(15,35,95,0.08)]"
+      className="h-full min-w-0 rounded-[24px] shadow-[0_18px_34px_rgba(15,35,95,0.08)]"
       styles={{ body: { padding: 16 } }}
       style={{
         backgroundImage: `linear-gradient(135deg, ${softSurface(valueColor)} 0%, rgba(255,255,255,0.98) 48%, rgba(255,255,255,1) 100%)`,
@@ -133,7 +133,7 @@ function WorkspaceMetricCard({
     >
       <Statistic
         title={
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+          <span className="block break-words text-[11px] font-bold uppercase leading-4 tracking-[0.08em] text-slate-400 sm:tracking-[0.2em]">
             {title}
           </span>
         }
@@ -141,7 +141,9 @@ function WorkspaceMetricCard({
         prefix={icon}
         styles={{ content: { color: valueColor, fontWeight: 700 } }}
       />
-      <Text className="mt-1 block text-sm leading-5 text-slate-500">{subtitle}</Text>
+      <Text className="mt-1 block break-words text-xs leading-5 text-slate-500 sm:text-sm">
+        {subtitle}
+      </Text>
     </Card>
   );
 }
@@ -492,7 +494,7 @@ export default function ProjectManagement({
   );
 
   return (
-    <div className="relative min-h-full overflow-hidden p-7">
+    <div className="relative min-h-full overflow-hidden p-4 sm:p-7">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-80"
@@ -547,7 +549,7 @@ export default function ProjectManagement({
                   </Tag>
                 </Space>
 
-                <div className="grid gap-5 xl:grid-cols-[minmax(0,1.48fr)_minmax(340px,1fr)]">
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.48fr)_minmax(340px,1fr)]">
                   <div className="flex flex-col gap-4">
                     <div>
                       <Title
@@ -660,7 +662,7 @@ export default function ProjectManagement({
                           workspace desde un solo bloque.
                         </Text>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div className="min-w-0 rounded-[20px] border border-slate-100 bg-white/85 px-4 py-4">
                             <Text className="block text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
                               Proyectos
@@ -718,7 +720,7 @@ export default function ProjectManagement({
           styles={{ body: { padding: 16 } }}
         >
           <div className="flex flex-col gap-4">
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,720px)] xl:items-start">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,720px)] xl:items-start">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Title level={3} className="!mb-1 !text-slate-900">
@@ -791,7 +793,7 @@ export default function ProjectManagement({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 xl:grid-cols-4">
               {workspaceStats.map(({ key, ...metric }) => (
                 <WorkspaceMetricCard key={key} {...metric} />
               ))}
@@ -840,7 +842,7 @@ export default function ProjectManagement({
         </Card>
 
         {filteredProjects.length > 0 ? (
-          <div className="mt-3 grid gap-4 sm:mt-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-3 grid gap-4 sm:mt-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         {filteredProjects.map(project => {
               const statusMeta = PROJECT_STATUS_META[project.status];
               const projectAccessMemberCount = project.documentId
@@ -864,7 +866,7 @@ export default function ProjectManagement({
               ];
 
               return (
-                <div key={project.id} className="flex">
+                <div key={project.id} className="flex min-w-0">
                   <div
                     role="button"
                     tabIndex={0}
@@ -872,13 +874,13 @@ export default function ProjectManagement({
                     onKeyDown={event =>
                       openProjectFromKeyboard(event, () => onViewDetails(project))
                     }
-                    className="h-full w-full outline-none"
+                    className="h-full w-full min-w-0 outline-none"
                     aria-label={`Abrir proyecto ${project.name}`}
                   >
                     <Card
                       hoverable
                       variant="borderless"
-                      className="qa-surface-card h-full w-full cursor-pointer rounded-[24px] border border-slate-100/80 transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-sky-200/80 hover:shadow-[0_28px_48px_rgba(16,42,67,0.12)]"
+                      className="qa-surface-card h-full w-full cursor-pointer rounded-[24px] border border-slate-100/80 transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-qa-accent/40 hover:shadow-[0_28px_48px_rgba(16,42,67,0.12)]"
                       styles={{
                         body: {
                           padding: 14,

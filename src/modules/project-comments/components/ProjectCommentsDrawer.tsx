@@ -90,7 +90,7 @@ export default function ProjectCommentsDrawer({ projectId, open, onClose }: Proj
       title={<div><div className="text-base font-semibold text-slate-800">Comentarios del proyecto</div><div className="mt-0.5 text-xs font-normal text-slate-500">Contexto compartido para el equipo QA</div></div>}
       open={open}
       onClose={onClose}
-      width={520}
+      size="min(520px, 100vw)"
       destroyOnHidden
       className="qa-project-comments-drawer"
       styles={{ body: { padding: 20, background: '#f8fafc' } }}

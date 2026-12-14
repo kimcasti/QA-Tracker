@@ -1,4 +1,4 @@
-import { App as AntdApp, Layout, Menu, Button, Typography, Spin } from 'antd';
+import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin } from 'antd';
 import {
   CheckCircleOutlined,
   SettingOutlined,
@@ -7,6 +7,8 @@ import {
   ThunderboltOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  MenuOutlined,
+  CloseOutlined,
   LogoutOutlined,
   BarChartOutlined,
   ArrowLeftOutlined,
@@ -14,6 +16,7 @@ import {
   LayoutOutlined,
   CommentOutlined,
   SafetyCertificateOutlined,
+  CalendarOutlined,
 } from '@ant-design/icons';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -33,6 +36,7 @@ import { appBranding } from './assets/branding';
 import { qaBrand } from './theme/palette';
 import { observacionesConfig } from './config';
 import { useAppLanguage } from './i18n/LanguageProvider';
+import { useMediaQuery } from './hooks/useMediaQuery';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const FunctionalityList = lazy(() => import('./components/FunctionalityList'));
@@ -382,6 +386,8 @@ function WorkspaceApp({
   const { data: projects = [], isLoading: isProjectsLoading } = useProjects();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(getPersistedProjectId);
   const [collapsed, setCollapsed] = useState(false);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [isCreateProjectModalOpen, setIsCreateProjectModalOpen] = useState(false);
   const userInitial = currentUser.username.slice(0, 1).toUpperCase();
   const userDisplayName = currentUser.username?.trim() || currentUser.email.split('@')[0] || 'User';
@@ -439,6 +445,14 @@ function WorkspaceApp({
   }, [parsedRoute, selectedProjectId]);
 
   useEffect(() => {
+    setNavDrawerOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (isDesktop) setNavDrawerOpen(false);
+  }, [isDesktop]);
+
+  useEffect(() => {
     if (typeof document === 'undefined') return;
 
     const title = qaBrand.name;
@@ -483,6 +497,7 @@ function WorkspaceApp({
           key: 'more',
           label: 'Más',
           children: [
+            { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
             hasRegressionLegacy
               ? {
                   key: 'regression_cycles',
@@ -574,26 +589,27 @@ function WorkspaceApp({
 
   const projectsScreen = (
     <Layout className="qa-workspace-shell min-h-screen">
-      <Header className="bg-white px-6 h-16 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
-        <div className="flex items-center gap-4">
+      <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <img
             src={appBranding.logoUrl}
             alt={qaBrand.name}
-            className="h-10 w-10 rounded-xl object-cover shadow-md"
+            className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
           />
-          <div className="flex flex-col leading-none">
-            <span className="font-bold text-slate-800">{qaBrand.name}</span>
-            <span className="text-[11px] text-slate-500">{qaBrand.tagline}</span>
+          <div className="flex min-w-0 flex-col leading-none">
+            <span className="truncate font-bold text-slate-800">{qaBrand.name}</span>
+            <span className="hidden truncate text-[11px] text-slate-500 sm:block">{qaBrand.tagline}</span>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           {isSuperAdmin ? (
             <Button
               icon={<SafetyCertificateOutlined />}
               onClick={() => navigate('/superadmin')}
+              aria-label="Superadmin"
               className="rounded-xl"
             >
-              Superadmin
+              <span className="hidden md:inline">Superadmin</span>
             </Button>
           ) : null}
           <UserMenu
@@ -608,7 +624,7 @@ function WorkspaceApp({
           />
         </div>
       </Header>
-      <Content className="qa-workspace-content min-h-[calc(100vh-64px)] overflow-auto">
+      <Content className="qa-workspace-content min-h-[calc(100dvh-64px)] overflow-auto">
         <Suspense fallback={<PageLoader />}>
           <ProjectManagement
             onViewDetails={handleViewProject}
@@ -637,19 +653,19 @@ function WorkspaceApp({
 
     return (
       <Layout className="qa-workspace-shell min-h-screen">
-        <Header className="bg-white px-6 h-16 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-4">
+        <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <img
               src={appBranding.logoUrl}
               alt={qaBrand.name}
-              className="h-10 w-10 rounded-xl object-cover shadow-md"
+              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
             />
-            <div className="flex flex-col leading-none">
-              <span className="font-bold text-slate-800">{qaBrand.name}</span>
-              <span className="text-[11px] text-slate-500">Administración global del servicio</span>
+            <div className="flex min-w-0 flex-col leading-none">
+              <span className="truncate font-bold text-slate-800">{qaBrand.name}</span>
+              <span className="truncate text-[11px] text-slate-500">Administración global del servicio</span>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <UserMenu
               email={currentUser.email}
               userDisplayName={userDisplayName}
@@ -662,7 +678,7 @@ function WorkspaceApp({
             />
           </div>
         </Header>
-        <Content className="qa-workspace-content min-h-[calc(100vh-64px)] overflow-auto p-8">
+        <Content className="qa-workspace-content min-h-[calc(100dvh-64px)] overflow-auto p-4 sm:p-6 lg:p-8">
           <div className="qa-workspace-canvas w-full">
             <Suspense fallback={<PageLoader />}>
               <SuperadminView onBack={() => navigate('/')} />
@@ -703,29 +719,30 @@ function WorkspaceApp({
   if (parsedRoute.type === 'notes') {
     return (
       <Layout className="qa-workspace-shell min-h-screen">
-        <Header className="bg-white px-6 h-16 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-4">
+        <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Button
               icon={<ArrowLeftOutlined />}
               onClick={handleReturnFromNotes}
-              className="border-none hover:bg-gray-100 rounded-lg"
+              aria-label={t('common.back')}
+              className="shrink-0 border-none hover:bg-gray-100 rounded-lg"
             />
-            <div className="h-6 w-[1px] bg-gray-200 mx-2" />
-            <div className="flex items-center gap-3">
+            <div className="mx-2 hidden h-6 w-[1px] bg-gray-200 sm:block" />
+            <div className="flex min-w-0 items-center gap-3">
               <img
                 src={appBranding.logoUrl}
                 alt={qaBrand.name}
-                className="h-10 w-10 rounded-xl object-cover shadow-md"
+                className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
               />
-              <div className="flex flex-col leading-none">
-                <span className="font-bold text-slate-800">Notas</span>
-                <span className="text-[11px] text-slate-500">
+              <div className="flex min-w-0 flex-col leading-none">
+                <span className="truncate font-bold text-slate-800">Notas</span>
+                <span className="truncate text-[11px] text-slate-500">
                   Registro personal por organización
                 </span>
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <UserMenu
               email={currentUser.email}
               userDisplayName={userDisplayName}
@@ -733,13 +750,13 @@ function WorkspaceApp({
               globalRoleLabel={globalRoleLabel}
               roleLabel={tenantRoleLabel}
               onLogout={handleLogout}
-              onOpenNotes={() => message.info('Ya estas en la vista de notas.')}
+              onOpenNotes={() => message.info('Ya estás en la vista de notas.')}
               notesActive
               isViewer={isViewer}
             />
           </div>
         </Header>
-        <Content className="qa-workspace-content min-h-[calc(100vh-64px)] overflow-auto p-8">
+        <Content className="qa-workspace-content min-h-[calc(100dvh-64px)] overflow-auto p-4 sm:p-6 lg:p-8">
           <div className="qa-workspace-canvas w-full">
             <Suspense fallback={<PageLoader />}>
               <PersonalNotesPage />
@@ -779,26 +796,111 @@ function WorkspaceApp({
 
     const isStoryMapView = workspaceView === 'storymap' || workspaceView === 'canvas';
 
+    const renderNavigation = (isCollapsed: boolean, onAfterNavigate?: () => void) => (
+      <>
+        <div
+          className={`px-4 py-6 flex shrink-0 items-center ${isCollapsed ? 'flex-col justify-center' : 'justify-between'} gap-3`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src={routedProject.logo || appBranding.logoUrl}
+              alt={`Logo de ${routedProject.name}`}
+              className="h-10 w-10 min-w-[40px] rounded-lg bg-white object-contain shadow-md"
+            />
+            {!isCollapsed && (
+              <div className="flex flex-col overflow-hidden">
+                <span className="font-bold text-slate-800 leading-none truncate">
+                  {qaBrand.workspaceLabel}
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium truncate">
+                  {routedProject.name}
+                </span>
+                {tenantRoleLabel && (
+                  <span className="mt-1 inline-flex w-fit rounded-full bg-qa-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-qa-primary">
+                    {tenantRoleLabel}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          {isDesktop ? (
+            <Button
+              type="text"
+              icon={isCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              className="shrink-0 text-slate-400 hover:!text-qa-primary hover:!bg-qa-accent-soft rounded-lg flex items-center justify-center"
+            />
+          ) : (
+            <Button
+              type="text"
+              icon={<CloseOutlined />}
+              aria-label={t('app.close_menu')}
+              onClick={() => setNavDrawerOpen(false)}
+              className="shrink-0 !h-11 !w-11 text-slate-400 hover:!text-qa-primary hover:!bg-qa-accent-soft rounded-lg flex items-center justify-center"
+            />
+          )}
+        </div>
+
+        <div className="py-2 flex flex-1 flex-col justify-between">
+          <Menu
+            mode="inline"
+            selectedKeys={[workspaceView]}
+            items={workspaceMenuItems}
+            onClick={({ key }) => {
+              const view = key as WorkspaceViewKey;
+              navigate(routeForProjectWorkspace(routedProject.id, view));
+              onAfterNavigate?.();
+            }}
+            className="bg-transparent border-none executive-menu"
+          />
+
+          {!isCollapsed && (
+            <div className="px-4 py-6 border-t border-slate-100 mx-2 space-y-4">
+              <Button
+                type="text"
+                danger
+                icon={<LogoutOutlined />}
+                onClick={handleBackToProjects}
+                className="w-full flex items-center justify-start h-10 rounded-xl font-medium hover:bg-red-50"
+              >
+                {t('app.exit_project')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </>
+    );
+
     return (
       <>
         <Layout className="min-h-screen bg-slate-50">
-          <Header className="relative sticky top-0 z-10 flex h-16 items-center justify-between border-b border-slate-100 bg-white px-6">
-            <div className="flex min-w-0 items-center gap-4">
+          <Header className="relative sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b border-slate-100 bg-white !px-3 sm:!px-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+              {!isDesktop ? (
+                <Button
+                  type="text"
+                  icon={<MenuOutlined />}
+                  aria-label={t('app.open_menu')}
+                  onClick={() => setNavDrawerOpen(true)}
+                  className="shrink-0 !h-11 !w-11 rounded-lg"
+                />
+              ) : null}
               <Button
                 icon={<ArrowLeftOutlined />}
                 onClick={handleBackToProjects}
-                className="border-none hover:bg-gray-100 rounded-lg"
+                aria-label={t('common.back')}
+                className="shrink-0 border-none hover:bg-gray-100 rounded-lg"
               />
-              <div className="h-6 w-[1px] bg-gray-200 mx-2" />
-              <div className="flex items-center gap-3">
+              <div className="mx-2 hidden h-6 w-[1px] bg-gray-200 sm:block" />
+              <div className="flex min-w-0 items-center gap-3">
                 <img
                   src={appBranding.logoUrl}
                   alt={qaBrand.name}
-                  className="h-10 w-10 rounded-xl object-cover shadow-md"
+                  className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
                 />
-                <div className="flex flex-col leading-none">
-                  <span className="font-bold text-slate-800">{qaBrand.name}</span>
-                  <span className="max-w-[220px] truncate text-[11px] text-slate-500 lg:hidden">
+                <div className="flex min-w-0 flex-col leading-none">
+                  <span className="truncate font-bold text-slate-800">{qaBrand.name}</span>
+                  <span className="max-w-[38vw] truncate text-[11px] text-slate-500 sm:max-w-[220px] lg:hidden">
                     {routedProject.name} - {routedProject.version}
                   </span>
                 </div>
@@ -817,7 +919,7 @@ function WorkspaceApp({
               </span>
             </div>
 
-            <div className="relative z-10 flex items-center gap-4">
+            <div className="relative z-10 flex shrink-0 items-center gap-2 sm:gap-4">
               <UserMenu
                 email={currentUser.email}
                 userDisplayName={userDisplayName}
@@ -832,83 +934,23 @@ function WorkspaceApp({
           </Header>
 
           <Layout className="qa-workspace-stage">
-            <Sider
-              width={260}
-              collapsible
-              collapsed={collapsed}
-              onCollapse={value => setCollapsed(value)}
-              trigger={null}
-              theme="light"
-              className="qa-workspace-sider bg-white border-r border-slate-100"
-            >
-              <div
-                className={`px-4 py-6 flex shrink-0 items-center ${collapsed ? 'flex-col justify-center' : 'justify-between'} gap-3`}
+            {isDesktop ? (
+              <Sider
+                width={260}
+                collapsible
+                collapsed={collapsed}
+                onCollapse={value => setCollapsed(value)}
+                trigger={null}
+                theme="light"
+                className="qa-workspace-sider bg-white border-r border-slate-100"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <img
-                    src={routedProject.logo || appBranding.logoUrl}
-                    alt={`Logo de ${routedProject.name}`}
-                    className="h-10 w-10 min-w-[40px] rounded-lg bg-white object-contain shadow-md"
-                  />
-                  {!collapsed && (
-                    <div className="flex flex-col overflow-hidden">
-                      <span className="font-bold text-slate-800 leading-none truncate">
-                        {qaBrand.workspaceLabel}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-medium truncate">
-                        {routedProject.name}
-                      </span>
-                      {tenantRoleLabel && (
-                        <span className="mt-1 inline-flex w-fit rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-600">
-                          {tenantRoleLabel}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <Button
-                  type="text"
-                  icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                  onClick={() => setCollapsed(!collapsed)}
-                  className="shrink-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg flex items-center justify-center"
-                />
-              </div>
-
-              <div className="py-2 flex flex-1 flex-col justify-between">
-                <Menu
-                  mode="inline"
-                  selectedKeys={[workspaceView]}
-                  items={workspaceMenuItems}
-                  onClick={({ key }) => {
-                    const view = key as WorkspaceViewKey;
-                    navigate(routeForProjectWorkspace(routedProject.id, view));
-                  }}
-                  className="bg-transparent border-none executive-menu"
-                />
-
-                {!collapsed && (
-                  <div className="px-4 py-6 border-t border-slate-100 mx-2 space-y-4">
-                    <Button
-                      type="text"
-                      danger
-                      icon={<LogoutOutlined />}
-                      onClick={handleBackToProjects}
-                      className="w-full flex items-center justify-start h-10 rounded-xl font-medium hover:bg-red-50"
-                    >
-                      {t('app.exit_project')}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </Sider>
+                {renderNavigation(collapsed)}
+              </Sider>
+            ) : null}
             <Content
-              className={`qa-workspace-content ${isStoryMapView ? 'p-4' : 'p-8'} overflow-auto`}
+              className={`qa-workspace-content ${isStoryMapView ? 'p-2 sm:p-4' : 'p-4 sm:p-6 lg:p-8'} overflow-auto`}
             >
-              <div
-                className={
-                  isStoryMapView ? 'qa-workspace-canvas w-full' : 'qa-workspace-canvas w-full'
-                }
-              >
+              <div className="qa-workspace-canvas w-full">
                 <Suspense fallback={<PageLoader />}>
                   {renderWorkspaceContent(workspaceView, routedProject)}
                 </Suspense>
@@ -916,6 +958,22 @@ function WorkspaceApp({
             </Content>
           </Layout>
         </Layout>
+        {!isDesktop ? (
+          <Drawer
+            open={navDrawerOpen}
+            placement="left"
+            size="min(300px, 86vw)"
+            closable={false}
+            title={null}
+            onClose={() => setNavDrawerOpen(false)}
+            aria-label={t('app.nav_menu')}
+            styles={{ body: { padding: 0 } }}
+          >
+            <div className="flex min-h-full flex-col">
+              {renderNavigation(false, () => setNavDrawerOpen(false))}
+            </div>
+          </Drawer>
+        ) : null}
         <Suspense fallback={null}>
           <CreateProjectModal
             open={isCreateProjectModalOpen}

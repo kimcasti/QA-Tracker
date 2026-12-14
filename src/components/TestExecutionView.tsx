@@ -121,6 +121,7 @@ import { qaPalette } from '../theme/palette';
 import { softTagStyle } from '../theme/statusStyles';
 import { previewNextInternalBugId, syncBugReport } from '../services/bugTrackerService';
 import BugHistoryView from './BugHistoryView';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import dayjs from 'dayjs';
 import type { MenuProps } from 'antd';
 import type { FilterValue } from 'antd/es/table/interface';
@@ -549,7 +550,7 @@ function renderTestTypeTag(
       {subtle ? (
         <span className="text-xs font-normal text-slate-500">{type || 'Sin tipo'}</span>
       ) : (
-        <Tag className="m-0 text-[10px] font-semibold uppercase" style={getTestTypeTagStyle(type)}>
+        <Tag className="m-0 text-[11px] font-semibold uppercase" style={getTestTypeTagStyle(type)}>
           {type || 'Sin tipo'}
         </Tag>
       )}
@@ -1384,6 +1385,7 @@ function extractAutomationImportResults(
 
 export default function TestExecutionView({ projectId }: { projectId?: string }) {
   const { t } = useTranslation();
+  const isSmUp = useMediaQuery('(min-width: 640px)');
   const queryClient = useQueryClient();
   const canManagePublicUat = usePublicUatManagementAccess(projectId);
   const {
@@ -3332,7 +3334,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       footer: { flexShrink: 0 },
     },
   };
-  const testRunModalHeading = <span className="text-xl font-bold text-slate-800">{testRunModalTitle}</span>;
+  const testRunModalHeading = <span className="block pr-8 text-xl font-bold text-slate-800 break-words">{testRunModalTitle}</span>;
 
   const validatePlanningStep = async (step: number) => {
     if (step === 0) {
@@ -3403,8 +3405,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           size="small"
           responsive={false}
           onChange={step => { if (!isSubmittingTestRun && step < planningStep) goToPlanningStep(step); }}
-          items={planningStepLabels.map((title, index) => ({ title, disabled: isSubmittingTestRun || index > planningStep }))}
+          items={planningStepLabels.map((title, index) => ({
+            ...(isSmUp ? { title } : {}),
+            disabled: isSubmittingTestRun || index > planningStep,
+          }))}
         />
+        {!isSmUp && (
+          <div className="mt-2 text-[11px] text-qa-secondary">
+            Paso {planningStep + 1} de {planningStepLabels.length} · <span className="font-semibold text-qa-text">{planningStepLabels[planningStep]}</span>
+          </div>
+        )}
       </div>
       <div ref={planningScrollRef} className="min-h-0 flex-1 overflow-y-auto pr-2">
         <div hidden={planningStep !== 0}>
@@ -3595,11 +3605,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </div>
           ) : selectedModules.length > 0 ? (
             <div className="mt-4">
-              <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
                   Funcionalidades seleccionables
                 </span>
-                <Space>
+                <Space wrap>
                   <Tooltip title="Analiza el tipo de prueba, los módulos seleccionados y cambios recientes para sugerir funcionalidades relacionadas.">
                     <Button
                       size="small"
@@ -3727,8 +3737,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       key={moduleName}
                       className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50"
                     >
-                      <div className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-2">
-                        <Space>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2">
+                        <Space wrap>
                           <Checkbox
                             disabled={executableFuncIds.length === 0}
                             indeterminate={
@@ -3765,7 +3775,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                             }}
                           />
                           <span className="text-sm font-bold text-slate-700">{moduleName}</span>
-                          <Tag className="m-0 rounded-full border-none bg-slate-100 text-[10px] text-slate-500">
+                          <Tag className="m-0 rounded-full border-none bg-slate-100 text-[11px] text-slate-500">
                             {selectedExecutableInModule.length} / {executableFuncIds.length}{' '}
                             {selectedTestType === TestType.EXPLORATORY ? 'del alcance' : 'ejecutables'}
                           </Tag>
@@ -3828,7 +3838,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                       >
                                         {item.name}
                                       </span>
-                                      <span className="text-[10px] text-slate-400">
+                                      <span className="text-[11px] text-slate-400">
                                         {selectedTestType === TestType.EXPLORATORY ? 'Explorar mediante notas y evidencias' : isExecutable
                                           ? `${selectedCases.length} de ${testCaseCount} caso${testCaseCount === 1 ? '' : 's'} incluido${selectedCases.length === 1 ? '' : 's'}`
                                           : 'Sin casos compatibles con el filtro actual'}
@@ -3837,7 +3847,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                   </Checkbox>
                                   {selectedTestType !== TestType.EXPLORATORY && selectedFuncIds.includes(item.id) && isExecutable ? (
                                     <div className="mt-3 space-y-2 border-t border-blue-100 pt-3">
-                                      <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                                         Casos a ejecutar
                                       </span>
                                       {(filteredTestCasesByFunctionality.get(item.id) || []).map(
@@ -3884,7 +3894,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   className="mt-4 rounded-2xl border border-slate-200 shadow-none"
                   styles={{ body: { padding: 16 } }}
                 >
-                  <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
                         <ThunderboltOutlined className="text-cyan-600" />
@@ -4198,7 +4208,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         record.environment === String(value),
       render: (env: Environment | undefined) =>
         env ? (
-          <Tag className="m-0 text-[10px] font-semibold bg-slate-100 border-slate-200 text-slate-600">
+          <Tag className="m-0 text-[11px] font-semibold bg-slate-100 border-slate-200 text-slate-600">
             {env}
           </Tag>
         ) : (
@@ -4225,7 +4235,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         const percent = total > 0 ? Math.round((executed / total) * 100) : 0;
         return (
           <div className="min-w-[110px]">
-            <div className="flex justify-between text-[10px] mb-1">
+            <div className="flex justify-between text-[11px] mb-1">
               <span>
                 {executed}/{total}
               </span>
@@ -4369,6 +4379,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   >
                     <Button
                       icon={hasCompletedOrActivePublicSession ? <CopyOutlined /> : <LinkOutlined />}
+                      aria-label={hasCompletedOrActivePublicSession ? 'Copiar enlace público' : 'Generar enlace público'}
                       size="small"
                       onClick={() => void handlePrimaryPublicUatAction(record)}
                     />
@@ -4378,6 +4389,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <Tooltip title="Ver estado de sesión">
                     <Button
                       icon={<EyeOutlined />}
+                      aria-label="Ver estado de sesión"
                       size="small"
                       disabled={!hasCompletedOrActivePublicSession}
                       onClick={() => void openPublicUatStatusModal(record)}
@@ -4389,6 +4401,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <Tooltip title="Revocar acceso público">
                     <Button
                       icon={<StopOutlined />}
+                      aria-label="Revocar acceso público"
                       size="small"
                       danger
                       loading={isRevokingPublicUatSession}
@@ -4400,6 +4413,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <Tooltip title="Descargar PDF">
                     <Button
                       icon={<ExportOutlined />}
+                      aria-label="Descargar PDF"
                       size="small"
                       disabled={!hasCompletedOrActivePublicSession}
                       onClick={() => void handleExportPdfForRun(record)}
@@ -4409,6 +4423,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 {canDeleteTestRuns && (
                   <Button
                     icon={<DeleteOutlined />}
+                    aria-label="Eliminar ejecución"
                     size="small"
                     danger
                     onClick={() => void deleteTestRun(record.id)}
@@ -4608,7 +4623,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 {isReadOnly && (
                   <Tag
                     color={hasActivePublicUatSession ? 'processing' : 'success'}
-                    className="m-0 font-bold uppercase text-[10px] px-2 py-0.5 rounded-sm"
+                    className="m-0 font-bold uppercase text-[11px] px-2 py-0.5 rounded-sm"
                   >
                     {hasActivePublicUatSession ? 'UAT PÚBLICA ACTIVA' : 'FINALIZADA'}
                   </Tag>
@@ -4712,63 +4727,51 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         </div>
 
         {/* Metrics Row */}
-        <Row gutter={20}>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2">
+        <Row gutter={[20, 16]}>
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <BarChartOutlined className="text-slate-400 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
-                  Total Tests
-                </Text>
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
+                  Total de pruebas
+                </div>
               </div>
               <div className="text-2xl font-black text-slate-800">{executionResults.length}</div>
             </Card>
           </Col>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-sky-50/30">
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-sky-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CheckCircleOutlined className="text-sky-500 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
                   Automatizados
-                </Text>
+                </div>
               </div>
               <div className="text-2xl font-black text-sky-700">
                 {executionAutomationMix.automated}
               </div>
             </Card>
           </Col>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-slate-50">
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-slate-50">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <ClockCircleOutlined className="text-slate-500 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
                   Manuales
-                </Text>
+                </div>
               </div>
               <div className="text-2xl font-black text-slate-700">
                 {executionAutomationMix.manual}
               </div>
             </Card>
           </Col>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-emerald-50/30">
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-emerald-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CheckCircleOutlined className="text-emerald-500 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
-                  Approved
-                </Text>
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
+                  Aprobadas
+                </div>
               </div>
               <div className="flex items-center justify-center gap-2">
                 <span className="text-2xl font-black text-slate-800">{passedCount}</span>
@@ -4782,30 +4785,24 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               </div>
             </Card>
           </Col>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-rose-50/30">
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-rose-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CloseCircleOutlined className="text-rose-500 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
-                  Failed
-                </Text>
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
+                  Fallidas
+                </div>
               </div>
               <div className="text-2xl font-black text-rose-600">{failedCount}</div>
             </Card>
           </Col>
-          <Col span={4}>
-            <Card className="rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-amber-50/30">
+          <Col xs={12} md={8} xl={4}>
+            <Card classNames={{ body: '!p-3 sm:!p-6' }} className="h-full rounded-2xl shadow-sm border-slate-100 text-center py-2 bg-amber-50/30">
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <ClockCircleOutlined className="text-amber-500 text-lg" />
-                <Text
-                  type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-wider leading-tight"
-                >
-                  Pending
-                </Text>
+                <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
+                  Pendientes
+                </div>
               </div>
               <div className="text-2xl font-black text-amber-600">{notExecutedCount}</div>
             </Card>
@@ -4815,7 +4812,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <Card className="rounded-2xl shadow-sm border-slate-100 overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-wrap items-end gap-4 bg-white">
             <Input
-              placeholder="Search by Module or Functionality..."
+              placeholder="Buscar por módulo o funcionalidad..."
               prefix={<SearchOutlined className="text-slate-400" />}
               className="rounded-lg h-10 border-slate-200"
               style={{ flex: '1 1 240px', minWidth: 0, maxWidth: 320 }}
@@ -4832,7 +4829,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   aria-label="Filtrar por automatización"
                   value={executionAutomationFilter}
                   onChange={setExecutionAutomationFilter}
-                  style={{ width: 190, maxWidth: '100%', height: 40 }}
+                  className="!w-full sm:!w-[190px]"
+                  style={{ maxWidth: '100%', height: 40 }}
                   options={[
                     { label: 'Todos', value: 'all' },
                     { label: 'Automatizados', value: 'automated' },
@@ -4881,11 +4879,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             dataSource={filteredExecutionResults}
             rowKey="testCaseId"
             pagination={false}
+            scroll={{ x: 'max-content' }}
             className="execution-detail-table"
             columns={[
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     MODULO
                   </span>
                 ),
@@ -4908,7 +4907,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     FUNCIONALIDAD / CASO
                   </span>
                 ),
@@ -4929,7 +4928,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     AUTOMATIZACIÓN
                   </span>
                 ),
@@ -4958,7 +4957,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     EJECUTADO
                   </span>
                 ),
@@ -4994,7 +4993,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     FECHA
                   </span>
                 ),
@@ -5009,7 +5008,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     RESULTADO
                   </span>
                 ),
@@ -5053,18 +5052,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                               href={record.bugLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] font-bold text-rose-600 hover:underline truncate max-w-[120px]"
+                              className="text-[11px] font-bold text-rose-600 hover:underline truncate max-w-[120px]"
                             >
                               {record.bugId}
                             </a>
                           ) : (
-                            <span className="text-[10px] font-bold text-rose-600 truncate max-w-[120px]">
+                            <span className="text-[11px] font-bold text-rose-600 truncate max-w-[120px]">
                               {record.bugId}
                             </span>
                           )}
                         </Tag>
                         {record.severity && (
-                          <Tag className="m-0 text-[9px] font-black uppercase bg-slate-800 text-white border-none px-1.5 rounded-sm">
+                          <Tag className="m-0 text-[11px] font-black uppercase bg-slate-800 text-white border-none px-1.5 rounded-sm">
                             {record.severity}
                           </Tag>
                         )}
@@ -5075,7 +5074,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               },
               {
                 title: (
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                     EVIDENCIA
                   </span>
                 ),
@@ -5090,11 +5089,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   >
                     {record.evidenceImage || record.notes ? (
                       <>
-                        <EyeOutlined /> View
+                        <EyeOutlined /> Ver
                       </>
                     ) : (
                       <>
-                        <PlusOutlined /> Note
+                        <PlusOutlined /> Nota
                       </>
                     )}
                   </Button>
@@ -5104,7 +5103,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 ? [
                     {
                       title: (
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                           ACCIONES
                         </span>
                       ),
@@ -5123,6 +5122,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                             type="text"
                             danger
                             icon={<DeleteOutlined />}
+                            aria-label="Descartar caso de prueba"
                             className="text-rose-500"
                           />
                         </Popconfirm>
@@ -5365,7 +5365,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <Text
                   type="secondary"
-                  className="text-[10px] font-bold uppercase tracking-widest block mb-1"
+                  className="text-[11px] font-bold uppercase tracking-widest block mb-1"
                 >
                   Funcionalidad
                 </Text>
@@ -5785,22 +5785,22 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <Card
                   className="rounded-2xl shadow-sm border-slate-100"
                   title={
-                    <div className="flex flex-col gap-1">
-                      <span className="text-slate-800 font-bold">Historial de Ejecuciones</span>
-                      <span className="text-xs text-slate-400">
-                        Usa los filtros nativos de la tabla en estado, tipo de prueba y
-                        environment.
-                      </span>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 flex-col gap-1 max-sm:whitespace-normal">
+                        <span className="text-slate-800 font-bold">Historial de Ejecuciones</span>
+                        <span className="text-xs text-slate-400">
+                          Usa los filtros nativos de la tabla en estado, tipo de prueba y
+                          environment.
+                        </span>
+                      </div>
+                      <Button
+                        onClick={clearNativeTableFilters}
+                        disabled={!hasActiveNativeTableFilters}
+                        className="self-start rounded-lg h-9 px-4 text-slate-500 sm:self-auto"
+                      >
+                        Limpiar filtros tabla
+                      </Button>
                     </div>
-                  }
-                  extra={
-                    <Button
-                      onClick={clearNativeTableFilters}
-                      disabled={!hasActiveNativeTableFilters}
-                      className="rounded-lg h-9 px-4 text-slate-500"
-                    >
-                      Limpiar filtros tabla
-                    </Button>
                   }
                 >
                   <Table
@@ -5824,7 +5824,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <Card
                   className="rounded-2xl shadow-sm border-slate-100"
                   title={
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1 max-sm:whitespace-normal">
                       <span className="text-slate-800 font-bold">Historial de Automatización</span>
                       <span className="text-xs text-slate-400">
                         Registro de importaciones automáticas por ejecución, herramienta y match
@@ -5836,6 +5836,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <Table
                     rowKey="key"
                     className="executive-table"
+                    scroll={{ x: 'max-content' }}
                     dataSource={automationHistoryRows}
                     locale={{
                       emptyText:

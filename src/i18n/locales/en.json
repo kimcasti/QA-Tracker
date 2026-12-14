@@ -32,6 +32,16 @@
 
   "app.search_workspace": "Search in workspace...",
   "app.exit_project": "Exit Project",
+  "app.open_menu": "Open navigation menu",
+  "app.close_menu": "Close navigation menu",
+  "app.nav_menu": "Navigation menu",
+
+  "user_menu.aria": "User menu for {{name}}",
+  "user_menu.integrations": "My integrations",
+  "user_menu.automation": "Automation connections",
+  "user_menu.notes": "Notes",
+  "user_menu.change_language": "Change language",
+  "user_menu.logout": "Log out",
 
   "nav.dashboard": "Dashboard",
   "nav.functionalities": "Functionalities",

@@ -41,7 +41,7 @@ function renderTraceabilityTag(label: string, value?: string) {
   if (!value?.trim()) return null;
 
   return (
-    <Tag className="m-0 rounded-md border-slate-200 bg-white text-[10px] text-slate-600">
+    <Tag className="m-0 rounded-md border-slate-200 bg-white text-[11px] text-slate-600">
       {label}: {value}
     </Tag>
   );
@@ -146,39 +146,39 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
     <div className="space-y-4">
       <Card className="rounded-2xl qa-surface-card">
         <div className="flex flex-wrap gap-4 items-end">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5 sm:w-auto">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Buscar
             </span>
             <Input
               prefix={<SearchOutlined className="text-slate-400" />}
               placeholder="ID, título, funcionalidad o módulo"
-              className="w-72 h-10 rounded-lg"
+              className="!w-full sm:!w-72 h-10 rounded-lg"
               value={searchText}
               onChange={event => setSearchText(event.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5 sm:w-auto">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Origen
             </span>
             <Select
               allowClear
               placeholder="Todos"
-              className="w-52 h-10"
+              className="!w-full sm:!w-52 h-10"
               value={originFilter}
               onChange={setOriginFilter}
               options={Object.values(BugOrigin).map(origin => ({ label: origin, value: origin }))}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5 sm:w-auto">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Estado
             </span>
             <Select
               allowClear
               placeholder="Todos"
-              className="w-40 h-10"
+              className="!w-full sm:!w-40 h-10"
               value={statusFilter}
               onChange={setStatusFilter}
               options={Object.values(BugStatus).map(status => ({ label: status, value: status }))}
@@ -204,6 +204,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
           dataSource={filteredBugs}
           pagination={{ pageSize: 8 }}
           tableLayout="auto"
+          scroll={{ x: 'max-content' }}
           expandable={{
             expandedRowRender: (record: QABug) => (
               <div className="rounded-xl bg-slate-50 p-5">
@@ -257,7 +258,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
           columns={[
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Bug
                 </span>
               ),
@@ -271,7 +272,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
                     </Text>
                     {record.severity && (
                       <Tag
-                        className="m-0 text-[9px] font-black uppercase border-none px-1.5 rounded-sm"
+                        className="m-0 text-[11px] font-black uppercase border-none px-1.5 rounded-sm"
                         style={{ backgroundColor: qaPalette.text, color: qaPalette.card }}
                       >
                         {record.severity}
@@ -326,7 +327,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
             },
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Trazabilidad
                 </span>
               ),
@@ -340,22 +341,22 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     {record.testRunId ? (
-                      <Tag className="m-0 rounded-md border-sky-200 bg-sky-50 text-[10px] text-sky-700">
+                      <Tag className="m-0 rounded-md border-sky-200 bg-sky-50 text-[11px] text-sky-700">
                         Test Run
                       </Tag>
                     ) : null}
                     {record.executionId ? (
-                      <Tag className="m-0 rounded-md border-cyan-200 bg-cyan-50 text-[10px] text-cyan-700">
+                      <Tag className="m-0 rounded-md border-cyan-200 bg-cyan-50 text-[11px] text-cyan-700">
                         Execution
                       </Tag>
                     ) : null}
                     {record.testCaseId ? (
-                      <Tag className="m-0 rounded-md border-emerald-200 bg-emerald-50 text-[10px] text-emerald-700">
+                      <Tag className="m-0 rounded-md border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700">
                         Test Case
                       </Tag>
                     ) : null}
                     {!record.testRunId && record.cycleId ? (
-                      <Tag className="m-0 rounded-md border-slate-200 bg-slate-100 text-[10px] text-slate-600">
+                      <Tag className="m-0 rounded-md border-slate-200 bg-slate-100 text-[11px] text-slate-600">
                         Legacy Cycle
                       </Tag>
                     ) : null}
@@ -369,7 +370,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
             },
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Origen
                 </span>
               ),
@@ -384,7 +385,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
             },
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Detectado
                 </span>
               ),
@@ -403,7 +404,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
             },
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Estado
                 </span>
               ),
@@ -412,7 +413,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
               render: (_, record: QABug) => (
                 <Space direction="vertical" size={6}>
                   <Tag
-                    className="m-0 rounded-full px-3 font-bold uppercase text-[10px]"
+                    className="m-0 rounded-full px-3 font-bold uppercase text-[11px]"
                     style={softTagStyle(bugStatusColors[record.status])}
                   >
                     {record.status}
@@ -436,7 +437,7 @@ export default function BugHistoryView({ projectId }: { projectId?: string }) {
             },
             {
               title: (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
                   Accion
                 </span>
               ),

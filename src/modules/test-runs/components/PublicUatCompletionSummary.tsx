@@ -37,9 +37,9 @@ function SummaryContent({ data }: { data: PublicUatSessionDetail }) {
         <div><dt className="inline font-semibold">Finalizada: </dt><dd className="m-0 inline">{completedAt}</dd></div>
         <div><dt className="inline font-semibold">Total de casos: </dt><dd className="m-0 inline">{results.length}</dd></div>
       </dl>
-      <div className="mb-5 grid grid-cols-3 gap-2">
+      <div className="mb-5 grid grid-cols-3 gap-1.5 sm:gap-2">
         {counts.map(item => (
-          <div key={item.result} className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-3 text-center">
+          <div key={item.result} className="rounded-xl border border-slate-200 bg-slate-50 px-1 py-3 sm:px-2 text-center">
             <div className={`text-xl font-semibold ${item.color}`}>
               <span aria-hidden="true" className="mr-1 text-sm">{item.icon}</span>
               {results.filter(result => result.result === item.result).length}

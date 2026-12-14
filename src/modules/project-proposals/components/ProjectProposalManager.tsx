@@ -220,7 +220,7 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
       title: 'Acciones',
       key: 'actions',
       render: (_: unknown, record: ProjectProposal) => (
-        <Space>
+        <Space wrap>
           {!record.isPrimary && !isViewer ? (
             <Button type="link" onClick={() => void handleSetPrimary(record)}>
               Marcar principal
@@ -255,7 +255,6 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
                 type="primary"
                 icon={<PlusOutlined />}
                 onClick={openCreateModal}
-                className="bg-blue-600"
               >
                 Nueva propuesta
               </Button>
@@ -300,7 +299,7 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
 
         {primaryProposal ? (
           <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-4">
-            <Space size={10}>
+            <Space size={10} wrap>
               <StarFilled className="text-amber-500" />
               <Text strong>{primaryProposal.name}</Text>
               {getStatusTag(primaryProposal.status)}
@@ -324,6 +323,7 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
             rowKey={record => record.documentId || record.id}
             loading={isLoading}
             pagination={false}
+            scroll={{ x: 'max-content' }}
             className="overflow-hidden rounded-2xl border border-slate-100"
           />
         )}

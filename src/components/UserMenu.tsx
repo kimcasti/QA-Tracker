@@ -45,19 +45,19 @@ export function UserMenu({
     {
       key: 'integrations',
       icon: <ApiOutlined />,
-      label: 'Mis integraciones',
+      label: t('user_menu.integrations'),
       onClick: () => navigate('/settings/integrations'),
     },
     {
       key: 'automation',
       icon: <ThunderboltOutlined />,
-      label: 'Conexiones de automatización',
+      label: t('user_menu.automation'),
       onClick: () => navigate('/automation/connect'),
     },
     {
       key: 'notes',
       icon: <FileTextOutlined />,
-      label: 'Notas',
+      label: t('user_menu.notes'),
       disabled: notesActive,
       onClick: onOpenNotes,
     },
@@ -67,7 +67,7 @@ export function UserMenu({
     {
       key: 'language',
       icon: <GlobalOutlined />,
-      label: 'Cambiar idioma',
+      label: t('user_menu.change_language'),
       children: [
         {
           key: 'lang-es',
@@ -87,7 +87,7 @@ export function UserMenu({
     {
       key: 'logout',
       icon: <LogoutOutlined />,
-      label: 'Logout',
+      label: t('user_menu.logout'),
       danger: true,
       onClick: onLogout,
     },
@@ -97,23 +97,24 @@ export function UserMenu({
     <Dropdown menu={{ items, selectable: false }} trigger={['click']} placement="bottomRight">
       <button
         type="button"
-        className="flex w-[340px] max-w-[340px] items-center gap-3 rounded-2xl border border-slate-100 bg-white/80 px-4 py-1.5 text-left transition hover:border-slate-200 hover:bg-white"
+        aria-label={t('user_menu.aria', { name: userDisplayName })}
+        className="flex min-h-[44px] max-w-full items-center gap-2 rounded-2xl border border-slate-100 bg-white/80 px-2 py-1.5 text-left transition hover:border-slate-200 hover:bg-white md:w-[280px] md:gap-3 md:px-4 xl:w-[340px]"
       >
-        <Avatar size={36} className="shrink-0 bg-slate-900">
+        <Avatar size={36} className="shrink-0 !bg-qa-primary">
           {userInitial}
         </Avatar>
-        <div className="flex min-w-0 flex-1 flex-col leading-tight">
+        <div className="hidden min-w-0 flex-1 flex-col leading-tight md:flex">
           <div className="flex min-w-0 items-center gap-2">
             <Text strong className="truncate text-[13px]">
               {userDisplayName}
             </Text>
             {globalRoleLabel ? (
-              <span className="shrink-0 rounded-full bg-fuchsia-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-fuchsia-700">
+              <span className="shrink-0 rounded-full bg-qa-primary px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
                 {globalRoleLabel}
               </span>
             ) : null}
             {roleLabel ? (
-              <span className="shrink-0 rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-700">
+              <span className="shrink-0 rounded-full bg-qa-accent-soft px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-qa-primary">
                 {roleLabel}
               </span>
             ) : null}
@@ -122,8 +123,8 @@ export function UserMenu({
             {email}
           </Text>
         </div>
-        <Space size={4} className="ml-auto shrink-0 text-xs text-slate-400">
-          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
+        <Space size={4} className="shrink-0 text-xs text-slate-400 md:ml-auto">
+          <span className="hidden rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase md:block">
             {language}
           </span>
           <DownOutlined />

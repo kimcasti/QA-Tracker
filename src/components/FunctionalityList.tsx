@@ -310,8 +310,8 @@ function FunctionalityEditorForm({
       onValuesChange={onValuesChange}
       initialValues={FUNCTIONALITY_FORM_INITIAL_VALUES}
     >
-      <Row gutter={20}>
-        <Col span={10}>
+      <Row gutter={[20, 0]}>
+        <Col xs={24} md={10}>
           <Form.Item
             name="id"
             label={<span className="font-semibold text-slate-600">ID de Funcionalidad</span>}
@@ -320,7 +320,7 @@ function FunctionalityEditorForm({
             <Input placeholder="Ej: AUTH-01" disabled className="h-10 rounded-lg" />
           </Form.Item>
         </Col>
-        <Col span={14}>
+        <Col xs={24} md={14}>
           <Form.Item
             name="module"
             label={<span className="font-semibold text-slate-600">Módulo</span>}
@@ -466,8 +466,8 @@ function FunctionalityEditorForm({
         </Form.Item>
       )}
 
-      <Row gutter={20}>
-        <Col span={12}>
+      <Row gutter={[20, 0]}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="priority"
             label={
@@ -481,7 +481,7 @@ function FunctionalityEditorForm({
             <Select className="h-10 rounded-lg" options={priorityOptions} />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="impactLevel"
             label={
@@ -497,8 +497,8 @@ function FunctionalityEditorForm({
         </Col>
       </Row>
 
-      <Row gutter={20}>
-        <Col span={12}>
+      <Row gutter={[20, 0]}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="probabilityLevel"
             label={
@@ -512,7 +512,7 @@ function FunctionalityEditorForm({
             <Select className="h-10 rounded-lg" options={probabilityOptions} />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col xs={24} md={12}>
           <Form.Item label={<span className="font-semibold text-slate-600">Riesgo calculado</span>}>
             <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-600">
               {labelRisk(
@@ -527,8 +527,8 @@ function FunctionalityEditorForm({
         </Col>
       </Row>
 
-      <Row gutter={20}>
-        <Col span={12}>
+      <Row gutter={[20, 0]}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="sprint"
             label={<span className="font-semibold text-slate-600">Sprint</span>}
@@ -541,7 +541,7 @@ function FunctionalityEditorForm({
             />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="deliveryUnitId"
             label={<span className="font-semibold text-slate-600">Unidad de Entrega</span>}
@@ -556,8 +556,8 @@ function FunctionalityEditorForm({
         </Col>
       </Row>
 
-      <Row gutter={20}>
-        <Col span={12}>
+      <Row gutter={[20, 0]}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="status"
             label={<span className="font-semibold text-slate-600">Estado Actual</span>}
@@ -566,7 +566,7 @@ function FunctionalityEditorForm({
             <Select className="h-10 rounded-lg" options={statusOptions} />
           </Form.Item>
         </Col>
-        <Col span={12}>
+        <Col xs={24} md={12}>
           <Form.Item
             name="deliveryDate"
             label={<span className="font-semibold text-slate-600">Fecha de Entrega</span>}
@@ -642,7 +642,7 @@ function FunctionalityTableToolbar({
         <Select
           value={selectedPreset}
           onChange={value => onPresetChange(value)}
-          className="w-[220px]"
+          className="w-full sm:w-[220px]"
           options={[
             { label: 'Todas', value: 'all' },
             { label: 'Sin cobertura', value: 'withoutCoverage' },
@@ -660,7 +660,7 @@ function FunctionalityTableToolbar({
         }
         value={functionalitySearch}
         onChange={event => onSearchChange(event.target.value)}
-        className="w-[260px]"
+        className="w-full sm:w-[260px]"
       />
       <Button
         onClick={onClearFilters}
@@ -2518,8 +2518,8 @@ export default function FunctionalityList({
   return (
     <div className="space-y-6 pb-10">
       {/* Header Pattern */}
-      <div className="flex justify-between items-start">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="m-0 font-bold text-slate-800">
             {isQaPlanningMode ? 'Planificación QA' : 'Gestión de Funcionalidades'}
           </Title>
@@ -2529,7 +2529,7 @@ export default function FunctionalityList({
               : 'Administra el inventario de funcionalidades y su estado de desarrollo.'}
           </Text>
         </div>
-        <Space>
+        <Space size={[8, 8]} wrap>
           <Button icon={<UploadOutlined />} onClick={handleExport} className="rounded-lg h-10">
             Exportar
           </Button>

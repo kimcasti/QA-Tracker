@@ -160,22 +160,26 @@ function KpiCard({
   return (
     <Card
       variant="borderless"
-      className="rounded-2xl qa-surface-card hover:shadow-md transition-shadow"
+      className="h-full rounded-2xl qa-surface-card hover:shadow-md transition-shadow"
+      classNames={{ body: 'h-full !p-3 sm:!p-6' }}
       style={{
         background: `linear-gradient(135deg, ${qaPalette.card} 0%, ${softSurface(accent)} 100%)`,
       }}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      <div className="flex items-start justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
             {title}
-          </Text>
+          </div>
           <div className="mt-1 text-3xl font-bold" style={{ color: accent }}>
             {value}
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">{hint}</div>
+          <div className="mt-1 text-[11px] leading-4 text-qa-secondary">{hint}</div>
         </div>
-        <div className="rounded-xl p-2" style={{ backgroundColor: softSurface(accent) }}>
+        <div
+          className="hidden shrink-0 rounded-xl p-2 sm:block"
+          style={{ backgroundColor: softSurface(accent) }}
+        >
           {icon}
         </div>
       </div>
@@ -199,11 +203,11 @@ function MetricCard({
   return (
     <Card
       variant="borderless"
-      className="rounded-2xl qa-surface-card hover:shadow-md transition-shadow"
+      className="h-full rounded-2xl qa-surface-card hover:shadow-md transition-shadow"
     >
       <Statistic
         title={
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
             {title}
           </span>
         }
@@ -896,10 +900,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       />
 
       <div className="flex flex-col gap-1">
-        <Title level={2} className="m-0 font-bold text-slate-800">
+        <Title level={2} className="!m-0 !font-bold !text-slate-800">
           Dashboard
         </Title>
-        <Text type="secondary" className="text-slate-500">
+        <Text type="secondary">
           Monitoreo del estado funcional, cobertura de pruebas y ciclos del proyecto.
         </Text>
       </div>
@@ -910,14 +914,14 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             <SafetyCertificateOutlined style={{ color: qaPalette.functionalityStatus.completed }} />
             <span>Salud de casos de prueba</span>
           </div>
-          <Text type="secondary" className="text-slate-500">
+          <Text type="secondary">
             Métricas calculadas a partir de casos, últimas ejecuciones registradas y bugs activos
             del proyecto.
           </Text>
         </div>
 
         <Row gutter={[20, 20]}>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Casos con ejecución"
               value={`${executionCoveragePercent}%`}
@@ -926,7 +930,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               icon={<FileSearchOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Funcionalidades con casos"
               value={`${testCaseCoverage.toFixed(1)}%`}
@@ -940,11 +944,11 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               }
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Bugs activos"
               value={totalBugs}
-              hint={`${criticalBugs} criticos`}
+              hint={`${criticalBugs} críticos`}
               accent={qaPalette.functionalityStatus.failed}
               icon={
                 <BugOutlined
@@ -954,9 +958,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               }
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
-              title="Automatizacion"
+              title="Automatización"
               value={`${automationCoverage}%`}
               hint={`${automatedTests} de ${testCases.length} casos automatizados`}
               accent={qaPalette.functionalityStatus.postMvp}
@@ -984,50 +988,50 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         <Row gutter={[20, 20]}>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
-              <Text type="secondary" className="text-xs uppercase tracking-wide">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Automatizadas
-              </Text>
+              </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">{automatedTests}</div>
-              <Text className="text-xs text-slate-500">{automationCoverage}% del total</Text>
+              <div className="text-xs text-qa-secondary">{automationCoverage}% del total</div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
-              <Text type="secondary" className="text-xs uppercase tracking-wide">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Candidatas
-              </Text>
+              </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">
                 {automationCandidatesCount}
               </div>
-              <Text className="text-xs text-slate-500">Backlog sugerido de automatización</Text>
+              <div className="text-xs text-qa-secondary">Backlog sugerido de automatización</div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
-              <Text type="secondary" className="text-xs uppercase tracking-wide">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                 Obsoletas
-              </Text>
+              </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">{obsoleteAutomationCount}</div>
-              <Text className="text-xs text-slate-500">
-                Casos con automatizacion obsoleta
-              </Text>
+              <div className="text-xs text-qa-secondary">
+                Casos con automatización obsoleta
+              </div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
-              <Text type="secondary" className="text-xs uppercase tracking-wide">
-                Ultimo resultado real
-              </Text>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
+                Último resultado real
+              </div>
               <div className="mt-2">
                 <Tag color={getAutomationTagColor(latestAutomationResult)}>
                   {latestAutomationResult || 'Sin datos'}
                 </Tag>
               </div>
-              <Text className="text-xs text-slate-500">
+              <div className="text-xs text-qa-secondary">
                 {latestAutomationRunAt
                   ? `Actualizado ${dayjs(latestAutomationRunAt).format('DD/MM/YYYY')}`
                   : 'Último estado reportado desde los casos'}
-              </Text>
+              </div>
             </div>
           </Col>
         </Row>
@@ -1049,13 +1053,13 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               }
               description={
                 <div className="space-y-2 text-center">
-                  <Text strong className="block text-base text-slate-800">
+                  <div className="text-base font-semibold text-slate-800">
                     Aún no hay automatización registrada en este proyecto
-                  </Text>
-                  <Text className="mx-auto block max-w-xl text-sm text-slate-600">
+                  </div>
+                  <div className="mx-auto max-w-xl text-sm text-slate-600">
                     Cuando un caso de prueba tenga estado de automatización, herramienta o último
                     resultado reportado, este radar mostrará cobertura, éxito y salud general.
-                  </Text>
+                  </div>
                 </div>
               }
             />
@@ -1074,9 +1078,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             </Col>
             <Col xs={24} lg={8}>
               <div className="rounded-2xl border border-slate-200 p-4">
-                <Text type="secondary" className="text-xs uppercase tracking-wide">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                   Funcionalidades con automatización
-                </Text>
+                </div>
                 <div className="mt-3">
                   {hasFunctionalityAutomationCoverage ? (
                     <>
@@ -1157,36 +1161,36 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             <HistoryOutlined style={{ color: qaPalette.primary }} />
             <span>Lectura funcional</span>
           </div>
-          <Text type="secondary" className="text-slate-500">
+          <Text type="secondary">
             Métricas calculadas por alcance funcional usando la mejor fuente disponible entre
             ejecuciones oficiales e historial legacy.
           </Text>
         </div>
 
         <Row gutter={[20, 20]}>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Estabilidad regresión funcional"
               value={`${regressionStability.toFixed(1)}%`}
               hint={
                 regressionStabilitySource === 'execution'
-                  ? 'Tasa de exito sobre casos ejecutados en ejecuciones oficiales'
-                  : 'Tasa de exito sobre casos ejecutados en ciclos legacy'
+                  ? 'Tasa de éxito sobre casos ejecutados en ejecuciones oficiales'
+                  : 'Tasa de éxito sobre casos ejecutados en ciclos legacy'
               }
               accent={qaPalette.primary}
               icon={<HistoryOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
-              title="Alcance regresion"
+              title="Alcance regresión"
               value={regressionFunctionalities}
               hint="Funcionalidades marcadas para regresión"
               accent={qaPalette.primary}
               icon={<HistoryOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Alcance smoke"
               value={smokeFunctionalities}
@@ -1200,7 +1204,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               }
             />
           </Col>
-          <Col xs={24} sm={12} lg={6}>
+          <Col xs={12} lg={6}>
             <KpiCard
               title="Core del sistema"
               value={coreFunctionalities}
@@ -1311,7 +1315,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               </div>
               <div className="space-y-3">
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-qa-secondary">
                   {regressionSource === 'execution'
                     ? latestFinalRegressionRun?.title || 'Ejecución oficial más reciente'
                     : regressionSource === 'legacy'
@@ -1361,7 +1365,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               </div>
               <div className="space-y-3">
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-qa-secondary">
                   {smokeSource === 'execution'
                     ? latestFinalSmokeRun?.title || 'Ejecución oficial más reciente'
                     : smokeSource === 'legacy'
@@ -1390,7 +1394,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               <FixedPie data={executionMixData} innerRadius={50} outerRadius={70} />
               <div className="absolute inset-0 flex items-center justify-center flex-col">
                 <span className="text-2xl font-bold">{executionCoveragePercent}%</span>
-                <span className="text-[10px] font-bold uppercase text-slate-400">Cobertura</span>
+                <span className="text-[11px] font-semibold uppercase text-qa-secondary">Cobertura</span>
               </div>
             </div>
           </Card>
@@ -1405,7 +1409,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                   <FixedPie data={executionOutcomeChartData} innerRadius={52} outerRadius={72} />
                   <div className="absolute inset-0 flex items-center justify-center flex-col">
                     <span className="text-2xl font-bold text-slate-800">{executionOutcomeTotal}</span>
-                    <span className="text-[10px] font-bold uppercase text-slate-400">
+                    <span className="text-[11px] font-semibold uppercase text-qa-secondary">
                       Con resultado
                     </span>
                   </div>
@@ -1418,7 +1422,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: qaPalette.functionalityStatus.completed }}
                       />
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Aprobados
                       </span>
                     </div>
@@ -1432,7 +1436,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: qaPalette.functionalityStatus.failed }}
                       />
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Fallidos
                       </span>
                     </div>
@@ -1446,7 +1450,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: qaPalette.functionalityStatus.inProgress }}
                       />
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                         Bloqueados
                       </span>
                     </div>
@@ -1456,7 +1460,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               </div>
             ) : (
-              <div className="flex h-48 items-center justify-center text-sm text-slate-400">
+              <div className="flex h-48 items-center justify-center text-sm text-qa-secondary">
                 No hay resultados ejecutados
               </div>
             )}
@@ -1472,7 +1476,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                   <FixedPie data={appliedTestTypesData} innerRadius={50} outerRadius={70} />
                   <div className="absolute inset-0 flex items-center justify-center flex-col">
                     <span className="text-2xl font-bold">{totalAppliedTestTypes}</span>
-                    <span className="text-[10px] font-bold uppercase text-slate-400">
+                    <span className="text-[11px] font-semibold uppercase text-qa-secondary">
                       Ejecuciones
                     </span>
                   </div>
@@ -1506,7 +1510,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               </div>
             ) : (
-              <div className="flex h-48 items-center justify-center text-sm text-slate-400">
+              <div className="flex h-48 items-center justify-center text-sm text-qa-secondary">
                 No hay tipos de ejecución registrados
               </div>
             )}
@@ -1603,7 +1607,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                   })}
                 </div>
               ) : (
-                <div className="py-10 text-center italic text-slate-400">
+                <div className="py-10 text-center italic text-qa-secondary">
                   No hay datos de módulos
                 </div>
               )}
@@ -1631,7 +1635,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         </Col>
       </Row>
 
-      <div className="py-4 text-center text-xs text-slate-400">QA Enterprise Division 2024</div>
+      <div className="py-4 text-center text-xs text-qa-secondary">QA Enterprise Division 2024</div>
     </div>
   );
 }

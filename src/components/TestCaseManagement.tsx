@@ -1351,6 +1351,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 <Table
                   key={`${testCaseSearch}-${automationFilter}-${filteredTestCases.length}`}
                   className="qa-test-case-table"
+                  scroll={{ x: 'max-content' }}
                   columns={columns}
                   dataSource={filteredTestCases}
                   rowKey="id"
@@ -1441,7 +1442,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                         key={item.tool}
                         className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
                       >
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                           <span className="text-sm font-semibold text-slate-700">{item.tool}</span>
                           <Tag color="blue">
                             {item.totalCases} caso{item.totalCases === 1 ? '' : 's'}
@@ -1896,7 +1897,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
             </div>
 
             <Form.Item className="mb-0 mt-4 flex justify-end">
-              <Space>
+              <Space wrap>
                 <Button onClick={handleCancel}>Cancelar</Button>
                 {!isViewer ? (
                   <Button type="primary" htmlType="submit" disabled={scopedWriteLocked} loading={Boolean(functionalityDocumentId && writePending)}>

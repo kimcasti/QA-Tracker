@@ -403,7 +403,7 @@ export default function StoryMapBoard({
                       <Text type="secondary" className="text-xs">{t('storymap.no_stories')}</Text>
                     ) : (
                       epic.stories.map(story => (
-                        <div key={story.id} className="w-[360px] min-w-[360px]">
+                        <div key={story.id} className="w-[min(360px,calc(100vw-3rem))] min-w-[min(360px,calc(100vw-3rem))]">
                           <StoryColumn
                             storyId={story.id}
                             storyName={story.name}

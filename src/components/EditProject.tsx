@@ -101,7 +101,7 @@ const EditProject: React.FC<EditProjectProps> = ({ project, onCancel, onSave }) 
                 className="h-10 w-10 rounded-xl object-cover shadow-sm"
               />
               <Title level={4} className="m-0">
-                INFORMACION GENERAL
+                INFORMACIÓN GENERAL
               </Title>
             </div>
 

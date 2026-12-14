@@ -595,7 +595,7 @@ export function OrganizationTeamModal({
                 message={
                   requiresProjectAssignment
                     ? 'Manager y Viewer requieren al menos un proyecto asignado desde la invitacion.'
-                    : 'Owner, QA Lead y QA Engineer mantienen acceso segun su rol organizacional.'
+                    : 'Owner, QA Lead y QA Engineer mantienen acceso según su rol organizacional.'
                 }
               />
 

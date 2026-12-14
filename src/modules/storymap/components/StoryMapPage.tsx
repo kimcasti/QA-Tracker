@@ -279,8 +279,8 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
 
   return (
     <div className="space-y-4 pb-6">
-      <div className="flex justify-between items-start">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="m-0 font-bold text-slate-800">
             {t('storymap.title')}
           </Title>
@@ -298,7 +298,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
             </Space>
           )}
         </div>
-        <Space>
+        <Space wrap>
           <Dropdown
             trigger={['click']}
             menu={{

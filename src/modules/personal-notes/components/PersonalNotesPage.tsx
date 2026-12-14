@@ -45,7 +45,7 @@ function getGreeting(name: string) {
   const hour = dayjs().hour();
   const firstName = name.split(' ')[0] || name;
 
-  if (hour < 12) return `Buenos dias, ${firstName}`;
+  if (hour < 12) return `Buenos días, ${firstName}`;
   if (hour < 18) return `Buenas tardes, ${firstName}`;
   return `Buenas noches, ${firstName}`;
 }

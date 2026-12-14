@@ -66,7 +66,7 @@ export function ExportUsageCard({
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
               Exportaciones
             </Text>
@@ -78,7 +78,7 @@ export function ExportUsageCard({
           </div>
           <Tag
             variant="filled"
-            className="rounded-full px-3 py-1 font-semibold"
+            className="shrink-0 rounded-full px-3 py-1 font-semibold"
             style={{
               color: toneColor,
               backgroundColor: softSurface(toneColor),
@@ -104,7 +104,7 @@ export function ExportUsageCard({
           >
             <div className="flex flex-col gap-3">
               <div className="flex items-end justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <Title level={3} className="!mb-0 !text-slate-900">
                     {used}
                     <Text className="ml-1 text-lg font-medium text-slate-400">/ {limit ?? 0}</Text>
@@ -117,7 +117,10 @@ export function ExportUsageCard({
                         : 'Cupo mensual de exportaciones del plan actual.'}
                   </Text>
                 </div>
-                <Text className="text-sm font-semibold" style={{ color: toneColor }}>
+                <Text
+                  className="shrink-0 whitespace-nowrap text-sm font-semibold"
+                  style={{ color: toneColor }}
+                >
                   {Math.round(percent)}%
                 </Text>
               </div>
