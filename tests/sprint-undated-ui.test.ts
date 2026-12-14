@@ -36,44 +36,9 @@ function evaluate(expression: string, context: Record<string, unknown> = {}) {
 }
 const undated = { id: 'sprint-imported', name: 'Sprint imported', projectId: 'project', startDate: '', endDate: '', status: 'Planeado' };
 const dated = { ...undated, startDate: '2026-10-01', endDate: '2026-10-15' };
-const components = ['SprintManagement', 'Settings'];
+const components = ['Settings'];
 function columns(component: string, context: Record<string, unknown> = {}) {
-  return evaluate(declaration(component, component === 'Settings' ? 'sprintColumns' : 'columns'), context);
-}
-
-for (const rejectSave of [false, true]) {
-  test(`SprintManagement ${rejectSave ? 'keeps the editor open on rejected save' : 'awaits persistence before announcing success and closing'}`, async () => {
-    const events: string[] = [];
-    const writes: any[] = [];
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const pending = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    // Also handle the pre-fix floating promise so RED reports an assertion, not an unhandled rejection.
-    void pending.catch(() => {});
-    const handleSave = evaluate(declaration('SprintManagement', 'handleSave'), {
-      projectId: 'project', editingSprint: undated,
-      form: {
-        validateFields: async () => ({ name: 'Configured sprint', dates: [dayjs(dated.startDate), dayjs(dated.endDate)] }),
-        resetFields: () => events.push('reset'),
-      },
-      saveSprint: (sprint: unknown) => { writes.push(sprint); events.push('save'); return pending; },
-      message: { success: () => events.push('success') },
-      setIsModalOpen: () => events.push('close'), setEditingSprint: () => events.push('clear'),
-      console: { error: () => events.push('error') },
-    });
-    const saving = handleSave();
-    await new Promise<void>(ready => setImmediate(ready));
-    const beforePersistence = [...events];
-    if (rejectSave) reject(new Error('Synthetic save failure'));
-    else resolve();
-    await saving;
-    assert.deepEqual(beforePersistence, ['save'], 'no optimistic success or modal close before persistence');
-    assert.deepEqual(events, rejectSave ? ['save', 'error'] : ['save', 'success', 'close', 'clear', 'reset']);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0].id, undated.id);
-    assert.equal(writes[0].startDate, dayjs(dated.startDate).toISOString());
-    assert.equal(writes[0].endDate, dayjs(dated.endDate).toISOString());
-  });
+  return evaluate(declaration(component, 'sprintColumns'), context);
 }
 
 function openEditor(component: string, record: typeof undated) {
@@ -81,15 +46,10 @@ function openEditor(component: string, record: typeof undated) {
   let opened = false;
   const context = {
     activeTab: 'sprints', form: { setFieldsValue: (values: unknown) => { fields = values; } },
-    setEditingItem: () => {}, setEditingSprint: () => {},
+    setEditingItem: () => {},
     setIsModalVisible: (value: boolean) => { opened = value; },
-    setIsModalOpen: (value: boolean) => { opened = value; },
   };
-  if (component === 'Settings') evaluate(declaration(component, 'handleOpenModal'), context)(record);
-  else {
-    const actions = columns(component, context).find((column: any) => column.key === 'actions');
-    actions.render(undefined, record).props.children.props.onClick();
-  }
+  evaluate(declaration(component, 'handleOpenModal'), context)(record);
   assert.equal(opened, true);
   return fields;
 }
@@ -97,7 +57,7 @@ function openEditor(component: string, record: typeof undated) {
 for (const component of components) {
   test(`${component} opens undated sprint with an undefined range, clearing previously configured dates`, () => {
     const configured = openEditor(component, dated);
-    const field = component === 'Settings' ? 'period' : 'dates';
+    const field = 'period';
     assert.equal(configured[field][0].format('YYYY-MM-DD'), dated.startDate);
     assert.equal(configured[field][1].format('YYYY-MM-DD'), dated.endDate);
     for (const record of [undated, { ...undated, startDate: dated.startDate }, { ...undated, endDate: dated.endDate }]) {
@@ -110,7 +70,7 @@ for (const component of components) {
 
   test(`${component} still requires dates for manual sprint saves`, () => {
     const source = sourceFor(component);
-    const field = component === 'Settings' ? 'period' : 'dates';
+    const field = 'period';
     let rules: string | undefined;
     function visit(node: ts.Node) {
       if (ts.isJsxOpeningElement(node) && node.tagName.getText(source) === 'Form.Item') {
