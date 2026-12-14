@@ -2,6 +2,53 @@
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-qa-primary: #123F68;
+  --color-qa-primary-hover: #0F3558;
+  --color-qa-primary-deep: #0B2945;
+  --color-qa-accent: #17B6D3;
+  --color-qa-accent-soft: #E8F8FC;
+  --color-qa-secondary: #5D748B;
+  --color-qa-text: #102A43;
+  --color-qa-muted: #6B7C93;
+  --color-qa-bg: #F4F8FB;
+  --color-qa-card: #FFFFFF;
+  --color-qa-border: #D9E5EF;
+  --color-qa-success: #149B8B;
+  --color-qa-warning: #F3A322;
+  --color-qa-danger: #E25A5F;
+  --color-qa-splat: #39FF14;
+  --font-public: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility qa-display {
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+@keyframes qa-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Entrada de vista pública: solo entrada, sin salida. `backwards` no deja ningún transform al terminar. */
+@utility qa-view-enter {
+  animation: qa-view-enter 180ms cubic-bezier(0.2, 0, 0, 1) backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 @layer base {
@@ -147,6 +194,17 @@
     var(--qa-color-primary-hover, #0f3558) 0%,
     var(--qa-color-accent, #17b6d3) 100%
   ) !important;
+}
+
+/* Parte pública: botón primario sólido (sin degradado). */
+.qa-public .ant-btn-primary {
+  background: var(--color-qa-primary) !important;
+  box-shadow: none;
+}
+
+.qa-public .ant-btn-primary:hover,
+.qa-public .ant-btn-primary:focus {
+  background: var(--color-qa-primary-hover) !important;
 }
 
 .ant-btn-default:hover,
@@ -803,48 +861,6 @@
   @page {
     size: auto;
     margin: 14mm;
-  }
-}
-
-@keyframes qa-landing-float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes qa-landing-fade-up {
-  0% {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.qa-landing-float {
-  animation: qa-landing-float 8s ease-in-out infinite;
-}
-
-.qa-landing-float-delay {
-  animation: qa-landing-float 10s ease-in-out infinite;
-  animation-delay: 1.2s;
-}
-
-.qa-landing-fade-up {
-  animation: qa-landing-fade-up 0.6s ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qa-landing-float,
-  .qa-landing-float-delay,
-  .qa-landing-fade-up {
-    animation: none !important;
   }
 }
 

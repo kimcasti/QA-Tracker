@@ -30,16 +30,12 @@ function RecordTags({ record }: { record?: Record<string, unknown> }) {
   );
 }
 
-/** Etiqueta del atajo según el idioma activo, con el id como texto secundario; si no se conoce, solo el id. */
+/** Etiqueta del atajo según el idioma activo, sin mostrar el id interno; si no se conoce, solo el id. */
 function CategoryValue({ id }: { id: string }) {
   const { language } = useAppLanguage();
   const label = findShortcutLabel(id, language);
   if (!label) return <>{id}</>;
-  return (
-    <>
-      {label} <Typography.Text type="secondary">({id})</Typography.Text>
-    </>
-  );
+  return <>{label}</>;
 }
 
 function ContextSection({ detail }: { detail: ObservationDetail }) {

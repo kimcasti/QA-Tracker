@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildParticipantOptions,
+  canonicalizeParticipantValues,
   normalizeParticipantKey,
 } from '../src/modules/participant-directory/utils/participantOptions';
 
@@ -75,4 +76,41 @@ test('values are unique and order is preserved', () => {
   assert.equal(result[1].member?.id, 'm2');
   const keys = result.map(o => normalizeParticipantKey(o.value));
   assert.equal(new Set(keys).size, keys.length);
+});
+
+const opt = (value: string, isManual = false) => ({ value, label: value, searchText: value.toLowerCase(), isManual });
+
+test('canonicalize: different case and spaces map to the option value', () => {
+  const result = canonicalizeParticipantValues(
+    ['  jorge castillo ', 'KIMBERLY CONDE'],
+    [opt('Jorge Castillo'), opt('Kimberly Conde')],
+  );
+  assert.deepEqual(result, ['Jorge Castillo', 'Kimberly Conde']);
+});
+
+test('canonicalize: canonical + manual duplicate keeps the canonical at first position', () => {
+  assert.deepEqual(
+    canonicalizeParticipantValues(['jorge castillo', 'Jorge Castillo'], [opt('Jorge Castillo')]),
+    ['Jorge Castillo'],
+  );
+  assert.deepEqual(
+    canonicalizeParticipantValues(['Ana', 'Jorge Castillo', 'JORGE CASTILLO'], [opt('Jorge Castillo')]),
+    ['Ana', 'Jorge Castillo'],
+  );
+});
+
+test('canonicalize: unknown name is kept as typed (trimmed)', () => {
+  assert.deepEqual(canonicalizeParticipantValues(['  Nuevo Externo '], [opt('Jorge Castillo')]), ['Nuevo Externo']);
+});
+
+test('canonicalize: order is stable and empties are dropped', () => {
+  assert.deepEqual(
+    canonicalizeParticipantValues(['zoe', '', '   ', 'Bob', 'ZOE', 'carl'], [opt('Zoe'), opt('Bob')]),
+    ['Zoe', 'Bob', 'carl'],
+  );
+});
+
+test('canonicalize: first option wins on equal keys and empty list returns empty', () => {
+  assert.deepEqual(canonicalizeParticipantValues(['ana'], [opt('Ana'), opt('ANA', true)]), ['Ana']);
+  assert.deepEqual(canonicalizeParticipantValues([], [opt('Ana')]), []);
 });

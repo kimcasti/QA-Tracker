@@ -26,6 +26,30 @@ export function normalizeParticipantKey(value: unknown) {
 }
 
 /**
+ * Trims values, drops empties, replaces each value by the `value` of the first option
+ * with the same normalized key, and removes duplicates by key keeping the first
+ * occurrence (and order). Pass higher-priority options first.
+ */
+export function canonicalizeParticipantValues(values: string[], options: ParticipantOption[]): string[] {
+  const optionsByKey = new Map<string, string>();
+  options.forEach(option => {
+    const key = normalizeParticipantKey(option.value);
+    if (key && !optionsByKey.has(key)) optionsByKey.set(key, option.value);
+  });
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+  values.forEach(raw => {
+    const trimmed = String(raw ?? '').trim();
+    const key = normalizeParticipantKey(trimmed);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    result.push(optionsByKey.get(key) ?? trimmed);
+  });
+  return result;
+}
+
+/**
  * Builds select options without duplicated values.
  * Priority on collision: account member > external participant > manual option.
  * Among equals the first one wins; output keeps the input order of the survivors.

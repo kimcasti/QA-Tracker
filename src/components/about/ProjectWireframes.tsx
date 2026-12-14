@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
 
-import { compactFlowSummary } from './wireframePresentation';
+import { compactFlowSummary, formatWireframeScreenTitle } from './wireframePresentation';
 
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
 type Props = { projectId: string; hasBrief: boolean; canGenerate: boolean };
@@ -20,7 +20,7 @@ function WireframeVersionCard({ version, versionNumber, latest = false }: { vers
     <Typography.Paragraph type="secondary">{version.screens.length} {version.screens.length === 1 ? 'pantalla disponible' : 'pantallas disponibles'} · Vistas estáticas, no un prototipo navegable.</Typography.Paragraph>
     {previews.length > 0 && <ol aria-label="Pantallas del flujo" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
       {previews.map(screen => <li key={screen.id} style={{ marginBottom: 12, minWidth: 0 }}>
-        <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>{screen.step + 1}. {screen.title}</Typography.Text>
+        <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>{formatWireframeScreenTitle(screen.step, screen.title)}</Typography.Text>
         <Image src={screen.preview} alt={screen.title} style={{ width: '100%', maxHeight: latest ? 560 : 360, objectFit: 'contain' }} />
       </li>)}
     </ol>}
