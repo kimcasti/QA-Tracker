@@ -1,4 +1,4 @@
-import { Alert, Button, Input, Modal, Popconfirm, Skeleton, Typography, App as AntdApp } from 'antd';
+import { Alert, Button, Input, Modal, Popconfirm, Skeleton, Switch, Typography, App as AntdApp } from 'antd';
 import { CopyOutlined, FilePdfOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,8 +35,9 @@ export { buildEnvBlock, buildScriptTag };
 export default function ObservationSourceModal({ open, projectDocumentId, projectName, onClose }: Props) {
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
-  const { data: source, isLoading, isError, refetch, rotate, isRotating } = useObservationSource(projectDocumentId, open);
+  const { data: source, isLoading, isError, refetch, rotate, isRotating, update, isUpdating } = useObservationSource(projectDocumentId, open);
   const [rotateError, setRotateError] = useState<string | null>(null);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
   const [guideLoading, setGuideLoading] = useState(false);
   const key = source?.ingestKey || null;
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -59,6 +60,16 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
       message.success(t('observations.source.generated'));
     } catch (error) {
       setRotateError(toApiError(error).message || t('observations.source.save_error'));
+    }
+  };
+
+  // El valor mostrado sale siempre de la caché del servidor: si el PUT falla, el interruptor vuelve solo a su estado anterior.
+  const changeRecording = async (recordingEnabled: boolean) => {
+    setRecordingError(null);
+    try {
+      await update({ recordingEnabled });
+    } catch (error) {
+      setRecordingError(toApiError(error).message || t('observations.source.recording_error'));
     }
   };
 
@@ -138,11 +149,11 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
         <Alert
           type="error"
           showIcon
-          message={t('observations.source.load_error')}
+          title={t('observations.source.load_error')}
           action={<Button size="small" onClick={() => refetch()}>{t('observations.retry')}</Button>}
         />
       ) : null}
-      {rotateError ? <Alert className="mb-3" type="error" showIcon message={rotateError} /> : null}
+      {rotateError ? <Alert className="mb-3" type="error" showIcon title={rotateError} /> : null}
       {source && !key ? (
         <Button type="primary" loading={isRotating} onClick={generate}>
           {t('observations.source.generate')}
@@ -165,6 +176,24 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
           </div>
           {SHOW_ENV_BLOCK ? block(t('observations.source.env_title'), buildEnvBlock(origin, api, key)) : null}
           {block(t('observations.source.script_title'), buildScriptTag(origin, api, key, appName))}
+          <div className="mt-4">
+            <Typography.Text strong>{t('observations.source.recording_title')}</Typography.Text>
+            <div className="mt-1 flex items-center gap-3">
+              <Switch
+                checked={source.recordingEnabled}
+                loading={isUpdating}
+                disabled={isUpdating}
+                onChange={changeRecording}
+                aria-label={t('observations.source.recording_switch')}
+                aria-describedby="obs-recording-hint"
+              />
+              <span>{t('observations.source.recording_switch')}</span>
+            </div>
+            <Typography.Text id="obs-recording-hint" type="secondary" className="mt-1 block">
+              {t('observations.source.recording_hint')}
+            </Typography.Text>
+            {recordingError ? <Alert className="mt-2" type="error" showIcon title={recordingError} /> : null}
+          </div>
           <div className="mt-4 flex items-center justify-between gap-3">
             <div>
               <div>
@@ -197,7 +226,7 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
           </div>
         </>
       ) : null}
-      {source ? <Alert className="mt-4" type="info" showIcon message={t('observations.source.origins_notice')} /> : null}
+      {source ? <Alert className="mt-4" type="info" showIcon title={t('observations.source.origins_notice')} /> : null}
     </Modal>
   );
 }

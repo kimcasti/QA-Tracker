@@ -37,9 +37,12 @@ export interface SubmitFormData {
   category?: string;
   noteHtml?: string;
   screenshot?: string | null;
+  /** Grabación de 5 s (data URL). Excluyente con `screenshot`: si llegan ambas, gana la grabación. */
+  recording?: string | null;
 }
 
 export type CaptureError = 'denied' | 'unsupported' | 'failed';
+export type RecordError = CaptureError | 'too_large';
 export type SubmitErrorCode =
   | 'validation'
   | 'unauthorized'
@@ -59,6 +62,8 @@ interface Envelope<T extends string> {
 export type ReadyMessage = Envelope<'ready'>;
 export type DraftMessage = Envelope<'draft'> & { draft: DraftData };
 export type CaptureRequestMessage = Envelope<'capture-request'>;
+/** Cambio aditivo: un loader antiguo lo ignora. */
+export type RecordRequestMessage = Envelope<'record-request'>;
 export type SubmitMessage = Envelope<'submit'> & { form: SubmitFormData };
 export type CloseMessage = Envelope<'close'>;
 /** Pide ampliar el panel (editor de captura) o devolverlo a su tamaño normal. Cambio aditivo: un loader antiguo lo ignora. */
@@ -67,6 +72,7 @@ export type IframeToHostMessage =
   | ReadyMessage
   | DraftMessage
   | CaptureRequestMessage
+  | RecordRequestMessage
   | SubmitMessage
   | CloseMessage
   | LayoutMessage;
@@ -82,10 +88,13 @@ export type InitMessage = Envelope<'init'> & {
   context: ObservationContext;
   capturedFields: CapturedFieldView[];
   captureSupported: boolean;
+  /** Cambio aditivo: ausente (loader antiguo) = false. Grabación soportada por el navegador Y activada en el proyecto. */
+  recordingEnabled?: boolean;
 };
 /** `reporter` (decisión propia): permite que la app informe del usuario después del `init` (p. ej. tras el login). */
 export type ContextMessage = Envelope<'context'> & { context: ObservationContext; reporter?: ObservationReporter | null };
 export type CaptureResultMessage = Envelope<'capture-result'> & ({ dataUrl: string } | { error: CaptureError });
+export type RecordResultMessage = Envelope<'record-result'> & ({ dataUrl: string } | { error: RecordError });
 export type SubmitResultMessage = Envelope<'submit-result'> &
   ({ ok: true } | { ok: false; code: SubmitErrorCode; message?: string });
 export type OpenedMessage = Envelope<'opened'>;
@@ -93,11 +102,13 @@ export type HostToIframeMessage =
   | InitMessage
   | ContextMessage
   | CaptureResultMessage
+  | RecordResultMessage
   | SubmitResultMessage
   | OpenedMessage;
 
-const IFRAME_TYPES = ['ready', 'draft', 'capture-request', 'submit', 'close', 'layout'];
-const HOST_TYPES = ['init', 'context', 'capture-result', 'submit-result', 'opened'];
+const IFRAME_TYPES = ['ready', 'draft', 'capture-request', 'record-request', 'submit', 'close', 'layout'];
+const HOST_TYPES = ['init', 'context', 'capture-result', 'record-result', 'submit-result', 'opened'];
+const RECORD_ERRORS: readonly string[] = ['denied', 'unsupported', 'failed', 'too_large'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -123,10 +134,14 @@ export function isHostToIframeMessage(value: unknown): value is HostToIframeMess
   if (!hasEnvelope(value) || !HOST_TYPES.includes(value.type)) return false;
   if (value.type === 'init') {
     return typeof value.lang === 'string' && Array.isArray(value.shortcuts) && isRecord(value.context)
-      && Array.isArray(value.capturedFields) && typeof value.captureSupported === 'boolean';
+      && Array.isArray(value.capturedFields) && typeof value.captureSupported === 'boolean'
+      && (value.recordingEnabled === undefined || typeof value.recordingEnabled === 'boolean');
   }
   if (value.type === 'context') return isRecord(value.context);
   if (value.type === 'capture-result') return typeof value.dataUrl === 'string' || typeof value.error === 'string';
+  if (value.type === 'record-result') {
+    return typeof value.dataUrl === 'string' || (typeof value.error === 'string' && RECORD_ERRORS.includes(value.error));
+  }
   if (value.type === 'submit-result') return typeof value.ok === 'boolean';
   return true;
 }

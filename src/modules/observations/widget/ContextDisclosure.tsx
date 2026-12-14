@@ -61,10 +61,12 @@ interface Props {
   context: ObservationContext | null;
   t: WidgetMessages;
   lang: Lang;
+  /** Hay una grabación adjunta: se describe en lugar de la foto. */
+  hasRecording?: boolean;
 }
 
 /** Segundo drawer (dentro del iframe) con el detalle de lo que se envía junto con el comentario. */
-export default function ContextDisclosureDrawer({ open, onClose, fields, context, t, lang }: Props) {
+export default function ContextDisclosureDrawer({ open, onClose, fields, context, t, lang, hasRecording }: Props) {
   return (
     <Drawer
       open={open}
@@ -92,7 +94,7 @@ export default function ContextDisclosureDrawer({ open, onClose, fields, context
             );
           })}
         </dl>
-        <p className="m-0 mt-4">{t.disclosureScreenshot}</p>
+        <p className="m-0 mt-4">{hasRecording ? t.disclosureRecording : t.disclosureScreenshot}</p>
         <p className="m-0 mt-2 rounded-lg bg-sky-50 px-3 py-2 font-semibold text-[#123f68]">{t.disclosureNever}</p>
       </div>
     </Drawer>

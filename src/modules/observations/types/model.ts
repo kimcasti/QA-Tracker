@@ -10,6 +10,7 @@ export interface Observation {
   category?: string;
   noteText: string;
   hasScreenshot: boolean;
+  hasRecording: boolean;
   route?: string;
   module?: string;
   sourceApp?: string;
@@ -23,6 +24,7 @@ export interface ObservationDetail extends Observation {
   reporterExternalId?: string;
   noteHtml: string;
   screenshot: string | null;
+  recording: string | null;
   context: ObservationContext | null;
   sourceOrigin?: string;
   conclusion?: string;
@@ -40,6 +42,12 @@ export interface ObservationPage {
 export interface ObservationSource {
   ingestKey: string | null;
   createdAt: string | null;
+  /** Grabación de pantalla (5 s) activada para el proyecto. Servidor antiguo: false. */
+  recordingEnabled: boolean;
+}
+
+export interface ObservationSourceChange {
+  recordingEnabled: boolean;
 }
 
 export interface ObservationListQuery {

@@ -3,7 +3,15 @@
  * Pinta el botón y el panel dentro de un Shadow DOM propio, recoge el contexto,
  * captura la pantalla, guarda el borrador y envía la observación con `fetch`.
  */
-import { captureWithFallback, CaptureFailure, isCaptureSupported, type CaptureHooks, type FallbackTexts } from './capture';
+import {
+  captureWithFallback,
+  CaptureFailure,
+  isCaptureSupported,
+  withActivationFallback,
+  type CaptureHooks,
+  type CreateNotice,
+  type FallbackTexts,
+} from './capture';
 import { CAPTURED_FIELDS, collectContext, readEnv, resolveRoute } from './collectContext';
 import { hostMessages } from './messages';
 import {
@@ -14,6 +22,7 @@ import {
   drawerWidthBounds,
   DRAWER_DEFAULT_WIDTH,
   exceedsDragThreshold,
+  fromAnchored,
   MOBILE_MAX_WIDTH,
   resolveButtonPoint,
   toAnchored,
@@ -27,9 +36,10 @@ import {
   type CapturedFieldView,
   type HostToIframeMessage,
 } from './protocol';
+import { isRecordingSupported, recordScreen, type RecordHooks } from './record';
 import { resolveShortcuts } from './shortcuts';
 import { createDraftStore, createUiStore } from './storage';
-import { buildSubmitPayload, submitObservation } from './submit';
+import { buildSubmitPayload, fetchRecordingEnabled, submitObservation } from './submit';
 import { createTrail } from './trail';
 import type { ObservationReporter, ObservationWidgetConfig, ObservationWidgetHandle } from './types';
 import { validateConfig } from './validate';
@@ -116,6 +126,19 @@ function buildCss(): string {
   top: 16px; left: 16px; right: 16px; bottom: 16px; width: auto; border-radius: 16px;
 }
 .panel iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.rec {
+  position: fixed; left: 0; top: 0; z-index: ${HOST_Z_INDEX + 1};
+  display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 7px 0 16px;
+  border-radius: 999px; background: #fff; color: #102a43; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(16, 42, 67, .3), 0 0 0 1px rgba(16, 42, 67, .12);
+}
+.rec .dot { width: 10px; height: 10px; border-radius: 50%; background: #d92d20; animation: recpulse 1s ease-in-out infinite; }
+@keyframes recpulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.rec button {
+  font: inherit; font-weight: 600; height: 34px; padding: 0 14px; border: 0; border-radius: 999px;
+  cursor: pointer; color: #fff; background: #123f68;
+}
+.rec button:focus-visible { outline: 3px solid #17b6d3; outline-offset: 2px; }
 .notice {
   position: fixed; right: 24px; bottom: 24px; z-index: ${HOST_Z_INDEX + 1};
   max-width: min(360px, calc(100vw - 48px)); padding: 14px; border-radius: 14px; background: #fff;
@@ -137,7 +160,7 @@ function buildCss(): string {
   .panel, .root[data-expanded] .panel { inset: 0; width: 100%; height: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .btn::after, .panel, .resizer::before { animation: none !important; transition: none !important; }
+  .btn, .btn::after, .panel, .resizer::before, .rec .dot { animation: none !important; transition: none !important; }
 }
 `;
 }
@@ -172,7 +195,10 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   let iframeReady = false;
   let isOpen = false;
   let destroyed = false;
-  let lastScreenshotBusy = false;
+  let mediaBusy = false; // captura o grabación en curso (no pueden ir a la vez)
+  let recordingEnabled = false;
+  let recordingConfig: Promise<void> | null = null;
+  let stopRecording: (() => void) | null = null;
 
   // ---- DOM ----
   const host = document.createElement('div');
@@ -213,7 +239,22 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   resizer.tabIndex = 0;
   panel.appendChild(resizer);
 
-  root.append(button, panel);
+  // Indicador de grabación: solo visible mientras se graba (no lo oculta `data-capturing`).
+  const rec = document.createElement('div');
+  rec.className = 'rec';
+  rec.hidden = true;
+  const recDot = document.createElement('span');
+  recDot.className = 'dot';
+  recDot.setAttribute('aria-hidden', 'true');
+  const recText = document.createElement('span');
+  recText.setAttribute('role', 'status');
+  recText.setAttribute('aria-live', 'polite');
+  const recStop = document.createElement('button');
+  recStop.type = 'button';
+  recStop.textContent = texts.recordingStop;
+  rec.append(recDot, recText, recStop);
+
+  root.append(button, panel, rec);
   shadow.append(style, root);
   document.body.appendChild(host);
 
@@ -458,7 +499,22 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   const capturedFields = (): CapturedFieldView[] =>
     CAPTURED_FIELDS.map(f => ({ id: f.id, label: f.label[lang], description: f.description[lang] }));
 
-  function sendInit() {
+  // Se pide una sola vez por carga de página, al abrir el panel por primera vez. Nunca rechaza.
+  function ensureRecordingConfig(): Promise<void> {
+    if (!recordingConfig) {
+      recordingConfig = isRecordingSupported()
+        ? fetchRecordingEnabled(config).then(enabled => {
+            recordingEnabled = enabled;
+          })
+        : Promise.resolve();
+    }
+    return recordingConfig;
+  }
+
+  async function sendInit() {
+    // El `init` espera la respuesta (o el tiempo límite de 3 s) para que el botón no aparezca de golpe.
+    await ensureRecordingConfig();
+    if (destroyed) return;
     post({
       ...envelope('init'),
       lang,
@@ -470,11 +526,13 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       context: currentContext(),
       capturedFields: capturedFields(),
       captureSupported,
+      recordingEnabled,
     });
   }
 
   function ensureIframe() {
     if (iframe) return;
+    void ensureRecordingConfig();
     iframe = document.createElement('iframe');
     iframe.title = texts.panelTitle;
     iframe.setAttribute('allow', 'microphone');
@@ -487,7 +545,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     showUi: () => root.removeAttribute('data-capturing'),
   };
 
-  function createNotice(rootShadow: ShadowRoot, t: FallbackTexts, onClick: () => void, onCancel: () => void) {
+  const createNotice: CreateNotice = (rootShadow, t, onClick, onCancel) => {
     const notice = document.createElement('div');
     notice.className = 'notice';
     notice.setAttribute('role', 'alert');
@@ -510,11 +568,62 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     root.appendChild(notice);
     go.focus();
     return () => notice.remove();
+  };
+
+  function placeRecIndicator() {
+    rec.hidden = false;
+    const rect = rec.getBoundingClientRect();
+    const size: Size = { width: rect.width, height: rect.height };
+    // Misma esquina y distancia que el botón flotante.
+    const point = clampPoint(fromAnchored(anchored, size, viewportSize()), size, viewportSize(), 0);
+    rec.style.left = `${point.left}px`;
+    rec.style.top = `${point.top}px`;
+  }
+
+  let lastRecSeconds = -1;
+  const recordHooks: RecordHooks = {
+    ...captureHooks,
+    onStart(stop) {
+      stopRecording = stop;
+      lastRecSeconds = -1;
+      placeRecIndicator();
+    },
+    onTick(seconds) {
+      if (seconds === lastRecSeconds) return; // el lector de pantalla solo anuncia cada cambio
+      lastRecSeconds = seconds;
+      recText.textContent = `${texts.recordingLabel} ${seconds}`;
+      placeRecIndicator();
+    },
+    onEnd() {
+      stopRecording = null;
+      rec.hidden = true;
+    },
+  };
+  recStop.addEventListener('click', () => stopRecording?.());
+
+  async function handleRecord() {
+    if (mediaBusy) return;
+    mediaBusy = true;
+    try {
+      if (!recordingEnabled) throw new CaptureFailure('unsupported');
+      const dataUrl = await withActivationFallback(
+        () => recordScreen(recordHooks),
+        shadow,
+        { message: texts.recordNotice, button: texts.recordNow },
+        createNotice,
+      );
+      post({ ...envelope('record-result'), dataUrl });
+    } catch (error) {
+      const kind = error instanceof CaptureFailure && error.kind !== 'activation' ? error.kind : 'failed';
+      post({ ...envelope('record-result'), error: kind });
+    } finally {
+      mediaBusy = false;
+    }
   }
 
   async function handleCapture() {
-    if (lastScreenshotBusy) return;
-    lastScreenshotBusy = true;
+    if (mediaBusy) return;
+    mediaBusy = true;
     try {
       const dataUrl = await captureWithFallback(
         captureHooks,
@@ -524,10 +633,11 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       );
       post({ ...envelope('capture-result'), dataUrl });
     } catch (error) {
-      const kind = error instanceof CaptureFailure && error.kind !== 'activation' ? error.kind : 'failed';
+      const kind =
+        error instanceof CaptureFailure && error.kind !== 'activation' && error.kind !== 'too_large' ? error.kind : 'failed';
       post({ ...envelope('capture-result'), error: kind });
     } finally {
-      lastScreenshotBusy = false;
+      mediaBusy = false;
     }
   }
 
@@ -549,14 +659,19 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     switch (data.type) {
       case 'ready':
         iframeReady = true;
-        sendInit();
-        if (isOpen) post(envelope('opened'));
+        // `opened` va después del `init` (que espera la configuración); si no, el iframe lo ignoraría.
+        void sendInit().then(() => {
+          if (isOpen && !destroyed) post(envelope('opened'));
+        });
         break;
       case 'draft':
         store.save(data.draft);
         break;
       case 'capture-request':
         void handleCapture();
+        break;
+      case 'record-request':
+        void handleRecord();
         break;
       case 'submit':
         void handleSubmit(data.form);
@@ -631,6 +746,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      stopRecording?.();
       clearInterval(pollTimer);
       window.removeEventListener('popstate', onRouteSignal);
       window.removeEventListener('hashchange', onRouteSignal);

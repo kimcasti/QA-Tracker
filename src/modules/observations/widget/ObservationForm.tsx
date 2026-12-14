@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent } from '../../../utils/evidenceRichText';
 import { OBSERVATION_LIMITS, type ObservationResult } from '../types/contract';
+import { isSafeRecordingSrc } from '../utils/observationHtml';
 import type { ObservationShortcut } from '../embed/types';
 import ContextDisclosureDrawer from './ContextDisclosure';
 import { buildDraft, buildSubmitForm, resolveShortcutNote, type FormState } from './formLogic';
 import { widgetMessages } from './messages';
 import ScreenshotEditor from './annotate/ScreenshotEditor';
+import { RecordingButton, RecordingPreview, RecordingStatus, type RecordStatus } from './RecordingField';
 import type { Shape } from './annotate/types';
 import { ScreenshotCaptureButton, ScreenshotPreview, ScreenshotStatus, type CaptureStatus } from './ScreenshotField';
 import ShortcutChips from './ShortcutChips';
@@ -45,6 +47,9 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
   const [captureSource, setCaptureSource] = useState<{ original: string; shapes: Shape[] } | null>(null);
   const [editing, setEditing] = useState(false);
   const wasEditing = useRef(false);
+  // Grabación de 5 s: excluyente con la captura. Tampoco se guarda en el borrador.
+  const [recording, setRecording] = useState<string | null>(null);
+  const [recordStatus, setRecordStatus] = useState<RecordStatus>('idle');
   const [captureStatus, setCaptureStatus] = useState<CaptureStatus>('idle');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{ code: keyof typeof t.errors; message?: string } | null>(null);
@@ -60,6 +65,9 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialized = useRef(false);
   const lastCapture = useRef(0);
+  const lastRecording = useRef(0);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const lastSubmit = useRef(0);
   const lastReporter = useRef(0);
 
@@ -127,10 +135,49 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
       setScreenshot(outcome.dataUrl);
       setCaptureSource({ original: outcome.dataUrl, shapes: [] });
       setCaptureStatus('idle');
+      // Foto y grabación son excluyentes: la foto nueva descarta la grabación.
+      setRecording(null);
+      setRecordStatus('idle');
     } else {
       setCaptureStatus(outcome.error);
     }
   }, [bridge.capture]);
+
+  // Resultado de la grabación (hecha por la página anfitriona).
+  useEffect(() => {
+    const outcome = bridge.recording;
+    if (!outcome || outcome.seq === lastRecording.current) return;
+    lastRecording.current = outcome.seq;
+    if ('dataUrl' in outcome) {
+      if (!isSafeRecordingSrc(outcome.dataUrl)) {
+        setRecordStatus('failed');
+        return;
+      }
+      setRecording(outcome.dataUrl);
+      setRecordStatus('idle');
+      // La grabación nueva descarta la foto (y su original para el editor).
+      setScreenshot(null);
+      setCaptureSource(null);
+      setEditing(false);
+      setCaptureStatus('idle');
+    } else {
+      setRecordStatus(outcome.error);
+    }
+  }, [bridge.recording]);
+
+  // Los avisos van debajo del editor y los botones encima: se lleva a la vista lo que acaba de cambiar (sin mover el foco).
+  const bringIntoView = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
+  const isErrorStatus = (s: string) => s === 'denied' || s === 'failed' || s === 'too_large' || s === 'unsupported';
+  useEffect(() => {
+    if (isErrorStatus(captureStatus) || isErrorStatus(recordStatus)) bringIntoView(statusRef.current);
+  }, [captureStatus, recordStatus, bringIntoView]);
+  useEffect(() => {
+    if (screenshot || recording) bringIntoView(previewRef.current);
+  }, [screenshot, recording, bringIntoView]);
 
   // Resultado del envío.
   useEffect(() => {
@@ -194,14 +241,21 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
 
   const onCapture = () => {
     setCaptureStatus('capturing');
+    setRecordStatus('idle');
     bridge.requestCapture();
+  };
+
+  const onRecord = () => {
+    setRecordStatus('recording');
+    setCaptureStatus('idle');
+    bridge.requestRecording();
   };
 
   const onFinish = (values: FormValues) => {
     if (submitting) return;
     setSubmitError(null);
     setSubmitting(true);
-    bridge.submit(buildSubmitForm({ ...values, category: categoryRef.current }, screenshot));
+    bridge.submit(buildSubmitForm({ ...values, category: categoryRef.current }, screenshot, recording));
   };
 
   const registerAnother = () => {
@@ -209,6 +263,8 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
     setCategory(undefined);
     setScreenshot(null);
     setCaptureSource(null);
+    setRecording(null);
+    setRecordStatus('idle');
     setEditing(false);
     setCaptureStatus('idle');
     setSubmitError(null);
@@ -250,6 +306,9 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
   }
 
   const isOk = result === 'ok';
+  const captureSupported = init?.captureSupported ?? false;
+  const recordingEnabled = captureSupported && (init?.recordingEnabled ?? false);
+  const recordingBusy = recordStatus === 'recording';
 
   const onEditorSave = ({ dataUrl, shapes }: { dataUrl: string; shapes: Shape[] }) => {
     if (!captureSource) return;
@@ -365,23 +424,51 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
                 voiceSessionKey="observation-widget"
                 disabled={submitting}
                 inlineActions={
-                  <ScreenshotCaptureButton
-                    screenshot={screenshot}
-                    status={captureStatus}
-                    supported={init?.captureSupported ?? false}
-                    disabled={submitting}
-                    onCapture={onCapture}
-                    t={t}
-                  />
+                  <>
+                    <ScreenshotCaptureButton
+                      screenshot={screenshot}
+                      hidden={Boolean(recording)}
+                      status={captureStatus}
+                      supported={captureSupported}
+                      disabled={submitting || recordingBusy}
+                      onCapture={onCapture}
+                      t={t}
+                    />
+                    <RecordingButton
+                      enabled={recordingEnabled}
+                      hidden={Boolean(screenshot || recording)}
+                      status={recordStatus}
+                      disabled={submitting || captureStatus === 'capturing'}
+                      onRecord={onRecord}
+                      t={t}
+                    />
+                  </>
                 }
                 inlineAttachment={
-                  screenshot && (init?.captureSupported ?? false) ? (
+                  recording || (screenshot && captureSupported) ? (
+                    <div ref={previewRef} className="h-full min-h-0">
+                  {recording ? (
+                    <RecordingPreview
+                      recording={recording}
+                      status={recordStatus}
+                      captureSupported={captureSupported}
+                      disabled={submitting || captureStatus === 'capturing'}
+                      onRecord={onRecord}
+                      onCapture={onCapture}
+                      onRemove={() => {
+                        setRecording(null);
+                        setRecordStatus('idle');
+                      }}
+                      t={t}
+                    />
+                  ) : screenshot && captureSupported ? (
                     <ScreenshotPreview
                       screenshot={screenshot}
                       status={captureStatus}
                       supported
-                      disabled={submitting}
+                      disabled={submitting || recordingBusy}
                       onCapture={onCapture}
+                      onRecord={recordingEnabled ? onRecord : undefined}
                       onRemove={() => {
                         setScreenshot(null);
                         setCaptureSource(null);
@@ -391,15 +478,26 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
                       noticeKey={captureSource?.original}
                       t={t}
                     />
+                  ) : null}
+                    </div>
                   ) : null
                 }
                 inlineStatus={
-                  <ScreenshotStatus
-                    screenshot={screenshot}
-                    status={captureStatus}
-                    supported={init?.captureSupported ?? false}
-                    t={t}
-                  />
+                  <div ref={statusRef}>
+                    <ScreenshotStatus
+                      screenshot={screenshot}
+                      status={captureStatus}
+                      supported={captureSupported}
+                      t={t}
+                    />
+                    <RecordingStatus
+                      enabled={recordingEnabled}
+                      hasRecording={Boolean(recording)}
+                      hasEvidence={Boolean(screenshot || recording)}
+                      status={recordStatus}
+                      t={t}
+                    />
+                  </div>
                 }
               />
             </Form.Item>
@@ -443,6 +541,7 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
       context={context}
       t={t}
       lang={lang}
+      hasRecording={Boolean(recording)}
     />
     {editing && captureSource && (
       <ScreenshotEditor

@@ -7,6 +7,10 @@ export interface HostMessages {
   panelTitle: string;
   captureNotice: string;
   captureNow: string;
+  recordNotice: string;
+  recordNow: string;
+  recordingLabel: string;
+  recordingStop: string;
   cancel: string;
   resizeHandle: string;
 }
@@ -18,6 +22,10 @@ export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
     panelTitle: 'Enviar comentario',
     captureNotice: 'Para tomar la foto de la pantalla, pulsa el botón.',
     captureNow: 'Capturar ahora',
+    recordNotice: 'Para grabar la pantalla durante 5 segundos, pulsa el botón.',
+    recordNow: 'Grabar ahora',
+    recordingLabel: 'Grabando…',
+    recordingStop: 'Detener',
     cancel: 'Cancelar',
     resizeHandle: 'Cambiar el ancho del panel',
   },
@@ -27,6 +35,10 @@ export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
     panelTitle: 'Send feedback',
     captureNotice: 'To take a picture of the screen, press the button.',
     captureNow: 'Capture now',
+    recordNotice: 'To record the screen for 5 seconds, press the button.',
+    recordNow: 'Record now',
+    recordingLabel: 'Recording…',
+    recordingStop: 'Stop',
     cancel: 'Cancel',
     resizeHandle: 'Resize panel',
   },

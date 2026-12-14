@@ -1,5 +1,5 @@
-import type { ObservationDetailDto, ObservationListItemDto } from '../types/api';
-import type { Observation, ObservationDetail, ObservationListQuery } from '../types/model';
+import type { ObservationDetailDto, ObservationListItemDto, ObservationSourceDto } from '../types/api';
+import type { Observation, ObservationDetail, ObservationListQuery, ObservationSource } from '../types/model';
 
 export const OBSERVATIONS_PAGE_SIZE = 10;
 
@@ -31,6 +31,7 @@ export function mapObservation(dto: ObservationListItemDto): Observation {
     category: optional(dto.category),
     noteText: dto.noteText || '',
     hasScreenshot: Boolean(dto.hasScreenshot),
+    hasRecording: Boolean(dto.hasRecording),
     route: optional(dto.route),
     module: optional(dto.module),
     sourceApp: optional(dto.sourceApp),
@@ -47,9 +48,19 @@ export function mapObservationDetail(dto: ObservationDetailDto): ObservationDeta
     reporterExternalId: optional(dto.reporterExternalId),
     noteHtml: dto.noteHtml || '',
     screenshot: dto.screenshot || null,
+    recording: dto.recording || null,
     context: dto.context || null,
     sourceOrigin: optional(dto.sourceOrigin),
     conclusion: optional(dto.conclusion),
     resolvedByName: optional(dto.resolvedBy?.username),
+  };
+}
+
+/** Tolera un servidor antiguo: sin `recordingEnabled` o sin datos, la grabación está desactivada. */
+export function mapObservationSource(dto?: Partial<ObservationSourceDto> | null): ObservationSource {
+  return {
+    ingestKey: dto?.ingestKey ?? null,
+    createdAt: dto?.createdAt ?? null,
+    recordingEnabled: dto?.recordingEnabled === true,
   };
 }

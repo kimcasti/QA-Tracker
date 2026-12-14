@@ -9,6 +9,7 @@ export interface ObservationListItemDto {
   category?: string | null;
   noteText?: string | null;
   hasScreenshot?: boolean;
+  hasRecording?: boolean;
   route?: string | null;
   module?: string | null;
   sourceApp?: string | null;
@@ -22,6 +23,7 @@ export interface ObservationDetailDto extends ObservationListItemDto {
   reporterExternalId?: string | null;
   noteHtml?: string | null;
   screenshot?: string | null;
+  recording?: string | null;
   context?: ObservationContext | null;
   sourceOrigin?: string | null;
   conclusion?: string | null;
@@ -31,6 +33,11 @@ export interface ObservationDetailDto extends ObservationListItemDto {
 export interface ObservationSourceDto {
   ingestKey: string | null;
   createdAt: string | null;
+  recordingEnabled?: boolean;
+}
+
+export interface ObservationSourceUpdateBody {
+  recordingEnabled: boolean;
 }
 
 export interface ObservationStatusUpdateBody {

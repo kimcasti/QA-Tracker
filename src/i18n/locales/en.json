@@ -155,6 +155,7 @@
   "observations.result.observation": "Observation",
   "observations.ok_given": "Gave the OK",
   "observations.has_screenshot": "Includes a screenshot",
+  "observations.has_recording": "With recording",
   "observations.col.name": "Name",
   "observations.col.email": "Email",
   "observations.col.note": "Observation",
@@ -195,6 +196,8 @@
   "observations.detail.note": "Observation",
   "observations.detail.no_note": "No text was left.",
   "observations.detail.screenshot": "Screenshot",
+  "observations.detail.recording": "Screen recording",
+  "observations.detail.recording_unavailable": "The recording cannot be displayed",
   "observations.detail.context": "Captured context",
   "observations.detail.no_context": "No context was received.",
   "observations.context.screen": "Screen",
@@ -235,6 +238,10 @@
   "observations.source.origins_notice": "The application domain must be enabled in QA Tracker (the `OBSERVATION_WIDGET_ORIGINS` API variable). Ask the platform administrator.",
   "observations.source.load_error": "The key could not be loaded.",
   "observations.source.save_error": "The key could not be generated.",
+  "observations.source.recording_title": "Screen recording",
+  "observations.source.recording_switch": "Allow screen recording (5 seconds)",
+  "observations.source.recording_hint": "People using the application will be able to attach a 5-second clip without sound. The recording cannot be edited or blurred: turn it on only if the screens do not show sensitive data.",
+  "observations.source.recording_error": "The change could not be saved. Try again.",
   "observations.source.generated": "Key generated.",
   "observations.source.close": "Close"
 }

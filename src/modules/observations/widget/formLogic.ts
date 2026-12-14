@@ -68,7 +68,11 @@ export function buildDraft(state: FormState): DraftData {
 }
 
 /** Payload de envío: sin categoría cuando el resultado es «OK» y sin nota si está vacía. */
-export function buildSubmitForm(state: FormState, screenshot: string | null = null): SubmitFormData {
+export function buildSubmitForm(
+  state: FormState,
+  screenshot: string | null = null,
+  recording: string | null = null,
+): SubmitFormData {
   const result = state.result ?? 'observation';
   const note = state.noteHtml ?? '';
   return {
@@ -77,6 +81,8 @@ export function buildSubmitForm(state: FormState, screenshot: string | null = nu
     result,
     category: result === 'ok' ? undefined : state.category,
     noteHtml: hasMeaningfulEvidenceContent(note) ? note : undefined,
-    screenshot,
+    // Excluyentes: con grabación no se propaga la foto.
+    screenshot: recording ? null : screenshot,
+    ...(recording ? { recording } : {}),
   };
 }

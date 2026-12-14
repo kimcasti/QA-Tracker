@@ -1,4 +1,4 @@
-import { CameraOutlined, DeleteOutlined, EditOutlined, WarningOutlined } from '@ant-design/icons';
+import { CameraOutlined, DeleteOutlined, EditOutlined, VideoCameraOutlined, WarningOutlined } from '@ant-design/icons';
 import { Alert, Button, Popover, Tooltip } from 'antd';
 import { useEffect, useId, useState } from 'react';
 import type { WidgetMessages } from './messages';
@@ -17,13 +17,15 @@ interface CommonProps {
 interface PreviewProps extends CommonProps {
   onRemove: () => void;
   onEdit: () => void;
+  /** Si se informa, se ofrece «Cambiar por una grabación» (la grabación está activada). */
+  onRecord?: () => void;
   /** Cambia con cada captura nueva (la imagen original); abre una vez el aviso de privacidad. */
   noticeKey?: string;
 }
 
 /** Botón de cámara para la fila del pie de la caja del comentario (junto al micrófono). */
-export function ScreenshotCaptureButton({ screenshot, status, supported, disabled, onCapture, t }: CommonProps) {
-  if (!supported || status === 'unsupported' || screenshot) return null;
+export function ScreenshotCaptureButton({ screenshot, status, supported, disabled, hidden, onCapture, t }: CommonProps & { hidden?: boolean }) {
+  if (!supported || status === 'unsupported' || screenshot || hidden) return null;
   return (
     <Tooltip title={t.captureHelp}>
       <span>
@@ -44,7 +46,7 @@ export function ScreenshotCaptureButton({ screenshot, status, supported, disable
 /** Imagen de la captura con una barra vertical de acciones (solo iconos); va en el panel inferior del divisor. */
 const NOTICE_AUTO_CLOSE_MS = 8000;
 
-export function ScreenshotPreview({ screenshot, status, disabled, onCapture, onRemove, onEdit, noticeKey, t }: PreviewProps) {
+export function ScreenshotPreview({ screenshot, status, disabled, onCapture, onRemove, onEdit, onRecord, noticeKey, t }: PreviewProps) {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const descId = useId();
 
@@ -117,6 +119,19 @@ export function ScreenshotPreview({ screenshot, status, disabled, onCapture, onR
             className="!h-8 !w-8 !min-w-0 !p-0"
           />
         </Tooltip>
+        {onRecord && (
+          <Tooltip {...tip(t.switchToRecording)}>
+            <Button
+              htmlType="button"
+              type="text"
+              aria-label={t.switchToRecording}
+              icon={<VideoCameraOutlined />}
+              onClick={onRecord}
+              disabled={disabled || status === 'capturing'}
+              className="!h-8 !w-8 !min-w-0 !p-0"
+            />
+          </Tooltip>
+        )}
         <Tooltip {...tip(t.captureRemove)}>
           <Button
             htmlType="button"
@@ -160,8 +175,8 @@ export function ScreenshotStatus({ status, supported, t }: Omit<CommonProps, 'on
       {unsupported && <p className="m-0 mt-2 text-xs text-slate-500">{t.captureUnsupported}</p>}
       <div aria-live="polite">
         {status === 'capturing' && <p className="m-0 mt-2 text-xs text-slate-500">{t.captureCapturing}</p>}
-        {status === 'denied' && <Alert className="mt-2" type="info" showIcon message={t.captureDenied} />}
-        {status === 'failed' && <Alert className="mt-2" type="warning" showIcon message={t.captureFailed} />}
+        {status === 'denied' && <Alert className="mt-2" type="info" showIcon title={t.captureDenied} />}
+        {status === 'failed' && <Alert className="mt-2" type="warning" showIcon title={t.captureFailed} />}
       </div>
     </div>
   );

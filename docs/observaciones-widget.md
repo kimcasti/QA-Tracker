@@ -193,6 +193,18 @@ Tras capturar, el botón **«Editar captura»** abre un editor que ocupa casi to
 - **Solo se envía la imagen editada:** las anotaciones son objetos vectoriales mientras se edita y, al guardar, se aplanan en un JPEG (mismo límite de tamaño que la captura). La imagen original sin editar solo se conserva en memoria del iframe para poder reabrir el editor; nunca se envía ni se guarda en el borrador. Los adornos de interfaz (borde de selección) no se exportan.
 - **Mensaje `layout` del protocolo:** el iframe envía `{ type: 'layout', mode: 'expanded' | 'normal' }` al abrir y cerrar el editor. El script de carga pone/quita `data-expanded` en el panel, que pasa a ocupar la ventana (margen de 16 px; pantalla completa en móvil), oculta el asa de redimensionado y el botón flotante; `Esc` no cierra el panel en ningún modo: solo se cierra con «Cerrar». Es un cambio aditivo (`v: 1`): un script de carga antiguo lo ignora y el editor sigue siendo usable en el panel lateral.
 
+### Grabación de pantalla (5 segundos)
+
+Además de la foto, el formulario puede ofrecer **«Grabar 5 segundos»**: un clip de la pestaña actual, sin sonido. Es opcional y está **desactivada por defecto**.
+
+- **Activación por proyecto:** en QA Tracker, módulo Observaciones, «Conectar aplicación», interruptor «Permitir grabación de pantalla (5 segundos)». La etiqueta de script no cambia: la opción se lee del servidor. El script de carga la consulta una vez por carga de página, al abrir el panel por primera vez: `GET {apiUrl}/api/observation-widget/config` con `Authorization: Bearer <clave>` → `{ "data": { "recordingEnabled": boolean } }` (tiempo límite de 3 s). Cualquier fallo (401, red, CORS, servidor antiguo con 404) equivale a `false`, en silencio. El botón solo aparece si, además, el navegador soporta `getDisplayMedia` y `MediaRecorder`.
+- **Límites:** 5 s como máximo (se puede detener antes; menos de ~0,8 s se descarta), sin audio, 1280 px de ancho máximo, 15 fps, ~1 Mbps y un data URL de hasta 2 000 000 caracteres (`OBSERVATION_LIMITS.recording`). Si lo supera, el formulario sugiere repetirlo con la pantalla más quieta o usar una foto.
+- **Formatos:** WebM (VP9 o VP8) y, en Safari, MP4. El data URL se envía con el contenedor, sin `;codecs=`: `data:video/webm;base64,…` o `data:video/mp4;base64,…`.
+- **Excluyente con la foto:** una observación lleva grabación o captura, nunca ambas (el servidor responde 400 si llegan las dos o si el proyecto no tiene la grabación activada). Tomar una foto descarta la grabación y al revés.
+- **No se puede editar ni desenfocar:** el formulario avisa de que se evite grabar pantallas con datos de pacientes o personales y pide reproducirla antes de enviarla. Mientras se graba, el botón y el panel se ocultan y aparece una píldora con punto rojo, cuenta atrás y botón «Detener» en la posición del botón flotante (esa píldora sale en el vídeo).
+- **Protocolo (`v: 1`, cambios aditivos):** el iframe envía `{ type: 'record-request' }`; el anfitrión responde `{ type: 'record-result', dataUrl }` o `{ type: 'record-result', error }` con `error` = `denied` | `unsupported` | `failed` | `too_large`. El `init` lleva `recordingEnabled?: boolean` (ausente = `false`). `submit` admite `form.recording`. Un script de carga antiguo ignora `record-request` y no envía `recordingEnabled`, así que el botón no aparece.
+- **Gestión:** el listado marca las observaciones «Con grabación» y el detalle las reproduce en un `<video>` (solo si el data URL cumple exactamente el formato anterior).
+
 ## 6. Solución de problemas
 
 | Síntoma | Causa probable | Qué hacer |

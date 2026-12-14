@@ -5,9 +5,10 @@ import {
   getObservationSource,
   listObservations,
   rotateObservationSource,
+  updateObservationSource,
   updateObservationStatus,
 } from '../services/observationsService';
-import type { ObservationStatus, ObservationStatusChange } from '../types/model';
+import type { ObservationSourceChange, ObservationStatus, ObservationStatusChange } from '../types/model';
 
 /** Resuelve el documentId del proyecto a partir de su clave (`Project.id`). */
 export function useObservationProjectDocumentId(projectKey?: string) {
@@ -69,7 +70,21 @@ export function useObservationSource(projectDocumentId: string | undefined, enab
   });
   const rotateMutation = useMutation({
     mutationFn: () => rotateObservationSource(projectDocumentId as string),
+    onSuccess: async source => {
+      queryClient.setQueryData(['observation-source', projectDocumentId], source);
+      // La respuesta del POST puede no traer `recordingEnabled`: se relee del servidor para no mostrar un valor falso.
+      await queryClient.invalidateQueries({ queryKey: ['observation-source', projectDocumentId] });
+    },
+  });
+  const updateMutation = useMutation({
+    mutationFn: (change: ObservationSourceChange) => updateObservationSource(projectDocumentId as string, change),
     onSuccess: source => queryClient.setQueryData(['observation-source', projectDocumentId], source),
   });
-  return { ...query, rotate: rotateMutation.mutateAsync, isRotating: rotateMutation.isPending };
+  return {
+    ...query,
+    rotate: rotateMutation.mutateAsync,
+    isRotating: rotateMutation.isPending,
+    update: updateMutation.mutateAsync,
+    isUpdating: updateMutation.isPending,
+  };
 }

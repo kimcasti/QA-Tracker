@@ -6,7 +6,7 @@ import { useAppLanguage } from '../../../i18n/LanguageProvider';
 import { findShortcutLabel } from '../embed/shortcuts';
 import { useObservationDetail } from '../hooks/useObservations';
 import type { ObservationContext, ObservationDetail } from '../types/model';
-import { isSafeScreenshotSrc, sanitizeObservationHtml } from '../utils/observationHtml';
+import { isSafeRecordingSrc, isSafeScreenshotSrc, sanitizeObservationHtml } from '../utils/observationHtml';
 import ObservationStatusControl from './ObservationStatusControl';
 
 const DATE_FORMAT = 'DD/MM/YYYY HH:mm';
@@ -118,7 +118,7 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
         <Alert
           type="error"
           showIcon
-          message={t('observations.detail.load_error')}
+          title={t('observations.detail.load_error')}
           action={<Button size="small" onClick={() => refetch()}>{t('observations.retry')}</Button>}
         />
       ) : null}
@@ -185,6 +185,26 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
               <Divider className="my-3" />
               <Typography.Title level={5} className="!mb-1">{t('observations.detail.screenshot')}</Typography.Title>
               <Image src={detail.screenshot} alt={t('observations.detail.screenshot')} className="max-w-full rounded-lg" />
+            </>
+          ) : null}
+
+          {detail.hasRecording || detail.recording ? (
+            <>
+              <Divider className="my-3" />
+              <Typography.Title level={5} className="!mb-1">{t('observations.detail.recording')}</Typography.Title>
+              {isSafeRecordingSrc(detail.recording) ? (
+                <video
+                  src={detail.recording}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label={t('observations.detail.recording')}
+                  className="block max-h-[360px] w-full rounded-lg border border-slate-200 bg-black"
+                />
+              ) : (
+                <Typography.Text type="secondary">{t('observations.detail.recording_unavailable')}</Typography.Text>
+              )}
             </>
           ) : null}
 

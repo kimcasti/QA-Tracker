@@ -13,7 +13,7 @@
  * imagen en la nota.
  */
 import { EncodeFailure, encodeJpeg } from './encode';
-import type { CaptureError } from './protocol';
+import type { RecordError } from './protocol';
 
 export interface CaptureHooks {
   /** Oculta el panel y el botón para que no salgan en la imagen. */
@@ -23,19 +23,19 @@ export interface CaptureHooks {
 }
 
 export class CaptureFailure extends Error {
-  constructor(public kind: CaptureError | 'activation') {
+  constructor(public kind: RecordError | 'activation') {
     super(kind);
   }
 }
 
 // Opciones no estándar de getDisplayMedia (aún no están en lib.dom de TypeScript).
-interface DisplayMediaOptionsExt extends DisplayMediaStreamOptions {
+export interface DisplayMediaOptionsExt extends DisplayMediaStreamOptions {
   preferCurrentTab?: boolean;
   selfBrowserSurface?: 'include' | 'exclude';
   video?: boolean | (MediaTrackConstraints & { displaySurface?: 'browser' | 'monitor' | 'window' });
 }
 
-const DIALOG_SETTLE_MS = 250;
+export const DIALOG_SETTLE_MS = 250;
 const FRAME_TIMEOUT_MS = 5000;
 
 export function isCaptureSupported(): boolean {
@@ -46,9 +46,9 @@ export function isCaptureSupported(): boolean {
   }
 }
 
-const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+export const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-function mapError(error: unknown): CaptureFailure {
+export function mapError(error: unknown): CaptureFailure {
   if (error instanceof CaptureFailure) return error;
   const name = (error as { name?: string })?.name;
   const message = String((error as { message?: string })?.message ?? '');
@@ -122,29 +122,36 @@ export interface FallbackTexts {
   button: string;
 }
 
-/**
- * Captura; si el navegador exige activación de usuario (el clic ocurrió dentro del iframe),
- * muestra en el Shadow DOM del anfitrión un aviso con un botón "Capturar ahora" y reintenta con ese clic.
- */
-export async function captureWithFallback(
-  hooks: CaptureHooks,
+export type CreateNotice = (
   root: ShadowRoot,
   texts: FallbackTexts,
-  createNotice: (root: ShadowRoot, texts: FallbackTexts, onClick: () => void, onCancel: () => void) => () => void,
-): Promise<string> {
+  onClick: () => void,
+  onCancel: () => void,
+) => () => void;
+
+/**
+ * Ejecuta `run` (captura o grabación); si el navegador exige activación de usuario (el clic ocurrió
+ * dentro del iframe), muestra en el Shadow DOM del anfitrión un aviso con un botón y reintenta con ese clic.
+ */
+export async function withActivationFallback<T>(
+  run: () => Promise<T>,
+  root: ShadowRoot,
+  texts: FallbackTexts,
+  createNotice: CreateNotice,
+): Promise<T> {
   try {
-    return await captureScreen(hooks);
+    return await run();
   } catch (error) {
     if (!(error instanceof CaptureFailure) || error.kind !== 'activation') throw error;
   }
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     let dismiss: () => void = () => undefined;
     dismiss = createNotice(
       root,
       texts,
       () => {
         dismiss();
-        captureScreen(hooks).then(resolve, err => {
+        run().then(resolve, err => {
           const failure = mapError(err);
           reject(failure.kind === 'activation' ? new CaptureFailure('failed') : failure);
         });
@@ -155,4 +162,14 @@ export async function captureWithFallback(
       },
     );
   });
+}
+
+/** Captura con el aviso de activación (ver `withActivationFallback`). */
+export function captureWithFallback(
+  hooks: CaptureHooks,
+  root: ShadowRoot,
+  texts: FallbackTexts,
+  createNotice: CreateNotice,
+): Promise<string> {
+  return withActivationFallback(() => captureScreen(hooks), root, texts, createNotice);
 }

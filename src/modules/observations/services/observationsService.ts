@@ -4,6 +4,7 @@ import type {
   ObservationDetailDto,
   ObservationListItemDto,
   ObservationSourceDto,
+  ObservationSourceUpdateBody,
   ObservationStatusUpdateBody,
 } from '../types/api';
 import type {
@@ -12,6 +13,7 @@ import type {
   ObservationListQuery,
   ObservationPage,
   ObservationSource,
+  ObservationSourceChange,
   ObservationStatusChange,
 } from '../types/model';
 import {
@@ -19,10 +21,11 @@ import {
   buildObservationListParams,
   mapObservation,
   mapObservationDetail,
+  mapObservationSource,
 } from '../utils/observationMapping';
 import { requiresConclusion } from '../utils/observationRules';
 
-export { OBSERVATIONS_PAGE_SIZE, buildObservationListParams, mapObservation, mapObservationDetail };
+export { OBSERVATIONS_PAGE_SIZE, buildObservationListParams, mapObservation, mapObservationDetail, mapObservationSource };
 
 export async function listObservations(query: ObservationListQuery): Promise<ObservationPage> {
   const response = await Http.get<StrapiListResponse<ObservationListItemDto>>('/api/observations', {
@@ -60,12 +63,24 @@ export async function getObservationSource(projectDocumentId: string): Promise<O
   const response = await Http.get<StrapiEntityResponse<ObservationSourceDto>>(
     `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
   );
-  return { ingestKey: response.data.data?.ingestKey ?? null, createdAt: response.data.data?.createdAt ?? null };
+  return mapObservationSource(response.data.data);
 }
 
 export async function rotateObservationSource(projectDocumentId: string): Promise<ObservationSource> {
   const response = await Http.post<StrapiEntityResponse<ObservationSourceDto>>(
     `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
   );
-  return { ingestKey: response.data.data?.ingestKey ?? null, createdAt: response.data.data?.createdAt ?? null };
+  return mapObservationSource(response.data.data);
+}
+
+export async function updateObservationSource(
+  projectDocumentId: string,
+  change: ObservationSourceChange,
+): Promise<ObservationSource> {
+  const body: ObservationSourceUpdateBody = { recordingEnabled: change.recordingEnabled };
+  const response = await Http.put<StrapiEntityResponse<ObservationSourceDto>>(
+    `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
+    { data: body },
+  );
+  return mapObservationSource(response.data.data);
 }

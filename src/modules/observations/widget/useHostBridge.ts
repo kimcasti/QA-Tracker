@@ -7,6 +7,7 @@ import {
   type CaptureError,
   type DraftData,
   type InitMessage,
+  type RecordError,
   type IframeToHostMessage,
   type SubmitErrorCode,
   type SubmitFormData,
@@ -14,6 +15,7 @@ import {
 import type { ObservationReporter } from '../embed/types';
 
 export type CaptureOutcome = { seq: number; dataUrl: string } | { seq: number; error: CaptureError };
+export type RecordOutcome = { seq: number; dataUrl: string } | { seq: number; error: RecordError };
 export type SubmitOutcome = { seq: number; ok: true } | { seq: number; ok: false; code: SubmitErrorCode; message?: string };
 
 export interface HostBridge {
@@ -25,9 +27,11 @@ export interface HostBridge {
   /** Datos del usuario recibidos tras el init (p. ej. después de iniciar sesión en la app). */
   reporterUpdate: { seq: number; reporter: ObservationReporter } | null;
   capture: CaptureOutcome | null;
+  recording: RecordOutcome | null;
   submitResult: SubmitOutcome | null;
   sendDraft(draft: DraftData): void;
   requestCapture(): void;
+  requestRecording(): void;
   submit(form: SubmitFormData): void;
   close(): void;
   setLayout(mode: 'expanded' | 'normal'): void;
@@ -42,6 +46,7 @@ export function useHostBridge(): HostBridge {
   const [openedTick, setOpenedTick] = useState(0);
   const [reporterUpdate, setReporterUpdate] = useState<HostBridge['reporterUpdate']>(null);
   const [capture, setCapture] = useState<CaptureOutcome | null>(null);
+  const [recording, setRecording] = useState<RecordOutcome | null>(null);
   const [submitResult, setSubmitResult] = useState<SubmitOutcome | null>(null);
 
   const send = useCallback((message: IframeToHostMessage) => {
@@ -77,6 +82,9 @@ export function useHostBridge(): HostBridge {
         case 'capture-result':
           setCapture('dataUrl' in data ? { seq: ++seq.current, dataUrl: data.dataUrl } : { seq: ++seq.current, error: data.error });
           break;
+        case 'record-result':
+          setRecording('dataUrl' in data ? { seq: ++seq.current, dataUrl: data.dataUrl } : { seq: ++seq.current, error: data.error });
+          break;
         case 'submit-result':
           // Sin strictNullChecks el compilador no estrecha por `ok`; se discrimina con `in`.
           setSubmitResult(
@@ -100,9 +108,11 @@ export function useHostBridge(): HostBridge {
     openedTick,
     reporterUpdate,
     capture,
+    recording,
     submitResult,
     sendDraft: useCallback((draft: DraftData) => send({ ...envelope('draft'), draft }), [send]),
     requestCapture: useCallback(() => send(envelope('capture-request')), [send]),
+    requestRecording: useCallback(() => send(envelope('record-request')), [send]),
     submit: useCallback((form: SubmitFormData) => send({ ...envelope('submit'), form }), [send]),
     close: useCallback(() => send(envelope('close')), [send]),
     setLayout: useCallback((mode: 'expanded' | 'normal') => send({ ...envelope('layout'), mode }), [send]),

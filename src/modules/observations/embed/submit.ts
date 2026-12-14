@@ -1,5 +1,6 @@
 /** Armado del payload y envío a la API de QA Tracker (hecho por la página anfitriona, para que el Origin sea el real). */
 import {
+  OBSERVATION_CONFIG_PATH,
   OBSERVATION_INGEST_PATH,
   OBSERVATION_LIMITS,
   type ObservationContext,
@@ -8,6 +9,7 @@ import {
 import type { SubmitErrorCode, SubmitFormData } from './protocol';
 
 export const SUBMIT_TIMEOUT_MS = 30_000;
+export const CONFIG_TIMEOUT_MS = 3_000;
 
 export type SubmitOutcome = { ok: true } | { ok: false; code: SubmitErrorCode; message?: string };
 
@@ -31,7 +33,9 @@ export function buildSubmitPayload(
   if (category) payload.category = category.slice(0, OBSERVATION_LIMITS.category);
   const note = form.noteHtml?.trim();
   if (note && hasContent(note)) payload.noteHtml = note;
-  if (form.screenshot) payload.screenshot = form.screenshot;
+  // Grabación y foto son excluyentes (el servidor responde 400 si llegan ambas): gana la grabación.
+  if (form.recording) payload.recording = form.recording;
+  else if (form.screenshot) payload.screenshot = form.screenshot;
   if (context) payload.context = context;
   return payload;
 }
@@ -74,6 +78,34 @@ export async function submitObservation(
     return message ? { ok: false, code, message } : { ok: false, code };
   } catch {
     return { ok: false, code: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * ¿Tiene el proyecto activada la grabación de pantalla? Cualquier fallo (401, red, CORS, servidor
+ * antiguo con 404, tiempo agotado, cuerpo inesperado) equivale a `false`, en silencio.
+ */
+export async function fetchRecordingEnabled(
+  config: { apiUrl: string; key: string },
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+  timeoutMs: number = CONFIG_TIMEOUT_MS,
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(`${config.apiUrl.replace(/\/+$/, '')}${OBSERVATION_CONFIG_PATH}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${config.key}` },
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { data?: { recordingEnabled?: unknown } };
+    return body?.data?.recordingEnabled === true;
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }

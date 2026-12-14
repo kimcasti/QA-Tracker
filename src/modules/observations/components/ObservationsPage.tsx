@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, Input, Select, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { EyeOutlined, LinkOutlined, PictureOutlined, SearchOutlined } from '@ant-design/icons';
+import { EyeOutlined, LinkOutlined, PictureOutlined, SearchOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useProjects } from '../../projects/hooks/useProjects';
@@ -83,6 +83,11 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
               {record.hasScreenshot ? (
                 <Tooltip title={t('observations.has_screenshot')}>
                   <PictureOutlined className="text-slate-400" role="img" aria-label={t('observations.has_screenshot')} />
+                </Tooltip>
+              ) : null}
+              {record.hasRecording ? (
+                <Tooltip title={t('observations.has_recording')}>
+                  <VideoCameraOutlined className="text-slate-400" role="img" aria-label={t('observations.has_recording')} />
                 </Tooltip>
               ) : null}
             </div>
@@ -194,7 +199,7 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
         <Alert
           type="error"
           showIcon
-          message={t('observations.load_error')}
+          title={t('observations.load_error')}
           action={<Button size="small" onClick={() => refetch()}>{t('observations.retry')}</Button>}
         />
       ) : null}

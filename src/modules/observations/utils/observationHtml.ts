@@ -9,6 +9,10 @@ const DISCARD_TAGS = new Set([
 ]);
 const IMG_DATA_SRC = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 const SCREENSHOT_SRC = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+// Sin `;codecs=`: es el mismo patrón exacto que valida el servidor.
+const RECORDING_SRC = /^data:video\/(webm|mp4);base64,[A-Za-z0-9+/=]+$/;
+/** Largo máximo del data URL de la grabación (igual que OBSERVATION_LIMITS.recording). */
+const RECORDING_SRC_MAX_LENGTH = 2_000_000;
 
 // El HTML viene de un endpoint público: una imagen remota arbitraria serviría de píxel de rastreo
 // de quien revisa la observación. Cloudinary es el único origen remoto que genera el editor
@@ -37,6 +41,10 @@ function escapedText(html: string): string {
 
 export function isSafeScreenshotSrc(value: unknown): value is string {
   return typeof value === 'string' && SCREENSHOT_SRC.test(value);
+}
+
+export function isSafeRecordingSrc(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= RECORDING_SRC_MAX_LENGTH && RECORDING_SRC.test(value);
 }
 
 function copyAttributes(tag: string, source: Element, clean: Element) {

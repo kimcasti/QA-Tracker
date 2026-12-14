@@ -12,6 +12,9 @@ export type ObservationStatus = (typeof OBSERVATION_STATUSES)[number];
 /** Ruta de ingesta en la API de QA Tracker (POST, Authorization: Bearer <clave qao_…>). */
 export const OBSERVATION_INGEST_PATH = '/api/observation-widget/submit';
 
+/** Configuración pública del widget (GET, Authorization: Bearer <clave qao_…>): `{ data: { recordingEnabled } }`. */
+export const OBSERVATION_CONFIG_PATH = '/api/observation-widget/config';
+
 /** Límites que también valida el servidor. */
 export const OBSERVATION_LIMITS = {
   reporterName: 120,
@@ -19,6 +22,8 @@ export const OBSERVATION_LIMITS = {
   category: 40,
   noteHtml: 2_000_000,
   screenshot: 2_800_000,
+  /** Largo máximo (caracteres) del data URL de la grabación. */
+  recording: 2_000_000,
   contextBytes: 16_384,
   conclusion: 5_000,
 } as const;
@@ -58,6 +63,8 @@ export interface ObservationSubmitPayload {
   noteHtml?: string;
   /** Captura de pantalla como data URL (png, jpeg o webp), o null. */
   screenshot?: string | null;
+  /** Grabación de 5 s como data URL `data:video/(webm|mp4);base64,…`. Excluyente con `screenshot`. */
+  recording?: string | null;
   context?: ObservationContext;
 }
 

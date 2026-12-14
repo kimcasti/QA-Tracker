@@ -155,6 +155,7 @@
   "observations.result.observation": "Observación",
   "observations.ok_given": "Dio el OK",
   "observations.has_screenshot": "Incluye captura de pantalla",
+  "observations.has_recording": "Con grabación",
   "observations.col.name": "Nombre",
   "observations.col.email": "Email",
   "observations.col.note": "Observación",
@@ -195,6 +196,8 @@
   "observations.detail.note": "Observación",
   "observations.detail.no_note": "No dejó texto.",
   "observations.detail.screenshot": "Captura de pantalla",
+  "observations.detail.recording": "Grabación de pantalla",
+  "observations.detail.recording_unavailable": "No se puede mostrar la grabación",
   "observations.detail.context": "Contexto capturado",
   "observations.detail.no_context": "No se recibió contexto.",
   "observations.context.screen": "Pantalla",
@@ -235,6 +238,10 @@
   "observations.source.origins_notice": "El dominio de la aplicación debe estar habilitado en QA Tracker (variable `OBSERVATION_WIDGET_ORIGINS` de la API). Pídelo a quien administra la plataforma.",
   "observations.source.load_error": "No se pudo cargar la clave.",
   "observations.source.save_error": "No se pudo generar la clave.",
+  "observations.source.recording_title": "Grabación de pantalla",
+  "observations.source.recording_switch": "Permitir grabación de pantalla (5 segundos)",
+  "observations.source.recording_hint": "Quien use la aplicación podrá adjuntar un clip de 5 segundos sin sonido. La grabación no se puede editar ni desenfocar: actívalo solo si las pantallas no muestran datos sensibles.",
+  "observations.source.recording_error": "No se pudo guardar el cambio. Inténtalo de nuevo.",
   "observations.source.generated": "Clave generada.",
   "observations.source.close": "Cerrar"
 }
