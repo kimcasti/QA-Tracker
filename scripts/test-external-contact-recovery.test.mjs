@@ -132,7 +132,7 @@ try {
       expectedResourceResponses.push({ url: response.url(), status: response.status() });
     }
   });
-  await page.goto(origin + '/__qa_local?view=about', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.goto(origin + '/__qa_local?view=about&tab=acceso', { waitUntil: 'networkidle', timeout: 120000 });
   await page.getByText('Acceso al proyecto', { exact: true }).waitFor({ timeout: 45000 });
 
   const warning = page.getByText('No pudimos verificar los contactos externos de este proyecto.', { exact: true });
@@ -247,7 +247,7 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   cases.push('Mobile error action and recovered dialog fit 390px viewport');
   contactFailure = true;
-  await page.goto(origin + '/__qa_local?view=about&role=viewer', { waitUntil: 'networkidle' });
+  await page.goto(origin + '/__qa_local?view=about&tab=acceso&role=viewer', { waitUntil: 'networkidle' });
   await warning.waitFor();
   assert.equal(await page.getByRole('button', { name: 'Agregar externo', exact: true }).count(), 0);
   contactFailure = false;
@@ -261,7 +261,7 @@ try {
   cases.push('Viewer can retry read but cannot add or edit before or after recovery');
   assert.equal(await page.getByRole('button', { name: /^Eliminar contacto/ }).count(), 0);
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto(origin + '/__qa_local?view=about', { waitUntil: 'networkidle' });
+  await page.goto(origin + '/__qa_local?view=about&tab=acceso', { waitUntil: 'networkidle' });
   await externalToggle.click();
   const existingDelete = section.getByRole('button', { name: 'Eliminar contacto Contacto externo existente', exact: true });
   await existingDelete.click();

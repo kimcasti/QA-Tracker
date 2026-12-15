@@ -1,7 +1,8 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import ProjectEditModal from './about/ProjectEditModal';
-import { ProjectEnvironmentAccounts } from './about/ProjectEnvironmentAccounts';
+import { ProjectAccountsPanel } from './about/ProjectAccountsPanel';
+import { useEnvironmentAccounts } from '../modules/projects/hooks/useEnvironmentAccounts';
 import { ProjectEnvironmentBadges } from './about/ProjectEnvironmentBadges';
 import {
   getInitials,
@@ -17,6 +18,14 @@ import {
   projectContextFingerprint,
 } from './about/projectAiContext';
 import { ProjectWireframes } from './about/ProjectWireframes';
+import {
+  ABOUT_TAB_PARAM,
+  countEnvironmentAccounts,
+  DEFAULT_ABOUT_TAB,
+  resolveAboutTab,
+  type AboutTabKey,
+} from './about/aboutTabs';
+import { useSearchParams } from 'react-router-dom';
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -35,6 +44,7 @@ import {
   Row,
   Space,
   Table,
+  Tabs,
   Tag,
   Tooltip,
   Typography,
@@ -677,6 +687,7 @@ function IconActionButton({
 
 export default function AboutView({ project }: AboutViewProps) {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const showServiceBillingSection = false;
   const { isViewer, activeMembership, projectQuota, canUseAi } = useWorkspaceAccess();
   const { save: saveProject } = useProjects();
@@ -1270,6 +1281,31 @@ export default function AboutView({ project }: AboutViewProps) {
     },
   ];
 
+  // «Cuentas de prueba» existe si el proyecto tiene documentId y entornos (condición síncrona, para
+  // que la pestaña no aparezca ni desaparezca con la carga). El contador y el estado del panel salen
+  // de la misma consulta que usa ProjectEnvironmentAccounts: misma clave de caché, sin petición extra.
+  const showAccountsTab = Boolean(project.documentId) && (project.environments?.length ?? 0) > 0;
+  const environmentAccountsQuery = useEnvironmentAccounts(project.documentId, showAccountsTab);
+  const environmentAccountCount = countEnvironmentAccounts(
+    environmentAccountsQuery.data,
+    project.environments,
+  );
+  const availableAboutTabs: AboutTabKey[] = showAccountsTab
+    ? ['contexto', 'ia', 'cuentas', 'acceso']
+    : ['contexto', 'ia', 'acceso'];
+  const activeAboutTab = resolveAboutTab(searchParams.get(ABOUT_TAB_PARAM), availableAboutTabs);
+  const handleAboutTabChange = (key: AboutTabKey) => {
+    setSearchParams(
+      previous => {
+        const next = new URLSearchParams(previous);
+        if (key === DEFAULT_ABOUT_TAB) next.delete(ABOUT_TAB_PARAM);
+        else next.set(ABOUT_TAB_PARAM, key);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   return (
     <>
       <Row gutter={[24, 24]} align="stretch">
@@ -1284,134 +1320,139 @@ export default function AboutView({ project }: AboutViewProps) {
           >
             <div className="flex flex-col gap-8">
               <div className="flex flex-col gap-6">
-                <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row">
-                    <div className="relative shrink-0 group">
-                      <Avatar
-                        size={96}
-                        shape="square"
-                        src={logoPreview}
-                        className="border border-slate-100 shadow-lg"
-                        style={{
-                          borderRadius: 26,
-                          background: logoPreview
-                            ? undefined
-                            : `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
-                          color: '#fff',
-                          fontWeight: 700,
-                          fontSize: 28,
-                        }}
-                      >
-                        {!logoPreview ? getInitials(project.name) : null}
-                      </Avatar>
-                      {!isViewer ? (
-                        <Upload
-                          showUploadList={false}
-                          beforeUpload={handleLogoUpload}
-                          accept=".png,.jpg,.jpeg,.webp,.svg"
-                          className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100"
+                <div className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row">
+                      <div className="relative shrink-0 group">
+                        <Avatar
+                          size={96}
+                          shape="square"
+                          src={logoPreview}
+                          className="border border-slate-100 shadow-lg"
+                          style={{
+                            borderRadius: 26,
+                            background: logoPreview
+                              ? undefined
+                              : `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
+                            color: '#fff',
+                            fontWeight: 700,
+                            fontSize: 28,
+                          }}
                         >
-                          <div className="flex h-full w-full cursor-pointer items-center justify-center rounded-[26px] bg-slate-950/25 text-white">
-                            <UploadOutlined className="text-xl" />
-                          </div>
-                        </Upload>
-                      ) : null}
-                    </div>
+                          {!logoPreview ? getInitials(project.name) : null}
+                        </Avatar>
+                        {!isViewer ? (
+                          <Upload
+                            showUploadList={false}
+                            beforeUpload={handleLogoUpload}
+                            accept=".png,.jpg,.jpeg,.webp,.svg"
+                            className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100"
+                          >
+                            <div className="flex h-full w-full cursor-pointer items-center justify-center rounded-[26px] bg-slate-950/25 text-white">
+                              <UploadOutlined className="text-xl" />
+                            </div>
+                          </Upload>
+                        ) : null}
+                      </div>
 
-                    <div className="min-w-0 space-y-3">
-                      <Space size={[8, 8]} wrap>
-                        <Tag
-                          variant="filled"
-                          className="rounded-full px-3 py-1 font-semibold"
-                          style={{
-                            color: qaPalette.primary,
-                            backgroundColor: softSurface(qaPalette.primary),
-                          }}
-                        >
-                          Resumen del proyecto
-                        </Tag>
-                        <Tag
-                          variant="filled"
-                          className="rounded-full px-3 py-1 font-semibold"
-                          style={{
-                            color: qaPalette.accent,
-                            backgroundColor: softSurface(qaPalette.accent),
-                          }}
-                        >
-                          Proyecto
-                        </Tag>
-                        <Tag
-                          variant="filled"
-                          className="rounded-full px-3 py-1 font-semibold"
-                          style={{
-                            color: statusMeta.color,
-                            backgroundColor: softSurface(statusMeta.color),
-                          }}
-                        >
-                          {statusMeta.label}
-                        </Tag>
-                        {isApplicationType(project.applicationType) ? (
+                      <div className="min-w-0 space-y-3">
+                        <Space size={[8, 8]} wrap>
                           <Tag
                             variant="filled"
                             className="rounded-full px-3 py-1 font-semibold"
                             style={{
-                              color: qaPalette.secondary,
-                              backgroundColor: softSurface(qaPalette.secondary),
+                              color: qaPalette.primary,
+                              backgroundColor: softSurface(qaPalette.primary),
                             }}
                           >
-                            {applicationTypeLabel(project.applicationType)}
+                            Resumen del proyecto
                           </Tag>
-                        ) : null}
-                      </Space>
-
-                      <div>
-                        <Title level={2} className="!mb-2 !text-[length:clamp(1.5rem,6vw,1.875rem)] !text-slate-950 break-words">
-                          {project.name}
-                        </Title>
-                        <Space size={16} wrap className="text-sm text-slate-500">
-                          <span className="inline-flex items-center gap-2">
-                            <ProfileOutlined />
-                            {project.version || 'Sin versión registrada'}
-                          </span>
-                          {headerDate ? (
-                            <span
-                              className="inline-flex items-center gap-2"
-                              title={headerDate.title}
+                          <Tag
+                            variant="filled"
+                            className="rounded-full px-3 py-1 font-semibold"
+                            style={{
+                              color: qaPalette.accent,
+                              backgroundColor: softSurface(qaPalette.accent),
+                            }}
+                          >
+                            Proyecto
+                          </Tag>
+                          <Tag
+                            variant="filled"
+                            className="rounded-full px-3 py-1 font-semibold"
+                            style={{
+                              color: statusMeta.color,
+                              backgroundColor: softSurface(statusMeta.color),
+                            }}
+                          >
+                            {statusMeta.label}
+                          </Tag>
+                          {isApplicationType(project.applicationType) ? (
+                            <Tag
+                              variant="filled"
+                              className="rounded-full px-3 py-1 font-semibold"
+                              style={{
+                                color: qaPalette.secondary,
+                                backgroundColor: softSurface(qaPalette.secondary),
+                              }}
                             >
-                              <CalendarOutlined />
-                              {headerDate.label}
-                            </span>
+                              {applicationTypeLabel(project.applicationType)}
+                            </Tag>
                           ) : null}
                         </Space>
-                        {project.environments?.length ? (
-                          <div className="mt-3">
-                            <ProjectEnvironmentBadges environments={project.environments} />
-                          </div>
-                        ) : null}
-                      </div>
 
-                      <Paragraph className="!mb-0 max-w-3xl text-base leading-7 text-slate-500">
-                        {project.description ||
-                          'Gestiona el contexto del proyecto, su narrativa de negocio y las minutas clave del equipo QA en un solo espacio.'}
-                      </Paragraph>
+                        <div>
+                          <Title level={2} className="!mb-2 !text-[length:clamp(1.5rem,6vw,1.875rem)] !text-slate-950 break-words">
+                            {project.name}
+                          </Title>
+                          <Space size={16} wrap className="text-sm text-slate-500">
+                            <span className="inline-flex items-center gap-2">
+                              <ProfileOutlined />
+                              {project.version || 'Sin versión registrada'}
+                            </span>
+                            {headerDate ? (
+                              <span
+                                className="inline-flex items-center gap-2"
+                                title={headerDate.title}
+                              >
+                                <CalendarOutlined />
+                                {headerDate.label}
+                              </span>
+                            ) : null}
+                          </Space>
+                        </div>
+
+                        <Paragraph className="!mb-0 max-w-3xl text-base leading-7 text-slate-500">
+                          {project.description ||
+                            'Gestiona el contexto del proyecto, su narrativa de negocio y las minutas clave del equipo QA en un solo espacio.'}
+                        </Paragraph>
+                      </div>
                     </div>
+
+                    {!isViewer ? (
+                      <div className="flex justify-end">
+                        <IconActionButton
+                          onClick={() => handleOpenEdit()}
+                          label="Editar proyecto"
+                          title="Editar proyecto"
+                        >
+                          <IconBadge
+                            accent={qaPalette.primary}
+                            className="h-10 w-10 rounded-xl border-current bg-white text-current shadow-none"
+                          >
+                            <EditOutlined className="text-sm" />
+                          </IconBadge>
+                        </IconActionButton>
+                      </div>
+                    ) : null}
                   </div>
 
-                  {!isViewer ? (
-                    <div className="flex justify-end">
-                      <IconActionButton
-                        onClick={() => handleOpenEdit()}
-                        label="Editar proyecto"
-                        title="Editar proyecto"
-                      >
-                        <IconBadge
-                          accent={qaPalette.primary}
-                          className="h-10 w-10 rounded-xl border-current bg-white text-current shadow-none"
-                        >
-                          <EditOutlined className="text-sm" />
-                        </IconBadge>
-                      </IconActionButton>
-                    </div>
+                  {project.environments?.length ? (
+                    <ProjectEnvironmentBadges
+                      environments={project.environments}
+                      size="compact"
+                      label="Entornos"
+                    />
                   ) : null}
                 </div>
 
@@ -1453,406 +1494,480 @@ export default function AboutView({ project }: AboutViewProps) {
                 />
               ) : null}
 
-              <ProjectContextSummary
-                project={project}
-                canEdit={!isViewer}
-                onEdit={section => handleOpenEdit(section)}
-              />
+              <Tabs
+                activeKey={activeAboutTab}
+                onChange={key => handleAboutTabChange(key as AboutTabKey)}
+                items={[
+                  {
+                    key: 'contexto',
+                    label: 'Contexto',
+                    children: (
+                      <div className="flex flex-col gap-8">
+                        <ProjectContextSummary
+                          project={project}
+                          canEdit={!isViewer}
+                          onEdit={section => handleOpenEdit(section)}
+                        />
 
-              <ProjectEnvironmentAccounts project={project} />
-
-              {showServiceBillingSection ? (
-                <SurfaceCard
-                  title="Servicios y Facturacion"
-                  icon={<ProfileOutlined className="text-2xl" />}
-                  accent={qaPalette.primary}
-                >
-                  <div className="mb-6 flex flex-wrap gap-3">
-                    <MetricPill
-                      label="Fases"
-                      value={serviceBillingSummary.phaseCount}
-                      accent={qaPalette.primary}
-                      className="w-full sm:w-[180px]"
-                    />
-                    <MetricPill
-                      label="Servicios"
-                      value={serviceBillingSummary.serviceCount}
-                      accent={qaPalette.accent}
-                      className="w-full sm:w-[180px]"
-                    />
-                    <MetricPill
-                      label="Mensual"
-                      value={formatCurrency(serviceBillingSummary.monthlyCost)}
-                      accent={qaPalette.functionalityStatus.completed}
-                      className="w-full sm:w-[180px]"
-                    />
-                    <MetricPill
-                      label="Total"
-                      value={formatCurrency(serviceBillingSummary.totalCost)}
-                      accent={qaPalette.functionalityStatus.inProgress}
-                      className="w-full sm:w-[180px]"
-                    />
-                  </div>
-
-                  {serviceBillingPhases.length > 0 ? (
-                    <div className="space-y-5">
-                      {serviceBillingPhases.map(phase => {
-                        const phaseMonthlyCost = phase.services.reduce(
-                          (total, service) => total + (service.monthlyCost || 0),
-                          0,
-                        );
-                        const phaseTotalCost = phase.services.reduce(
-                          (total, service) => total + (service.totalCost || 0),
-                          0,
-                        );
-
-                        return (
-                          <Card
-                            key={phase.id}
-                            variant="borderless"
-                            className="rounded-[24px] border border-slate-100 bg-white/90"
-                            styles={{ body: { padding: 22 } }}
+                        {showServiceBillingSection ? (
+                          <SurfaceCard
+                            title="Servicios y Facturacion"
+                            icon={<ProfileOutlined className="text-2xl" />}
+                            accent={qaPalette.primary}
                           >
-                            <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-                              <div>
-                                <Title level={5} className="!mb-1 !text-slate-900">
-                                  {phase.phaseName || 'Fase sin nombre'}
-                                </Title>
-                                <Paragraph className="!mb-0 text-sm leading-6 text-slate-500">
-                                  {phase.description ||
-                                    'Organiza aqu\u00ed los servicios, procesos y cobros de esta fase.'}
-                                </Paragraph>
-                              </div>
-                              <Space size={8} wrap>
-                                <Tag color="blue">{phase.services.length} servicios</Tag>
-                                <Tag color="green">Mensual {formatCurrency(phaseMonthlyCost)}</Tag>
-                                <Tag color="gold">Total {formatCurrency(phaseTotalCost)}</Tag>
-                              </Space>
+                            <div className="mb-6 flex flex-wrap gap-3">
+                              <MetricPill
+                                label="Fases"
+                                value={serviceBillingSummary.phaseCount}
+                                accent={qaPalette.primary}
+                                className="w-full sm:w-[180px]"
+                              />
+                              <MetricPill
+                                label="Servicios"
+                                value={serviceBillingSummary.serviceCount}
+                                accent={qaPalette.accent}
+                                className="w-full sm:w-[180px]"
+                              />
+                              <MetricPill
+                                label="Mensual"
+                                value={formatCurrency(serviceBillingSummary.monthlyCost)}
+                                accent={qaPalette.functionalityStatus.completed}
+                                className="w-full sm:w-[180px]"
+                              />
+                              <MetricPill
+                                label="Total"
+                                value={formatCurrency(serviceBillingSummary.totalCost)}
+                                accent={qaPalette.functionalityStatus.inProgress}
+                                className="w-full sm:w-[180px]"
+                              />
                             </div>
 
-                            <div className="space-y-3">
-                              {phase.services.map(service => (
-                                <div
-                                  key={service.id}
-                                  className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
-                                >
-                                  <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <div className="min-w-0 flex-1">
-                                      <Text className="block text-base font-semibold text-slate-800">
-                                        {service.serviceName || 'Servicio sin nombre'}
-                                      </Text>
-                                      <Text className="mt-1 block text-sm text-slate-500">
-                                        {service.relatedProcesses.length > 0
-                                          ? service.relatedProcesses.join(' | ')
-                                          : 'Sin procesos relacionados definidos.'}
-                                      </Text>
+                            {serviceBillingPhases.length > 0 ? (
+                              <div className="space-y-5">
+                                {serviceBillingPhases.map(phase => {
+                                  const phaseMonthlyCost = phase.services.reduce(
+                                    (total, service) => total + (service.monthlyCost || 0),
+                                    0,
+                                  );
+                                  const phaseTotalCost = phase.services.reduce(
+                                    (total, service) => total + (service.totalCost || 0),
+                                    0,
+                                  );
+
+                                  return (
+                                    <Card
+                                      key={phase.id}
+                                      variant="borderless"
+                                      className="rounded-[24px] border border-slate-100 bg-white/90"
+                                      styles={{ body: { padding: 22 } }}
+                                    >
+                                      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+                                        <div>
+                                          <Title level={5} className="!mb-1 !text-slate-900">
+                                            {phase.phaseName || 'Fase sin nombre'}
+                                          </Title>
+                                          <Paragraph className="!mb-0 text-sm leading-6 text-slate-500">
+                                            {phase.description ||
+                                              'Organiza aqu\u00ed los servicios, procesos y cobros de esta fase.'}
+                                          </Paragraph>
+                                        </div>
+                                        <Space size={8} wrap>
+                                          <Tag color="blue">{phase.services.length} servicios</Tag>
+                                          <Tag color="green">Mensual {formatCurrency(phaseMonthlyCost)}</Tag>
+                                          <Tag color="gold">Total {formatCurrency(phaseTotalCost)}</Tag>
+                                        </Space>
+                                      </div>
+
+                                      <div className="space-y-3">
+                                        {phase.services.map(service => (
+                                          <div
+                                            key={service.id}
+                                            className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
+                                          >
+                                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                              <div className="min-w-0 flex-1">
+                                                <Text className="block text-base font-semibold text-slate-800">
+                                                  {service.serviceName || 'Servicio sin nombre'}
+                                                </Text>
+                                                <Text className="mt-1 block text-sm text-slate-500">
+                                                  {service.relatedProcesses.length > 0
+                                                    ? service.relatedProcesses.join(' | ')
+                                                    : 'Sin procesos relacionados definidos.'}
+                                                </Text>
+                                              </div>
+                                              <Space size={8} wrap>
+                                                <Tag variant="filled" color="cyan">
+                                                  {getBillingModeLabel(service.billingMode)}
+                                                </Tag>
+                                                <Tag variant="filled" color="green">
+                                                  Mensual {formatCurrency(service.monthlyCost)}
+                                                </Tag>
+                                                <Tag variant="filled" color="gold">
+                                                  Total {formatCurrency(service.totalCost)}
+                                                </Tag>
+                                              </Space>
+                                            </div>
+                                            {service.supportReport ? (
+                                              <div className="mt-4 rounded-2xl border border-sky-100 bg-white px-4 py-3">
+                                                <Text className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-600">
+                                                  Informe de respaldo
+                                                </Text>
+                                                <Text className="mt-2 block text-sm font-semibold text-slate-800">
+                                                  {service.supportReport.title || 'Informe sin titulo'}
+                                                </Text>
+                                                <Text className="mt-1 block text-sm leading-6 text-slate-500">
+                                                  {service.supportReport.summary ||
+                                                    'Sin resumen del informe.'}
+                                                </Text>
+                                                {service.supportReport.referenceUrl ? (
+                                                  <a
+                                                    href={service.supportReport.referenceUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="mt-2 inline-flex text-sm font-semibold text-sky-600 hover:text-sky-700"
+                                                  >
+                                                    Abrir referencia del informe
+                                                  </a>
+                                                ) : null}
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </Card>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <Empty description="Aun no hay fases de servicios o facturacion configuradas para este proyecto." />
+                            )}
+                          </SurfaceCard>
+                        ) : null}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'ia',
+                    label: 'IA y wireframes',
+                    children: (
+                      <SurfaceCard
+                        className="qa-wireframe-insights"
+                        title="Insights con IA y brief de wireframe"
+                        icon={<RobotOutlined className="text-2xl" />}
+                        accent="#6d28d9"
+                        extra={
+                          !isViewer && canUseAi ? (
+                            <Space size={12} wrap>
+                              <HeaderActionButton
+                                icon={<RobotOutlined />}
+                                label={
+                                  project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
+                                }
+                                accent="#7c3aed"
+                                onClick={handleGenerateProjectAnalysis}
+                                loading={activeAiAction === 'analysis'}
+                                disabled={activeAiAction === 'brief'}
+                              />
+                              <HeaderActionButton
+                                icon={<FileTextOutlined />}
+                                label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
+                                accent={qaPalette.accent}
+                                onClick={handleGenerateWireframeBrief}
+                                loading={activeAiAction === 'brief'}
+                                disabled={activeAiAction === 'analysis'}
+                              />
+                            </Space>
+                          ) : null
+                        }
+                      >
+                        <div className="mb-6">
+                          <Text className="text-slate-400">
+                            Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.
+                          </Text>
+                        </div>
+
+                        {!isViewer && !canUseAi ? (
+                          <div className="mb-6">
+                            <AiUpgradeBanner
+                              onViewPlans={() => setIsUpgradeModalOpen(true)}
+                              onUpgradeGrowth={() => void handleUpgradeClick('about-view-ai-banner')}
+                            />
+                          </div>
+                        ) : null}
+
+
+
+                        <Row gutter={[20, 20]}>
+                          <Col xs={24} lg={12}>
+                            <Card
+                              variant="borderless"
+                              className="h-full rounded-[24px] border border-slate-100 bg-white/90"
+                              styles={{ body: { padding: 22 } }}
+                            >
+                              <div className="mb-4">
+                                <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-600">
+                                  Análisis del proyecto
+                                </Text>
+                                <div className="mt-1 text-sm text-slate-400">
+                                  Riesgos, vacíos y recomendaciones accionables
+                                </div>
+                              </div>
+                              {project.aiProjectInsights ? (
+                                <div className="flex h-full flex-col gap-4">
+                                  {project.aiProjectInsights.trim() &&
+                                  isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
+                                    <Alert
+                                      type="warning"
+                                      showIcon
+                                      title="El contexto del proyecto cambió desde que se generó este análisis."
+                                      action={
+                                        !isViewer && canUseAi ? (
+                                          <Button
+                                            size="small"
+                                            className="!h-11 sm:!h-6"
+                                            onClick={handleGenerateProjectAnalysis}
+                                            loading={activeAiAction === 'analysis'}
+                                            disabled={activeAiAction === 'brief'}
+                                          >
+                                            Regenerar
+                                          </Button>
+                                        ) : undefined
+                                      }
+                                    />
+                                  ) : null}
+                                  <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm">
+                                    <div className="flex items-start gap-3">
+                                      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-600">
+                                        <BulbOutlined />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <Text className="block text-base font-semibold text-slate-900">
+                                          {analysisPreview.heading || 'Resumen del análisis'}
+                                        </Text>
+                                        <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
+                                          {analysisPreview.summary ||
+                                            'Ya generaste el análisis del proyecto. Abre el detalle para revisar todas las secciones.'}
+                                        </p>
+                                      </div>
                                     </div>
-                                    <Space size={8} wrap>
-                                      <Tag variant="filled" color="cyan">
-                                        {getBillingModeLabel(service.billingMode)}
-                                      </Tag>
-                                      <Tag variant="filled" color="green">
-                                        Mensual {formatCurrency(service.monthlyCost)}
-                                      </Tag>
-                                      <Tag variant="filled" color="gold">
-                                        Total {formatCurrency(service.totalCost)}
-                                      </Tag>
-                                    </Space>
                                   </div>
-                                  {service.supportReport ? (
-                                    <div className="mt-4 rounded-2xl border border-sky-100 bg-white px-4 py-3">
-                                      <Text className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-600">
-                                        Informe de respaldo
+                                  <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
+                                </div>
+                              ) : (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description="Aún no has generado el análisis del proyecto."
+                                />
+                              )}
+                            </Card>
+                          </Col>
+
+                          <Col xs={24} lg={12}>
+                            <Card
+                              variant="borderless"
+                              className="h-full rounded-[24px] border border-slate-100 bg-white/90"
+                              styles={{ body: { padding: 22 } }}
+                            >
+                              <div className="mb-4">
+                                <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-600">
+                                  Brief de wireframe
+                                </Text>
+                                <div className="mt-1 text-sm text-slate-400">
+                                  Texto listo para copiar en Stitch u otra herramienta
+                                </div>
+                              </div>
+                              {project.aiWireframeBrief ? (
+                                <div className="flex h-full flex-col gap-4">
+                                  {project.aiWireframeBrief.trim() &&
+                                  isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
+                                    <Alert
+                                      type="warning"
+                                      showIcon
+                                      title="El contexto del proyecto cambió desde que se generó este brief."
+                                      action={
+                                        !isViewer && canUseAi ? (
+                                          <Button
+                                            size="small"
+                                            className="!h-11 sm:!h-6"
+                                            onClick={handleGenerateWireframeBrief}
+                                            loading={activeAiAction === 'brief'}
+                                            disabled={activeAiAction === 'analysis'}
+                                          >
+                                            Regenerar
+                                          </Button>
+                                        ) : undefined
+                                      }
+                                    />
+                                  ) : null}
+                                  <div className="rounded-[22px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm">
+                                    <div className="flex items-start gap-3">
+                                      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
+                                        <FileTextOutlined />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <Text className="block text-base font-semibold text-slate-900">
+                                          {briefPreview.heading || 'Brief listo para wireframing'}
+                                        </Text>
+                                        <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
+                                          {briefPreview.summary ||
+                                            'Ya generaste el brief. Abre el detalle para copiar escenas, estructura y prompt final.'}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {briefPreview.highlights.length > 0 ? (
+                                    <div className="rounded-[22px] border border-slate-100 bg-white p-4">
+                                      <Text className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                                        Highlights
                                       </Text>
-                                      <Text className="mt-2 block text-sm font-semibold text-slate-800">
-                                        {service.supportReport.title || 'Informe sin titulo'}
-                                      </Text>
-                                      <Text className="mt-1 block text-sm leading-6 text-slate-500">
-                                        {service.supportReport.summary ||
-                                          'Sin resumen del informe.'}
-                                      </Text>
-                                      {service.supportReport.referenceUrl ? (
-                                        <a
-                                          href={service.supportReport.referenceUrl}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="mt-2 inline-flex text-sm font-semibold text-sky-600 hover:text-sky-700"
-                                        >
-                                          Abrir referencia del informe
-                                        </a>
-                                      ) : null}
+                                      <div className="mt-3 space-y-3">
+                                        {briefPreview.highlights.map((item, index) => (
+                                          <div
+                                            key={`brief-highlight-${index}`}
+                                            className="flex items-start gap-3"
+                                          >
+                                            <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-sky-500" />
+                                            <p className="m-0 text-[14px] leading-6 text-slate-600">
+                                              {item}
+                                            </p>
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
                                   ) : null}
+                                  <Button onClick={() => setOpenAiDetail('brief')}>
+                                    Ver detalle completo
+                                  </Button>
                                 </div>
-                              ))}
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <Empty description="Aun no hay fases de servicios o facturacion configuradas para este proyecto." />
-                  )}
-                </SurfaceCard>
-              ) : null}
-
-              <SurfaceCard
-                className="qa-wireframe-insights"
-                title="Insights con IA y brief de wireframe"
-                icon={<RobotOutlined className="text-2xl" />}
-                accent="#6d28d9"
-                extra={
-                  !isViewer && canUseAi ? (
-                    <Space size={12} wrap>
-                      <HeaderActionButton
-                        icon={<RobotOutlined />}
-                        label={
-                          project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
-                        }
-                        accent="#7c3aed"
-                        onClick={handleGenerateProjectAnalysis}
-                        loading={activeAiAction === 'analysis'}
-                        disabled={activeAiAction === 'brief'}
-                      />
-                      <HeaderActionButton
-                        icon={<FileTextOutlined />}
-                        label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
-                        accent={qaPalette.accent}
-                        onClick={handleGenerateWireframeBrief}
-                        loading={activeAiAction === 'brief'}
-                        disabled={activeAiAction === 'analysis'}
-                      />
-                    </Space>
-                  ) : null
-                }
-              >
-                <div className="mb-6">
-                  <Text className="text-slate-400">
-                    Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.
-                  </Text>
-                </div>
-
-                {!isViewer && !canUseAi ? (
-                  <div className="mb-6">
-                    <AiUpgradeBanner
-                      onViewPlans={() => setIsUpgradeModalOpen(true)}
-                      onUpgradeGrowth={() => void handleUpgradeClick('about-view-ai-banner')}
-                    />
-                  </div>
-                ) : null}
-
-
-
-                <Row gutter={[20, 20]}>
-                  <Col xs={24} lg={12}>
-                    <Card
-                      variant="borderless"
-                      className="h-full rounded-[24px] border border-slate-100 bg-white/90"
-                      styles={{ body: { padding: 22 } }}
-                    >
-                      <div className="mb-4">
-                        <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-600">
-                          Análisis del proyecto
-                        </Text>
-                        <div className="mt-1 text-sm text-slate-400">
-                          Riesgos, vacíos y recomendaciones accionables
-                        </div>
-                      </div>
-                      {project.aiProjectInsights ? (
-                        <div className="flex h-full flex-col gap-4">
-                          {project.aiProjectInsights.trim() &&
-                          isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
-                            <Alert
-                              type="warning"
-                              showIcon
-                              title="El contexto del proyecto cambió desde que se generó este análisis."
-                              action={
-                                !isViewer && canUseAi ? (
-                                  <Button
-                                    size="small"
-                                    className="!h-11 sm:!h-6"
-                                    onClick={handleGenerateProjectAnalysis}
-                                    loading={activeAiAction === 'analysis'}
-                                    disabled={activeAiAction === 'brief'}
+                              ) : (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description="Aún no has generado el brief de wireframe."
+                                />
+                              )}
+                            </Card>
+                          </Col>
+                        </Row>
+                        <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
+                          <ProjectSketchWireframes key={project.documentId || project.id}
+                            projectId={project.documentId || project.id}
+                            projectName={project.name}
+                            hasBrief={Boolean(project.aiWireframeBrief?.trim())}
+                            canGenerate={!isViewer && canUseAi} />
+                        </Suspense>
+                        <ProjectWireframes key={project.documentId || project.id}
+                          projectId={project.documentId || project.id}
+                          hasBrief={Boolean(project.aiWireframeBrief?.trim())}
+                          canGenerate={!isViewer && canUseAi} />
+                      </SurfaceCard>
+                    ),
+                  },
+                  ...(showAccountsTab
+                    ? [
+                        {
+                          key: 'cuentas',
+                          label: (
+                            <span className="inline-flex items-center gap-2">
+                              Cuentas de prueba
+                              {environmentAccountCount > 0 ? (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
                                   >
-                                    Regenerar
-                                  </Button>
-                                ) : undefined
-                              }
+                                    {environmentAccountCount}
+                                  </span>
+                                  <span className="sr-only">
+                                    , {environmentAccountCount}{' '}
+                                    {environmentAccountCount === 1 ? 'cuenta' : 'cuentas'}
+                                  </span>
+                                </>
+                              ) : null}
+                            </span>
+                          ),
+                          children: (
+                            <ProjectAccountsPanel
+                              project={project}
+                              isLoading={environmentAccountsQuery.isLoading}
+                              isError={environmentAccountsQuery.isError}
+                              accountCount={environmentAccountCount}
+                              onRetry={() => void environmentAccountsQuery.refetch()}
+                              onEdit={!isViewer ? () => handleOpenEdit() : undefined}
                             />
-                          ) : null}
-                          <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm">
-                            <div className="flex items-start gap-3">
-                              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-600">
-                                <BulbOutlined />
-                              </div>
-                              <div className="min-w-0">
-                                <Text className="block text-base font-semibold text-slate-900">
-                                  {analysisPreview.heading || 'Resumen del análisis'}
-                                </Text>
-                                <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
-                                  {analysisPreview.summary ||
-                                    'Ya generaste el análisis del proyecto. Abre el detalle para revisar todas las secciones.'}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                          <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
-                        </div>
-                      ) : (
-                        <Empty
-                          image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description="Aún no has generado el análisis del proyecto."
-                        />
-                      )}
-                    </Card>
-                  </Col>
-
-                  <Col xs={24} lg={12}>
-                    <Card
-                      variant="borderless"
-                      className="h-full rounded-[24px] border border-slate-100 bg-white/90"
-                      styles={{ body: { padding: 22 } }}
-                    >
-                      <div className="mb-4">
-                        <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-600">
-                          Brief de wireframe
-                        </Text>
-                        <div className="mt-1 text-sm text-slate-400">
-                          Texto listo para copiar en Stitch u otra herramienta
-                        </div>
-                      </div>
-                      {project.aiWireframeBrief ? (
-                        <div className="flex h-full flex-col gap-4">
-                          {project.aiWireframeBrief.trim() &&
-                          isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
-                            <Alert
-                              type="warning"
-                              showIcon
-                              title="El contexto del proyecto cambió desde que se generó este brief."
-                              action={
-                                !isViewer && canUseAi ? (
-                                  <Button
-                                    size="small"
-                                    className="!h-11 sm:!h-6"
-                                    onClick={handleGenerateWireframeBrief}
-                                    loading={activeAiAction === 'brief'}
-                                    disabled={activeAiAction === 'analysis'}
+                          ),
+                        },
+                      ]
+                    : []),
+                  {
+                    key: 'acceso',
+                    label: (
+                      <span className="inline-flex items-center gap-2">
+                        Acceso
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
+                        >
+                          {projectAccessMembers.length}
+                        </span>
+                        <span className="sr-only">
+                          , {projectAccessMembers.length}{' '}
+                          {projectAccessMembers.length === 1
+                            ? 'miembro con cuenta'
+                            : 'miembros con cuenta'}
+                        </span>
+                      </span>
+                    ),
+                    children: (
+                      <Row gutter={[20, 20]}>
+                        <Col xs={24}>
+                          <SurfaceCard
+                            title="Acceso al proyecto"
+                            icon={<TeamOutlined className="text-2xl" />}
+                            accent={qaPalette.functionalityStatus.completed}
+                          >
+                            <ProjectExternalContactsDisclosure key={project.documentId || project.id}
+                              title="Miembros con cuenta" count={projectAccessMembers.length}>
+                            <Text className="mb-3 block text-slate-400">
+                              {projectAccessMembers.length} miembros con acceso a este proyecto
+                            </Text>
+                            {projectAccessMembers.length > 0 ? (
+                              <div className="flex flex-wrap gap-3">
+                                {projectAccessMembers.map(member => (
+                                  <Tag
+                                    key={member.documentId}
+                                    variant="filled"
+                                    className="m-0 rounded-full px-4 py-2 text-slate-700"
+                                    style={{ backgroundColor: softSurface(qaPalette.accent) }}
                                   >
-                                    Regenerar
-                                  </Button>
-                                ) : undefined
-                              }
-                            />
-                          ) : null}
-                          <div className="rounded-[22px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm">
-                            <div className="flex items-start gap-3">
-                              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
-                                <FileTextOutlined />
-                              </div>
-                              <div className="min-w-0">
-                                <Text className="block text-base font-semibold text-slate-900">
-                                  {briefPreview.heading || 'Brief listo para wireframing'}
-                                </Text>
-                                <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
-                                  {briefPreview.summary ||
-                                    'Ya generaste el brief. Abre el detalle para copiar escenas, estructura y prompt final.'}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                          {briefPreview.highlights.length > 0 ? (
-                            <div className="rounded-[22px] border border-slate-100 bg-white p-4">
-                              <Text className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
-                                Highlights
-                              </Text>
-                              <div className="mt-3 space-y-3">
-                                {briefPreview.highlights.map((item, index) => (
-                                  <div
-                                    key={`brief-highlight-${index}`}
-                                    className="flex items-start gap-3"
-                                  >
-                                    <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-sky-500" />
-                                    <p className="m-0 text-[14px] leading-6 text-slate-600">
-                                      {item}
-                                    </p>
-                                  </div>
+                                    {member.name}
+                                  </Tag>
                                 ))}
                               </div>
-                            </div>
-                          ) : null}
-                          <Button onClick={() => setOpenAiDetail('brief')}>
-                            Ver detalle completo
-                          </Button>
-                        </div>
-                      ) : (
-                        <Empty
-                          image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description="Aún no has generado el brief de wireframe."
-                        />
-                      )}
-                    </Card>
-                  </Col>
-                </Row>
-                <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
-                  <ProjectSketchWireframes key={project.documentId || project.id}
-                    projectId={project.documentId || project.id}
-                    projectName={project.name}
-                    hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                    canGenerate={!isViewer && canUseAi} />
-                </Suspense>
-                <ProjectWireframes key={project.documentId || project.id}
-                  projectId={project.documentId || project.id}
-                  hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                  canGenerate={!isViewer && canUseAi} />
-              </SurfaceCard>
-
-              <Row gutter={[20, 20]}>
-                <Col xs={24}>
-                  <SurfaceCard
-                    title="Acceso al proyecto"
-                    icon={<TeamOutlined className="text-2xl" />}
-                    accent={qaPalette.functionalityStatus.completed}
-                  >
-                    <ProjectExternalContactsDisclosure key={project.documentId || project.id}
-                      title="Miembros con cuenta" count={projectAccessMembers.length}>
-                    <Text className="mb-3 block text-slate-400">
-                      {projectAccessMembers.length} miembros con acceso a este proyecto
-                    </Text>
-                    {projectAccessMembers.length > 0 ? (
-                      <div className="flex flex-wrap gap-3">
-                        {projectAccessMembers.map(member => (
-                          <Tag
-                            key={member.documentId}
-                            variant="filled"
-                            className="m-0 rounded-full px-4 py-2 text-slate-700"
-                            style={{ backgroundColor: softSurface(qaPalette.accent) }}
-                          >
-                            {member.name}
-                          </Tag>
-                        ))}
-                      </div>
-                    ) : (
-                      <Empty description="No hay miembros con acceso definidos para este proyecto." />
-                    )}
-                    </ProjectExternalContactsDisclosure>
-                    <Text className="mt-5 block text-slate-400">
-                      {stats.participants} participantes base asociados al proyecto
-                    </Text>
-                    <ProjectExternalContacts
-                      key={`${activeMembership?.organization?.documentId || ''}:${project.documentId || ''}`}
-                      scope={{
-                        organizationDocumentId: activeMembership?.organization?.documentId || '',
-                        projectDocumentId: project.documentId || '',
-                        roleCode: activeMembership?.role?.code || '',
-                        // Workspace exposes only active memberships, not a status field.
-                        membershipStatus: activeMembership?.documentId && activeMembership.organization?.status !== 'inactive'
-                          ? 'active' : 'inactive',
-                      }}
-                    />
-                  </SurfaceCard>
-                </Col>
-              </Row>
+                            ) : (
+                              <Empty description="No hay miembros con acceso definidos para este proyecto." />
+                            )}
+                            </ProjectExternalContactsDisclosure>
+                            <Text className="mt-5 block text-slate-400">
+                              {stats.participants} participantes base asociados al proyecto
+                            </Text>
+                            <ProjectExternalContacts
+                              key={`${activeMembership?.organization?.documentId || ''}:${project.documentId || ''}`}
+                              scope={{
+                                organizationDocumentId: activeMembership?.organization?.documentId || '',
+                                projectDocumentId: project.documentId || '',
+                                roleCode: activeMembership?.role?.code || '',
+                                // Workspace exposes only active memberships, not a status field.
+                                membershipStatus: activeMembership?.documentId && activeMembership.organization?.status !== 'inactive'
+                                  ? 'active' : 'inactive',
+                              }}
+                            />
+                          </SurfaceCard>
+                        </Col>
+                      </Row>
+                    ),
+                  },
+                ]}
+              />
             </div>
           </Card>
         </Col>

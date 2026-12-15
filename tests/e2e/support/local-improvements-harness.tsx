@@ -1,6 +1,7 @@
 // Synthetic component integration harness. No application database or real accounts.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AboutView from '../../../src/components/AboutView';
 import ProjectManagement from '../../../src/components/ProjectManagement';
@@ -166,10 +167,12 @@ const view = (window as unknown as { __qaLocalImprovementsView?: string }).__qaL
   ?? new URLSearchParams(location.search).get('view');
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={query}>
-    <main style={{ padding: 20, maxWidth: 1300 }}>
-      {view === 'reports' ? <Reports projectId={project.id} />
-        : view === 'projects' ? <ProjectManagement onViewDetails={() => {}} onOpenCreateModal={() => {}} />
-        : <AboutView project={project} />}
-    </main>
+    <BrowserRouter>
+      <main style={{ padding: 20, maxWidth: 1300 }}>
+        {view === 'reports' ? <Reports projectId={project.id} />
+          : view === 'projects' ? <ProjectManagement onViewDetails={() => {}} onOpenCreateModal={() => {}} />
+          : <AboutView project={project} />}
+      </main>
+    </BrowserRouter>
   </QueryClientProvider>,
 );

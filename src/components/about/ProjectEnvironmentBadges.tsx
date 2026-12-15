@@ -4,13 +4,22 @@ import { environmentHost } from '../../modules/projects/utils/projectEnvironment
 
 type ProjectEnvironmentBadgesProps = {
   environments: ProjectEnvironment[];
+  /** `compact` reduce altura, texto y relleno (cabecera de «Acerca de»). */
+  size?: 'default' | 'compact';
+  /** Rótulo opcional antepuesto a las etiquetas; solo se pinta si hay etiquetas. */
+  label?: string;
 };
 
 /**
  * Etiquetas de dos partes (nombre | dominio) que abren cada entorno en una pestaña nueva.
  * Solo se pinta el enlace si la URL pasa la validación http/https.
  */
-export function ProjectEnvironmentBadges({ environments }: ProjectEnvironmentBadgesProps) {
+export function ProjectEnvironmentBadges({
+  environments,
+  size = 'default',
+  label,
+}: ProjectEnvironmentBadgesProps) {
+  const compact = size === 'compact';
   const items = environments.flatMap(environment => {
     const url = normalizeEnvironmentUrl(environment.url);
     const name = environment.name.trim();
@@ -20,7 +29,7 @@ export function ProjectEnvironmentBadges({ environments }: ProjectEnvironmentBad
 
   if (items.length === 0) return null;
 
-  return (
+  const list = (
     <ul aria-label="Entornos del proyecto" className="m-0 flex list-none flex-wrap gap-2 p-0">
       {items.map(item => (
         <li key={`${item.name}-${item.href}`} className="flex min-w-0 max-w-full">
@@ -30,17 +39,36 @@ export function ProjectEnvironmentBadges({ environments }: ProjectEnvironmentBad
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Abrir el entorno ${item.name} en una pestaña nueva`}
-            className="inline-flex h-7 min-w-0 max-w-full items-stretch overflow-hidden rounded-md border border-qa-border text-xs font-semibold no-underline shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qa-accent focus-visible:ring-offset-1"
+            className={`inline-flex min-w-0 max-w-full items-stretch overflow-hidden rounded-md border border-qa-border font-semibold no-underline shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qa-accent focus-visible:ring-offset-1 ${
+              compact ? 'h-6 text-[11px]' : 'h-7 text-xs'
+            }`}
           >
-            <span className="flex items-center whitespace-nowrap bg-qa-primary px-2.5 text-white">
+            <span
+              className={`flex items-center whitespace-nowrap bg-qa-primary text-white ${
+                compact ? 'px-2' : 'px-2.5'
+              }`}
+            >
               {item.name}
             </span>
-            <span className="flex min-w-0 items-center bg-qa-accent-soft px-2.5 text-qa-primary">
+            <span
+              className={`flex min-w-0 items-center bg-qa-accent-soft text-qa-primary ${
+                compact ? 'px-2' : 'px-2.5'
+              }`}
+            >
               <span className="max-w-[16rem] truncate whitespace-nowrap">{item.host}</span>
             </span>
           </a>
         </li>
       ))}
     </ul>
+  );
+
+  if (!label) return list;
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="text-xs font-medium text-qa-secondary">{label}</span>
+      {list}
+    </div>
   );
 }

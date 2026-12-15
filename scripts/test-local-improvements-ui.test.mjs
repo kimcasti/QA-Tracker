@@ -147,7 +147,7 @@ try {
       expectedResourceResponses.push({ url: response.url(), status: response.status() });
     }
   });
-  await page.goto(origin + '/__qa_local?view=about', { waitUntil: 'networkidle', timeout: 120000 });
+  await page.goto(origin + '/__qa_local?view=about&tab=acceso', { waitUntil: 'networkidle', timeout: 120000 });
   await page.getByText('Acceso al proyecto', { exact: true }).waitFor({ timeout: 45000 });
   if (baselineOnly) {
     await page.waitForTimeout(500);
@@ -233,7 +233,7 @@ try {
     cases.push(`Meeting participant label stays whole and fits its card at ${width}px`);
   }
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto(origin + '/__qa_local?view=about&role=viewer', { waitUntil: 'networkidle' });
+  await page.goto(origin + '/__qa_local?view=about&tab=acceso&role=viewer', { waitUntil: 'networkidle' });
   await page.getByText('Acceso al proyecto', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /(?:Agregar|Añadir|Nuevo|Nueva).*extern/i }).count(), 0);
   cases.push('Viewer cannot add an external participant');
