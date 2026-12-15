@@ -188,6 +188,21 @@ export interface ProjectServiceBillingPhase {
 
 export type ApplicationType = 'web' | 'mobile' | 'web_mobile' | 'api' | 'desktop';
 
+export interface ProjectEnvironment {
+  id: string;
+  name: string;
+  url: string;
+}
+
+/** Cuenta de prueba de un entorno. La contraseña nunca viaja aquí: solo `hasPassword`. */
+export interface ProjectEnvironmentAccount {
+  documentId: string;
+  environmentId: string;
+  role: string;
+  username: string;
+  hasPassword: boolean;
+}
+
 export interface Project {
   documentId?: string;
   id: string;
@@ -198,6 +213,7 @@ export interface Project {
   status: ProjectStatus;
   createdAt: string;
   applicationCreatedAt?: string;
+  environments?: ProjectEnvironment[];
   icon?: string;
   logo?: string; // Base64 image
   teamMembers?: string[];

@@ -3,6 +3,7 @@ import { isApplicationType } from '../../../components/about/projectAiContext';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi } from '../../shared/services/enumMappers';
+import { parseProjectEnvironments } from '../../projects/utils/projectEnvironments';
 import type { ProjectContextsDto, WorkspaceDto } from '../types/api';
 import type {
   OrganizationUsageSnapshot,
@@ -65,6 +66,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     proposalSentAt: document.proposalSentAt || '',
     projectStartAt: document.projectStartAt || '',
     applicationCreatedAt: document.applicationCreatedAt || '',
+    environments: parseProjectEnvironments(document.environments),
     contractNumber: document.contractNumber || '',
     proposalNumber: document.proposalNumber || '',
     currency: document.currency || '',

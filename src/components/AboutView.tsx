@@ -1,7 +1,14 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
-import ProjectContextFields from './about/ProjectContextFields';
-import { normalizeContextLine } from './about/projectContextLines';
+import ProjectEditModal from './about/ProjectEditModal';
+import { ProjectEnvironmentAccounts } from './about/ProjectEnvironmentAccounts';
+import { ProjectEnvironmentBadges } from './about/ProjectEnvironmentBadges';
+import {
+  getInitials,
+  normalizeProjectServiceBillingPhases,
+  splitBusinessRules,
+} from './about/projectEditHelpers';
+import { useProjectLogoUpload } from './about/useProjectLogoUpload';
 import { ProjectContextSummary, type ContextSection } from './about/ProjectContextSummary';
 import {
   applicationTypeLabel,
@@ -10,7 +17,7 @@ import {
   projectContextFingerprint,
 } from './about/projectAiContext';
 import { ProjectWireframes } from './about/ProjectWireframes';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -26,7 +33,6 @@ import {
   Modal,
   Progress,
   Row,
-  Select,
   Space,
   Table,
   Tag,
@@ -78,10 +84,7 @@ import {
   ProjectStatus,
   type MeetingNote,
   type Project,
-  type ProjectServiceBillingItem,
   type ProjectServiceBillingMode,
-  type ProjectServiceBillingPhase,
-  type ProjectServiceBillingSupportReport,
 } from '../types';
 import { qaPalette, softSurface } from '../theme/palette';
 import {
@@ -89,7 +92,6 @@ import {
   normalizeEvidenceHtml,
   stripHtmlToText,
 } from '../utils/evidenceRichText';
-import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
 
 const { Title, Text, Paragraph } = Typography;
 const BasicRichTextEditor = lazy(() => import('./BasicRichTextEditor'));
@@ -119,77 +121,6 @@ const BILLING_MODE_OPTIONS: Array<{ label: string; value: ProjectServiceBillingM
   { label: 'Pago unico', value: 'one_time' },
 ];
 
-function createPhaseId() {
-  return `phase-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function createServiceId() {
-  return `service-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function normalizeCurrencyValue(value: unknown) {
-  const nextValue = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(nextValue) && nextValue > 0 ? nextValue : undefined;
-}
-
-function normalizeServiceBillingItem(
-  value?: Partial<ProjectServiceBillingItem> | null,
-): ProjectServiceBillingItem {
-  const supportReportValue = value?.supportReport as ProjectServiceBillingSupportReport | undefined;
-  const supportReport = {
-    title: String(supportReportValue?.title || '').trim() || undefined,
-    summary: String(supportReportValue?.summary || '').trim() || undefined,
-    referenceUrl: String(supportReportValue?.referenceUrl || '').trim() || undefined,
-  };
-
-  return {
-    id: String(value?.id || createServiceId()),
-    serviceName: String(value?.serviceName || '').trim(),
-    relatedProcesses: Array.isArray(value?.relatedProcesses)
-      ? value!.relatedProcesses.map(item => String(item || '').trim()).filter(Boolean)
-      : [],
-    billingMode:
-      value?.billingMode === 'phase_total' || value?.billingMode === 'one_time'
-        ? value.billingMode
-        : 'monthly',
-    monthlyCost: normalizeCurrencyValue(value?.monthlyCost),
-    totalCost: normalizeCurrencyValue(value?.totalCost),
-    supportReport:
-      supportReport.title || supportReport.summary || supportReport.referenceUrl
-        ? supportReport
-        : undefined,
-  };
-}
-
-function normalizeServiceBillingPhase(
-  value?: Partial<ProjectServiceBillingPhase> | null,
-): ProjectServiceBillingPhase {
-  return {
-    id: String(value?.id || createPhaseId()),
-    phaseName: String(value?.phaseName || '').trim(),
-    description: String(value?.description || '').trim() || undefined,
-    services: Array.isArray(value?.services)
-      ? value!.services
-          .map(item => normalizeServiceBillingItem(item))
-          .filter(
-            item =>
-              item.serviceName ||
-              item.relatedProcesses.length ||
-              item.monthlyCost ||
-              item.totalCost,
-          )
-      : [],
-  };
-}
-
-function normalizeProjectServiceBillingPhases(value?: Project['serviceBillingPhases']) {
-  return Array.isArray(value)
-    ? value
-        .map(item => normalizeServiceBillingPhase(item))
-        .filter(phase => phase.phaseName || phase.description || phase.services.length > 0)
-    : [];
-}
-
 function formatCurrency(value?: number) {
   if (typeof value !== 'number' || Number.isNaN(value)) return '$0';
   return new Intl.NumberFormat('es-CO', {
@@ -202,13 +133,6 @@ function formatCurrency(value?: number) {
 
 function getBillingModeLabel(value: ProjectServiceBillingMode) {
   return BILLING_MODE_OPTIONS.find(option => option.value === value)?.label || 'Mensual';
-}
-
-function splitBusinessRules(value?: string) {
-  return (value || '')
-    .split('\n')
-    .map(item => item.trim())
-    .filter(Boolean);
 }
 
 function splitAiBullets(value?: string) {
@@ -452,16 +376,6 @@ function buildMeetingAiPreviewText(input: {
   ].filter(Boolean);
 
   return sections.join('\n\n');
-}
-
-function getInitials(value: string) {
-  return value
-    .split(' ')
-    .map(part => part.trim())
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase() || '')
-    .join('');
 }
 
 function formatMeetingNoteDate(value?: string) {
@@ -764,7 +678,7 @@ export default function AboutView({ project }: AboutViewProps) {
   const queryClient = useQueryClient();
   const showServiceBillingSection = false;
   const { isViewer, activeMembership, projectQuota, canUseAi } = useWorkspaceAccess();
-  const { save: saveProject, isSaving } = useProjects();
+  const { save: saveProject } = useProjects();
   const { data: functionalities = [], isLoading: isLoadingFunctionalities } = useFunctionalities(
     project.id,
   );
@@ -777,11 +691,11 @@ export default function AboutView({ project }: AboutViewProps) {
   } = useMeetingNotes(project.id);
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(true);
+  const { logoPreview, handleLogoUpload } = useProjectLogoUpload(project);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
   const [isMeetingHistoryOpen, setIsMeetingHistoryOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
-  const [isSavingLogo, setIsSavingLogo] = useState(false);
   const [isSavingMeetingNote, setIsSavingMeetingNote] = useState(false);
   const [isImprovingMeetingNotes, setIsImprovingMeetingNotes] = useState(false);
   const [editingMeetingNote, setEditingMeetingNote] = useState<MeetingNote | null>(null);
@@ -789,8 +703,6 @@ export default function AboutView({ project }: AboutViewProps) {
   const [meetingFilterDate, setMeetingFilterDate] = useState<string | null>(null);
   const [activeAiAction, setActiveAiAction] = useState<'analysis' | 'brief' | null>(null);
   const [openAiDetail, setOpenAiDetail] = useState<'analysis' | 'brief' | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | undefined>(project.logo);
-  const [projectForm] = Form.useForm();
   const [meetingNoteForm] = Form.useForm();
   const watchedMeetingParticipants = Form.useWatch('participants', meetingNoteForm) as
     | string[]
@@ -984,55 +896,14 @@ export default function AboutView({ project }: AboutViewProps) {
   const isLoading =
     isLoadingFunctionalities || isLoadingTestCases || isLoadingBugs || isLoadingNotes;
 
-  const fillProjectForm = useCallback(() => {
-    projectForm.setFieldsValue({
-      name: project.name,
-      description: project.description,
-      version: project.version,
-      status: project.status,
-      applicationCreatedAt:
-        project.applicationCreatedAt && dayjs(project.applicationCreatedAt).isValid()
-          ? dayjs(project.applicationCreatedAt)
-          : null,
-      applicationType: project.applicationType || undefined,
-      purpose: project.purpose,
-      teamMembers: project.teamMembers || [],
-      coreRequirements: project.coreRequirements || [],
-      businessRules: splitBusinessRules(project.businessRules),
-      serviceBillingPhases,
-    });
-  }, [project, projectForm, serviceBillingPhases]);
-
-  useEffect(() => {
-    setLogoPreview(project.logo);
-    fillProjectForm();
-  }, [project, fillProjectForm]);
-
   const [pendingEditSection, setPendingEditSection] = useState<ContextSection | null>(null);
 
   const handleOpenEdit = (section?: ContextSection) => {
-    setLogoPreview(project.logo);
-    fillProjectForm();
     setPendingEditSection(section ?? null);
     setIsEditModalOpen(true);
   };
 
-  const handleEditModalAfterOpenChange = (open: boolean) => {
-    if (!open || !pendingEditSection) return;
-    const targetId = {
-      context: 'project-context-title',
-      requirements: 'project-requirements-label',
-      rules: 'project-rules-label',
-    }[pendingEditSection];
-    setPendingEditSection(null);
-    document.getElementById(targetId)?.scrollIntoView({ block: 'start' });
-  };
-
-  const handleCloseEdit = () => {
-    setIsEditModalOpen(false);
-    setLogoPreview(project.logo);
-    projectForm.resetFields();
-  };
+  const handleCloseEdit = () => setIsEditModalOpen(false);
 
   const openMeetingModal = (note?: MeetingNote) => {
     const participants = note?.participants
@@ -1066,23 +937,6 @@ export default function AboutView({ project }: AboutViewProps) {
     setIsMeetingModalOpen(false);
     setEditingMeetingNote(null);
     meetingNoteForm.resetFields();
-  };
-
-  const persistProjectLogo = async (nextLogo?: string) => {
-    setIsSavingLogo(true);
-
-    try {
-      await saveProject({
-        ...project,
-        logo: nextLogo,
-      });
-      return true;
-    } catch (error) {
-      console.error('Failed to persist project logo:', error);
-      return false;
-    } finally {
-      setIsSavingLogo(false);
-    }
   };
 
   const ensureAiProvider = async () => {
@@ -1352,70 +1206,6 @@ export default function AboutView({ project }: AboutViewProps) {
     }
   };
 
-  const handleLogoUpload = async (file: File) => {
-    if (!validateInlineImageFile(file)) return false;
-
-    try {
-      const base64 = await readFileAsDataUrl(file);
-      const nextLogo = base64 || undefined;
-      const previousLogo = project.logo;
-
-      setLogoPreview(nextLogo);
-
-      const persisted = await persistProjectLogo(nextLogo);
-      if (!persisted) {
-        setLogoPreview(previousLogo);
-        message.error('No pudimos guardar el avatar del proyecto.');
-        return false;
-      }
-
-      message.success('Avatar del proyecto actualizado.');
-    } catch (error) {
-      console.error('Failed to read project logo:', error);
-      message.error('No pudimos cargar la imagen.');
-    }
-
-    return false;
-  };
-
-  const handleSaveProject = async () => {
-    try {
-      const values = await projectForm.validateFields();
-      const updatedProject: Project = {
-        ...project,
-        name: values.name.trim(),
-        description: String(values.description || '').trim(),
-        version: String(values.version || '').trim(),
-        status: values.status,
-        applicationCreatedAt: values.applicationCreatedAt
-          ? values.applicationCreatedAt.format('YYYY-MM-DD')
-          : '',
-        applicationType: isApplicationType(values.applicationType) ? values.applicationType : '',
-        purpose: String(values.purpose || '').trim(),
-        teamMembers: Array.isArray(values.teamMembers)
-          ? values.teamMembers.map((member: string) => member.trim()).filter(Boolean)
-          : [],
-        coreRequirements: (Array.isArray(values.coreRequirements) ? values.coreRequirements : [])
-          .map((item: string) => normalizeContextLine(item))
-          .filter(Boolean),
-        businessRules: (Array.isArray(values.businessRules) ? values.businessRules : [])
-          .map((item: string) => normalizeContextLine(item))
-          .filter(Boolean)
-          .join('\n'),
-        logo: logoPreview,
-        serviceBillingPhases: normalizeProjectServiceBillingPhases(values.serviceBillingPhases),
-      };
-
-      await saveProject(updatedProject);
-      message.success('Información del proyecto actualizada');
-      setIsEditModalOpen(false);
-    } catch (error) {
-      if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
-      console.error('Failed to save project:', error);
-      message.error('No pudimos guardar los cambios del proyecto.');
-    }
-  };
-
   const meetingHistoryColumns = [
     {
       title: 'Título',
@@ -1587,6 +1377,11 @@ export default function AboutView({ project }: AboutViewProps) {
                               : 'Sin minutas registradas'}
                           </span>
                         </Space>
+                        {project.environments?.length ? (
+                          <div className="mt-3">
+                            <ProjectEnvironmentBadges environments={project.environments} />
+                          </div>
+                        ) : null}
                       </div>
 
                       <Paragraph className="!mb-0 max-w-3xl text-base leading-7 text-slate-500">
@@ -1657,6 +1452,8 @@ export default function AboutView({ project }: AboutViewProps) {
                 canEdit={!isViewer}
                 onEdit={section => handleOpenEdit(section)}
               />
+
+              <ProjectEnvironmentAccounts project={project} />
 
               {showServiceBillingSection ? (
                 <SurfaceCard
@@ -2269,129 +2066,12 @@ export default function AboutView({ project }: AboutViewProps) {
         </Col>
       </Row>
 
-      <Modal
-        title={
-          <span className="text-lg font-bold text-slate-800">Editar información del proyecto</span>
-        }
+      <ProjectEditModal
+        project={project}
         open={isEditModalOpen}
-        afterOpenChange={handleEditModalAfterOpenChange}
-        onOk={!isViewer ? handleSaveProject : undefined}
-        onCancel={handleCloseEdit}
-        width={920}
-        centered
-        okText="Guardar cambios"
-        cancelText="Cancelar"
-        destroyOnHidden
-        okButtonProps={{
-          loading: isSaving || isSavingLogo,
-          style: { display: isViewer ? 'none' : undefined },
-        }}
-      >
-        <Form form={projectForm} layout="vertical" className="mt-4" disabled={isViewer}>
-          <h3 className="mb-3 mt-0 text-base font-semibold text-qa-text">Ficha del proyecto</h3>
-          <div className="mb-5 flex items-center gap-4 rounded-[24px] border border-slate-100 bg-slate-50/80 p-4">
-            <Avatar
-              size={72}
-              shape="square"
-              src={logoPreview}
-              style={{
-                borderRadius: 20,
-                background: logoPreview
-                  ? undefined
-                  : `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 24,
-              }}
-            >
-              {!logoPreview ? getInitials(project.name) : null}
-            </Avatar>
-            <div className="flex-1">
-              <Text className="block text-sm font-semibold text-slate-700">
-                Avatar del proyecto
-              </Text>
-              <Text className="block text-slate-400">
-                Sube un logo en PNG, JPG, WEBP o SVG para personalizar esta vista.
-              </Text>
-            </div>
-            {!isViewer ? (
-              <Upload
-                showUploadList={false}
-                beforeUpload={handleLogoUpload}
-                accept=".png,.jpg,.jpeg,.webp,.svg"
-              >
-                <Button icon={<UploadOutlined />} className="rounded-2xl" loading={isSavingLogo}>
-                  Subir avatar
-                </Button>
-              </Upload>
-            ) : null}
-          </div>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="name" label="Nombre del proyecto" rules={[{ required: true }]}>
-                <Input size="large" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="description" label="Descripción general">
-                <Input size="large" />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="version" label="Versión" rules={[{ required: true }]}>
-                <Input size="large" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="status" label="Estado del proyecto" rules={[{ required: true }]}>
-                <Select
-                  size="large"
-                  options={[
-                    { label: 'Activo', value: ProjectStatus.ACTIVE },
-                    { label: 'Pausado', value: ProjectStatus.PAUSED },
-                    { label: 'Completado', value: ProjectStatus.COMPLETED },
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} sm={12}>
-              <Form.Item
-                name="applicationCreatedAt"
-                label="Fecha de creación de la aplicación"
-                extra="Opcional. Es la fecha en que se creó la aplicación que vas a probar."
-              >
-                <DatePicker
-                  size="large"
-                  format="DD/MM/YYYY"
-                  allowClear
-                  className="w-full"
-                  placeholder="Selecciona la fecha"
-                  disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Form.Item name="teamMembers" label="Participantes base del proyecto">
-            <ParticipantSelect
-              size="large"
-              members={participantDirectoryMembers}
-              valueField="fullName"
-              placeholder="Selecciona participantes base del proyecto"
-              loading={isParticipantDirectoryLoading}
-            />
-          </Form.Item>
-
-          <ProjectContextFields voiceSessionKey={`${project.id}:${isEditModalOpen}`} />
-        </Form>
-      </Modal>
+        onClose={handleCloseEdit}
+        initialSection={pendingEditSection}
+      />
 
       <UpgradeModal
         open={isUpgradeModalOpen}

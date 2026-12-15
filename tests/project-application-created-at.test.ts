@@ -63,3 +63,39 @@ test('escritura: una fecha se envia igual', async () => {
   await service.saveProject({ ...project, applicationCreatedAt: '2026-06-17' });
   assert.equal(writes[0].applicationCreatedAt, '2026-06-17');
 });
+
+const environments = [
+  { id: 'env-test-0001', name: 'Test', url: 'https://test.midominio.com' },
+  { id: 'env-prod-0001', name: 'Producción', url: 'https://www.midominio.com' },
+];
+
+test('environments: lectura tolerante, null o basura dan lista vacia y se descartan filas invalidas', async () => {
+  fixture([{ ...base, environments: null }]);
+  assert.deepEqual((await service.getProjects())[0].environments, []);
+  fixture([{ ...base, environments: [...environments, { name: 'Mala', url: 'pendiente' }, 7] }]);
+  assert.deepEqual((await service.getProjects())[0].environments, environments);
+});
+
+test('environments: undefined no envia la clave', async () => {
+  const writes = fixture([base]);
+  await service.saveProject({ ...project });
+  assert.equal('environments' in writes[0], false);
+});
+
+test('environments: lista vacia se envia como []', async () => {
+  const writes = fixture([base]);
+  await service.saveProject({ ...project, environments: [] });
+  assert.deepEqual(writes[0].environments, []);
+});
+
+test('environments: una lista se envia tal cual', async () => {
+  const writes = fixture([base]);
+  await service.saveProject({ ...project, environments });
+  assert.deepEqual(writes[0].environments, environments);
+});
+
+test('environments: la respuesta del guardado se mapea al proyecto', async () => {
+  fixture([base]);
+  const saved = await service.saveProject({ ...project, environments });
+  assert.deepEqual(saved.environments, environments);
+});

@@ -33,7 +33,7 @@ export function JiraIssueButton({ projectKey, disabled, prepare, onCreated }: {
   return <div className="mt-4">
     {status.error && forbidden && <Typography.Text type="secondary">{toApiError(status.error).message}</Typography.Text>}
     {status.error && !forbidden && <Alert type="error" title={toApiError(status.error).message} action={<Button onClick={() => void status.refetch()}>Reintentar</Button>} />}
-    {status.data && !destination && <Typography.Text type="secondary">Configura el destino de Jira en Editar Proyecto.</Typography.Text>}
+    {status.data && !destination && <Typography.Text type="secondary">Configura el destino de Jira en Configuración, pestaña Integraciones.</Typography.Text>}
     {destination && <section aria-label="Destino del reporte para Jira"
       style={{ border: '1px solid #e2e8f0', borderRadius: 12, overflow: 'hidden', background: '#f8fafc' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px',

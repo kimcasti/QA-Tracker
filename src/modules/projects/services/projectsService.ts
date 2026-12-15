@@ -10,6 +10,7 @@ import {
   invalidateWorkspaceCache,
 } from '../../workspace/services/workspaceService';
 import type { WorkspaceDto } from '../../workspace/types/api';
+import { parseProjectEnvironments } from '../utils/projectEnvironments';
 import type { ProjectDto } from '../types/api';
 
 function parseServiceBillingPhases(value: ProjectDto['serviceBillingPhases']) {
@@ -60,6 +61,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     proposalSentAt: document.proposalSentAt || '',
     projectStartAt: document.projectStartAt || '',
     applicationCreatedAt: document.applicationCreatedAt || '',
+    environments: parseProjectEnvironments(document.environments),
     contractNumber: document.contractNumber || '',
     proposalNumber: document.proposalNumber || '',
     currency: document.currency || '',
@@ -113,6 +115,7 @@ export async function saveProject(project: Project) {
     ...(project.applicationCreatedAt !== undefined
       ? { applicationCreatedAt: project.applicationCreatedAt || null }
       : {}),
+    ...(project.environments !== undefined ? { environments: project.environments } : {}),
     contractNumber: project.contractNumber || null,
     proposalNumber: project.proposalNumber || null,
     currency: project.currency || null,

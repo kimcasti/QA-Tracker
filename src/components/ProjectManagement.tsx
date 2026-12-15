@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Avatar,
   Button,
@@ -53,10 +53,10 @@ import { Project, ProjectStatus } from '../types';
 import { qaBrand, qaPalette, softSurface } from '../theme/palette';
 
 const { Title, Text, Paragraph } = Typography;
+const ProjectEditModal = lazy(() => import('./about/ProjectEditModal'));
 
 interface ProjectManagementProps {
   onViewDetails: (project: Project) => void;
-  onEditProject: (project: Project) => void;
   onOpenCreateModal: () => void;
 }
 
@@ -109,7 +109,6 @@ function openProjectFromKeyboard(event: React.KeyboardEvent<HTMLDivElement>, onO
 
 export default function ProjectManagement({
   onViewDetails,
-  onEditProject,
   onOpenCreateModal,
 }: ProjectManagementProps) {
   const { data: projects = [] } = useProjects();
@@ -126,7 +125,13 @@ export default function ProjectManagement({
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [isEditOrganizationModalOpen, setIsEditOrganizationModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [organizationForm] = Form.useForm<{ name: string }>();
+
+  const editingProject = useMemo(
+    () => (isViewer ? null : projects.find(project => project.id === editingProjectId) || null),
+    [editingProjectId, isViewer, projects],
+  );
 
   const activeOrganization = activeMembership?.organization;
   const canEditOrganization = canManageCycleConfig;
@@ -898,7 +903,7 @@ export default function ProjectManagement({
                             onClick: info => {
                               info.domEvent.stopPropagation();
                               if (info.key === 'edit' && !isViewer) {
-                                onEditProject(project);
+                                setEditingProjectId(project.id);
                                 return;
                               }
                               onViewDetails(project);
@@ -1016,6 +1021,16 @@ export default function ProjectManagement({
           onContactEnterprise={() => void handleEnterpriseClick()}
         />
       </div>
+
+      {editingProject ? (
+        <Suspense fallback={null}>
+          <ProjectEditModal
+            project={editingProject}
+            open
+            onClose={() => setEditingProjectId(null)}
+          />
+        </Suspense>
+      ) : null}
 
       <OrganizationTeamModal
         open={isTeamModalOpen}

@@ -24,6 +24,7 @@ export interface ProjectDto {
   proposalSentAt?: string | null;
   projectStartAt?: string | null;
   applicationCreatedAt?: string | null;
+  environments?: unknown;
   contractNumber?: string | null;
   proposalNumber?: string | null;
   currency?: string | null;

@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AboutView from '../../../src/components/AboutView';
+import ProjectManagement from '../../../src/components/ProjectManagement';
 import Reports from '../../../src/components/Reports';
 import type { OrganizationTeamData } from '../../../src/modules/organization-team/types/model';
 import {
@@ -17,6 +18,10 @@ const project: Project = {
   description: 'Datos sintéticos. No corresponde a un cliente real.', version: '1.0.0',
   status: ProjectStatus.ACTIVE, createdAt: '2026-10-20', teamMembers: ['Participante base de prueba'],
   purpose: 'Verificar reportes, participantes y minutas sin modificar datos reales.',
+  environments: [
+    { id: 'localenvtest0001', name: 'Test', url: 'https://test.ejemplo.test' },
+    { id: 'localenvprod0001', name: 'Producción', url: 'https://www.ejemplo.test' },
+  ],
 };
 const functionalities: Functionality[] = [
   { id: 'FUNC-A', documentId: 'localfunctionalitya01', name: 'Consultar catálogo', module: 'Catálogo' },
@@ -101,6 +106,18 @@ query.setQueryData(['settings', 'sprints', project.id], [{ id: 'localsprint6', p
   name: '6', startDate: '2026-10-01', endDate: '2026-10-30', status: 'En Progreso', objective: 'Fixture local' }]);
 query.setQueryData(['delivery-units', project.id], []);
 query.setQueryData(['project-proposals', project.id], []);
+// Vista 'projects' (ProjectManagement): uso de la organización, sin llamadas a la API.
+query.setQueryData(['workspace', 'organization-usage'], null);
+query.setQueryData(['organization-team', 'plan-usage'], query.getQueryData(['organization-team', 'about-view']));
+// Cuentas ficticias (sin contraseñas reales): la consulta queda sembrada, sin llamadas a la API.
+query.setQueryData(['project-environment-accounts', project.documentId], [
+  { documentId: 'localaccount0001', environmentId: 'localenvtest0001', role: 'Administrador',
+    username: 'admin@ejemplo.test', hasPassword: true },
+  { documentId: 'localaccount0002', environmentId: 'localenvtest0001', role: 'Invitado',
+    username: 'invitado-con-un-nombre-de-usuario-muy-largo-para-probar-el-ajuste@ejemplo.test', hasPassword: false },
+  { documentId: 'localaccount0003', environmentId: 'localenvprod0001', role: 'Solo lectura',
+    username: 'lectura@ejemplo.test', hasPassword: true },
+]);
 
 function images() {
   const canvas = document.createElement('canvas');
@@ -144,11 +161,15 @@ declare global {
   }
 }
 window.__qaLocalImprovements = { query, project, images, generatePdf };
-const view = new URLSearchParams(location.search).get('view');
+// `window.__qaLocalImprovementsView` (si existe) tiene prioridad sobre `?view=`: about | reports | projects.
+const view = (window as unknown as { __qaLocalImprovementsView?: string }).__qaLocalImprovementsView
+  ?? new URLSearchParams(location.search).get('view');
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={query}>
     <main style={{ padding: 20, maxWidth: 1300 }}>
-      {view === 'reports' ? <Reports projectId={project.id} /> : <AboutView project={project} />}
+      {view === 'reports' ? <Reports projectId={project.id} />
+        : view === 'projects' ? <ProjectManagement onViewDetails={() => {}} onOpenCreateModal={() => {}} />
+        : <AboutView project={project} />}
     </main>
   </QueryClientProvider>,
 );

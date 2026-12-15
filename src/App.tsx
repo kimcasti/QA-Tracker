@@ -47,7 +47,6 @@ const SmokeCycles = lazy(() => import('./components/SmokeCycles'));
 const TestPlanView = lazy(() => import('./components/TestPlanView'));
 const Reports = lazy(() => import('./components/Reports'));
 const ProjectManagement = lazy(() => import('./components/ProjectManagement'));
-const EditProject = lazy(() => import('./components/EditProject'));
 const Settings = lazy(() => import('./components/Settings'));
 const AboutView = lazy(() => import('./components/AboutView'));
 const CreateProjectModal = lazy(() => import('./components/CreateProjectModal'));
@@ -99,7 +98,7 @@ type ParsedRoute =
   | { type: 'projects' }
   | { type: 'superadmin' }
   | { type: 'notes' }
-  | { type: 'edit'; projectId: string }
+  | { type: 'legacy_edit'; projectId: string }
   | { type: 'workspace'; projectId: string; scene: string }
   | { type: 'legacy_workspace'; scene: string }
   | { type: 'unknown' };
@@ -180,7 +179,7 @@ function parseRoute(pathname: string): ParsedRoute {
 
   const editMatch = normalized.match(/^\/edit-project\/([^/]+)$/);
   if (editMatch) {
-    return { type: 'edit', projectId: decodePathSegment(editMatch[1]) };
+    return { type: 'legacy_edit', projectId: decodePathSegment(editMatch[1]) };
   }
 
   const workspaceMatch = normalized.match(/^\/projects\/([^/]+)\/([^/]+)$/);
@@ -548,10 +547,6 @@ function WorkspaceApp({
     navigate(routeForProjectWorkspace(project.id, 'dashboard'));
   };
 
-  const handleEditProject = (project: Project) => {
-    navigate(`/edit-project/${encodeURIComponent(project.id)}`);
-  };
-
   const handleBackToProjects = () => guardAction(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
@@ -628,7 +623,6 @@ function WorkspaceApp({
         <Suspense fallback={<PageLoader />}>
           <ProjectManagement
             onViewDetails={handleViewProject}
-            onEditProject={handleEditProject}
             onOpenCreateModal={() => setIsCreateProjectModalOpen(true)}
           />
         </Suspense>
@@ -689,31 +683,9 @@ function WorkspaceApp({
     );
   }
 
-  if (parsedRoute.type === 'edit') {
-    const project = projects.find(current => current.id === parsedRoute.projectId);
-
-    if (!project && isProjectsLoading) return null;
-    if (!project) return <Navigate to="/" replace />;
-
-    return (
-      <>
-        <Layout className="qa-workspace-shell min-h-screen bg-slate-50">
-          <Suspense fallback={<PageLoader />}>
-            <EditProject
-              project={project}
-              onCancel={() => navigate('/')}
-              onSave={() => navigate('/')}
-            />
-          </Suspense>
-        </Layout>
-        <Suspense fallback={null}>
-          <CreateProjectModal
-            open={isCreateProjectModalOpen}
-            onCancel={() => setIsCreateProjectModalOpen(false)}
-          />
-        </Suspense>
-      </>
-    );
+  if (parsedRoute.type === 'legacy_edit') {
+    // La antigua página de edición ya no existe: los enlaces guardados van a «Acerca de».
+    return <Navigate to={routeForProjectWorkspace(parsedRoute.projectId, 'about')} replace />;
   }
 
   if (parsedRoute.type === 'notes') {
