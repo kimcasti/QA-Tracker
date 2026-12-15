@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   isolated-tests:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 does not support Ubuntu 26.04 (ubuntu-latest); go back to ubuntu-latest once Playwright is updated.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Point QA_SECURITY_SCRATCH at the runner temp directory
