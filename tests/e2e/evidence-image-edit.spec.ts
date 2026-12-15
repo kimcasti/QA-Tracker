@@ -23,6 +23,9 @@ async function pngBytes(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => console.error('Image edit harness:', error.message));
+  // Safety net: no test may reach the real Cloudinary. Tests that need it register their own
+  // mock afterwards (in Playwright the most recently registered route takes priority).
+  await page.route('https://api.cloudinary.com/**', route => route.abort());
   await page.route('**/__evidence-image-edit*', route => route.fulfill({
     contentType: 'text/html',
     body: `<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>

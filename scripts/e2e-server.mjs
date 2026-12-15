@@ -10,7 +10,12 @@ const server = await createServer({
       '/uploads': { target: process.env.PLAYWRIGHT_API_URL || 'http://localhost:1337', changeOrigin: true },
     },
   },
-  define: { 'import.meta.env.VITE_API_URL': JSON.stringify('http://127.0.0.1:3100') },
+  define: {
+    'import.meta.env.VITE_API_URL': JSON.stringify('http://127.0.0.1:3100'),
+    // The e2e server must never use the real Cloudinary account from the local .env files.
+    'import.meta.env.VITE_CLOUDINARY_CLOUD_NAME': JSON.stringify(''),
+    'import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET': JSON.stringify(''),
+  },
 });
 await server.listen();
 server.printUrls();
