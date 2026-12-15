@@ -88,6 +88,7 @@ import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValid
 
 const { Title, Text, Paragraph } = Typography;
 const BasicRichTextEditor = lazy(() => import('./BasicRichTextEditor'));
+const ProjectSketchWireframes = lazy(() => import('./about/ProjectSketchWireframes'));
 
 type AboutViewProps = {
   project: Project;
@@ -1904,6 +1905,13 @@ export default function AboutView({ project }: AboutViewProps) {
                     </Card>
                   </Col>
                 </Row>
+                <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
+                  <ProjectSketchWireframes key={project.documentId || project.id}
+                    projectId={project.documentId || project.id}
+                    projectName={project.name}
+                    hasBrief={Boolean(project.aiWireframeBrief?.trim())}
+                    canGenerate={!isViewer && canUseAi} />
+                </Suspense>
                 <ProjectWireframes key={project.documentId || project.id}
                   projectId={project.documentId || project.id}
                   hasBrief={Boolean(project.aiWireframeBrief?.trim())}

@@ -52,6 +52,22 @@ function createManualChunks(id: string) {
   }
 
   // Fuentes de la parte pública: un trozo propio evita que caigan en `vendor` (carga inicial).
+  // La fuente de los bocetos («Acerca de») va aparte: no debe viajar con la parte pública.
+  if (id.includes('/@fontsource/patrick-hand')) {
+    return 'sketch-fonts';
+  }
+
+  // roughjs y sus dependencias solo los usa el dibujante de bocetos (carga diferida): fuera de `vendor`.
+  if (
+    id.includes('/roughjs/') ||
+    id.includes('/hachure-fill/') ||
+    id.includes('/path-data-parser/') ||
+    id.includes('/points-on-curve/') ||
+    id.includes('/points-on-path/')
+  ) {
+    return 'sketch-rough';
+  }
+
   if (id.includes('/@fontsource')) {
     return 'public-fonts';
   }

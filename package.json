@@ -24,6 +24,7 @@
   "dependencies": {
     "@ant-design/icons": "6.1.0",
     "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/patrick-hand": "^5",
     "@google/genai": "^1.29.0",
     "@tailwindcss/vite": "^4.1.14",
     "@tanstack/react-query": "^5.79.0",
@@ -56,6 +57,7 @@
     "react-i18next": "^16.5.8",
     "react-router-dom": "^7.6.1",
     "recharts": "^3.7.0",
+    "roughjs": "^4.6.6",
     "swapy": "^1.0.5",
     "vite": "^6.2.0",
     "xlsx": "^0.18.5"

@@ -176,6 +176,15 @@ let aiProviderStatusCache: AiProviderStatus | null = null;
 let aiProviderStatusFetchedAt = 0;
 const AI_PROVIDER_STATUS_TTL_MS = 30_000;
 
+/** Refresca el contador de uso de IA tras una llamada que consume cuota (misma invalidación que `postAi`). */
+export async function refreshAiUsage() {
+  invalidateWorkspaceCache();
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['workspace'] }),
+    queryClient.invalidateQueries({ queryKey: ['workspace', 'organization-usage'] }),
+  ]);
+}
+
 async function postAi<T>(path: string, data: Record<string, unknown>) {
   try {
     const response = await Http.post(path, { data });

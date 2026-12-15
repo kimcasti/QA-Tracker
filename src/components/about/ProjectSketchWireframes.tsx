@@ -1,0 +1,179 @@
+import '@fontsource/patrick-hand/400.css';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Card, Collapse, Empty, Modal, Popconfirm, Skeleton, Typography } from 'antd';
+import { CopyOutlined, DownloadOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
+import { saveAs } from 'file-saver';
+import { generateSketches, hadServerResponse, loadSketches, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
+import { copySvgText } from './sketch/copySvg';
+import { SketchSvgView } from './sketch/SketchSvgView';
+import { buildBoardSvg, buildScreenSvg, serializeSvg, type SvgNode } from './sketch/sketchSvg';
+
+type Props = { projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean };
+
+const slugify = (value: string, fallback: string) =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || fallback;
+
+function downloadSvg(node: SvgNode, fileName: string) {
+  saveAs(new Blob([serializeSvg(node)], { type: 'image/svg+xml;charset=utf-8' }), fileName);
+}
+
+const formatDate = (iso: string) => new Date(iso).toLocaleString('es');
+
+// Descargar todo / Copiar para Figma de una versión: ambos usan el mismo string SVG.
+function useVersionActions(screens: SketchScreen[], projectName: string) {
+  const [copyState, setCopyState] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const downloadAll = () => downloadSvg(buildBoardSvg(screens), `bocetos-${slugify(projectName, 'proyecto')}.svg`);
+  const copyAll = async () => {
+    setCopyState('idle');
+    const ok = await copySvgText(serializeSvg(buildBoardSvg(screens)));
+    setCopyState(ok ? 'ok' : 'fail');
+  };
+  const buttons = <>
+    <Button className="!min-h-11" icon={<DownloadOutlined />} onClick={downloadAll}>Descargar todo (SVG)</Button>
+    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAll()}>Copiar para Figma</Button>
+  </>;
+  const feedback = <>
+    {copyState === 'ok' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. Abre tu archivo de Figma y pulsa Ctrl+V para pegarlo como capas editables.</Typography.Paragraph>}
+    {copyState === 'fail' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Usa «Descargar todo (SVG)» y arrastra el archivo a Figma." />}
+  </>;
+  return { buttons, feedback };
+}
+
+function VersionGallery({ version, projectName, onOpen, showActions = false }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean }) {
+  const { screens, pending } = version.spec;
+  const nodes = useMemo(() => screens.map((screen: SketchScreen, index) => buildScreenSvg(screen, index)), [screens]);
+  const actions = useVersionActions(screens, projectName);
+  return <div>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <Typography.Text className="text-qa-secondary">{screens.length} {screens.length === 1 ? 'pantalla' : 'pantallas'} · {formatDate(version.createdAt)}</Typography.Text>
+      {showActions && <div className="flex flex-wrap items-center gap-3">{actions.buttons}</div>}
+    </div>
+    {showActions && actions.feedback}
+    {pending && pending.length > 0 && <Typography.Paragraph className="text-qa-secondary">Módulos sin boceto en esta versión: {pending.join(', ')}</Typography.Paragraph>}
+    <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 xl:grid-cols-2">
+      {screens.map((screen: SketchScreen, index) => <li key={screen.id} className="min-w-0">
+        <Card size="small" title={<span className="whitespace-normal break-words">{screen.title}</span>}
+          extra={<Button className="!min-h-11" size="small" icon={<DownloadOutlined />}
+            onClick={() => downloadSvg(nodes[index], `boceto-${String(index + 1).padStart(2, '0')}-${slugify(screen.title, 'pantalla')}.svg`)}>Descargar SVG</Button>}>
+          <button type="button" aria-label={`Ampliar boceto: ${screen.title}`} onClick={() => onOpen(nodes[index], screen.title)}
+            className="block w-full cursor-zoom-in rounded border border-qa-border bg-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-primary">
+            <SketchSvgView node={nodes[index]} label={`Boceto de la pantalla ${screen.title}`} />
+          </button>
+        </Card>
+      </li>)}
+    </ol>
+  </div>;
+}
+
+export function ProjectSketchWireframes(props: Props) {
+  return <ProjectSketchWireframesContent key={props.projectId} {...props} />;
+}
+
+function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate }: Props) {
+  const [versions, setVersions] = useState<SketchVersion[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [needsRetry, setNeedsRetry] = useState(false);
+  const [preview, setPreview] = useState<{ node: SvgNode; title: string } | null>(null);
+  const alive = useRef(true);
+  const gate = useRef(false);
+  // Se conserva tras un fallo SIN respuesta del servidor: el reintento repite el mismo requestId.
+  const requestId = useRef<string | null>(null);
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const next = await loadSketches(projectId);
+      if (!alive.current) return false;
+      setVersions(next); setLoadError('');
+      return true;
+    } catch (cause) {
+      if (alive.current) setLoadError(cause instanceof Error && cause.message ? cause.message : 'No pudimos cargar los bocetos.');
+      return false;
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    alive.current = true;
+    void refresh();
+    return () => { alive.current = false; };
+  }, [projectId]);
+
+  const generate = async () => {
+    if (gate.current || !canGenerate || !alive.current) return;
+    gate.current = true; setBusy(true); setError(''); setNeedsRetry(false);
+    const id = requestId.current ?? crypto.randomUUID();
+    requestId.current = id;
+    try {
+      const created = await generateSketches(projectId, id);
+      requestId.current = null;
+      if (!alive.current) return;
+      setVersions(current => [created, ...(current ?? []).filter(item => item.id !== created.id)].slice(0, 10));
+    } catch (cause) {
+      if (!alive.current) return;
+      if (hadServerResponse(cause)) {
+        requestId.current = null;
+        setError(cause instanceof Error && cause.message ? cause.message : 'No se pudieron generar los bocetos.');
+      } else {
+        setNeedsRetry(true);
+        setError('No recibimos respuesta del servidor. Es posible que la versión sí se haya guardado: revisa la lista o reintenta sin riesgo de duplicar.');
+        void refresh();
+      }
+    } finally {
+      gate.current = false;
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  const latest = versions?.[0];
+  const older = versions?.slice(1) ?? [];
+  const noBrief = !hasBrief && !latest;
+  const disabled = loading || busy || noBrief;
+  const latestActions = useVersionActions(latest?.spec.screens ?? [], projectName);
+  const generateButton = <Button type="primary" className="!min-h-11" icon={<RobotOutlined />} loading={busy} disabled={disabled}
+    onClick={latest ? undefined : () => void generate()}>{latest ? 'Regenerar bocetos' : 'Generar bocetos'}</Button>;
+
+  return <section aria-label="Bocetos de pantallas" className="mt-6 min-w-0">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <Typography.Title level={4} style={{ margin: 0 }}>Bocetos de pantallas</Typography.Title>
+      {(canGenerate || latest) && <div className="flex flex-wrap items-center gap-3">
+        {canGenerate && (latest ? <Popconfirm title="Se creará una versión nueva y contará como un uso de IA." okText="Regenerar" cancelText="Cancelar" onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
+        {canGenerate && noBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
+        {latest && latestActions.buttons}
+      </div>}
+    </div>
+    {latest && latestActions.feedback}
+    <Typography.Paragraph className="text-qa-secondary">Una pantalla por módulo, en marco de escritorio. Descarga el SVG y arrástralo a Figma para editarlo.</Typography.Paragraph>
+
+    {busy && <Typography.Paragraph role="status" className="text-qa-secondary">Generando bocetos… puede tardar hasta un minuto.</Typography.Paragraph>}
+    {error && <Alert className="mb-3" type="warning" showIcon title={error}
+      action={needsRetry && <Button className="!min-h-11" size="small" disabled={busy} onClick={() => void generate()}>Reintentar</Button>} />}
+    {loadError && <Alert className="mb-3" type="error" showIcon title={loadError}
+      action={<Button className="!min-h-11" size="small" icon={<ReloadOutlined />} disabled={loading} onClick={() => void refresh()}>Reintentar</Button>} />}
+
+    {!versions ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null)
+      : !latest ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aún no has generado bocetos de pantallas." />
+      : <>
+        <VersionGallery key={latest.id} version={latest} projectName={projectName} onOpen={(node, title) => setPreview({ node, title })} />
+        {older.length > 0 && <Collapse className="mt-4" items={[{
+          key: 'history',
+          label: `Versiones anteriores (${older.length})`,
+          children: <Collapse accordion items={older.map(version => ({
+            key: version.id,
+            label: formatDate(version.createdAt),
+            children: <VersionGallery showActions version={version} projectName={projectName} onOpen={(node, title) => setPreview({ node, title })} />,
+          }))} />,
+        }]} />}
+      </>}
+
+    <Modal open={Boolean(preview)} onCancel={() => setPreview(null)} footer={null} destroyOnHidden width="min(1200px, 96vw)" title={preview?.title}>
+      {preview && <SketchSvgView node={preview.node} label={`Boceto ampliado: ${preview.title}`} />}
+    </Modal>
+  </section>;
+}
+
+export default ProjectSketchWireframes;
