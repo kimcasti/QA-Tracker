@@ -2,10 +2,15 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
 
+import { SectionToggleButton } from './SectionToggleButton';
 import { compactFlowSummary, formatWireframeScreenTitle } from './wireframePresentation';
 
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
-type Props = { projectId: string; hasBrief: boolean; canGenerate: boolean };
+type Props = {
+  projectId: string; hasBrief: boolean; canGenerate: boolean;
+  /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
+  collapsible?: { open: boolean; onToggle: () => void };
+};
 
 function WireframeVersionCard({ version, versionNumber, latest = false }: { version: WireframeGallery['versions'][number]; versionNumber: number; latest?: boolean }) {
   const screens = version.screens.map((screen, step) => ({ ...screen, step, preview: safeWireframeImage(screen.imageDataUrl) }));
@@ -24,7 +29,7 @@ function WireframeVersionCard({ version, versionNumber, latest = false }: { vers
         <Image src={screen.preview} alt={screen.title} style={{ width: '100%', maxHeight: latest ? 560 : 360, objectFit: 'contain' }} />
       </li>)}
     </ol>}
-    {moreScreens.length > 0 && <section aria-label={stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'} style={{ marginTop: 12, padding: 16, background: '#f8fafc', borderRadius: 8 }}>
+    {moreScreens.length > 0 && <section aria-label={stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'} style={{ marginTop: 12, paddingTop: 16, borderTop: '1px solid var(--qa-color-border, #d9e5ef)' }}>
       <Typography.Text strong>{stitchUrl ? 'Más pantallas en Stitch' : 'Pantallas del diseño'}</Typography.Text>
       <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 8 }}>{stitchUrl ? 'Abre el proyecto en Stitch para consultar las siguientes pantallas:' : 'Estas pantallas no tienen una vista previa en esta galería.'}</Typography.Paragraph>
       <ul aria-label={stitchUrl ? 'Pantallas para consultar en Stitch' : 'Pantallas sin vista previa'} style={{ paddingLeft: 20, margin: 0 }}>
@@ -40,7 +45,9 @@ export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
+function ProjectWireframesContent({ projectId, hasBrief, canGenerate, collapsible }: Props) {
+  const bodyId = useId();
+  const open = collapsible ? collapsible.open : true;
   const [gallery, setGallery] = useState<WireframeGallery | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -164,15 +171,21 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
       }
     } finally { gate.current = false; if (alive.current) setBusy(false); }
   };
-  return <section aria-label="Wireframes lo-fi" style={{ marginTop: 24 }}>
-    <Space wrap style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-      <Typography.Title level={4} style={{ margin: 0 }}>Wireframes lo-fi</Typography.Title>
-      <Space wrap>
-        <Button type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
+  const summary = collapsible && !open && gallery?.versions.length ? `Versión ${gallery.versions.length}` : null;
+  return <section aria-label="Wireframes lo-fi" style={collapsible ? undefined : { marginTop: 24 }}>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" style={{ marginBottom: open ? 12 : 0 }}>
+      <div className={`flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 ${collapsible ? 'flex-1' : ''}`.trim()}>
+        <Typography.Title level={4} style={{ margin: 0 }}>Wireframes lo-fi</Typography.Title>
+        {summary && <Typography.Text type="secondary">{summary}</Typography.Text>}
+      </div>
+      {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Wireframes lo-fi" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
+      {open && <div className={`flex flex-wrap items-center gap-2 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
+        <Button className="!min-h-11" type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
         {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
         {canGenerate && !hasHistory && !hasBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
-      </Space>
-    </Space>
+      </div>}
+    </div>
+    <div id={bodyId} hidden={!open}>
     <Typography.Paragraph type="secondary">Cinco pantallas separadas: acceso, menú, listado, formulario y revisión. Según los requisitos del proyecto.</Typography.Paragraph>
 
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
@@ -201,6 +214,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
         </section>}
       </>}
     <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
+    </div>
     <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
       {hasHistory ? <>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión de cinco pantallas, conservando la anterior. Se enviarán cinco solicitudes de generación a Stitch; cada una puede consumir cuota.</Typography.Text>

@@ -139,7 +139,7 @@ export function ProjectExternalContacts({ scope }: { scope: ExternalContactScope
     needsVerification ? <Alert type="warning" showIcon title="No pudimos verificar los contactos externos de este proyecto."
       description={<>
         Reintenta la verificación antes de agregar un contacto. No se guardará nada hasta confirmar la organización y consultar el directorio.
-        <div className="mt-3"><Button aria-label="Reintentar verificación" loading={contactsQuery.isFetching}
+        <div className="mt-3"><Button className="!min-h-11" aria-label="Reintentar verificación" loading={contactsQuery.isFetching}
           onClick={() => void contactsQuery.refetch()}>Reintentar verificación</Button></div>
       </>} /> : undefined;
   return <>

@@ -1,3 +1,4 @@
+import { ExportOutlined, GlobalOutlined } from '@ant-design/icons';
 import type { ProjectEnvironment } from '../../types';
 import { normalizeEnvironmentUrl } from '../../modules/projects/utils/environmentUrl';
 import { environmentHost } from '../../modules/projects/utils/projectEnvironments';
@@ -8,6 +9,10 @@ type ProjectEnvironmentBadgesProps = {
   size?: 'default' | 'compact';
   /** Rótulo opcional antepuesto a las etiquetas; solo se pinta si hay etiquetas. */
   label?: string;
+  /** Icono de globo (decorativo) delante del rótulo. Solo tiene efecto con `label`. */
+  showLabelIcon?: boolean;
+  /** Icono de enlace externo (decorativo) al final del dominio de cada etiqueta. */
+  showExternalIcon?: boolean;
 };
 
 /**
@@ -18,6 +23,8 @@ export function ProjectEnvironmentBadges({
   environments,
   size = 'default',
   label,
+  showLabelIcon = false,
+  showExternalIcon = false,
 }: ProjectEnvironmentBadgesProps) {
   const compact = size === 'compact';
   const items = environments.flatMap(environment => {
@@ -56,6 +63,9 @@ export function ProjectEnvironmentBadges({
               }`}
             >
               <span className="max-w-[16rem] truncate whitespace-nowrap">{item.host}</span>
+              {showExternalIcon ? (
+                <ExportOutlined aria-hidden="true" className="ml-1.5 shrink-0 text-[10px]" />
+              ) : null}
             </span>
           </a>
         </li>
@@ -67,7 +77,10 @@ export function ProjectEnvironmentBadges({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="text-xs font-medium text-qa-secondary">{label}</span>
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-qa-secondary">
+        {showLabelIcon ? <GlobalOutlined aria-hidden="true" /> : null}
+        {label}
+      </span>
       {list}
     </div>
   );

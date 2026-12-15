@@ -208,29 +208,112 @@ try {
   assert.equal(writes.length, beforeCancel);
   cases.push('Canceling an external contact produces no write');
   await page.waitForFunction(() => !document.querySelector('.ant-message-notice'), null, { timeout: 10000 });
-  for (const width of [1280, 1024, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
-    const label = page.getByText(/^Participantes$/i).first();
+  // Los datos de minutas viven ahora en el panel lateral «Minutas de reunión»: se abre antes de medir.
+  const openMeetingsButton = page.getByRole('button', { name: 'Abrir minutas de reunión', exact: true });
+  const meetingsPanel = page.getByRole('dialog', { name: 'Minutas de reunión' });
+  const measureParticipantsLabel = async (description) => {
+    const label = meetingsPanel.getByText(/^Participantes$/i).first();
     await label.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     const geometry = await label.evaluate(element => {
-      let card = element.parentElement;
-      while (card?.parentElement && parseFloat(getComputedStyle(card).borderRadius) < 6) card = card.parentElement;
-      const cardBounds = card.getBoundingClientRect();
+      const summary = element.closest('dl');
+      const summaryBounds = summary.getBoundingClientRect();
       const range = document.createRange(); range.selectNodeContents(element);
       const textRects = Array.from(range.getClientRects()).map(rect => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }));
-      return { textRects, card: { left: cardBounds.left, right: cardBounds.right, top: cardBounds.top, bottom: cardBounds.bottom } };
+      return { textRects, card: { left: summaryBounds.left, right: summaryBounds.right, top: summaryBounds.top, bottom: summaryBounds.bottom } };
     });
     assert.ok(geometry.textRects.length > 0);
     assert.equal(new Set(geometry.textRects.map(rect => Math.round(rect.top))).size, 1,
-      `PARTICIPANTES must remain a whole readable word at ${width}px: ${JSON.stringify(geometry)}`);
+      `PARTICIPANTES must remain a whole readable word ${description}: ${JSON.stringify(geometry)}`);
     for (const rect of geometry.textRects) {
       assert.ok(rect.left >= geometry.card.left - 1 && rect.right <= geometry.card.right + 1,
-        `PARTICIPANTES must fit the metric card at ${width}px: ${JSON.stringify(geometry)}`);
+        `PARTICIPANTES must fit the summary ${description}: ${JSON.stringify(geometry)}`);
       assert.ok(rect.top >= geometry.card.top - 1 && rect.bottom <= geometry.card.bottom + 1);
     }
+  };
+  for (const width of [1280, 1024, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await openMeetingsButton.click();
+    await meetingsPanel.waitFor();
+    await page.waitForTimeout(400);
+    await measureParticipantsLabel(`at ${width}px`);
     await page.screenshot({ path: path.join(output, `about-${width}.png`), fullPage: true, animations: 'disabled' });
-    cases.push(`Meeting participant label stays whole and fits its card at ${width}px`);
+    cases.push(`Meeting participant label stays whole and fits its summary at ${width}px`);
+    if (width === 1280) {
+      // Redimensionado nativo del Drawer: arrastrar el borde izquierdo hasta el máximo (860) y el mínimo (400).
+      const wrapper = page.locator('.ant-drawer-content-wrapper');
+      const dragger = page.locator('.ant-drawer-resizable-dragger').first();
+      const dragTo = async (targetLeft) => {
+        const handle = await dragger.boundingBox();
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + 200);
+        await page.mouse.down();
+        await page.mouse.move(targetLeft, handle.y + 200, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(200);
+        return (await wrapper.boundingBox()).width;
+      };
+      const widest = await dragTo(20);
+      assert.equal(Math.round(widest), 860, `Dragging past the maximum must stop at 860px (got ${widest}).`);
+      await measureParticipantsLabel('at the 860px panel width');
+      const narrowest = await dragTo(1270);
+      assert.equal(Math.round(narrowest), 400, `Dragging past the minimum must stop at 400px (got ${narrowest}).`);
+      await measureParticipantsLabel('at the 400px panel width');
+      assert.equal(await page.evaluate(() => localStorage.getItem('qa-tracker:about-meetings-drawer-width')), '400');
+      cases.push('Meetings drawer resizes between 400px and 860px and remembers the width');
+      // El formulario vive en una pestaña del panel: ningún flujo de minutas abre un Modal.
+      assert.equal(await page.locator('.ant-modal-wrap').count(), 0);
+      await meetingsPanel.getByRole('tab', { name: 'Nueva minuta', exact: true }).click();
+      const titleInput = meetingsPanel.getByLabel('Título');
+      await titleInput.waitFor();
+      await titleInput.fill('Minuta dentro del panel');
+      await meetingsPanel.getByRole('tab', { name: /^Minutas/ }).click();
+      await meetingsPanel.getByRole('tab', { name: 'Nueva minuta', exact: true }).click();
+      assert.equal(await titleInput.inputValue(), 'Minuta dentro del panel', 'Switching tabs must keep the draft.');
+      assert.equal(await page.locator('.ant-modal-wrap:visible').count(), 0);
+      await meetingsPanel.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await meetingsPanel.getByRole('tab', { name: /^Minutas/, selected: true }).waitFor();
+      assert.equal(writes.filter(item => /meeting-notes/.test(item.path)).length, 0);
+      cases.push('Meeting form lives in a drawer tab, keeps its draft across tabs and cancels without writes');
+    }
+    await page.keyboard.press('Escape');
+    await meetingsPanel.waitFor({ state: 'hidden' });
+  }
+  // El panel nunca supera el viewport: ancho guardado mayor abriendo en móvil, y arrastre en escritorio seguido de estrechar la ventana.
+  {
+    const drawerWrapper = page.locator('.ant-drawer-content-wrapper');
+    const assertWithinViewport = async (description) => {
+      const box = await drawerWrapper.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, width: rect.width, innerWidth: window.innerWidth };
+      });
+      assert.ok(box.left >= 0, `Meetings drawer must not start off-screen ${description}: ${JSON.stringify(box)}`);
+      assert.ok(box.width <= box.innerWidth, `Meetings drawer must not exceed the viewport ${description}: ${JSON.stringify(box)}`);
+    };
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.evaluate(() => localStorage.setItem('qa-tracker:about-meetings-drawer-width', '860'));
+    await page.goto(origin + '/__qa_local?view=about&tab=acceso', { waitUntil: 'networkidle' });
+    await openMeetingsButton.click();
+    await meetingsPanel.waitFor();
+    await page.waitForTimeout(400);
+    await assertWithinViewport('when opened at 375px with a stored width of 860px');
+    await page.keyboard.press('Escape');
+    await meetingsPanel.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openMeetingsButton.click();
+    await meetingsPanel.waitFor();
+    await page.waitForTimeout(400);
+    const dragHandle = await page.locator('.ant-drawer-resizable-dragger').first().boundingBox();
+    await page.mouse.move(dragHandle.x + dragHandle.width / 2, dragHandle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(20, dragHandle.y + 200, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForTimeout(300);
+    await assertWithinViewport('after dragging wide on desktop and narrowing the window to 375px');
+    await page.keyboard.press('Escape');
+    await meetingsPanel.waitFor({ state: 'hidden' });
+    cases.push('Meetings drawer never exceeds the viewport at 375px (stored width and drag-then-narrow)');
   }
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + '/__qa_local?view=about&tab=acceso&role=viewer', { waitUntil: 'networkidle' });

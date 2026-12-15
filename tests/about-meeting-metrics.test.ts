@@ -1,24 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-import { transformSync } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Typography } from 'antd';
-import { softSurface } from '../src/theme/palette';
+import { MeetingNotesSummary } from '../src/components/about/MeetingNotesList';
 
-test('meeting PARTICIPANTES label wraps visibly inside narrow metric instead of forcing nowrap or clipping', () => {
-  const source = readFileSync(new URL('../src/components/AboutView.tsx', import.meta.url), 'utf8');
-  const metric = source.slice(source.indexOf('function MetricPill('), source.indexOf('function HeaderActionButton('));
-  assert.ok(metric.length > 0);
-  const compiled = transformSync(`${metric}\nmodule.exports = MetricPill;`, { loader: 'tsx', format: 'cjs' }).code;
-  const module = { exports: null as any };
-  runInNewContext(compiled, { module, React, Text: Typography.Text, softSurface });
-  const html = renderToStaticMarkup(React.createElement(module.exports, { label: 'Participantes', value: 3, accent: '#123456' }));
+// Defecto que protege: la etiqueta «Participantes» del resumen de minutas se partía o se cortaba
+// cuando la columna era estrecha. Debe poder envolver (no nowrap, sin elipsis ni overflow oculto).
+test('meeting PARTICIPANTES label wraps visibly inside the narrow summary instead of forcing nowrap or clipping', () => {
+  const html = renderToStaticMarkup(React.createElement(MeetingNotesSummary, { notes: 4, participants: 3 }));
   assert.match(html, />Participantes</);
-  assert.doesNotMatch(html, /whitespace-nowrap|text-overflow:ellipsis|overflow:hidden|display:none/);
-  assert.match(html, /white-space:normal/);
-  assert.match(html, /overflow-wrap:anywhere/);
-  assert.match(html, /min-width:0/);
+  assert.match(html, />Minutas</);
+  assert.doesNotMatch(html, /whitespace-nowrap|truncate|text-overflow:ellipsis|overflow:hidden|display:none/);
+  const label = html.match(/<dt[^>]*>Participantes<\/dt>/)?.[0] ?? '';
+  assert.ok(label.length > 0, 'the label must be its own <dt> element');
+  assert.match(label, /white-space:normal/);
+  assert.match(label, /overflow-wrap:anywhere/);
+  assert.match(label, /min-width:0/);
+});
+
+test('meeting summary keeps both figures side by side with a vertical divider and no card box', () => {
+  const html = renderToStaticMarkup(React.createElement(MeetingNotesSummary, { notes: 4, participants: 3 }));
+  assert.match(html, /grid-cols-2/);
+  assert.match(html, /border-l border-qa-border/);
+  assert.doesNotMatch(html, /shadow|rounded|gradient|dashed/);
 });

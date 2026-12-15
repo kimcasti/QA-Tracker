@@ -245,7 +245,7 @@ function AccountsCard({
     <section aria-labelledby="project-environment-accounts-title" className="@container">
       <Card
         variant="borderless"
-        className="rounded-[28px] qa-surface-card"
+        className="rounded-[28px] qa-surface-card qa-flat-surface"
         styles={{ body: { padding: 24 } }}
       >
         <div className="mb-5 flex min-w-0 items-center gap-3">

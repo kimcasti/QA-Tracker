@@ -4,6 +4,10 @@ import ProjectEditModal from './about/ProjectEditModal';
 import { ProjectAccountsPanel } from './about/ProjectAccountsPanel';
 import { useEnvironmentAccounts } from '../modules/projects/hooks/useEnvironmentAccounts';
 import { ProjectEnvironmentBadges } from './about/ProjectEnvironmentBadges';
+import { ProjectHeaderMetrics } from './about/ProjectHeaderMetrics';
+import { ProjectProgressHealth } from './about/ProjectProgressHealth';
+import { MeetingNotesDrawer, type MeetingPanelTab } from './about/MeetingNotesDrawer';
+import { MeetingNotesList } from './about/MeetingNotesList';
 import {
   getInitials,
   normalizeProjectServiceBillingPhases,
@@ -12,12 +16,13 @@ import {
 import { useProjectLogoUpload } from './about/useProjectLogoUpload';
 import { ProjectContextSummary, type ContextSection } from './about/ProjectContextSummary';
 import {
-  applicationTypeLabel,
   isAiOutputStale,
   isApplicationType,
   projectContextFingerprint,
 } from './about/projectAiContext';
 import { ProjectWireframes } from './about/ProjectWireframes';
+import { SectionToggleButton } from './about/SectionToggleButton';
+import { loadIaSections, saveIaSections, type IaSectionKey } from './about/iaSections';
 import {
   ABOUT_TAB_PARAM,
   countEnvironmentAccounts,
@@ -26,7 +31,7 @@ import {
   type AboutTabKey,
 } from './about/aboutTabs';
 import { useSearchParams } from 'react-router-dom';
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -34,16 +39,13 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Empty,
   Form,
   Input,
   InputNumber,
   Modal,
-  Progress,
   Row,
   Space,
-  Table,
   Tabs,
   Tag,
   Tooltip,
@@ -54,20 +56,16 @@ import {
 import {
   BulbOutlined,
   CalendarOutlined,
-  ClockCircleOutlined,
   CopyOutlined,
   CrownOutlined,
   EditOutlined,
   FileTextOutlined,
   MessageOutlined,
-  MinusOutlined,
-  PlusOutlined,
   ProfileOutlined,
   RobotOutlined,
-  SearchOutlined,
+  TagOutlined,
   TeamOutlined,
   UploadOutlined,
-  WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useBugs } from '../modules/bugs/hooks/useBugs';
@@ -389,55 +387,6 @@ function buildMeetingAiPreviewText(input: {
   return sections.join('\n\n');
 }
 
-function formatMeetingNoteDate(value?: string) {
-  if (!value) return 'Sin fecha';
-  const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD MMM YYYY') : value;
-}
-
-function getMeetingParticipantCountLabel(value?: string) {
-  const count = String(value || '')
-    .split(',')
-    .map(item => item.trim())
-    .filter(Boolean).length;
-
-  if (count === 0) return 'Sin participantes';
-  return `${count} participante${count === 1 ? '' : 's'}`;
-}
-
-function getMeetingPreview(value?: string) {
-  const compact = stripHtmlToText(normalizeEvidenceHtml(value))
-    .replace(/\s+/g, ' ')
-    .trim();
-  return compact || 'Sin notas registradas.';
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function highlightSearchMatch(value: string, query: string) {
-  const source = String(value || '');
-  const normalizedQuery = query.trim();
-
-  if (!normalizedQuery) {
-    return source;
-  }
-
-  const expression = new RegExp(`(${escapeRegExp(normalizedQuery)})`, 'ig');
-  const segments = source.split(expression);
-
-  return segments.map((segment, index) =>
-    segment.toLocaleLowerCase() === normalizedQuery.toLocaleLowerCase() ? (
-      <mark key={`${segment}-${index}`} className="rounded bg-amber-100 px-1 py-0.5 text-inherit">
-        {segment}
-      </mark>
-    ) : (
-      <React.Fragment key={`${segment}-${index}`}>{segment}</React.Fragment>
-    ),
-  );
-}
-
 function getMeetingNoteSortValue(note: Pick<MeetingNote, 'date' | 'time'>) {
   const date = String(note.date || '').trim();
   const time = String(note.time || '').trim() || '00:00';
@@ -460,6 +409,7 @@ function SurfaceCard({
   extra,
   extraBelow,
   stackHeader = false,
+  collapsed = false,
   className = '',
 }: {
   title: string;
@@ -469,6 +419,7 @@ function SurfaceCard({
   extra?: React.ReactNode;
   extraBelow?: React.ReactNode;
   stackHeader?: boolean;
+  collapsed?: boolean;
   className?: string;
 }) {
   return (
@@ -477,16 +428,16 @@ function SurfaceCard({
       className={`rounded-[28px] qa-surface-card ${className}`.trim()}
       styles={{ body: { padding: 24 } }}
     >
-      <div className="mb-5">
+      <div className={collapsed ? '' : 'mb-5'}>
         <div
           className={`gap-3 ${
             stackHeader ? 'flex flex-col items-stretch' : 'flex items-start justify-between'
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <IconBadge accent={accent}>{icon}</IconBadge>
+            <IconBadge accent={accent} className="!h-10 !w-10 sm:!h-12 sm:!w-12">{icon}</IconBadge>
             <div className="min-w-0 flex-1">
-              <Title level={4} className="!mb-0 !text-slate-900">
+              <Title level={4} className="!mb-0 !break-normal !text-base !text-slate-900 sm:!text-xl">
                 {title}
               </Title>
             </div>
@@ -614,8 +565,8 @@ function AiUpgradeBanner({
   onUpgradeGrowth: () => void;
 }) {
   return (
-    <div className="rounded-[28px] border border-[rgba(245,158,11,0.45)] bg-[linear-gradient(135deg,rgba(255,248,230,0.92)_0%,rgba(255,255,255,0.98)_38%,rgba(255,251,235,0.92)_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(245,158,11,0.08)]">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="@container rounded-[28px] border border-[rgba(245,158,11,0.45)] bg-[linear-gradient(135deg,rgba(255,248,230,0.92)_0%,rgba(255,255,255,0.98)_38%,rgba(255,251,235,0.92)_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(245,158,11,0.08)]">
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-center @2xl:justify-between">
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[rgba(251,191,36,0.10)] text-amber-500">
             <span className="text-[28px] leading-none">⚡</span>
@@ -636,7 +587,7 @@ function AiUpgradeBanner({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex shrink-0 flex-col gap-3 @sm:flex-row @sm:items-center">
           <Button
             onClick={onViewPlans}
             className="h-12 rounded-[20px] border-slate-200 bg-white px-6 font-semibold text-slate-700 shadow-sm"
@@ -661,27 +612,32 @@ function AiUpgradeBanner({
   );
 }
 
-function IconActionButton({
+function HeaderSquareButton({
   label,
-  title,
+  tooltip,
   onClick,
+  expanded,
   children,
 }: {
   label: string;
-  title: string;
-  onClick?: () => void;
+  tooltip: string;
+  onClick: () => void;
+  expanded?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={title}
-      className="ml-auto flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-transparent p-0"
-    >
-      {children}
-    </button>
+    <Tooltip title={tooltip}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-expanded={expanded}
+        aria-haspopup={expanded === undefined ? undefined : 'dialog'}
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-qa-border bg-white p-0 text-lg text-qa-primary transition-colors hover:bg-qa-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qa-accent"
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -705,8 +661,13 @@ export default function AboutView({ project }: AboutViewProps) {
     useParticipantDirectoryMembers(true);
   const { logoPreview, handleLogoUpload } = useProjectLogoUpload(project);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
-  const [isMeetingHistoryOpen, setIsMeetingHistoryOpen] = useState(false);
+  // Panel lateral de minutas: abierto/cerrado, pestaña activa y sesión del formulario.
+  const [isMeetingDrawerOpen, setIsMeetingDrawerOpen] = useState(false);
+  const [meetingPanelTab, setMeetingPanelTab] = useState<MeetingPanelTab>('listado');
+  // Hay un borrador (nuevo o de una minuta existente) en el formulario; sobrevive a cambiar de pestaña.
+  const [isMeetingFormStarted, setIsMeetingFormStarted] = useState(false);
+  // Cambia al empezar y al terminar una sesión de formulario (reinicia la sesión de voz del editor).
+  const [meetingFormSession, setMeetingFormSession] = useState(0);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isSavingMeetingNote, setIsSavingMeetingNote] = useState(false);
   const [isImprovingMeetingNotes, setIsImprovingMeetingNotes] = useState(false);
@@ -919,7 +880,13 @@ export default function AboutView({ project }: AboutViewProps) {
 
   const handleCloseEdit = () => setIsEditModalOpen(false);
 
-  const openMeetingModal = (note?: MeetingNote) => {
+  const openMeetingDrawer = () => {
+    setMeetingPanelTab('listado');
+    setIsMeetingDrawerOpen(true);
+  };
+
+  // Prepara el formulario (nueva minuta o edición) y abre su pestaña.
+  const startMeetingForm = (note?: MeetingNote) => {
     const participants = note?.participants
       ? note.participants
           .split(',')
@@ -940,17 +907,28 @@ export default function AboutView({ project }: AboutViewProps) {
       aiActions: note?.aiActions || '',
       aiNextSteps: note?.aiNextSteps || '',
     });
-    if (note) {
-      setIsMeetingHistoryOpen(false);
-    }
     setEditingMeetingNote(note || null);
-    setIsMeetingModalOpen(true);
+    setIsMeetingFormStarted(true);
+    setMeetingFormSession(previous => previous + 1);
+    setMeetingPanelTab('formulario');
   };
 
-  const closeMeetingModal = () => {
-    setIsMeetingModalOpen(false);
+  // Cambiar a «Minutas» no toca el borrador; entrar al formulario sin borrador prepara uno nuevo.
+  const handleMeetingPanelTabChange = (tab: MeetingPanelTab) => {
+    if (tab === 'formulario' && !isMeetingFormStarted) {
+      startMeetingForm();
+      return;
+    }
+    setMeetingPanelTab(tab);
+  };
+
+  // Guardado correcto o «Cancelar»: limpia el formulario y vuelve al listado.
+  const closeMeetingForm = () => {
     setEditingMeetingNote(null);
+    setIsMeetingFormStarted(false);
+    setMeetingFormSession(previous => previous + 1);
     meetingNoteForm.resetFields();
+    setMeetingPanelTab('listado');
   };
 
   const ensureAiProvider = async () => {
@@ -1210,7 +1188,7 @@ export default function AboutView({ project }: AboutViewProps) {
       message.success(
         editingMeetingNote ? 'Minuta actualizada correctamente' : 'Minuta creada correctamente',
       );
-      closeMeetingModal();
+      closeMeetingForm();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Failed to save meeting note:', error);
@@ -1219,67 +1197,6 @@ export default function AboutView({ project }: AboutViewProps) {
       setIsSavingMeetingNote(false);
     }
   };
-
-  const meetingHistoryColumns = [
-    {
-      title: 'Título',
-      dataIndex: 'title',
-      key: 'title',
-      width: 240,
-      render: (_: string, record: MeetingNote) => (
-        <div>
-          <Text strong className="text-slate-800">
-            {highlightSearchMatch(record.title || `Minuta del ${record.date}`, meetingSearchTerm)}
-          </Text>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1">
-              <CalendarOutlined />
-              {record.date}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <ClockCircleOutlined />
-              {record.time || 'Sin hora'}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: 'Participantes',
-      dataIndex: 'participants',
-      key: 'participants',
-      width: 220,
-      render: (value: string) => (
-        <Paragraph className="!mb-0 text-sm text-slate-600" ellipsis={{ rows: 3, tooltip: true }}>
-          {value?.trim() || 'Sin participantes'}
-        </Paragraph>
-      ),
-    },
-    {
-      title: 'Resumen',
-      dataIndex: 'notes',
-      key: 'notes',
-      render: (value: string) => (
-        <Paragraph className="!mb-0 text-sm text-slate-500" ellipsis={{ rows: 2, tooltip: true }}>
-          {highlightSearchMatch(getMeetingPreview(value), meetingSearchTerm)}
-        </Paragraph>
-      ),
-    },
-    {
-      title: 'Acciones',
-      key: 'actions',
-      width: 110,
-      render: (_: unknown, record: MeetingNote) =>
-        !isViewer ? (
-          <Button
-            type="text"
-            icon={<EditOutlined />}
-            onClick={() => openMeetingModal(record)}
-            className="text-slate-600"
-          />
-        ) : null,
-    },
-  ];
 
   // «Cuentas de prueba» existe si el proyecto tiene documentId y entornos (condición síncrona, para
   // que la pestaña no aparezca ni desaparezca con la carga). El contador y el estado del panel salen
@@ -1294,6 +1211,21 @@ export default function AboutView({ project }: AboutViewProps) {
     ? ['contexto', 'ia', 'cuentas', 'acceso']
     : ['contexto', 'ia', 'acceso'];
   const activeAboutTab = resolveAboutTab(searchParams.get(ABOUT_TAB_PARAM), availableAboutTabs);
+  // Secciones plegables de «IA y wireframes»: se recuerdan en localStorage (lectura tolerante).
+  const iaSectionsId = useId();
+  const [iaSections, setIaSections] = useState(loadIaSections);
+  const toggleIaSection = (key: IaSectionKey) => {
+    setIaSections(previous => ({ ...previous, [key]: !previous[key] }));
+  };
+  const iaSectionsLoaded = useRef(false);
+  useEffect(() => {
+    // La primera pasada solo refleja lo leído: se persiste a partir de la primera alternancia.
+    if (!iaSectionsLoaded.current) {
+      iaSectionsLoaded.current = true;
+      return;
+    }
+    saveIaSections(iaSections);
+  }, [iaSections]);
   const handleAboutTabChange = (key: AboutTabKey) => {
     setSearchParams(
       previous => {
@@ -1308,356 +1240,316 @@ export default function AboutView({ project }: AboutViewProps) {
 
   return (
     <>
-      <Row gutter={[24, 24]} align="stretch">
-        <Col xs={24} xl={17}>
-          <Card
-            variant="borderless"
-            className="overflow-hidden rounded-[30px] qa-surface-card"
-            styles={{ body: { padding: 32 } }}
-            style={{
-              background: `linear-gradient(180deg, ${qaPalette.card} 0%, ${softSurface(qaPalette.accent)} 100%)`,
-            }}
-          >
-            <div className="flex flex-col gap-8">
-              <div className="flex flex-col gap-6">
-                <div className="flex flex-col gap-5">
-                  <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row">
-                      <div className="relative shrink-0 group">
-                        <Avatar
-                          size={96}
-                          shape="square"
-                          src={logoPreview}
-                          className="border border-slate-100 shadow-lg"
-                          style={{
-                            borderRadius: 26,
-                            background: logoPreview
-                              ? undefined
-                              : `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
-                            color: '#fff',
-                            fontWeight: 700,
-                            fontSize: 28,
-                          }}
-                        >
-                          {!logoPreview ? getInitials(project.name) : null}
-                        </Avatar>
-                        {!isViewer ? (
-                          <Upload
-                            showUploadList={false}
-                            beforeUpload={handleLogoUpload}
-                            accept=".png,.jpg,.jpeg,.webp,.svg"
-                            className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100"
-                          >
-                            <div className="flex h-full w-full cursor-pointer items-center justify-center rounded-[26px] bg-slate-950/25 text-white">
-                              <UploadOutlined className="text-xl" />
-                            </div>
-                          </Upload>
-                        ) : null}
-                      </div>
-
-                      <div className="min-w-0 space-y-3">
-                        <Space size={[8, 8]} wrap>
-                          <Tag
-                            variant="filled"
-                            className="rounded-full px-3 py-1 font-semibold"
-                            style={{
-                              color: qaPalette.primary,
-                              backgroundColor: softSurface(qaPalette.primary),
-                            }}
-                          >
-                            Resumen del proyecto
-                          </Tag>
-                          <Tag
-                            variant="filled"
-                            className="rounded-full px-3 py-1 font-semibold"
-                            style={{
-                              color: qaPalette.accent,
-                              backgroundColor: softSurface(qaPalette.accent),
-                            }}
-                          >
-                            Proyecto
-                          </Tag>
-                          <Tag
-                            variant="filled"
-                            className="rounded-full px-3 py-1 font-semibold"
-                            style={{
-                              color: statusMeta.color,
-                              backgroundColor: softSurface(statusMeta.color),
-                            }}
-                          >
-                            {statusMeta.label}
-                          </Tag>
-                          {isApplicationType(project.applicationType) ? (
-                            <Tag
-                              variant="filled"
-                              className="rounded-full px-3 py-1 font-semibold"
-                              style={{
-                                color: qaPalette.secondary,
-                                backgroundColor: softSurface(qaPalette.secondary),
-                              }}
-                            >
-                              {applicationTypeLabel(project.applicationType)}
-                            </Tag>
-                          ) : null}
-                        </Space>
-
-                        <div>
-                          <Title level={2} className="!mb-2 !text-[length:clamp(1.5rem,6vw,1.875rem)] !text-slate-950 break-words">
-                            {project.name}
-                          </Title>
-                          <Space size={16} wrap className="text-sm text-slate-500">
-                            <span className="inline-flex items-center gap-2">
-                              <ProfileOutlined />
-                              {project.version || 'Sin versión registrada'}
-                            </span>
-                            {headerDate ? (
-                              <span
-                                className="inline-flex items-center gap-2"
-                                title={headerDate.title}
-                              >
-                                <CalendarOutlined />
-                                {headerDate.label}
-                              </span>
-                            ) : null}
-                          </Space>
-                        </div>
-
-                        <Paragraph className="!mb-0 max-w-3xl text-base leading-7 text-slate-500">
-                          {project.description ||
-                            'Gestiona el contexto del proyecto, su narrativa de negocio y las minutas clave del equipo QA en un solo espacio.'}
-                        </Paragraph>
-                      </div>
-                    </div>
-
+      <div className="mx-auto w-full max-w-[1520px]">
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 basis-64 items-center gap-4 sm:gap-5">
+                  <div className="relative shrink-0 group">
+                    <Avatar
+                      size={96}
+                      shape="square"
+                      src={logoPreview}
+                      className="border border-qa-border shadow-lg"
+                      style={{
+                        borderRadius: 26,
+                        background: logoPreview
+                          ? undefined
+                          : `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
+                        color: '#fff',
+                        fontWeight: 700,
+                        fontSize: 28,
+                      }}
+                    >
+                      {!logoPreview ? getInitials(project.name) : null}
+                    </Avatar>
                     {!isViewer ? (
-                      <div className="flex justify-end">
-                        <IconActionButton
-                          onClick={() => handleOpenEdit()}
-                          label="Editar proyecto"
-                          title="Editar proyecto"
-                        >
-                          <IconBadge
-                            accent={qaPalette.primary}
-                            className="h-10 w-10 rounded-xl border-current bg-white text-current shadow-none"
-                          >
-                            <EditOutlined className="text-sm" />
-                          </IconBadge>
-                        </IconActionButton>
-                      </div>
+                      <Upload
+                        showUploadList={false}
+                        beforeUpload={handleLogoUpload}
+                        accept=".png,.jpg,.jpeg,.webp,.svg"
+                        className="absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100"
+                      >
+                        <div className="flex h-full w-full cursor-pointer items-center justify-center rounded-[26px] bg-slate-950/25 text-white">
+                          <UploadOutlined className="text-xl" />
+                        </div>
+                      </Upload>
                     ) : null}
                   </div>
-
-                  {project.environments?.length ? (
-                    <ProjectEnvironmentBadges
-                      environments={project.environments}
-                      size="compact"
-                      label="Entornos"
-                    />
-                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <Title
+                        level={2}
+                        className="!mb-0 !text-[length:clamp(1.5rem,6vw,1.875rem)] !font-bold !text-qa-text break-words"
+                      >
+                        {project.name}
+                      </Title>
+                      <span
+                        className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold"
+                        style={{
+                          color: statusMeta.color,
+                          backgroundColor: softSurface(statusMeta.color),
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: statusMeta.color }}
+                        />
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-qa-secondary">
+                      <span className="inline-flex items-center gap-2">
+                        <TagOutlined aria-hidden="true" />
+                        {project.version || 'Sin versión registrada'}
+                      </span>
+                      {headerDate ? (
+                        <>
+                          <span aria-hidden="true" className="h-4 w-px bg-qa-border" />
+                          <span className="inline-flex items-center gap-2" title={headerDate.title}>
+                            <CalendarOutlined aria-hidden="true" />
+                            {headerDate.label}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-stretch justify-center gap-3">
-                  <MetricPill
-                    label="Funcionalidades"
-                    value={stats.functionalities}
-                    accent={qaPalette.primary}
-                    className="w-full sm:w-[180px]"
-                  />
-                  <MetricPill
-                    label="Casos"
-                    value={stats.testCases}
-                    accent={qaPalette.accent}
-                    className="w-full sm:w-[180px]"
-                  />
-                  <MetricPill
-                    label="Bugs activos"
-                    value={stats.activeBugs}
-                    accent={qaPalette.functionalityStatus.failed}
-                    className="w-full sm:w-[180px]"
-                  />
-                  <MetricPill
-                    label="Minutas"
-                    value={stats.notes}
-                    accent={qaPalette.functionalityStatus.inProgress}
-                    className="w-full sm:w-[180px]"
-                  />
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <HeaderSquareButton
+                    label="Abrir minutas de reunión"
+                    tooltip="Minutas de reunión"
+                    expanded={isMeetingDrawerOpen}
+                    onClick={openMeetingDrawer}
+                  >
+                    <MessageOutlined />
+                  </HeaderSquareButton>
+                  {!isViewer ? (
+                    <HeaderSquareButton
+                      label="Editar proyecto"
+                      tooltip="Editar proyecto"
+                      onClick={() => handleOpenEdit()}
+                    >
+                      <EditOutlined />
+                    </HeaderSquareButton>
+                  ) : null}
                 </div>
               </div>
 
-              {isLoading ? (
-                <Alert
-                  type="info"
-                  showIcon
-                  className="rounded-2xl"
-                  title="Cargando contexto del proyecto"
-                  description="Estamos reuniendo funcionalidades, casos, bugs y minutas asociadas."
+              <Paragraph className="!mb-0 text-base leading-7 !text-qa-text">
+                {project.description ||
+                  'Gestiona el contexto del proyecto, su narrativa de negocio y las minutas clave del equipo QA en un solo espacio.'}
+              </Paragraph>
+
+              {project.environments?.length ? (
+                <ProjectEnvironmentBadges
+                  environments={project.environments}
+                  size="compact"
+                  label="Entornos"
+                  showLabelIcon
+                  showExternalIcon
                 />
               ) : null}
+            </div>
 
-              <Tabs
-                activeKey={activeAboutTab}
-                onChange={key => handleAboutTabChange(key as AboutTabKey)}
-                items={[
-                  {
-                    key: 'contexto',
-                    label: 'Contexto',
-                    children: (
-                      <div className="flex flex-col gap-8">
-                        <ProjectContextSummary
-                          project={project}
-                          canEdit={!isViewer}
-                          onEdit={section => handleOpenEdit(section)}
-                        />
+            <ProjectHeaderMetrics
+              functionalities={stats.functionalities}
+              testCases={stats.testCases}
+              activeBugs={stats.activeBugs}
+              notes={stats.notes}
+            />
+          </div>
 
-                        {showServiceBillingSection ? (
-                          <SurfaceCard
-                            title="Servicios y Facturacion"
-                            icon={<ProfileOutlined className="text-2xl" />}
+          {isLoading ? (
+            <Alert
+              type="info"
+              showIcon
+              className="rounded-2xl"
+              title="Cargando contexto del proyecto"
+              description="Estamos reuniendo funcionalidades, casos, bugs y minutas asociadas."
+            />
+          ) : null}
+
+          <Tabs
+            activeKey={activeAboutTab}
+            onChange={key => handleAboutTabChange(key as AboutTabKey)}
+            items={[
+              {
+                key: 'contexto',
+                label: 'Contexto',
+                children: (
+                  <div className="flex flex-col gap-8">
+                    <ProjectProgressHealth
+                      documentationScore={stats.documentationScore}
+                      notes={stats.notes}
+                      functionalities={stats.functionalities}
+                      testCases={stats.testCases}
+                      activeBugs={stats.activeBugs}
+                      coreRequirements={project.coreRequirements?.length || 0}
+                      businessRules={businessRules.length}
+                    />
+
+                    <ProjectContextSummary
+                      project={project}
+                      canEdit={!isViewer}
+                      onEdit={section => handleOpenEdit(section)}
+                    />
+
+                    {showServiceBillingSection ? (
+                      <SurfaceCard
+                        title="Servicios y Facturacion"
+                        icon={<ProfileOutlined className="text-2xl" />}
+                        accent={qaPalette.primary}
+                      >
+                        <div className="mb-6 flex flex-wrap gap-3">
+                          <MetricPill
+                            label="Fases"
+                            value={serviceBillingSummary.phaseCount}
                             accent={qaPalette.primary}
-                          >
-                            <div className="mb-6 flex flex-wrap gap-3">
-                              <MetricPill
-                                label="Fases"
-                                value={serviceBillingSummary.phaseCount}
-                                accent={qaPalette.primary}
-                                className="w-full sm:w-[180px]"
-                              />
-                              <MetricPill
-                                label="Servicios"
-                                value={serviceBillingSummary.serviceCount}
-                                accent={qaPalette.accent}
-                                className="w-full sm:w-[180px]"
-                              />
-                              <MetricPill
-                                label="Mensual"
-                                value={formatCurrency(serviceBillingSummary.monthlyCost)}
-                                accent={qaPalette.functionalityStatus.completed}
-                                className="w-full sm:w-[180px]"
-                              />
-                              <MetricPill
-                                label="Total"
-                                value={formatCurrency(serviceBillingSummary.totalCost)}
-                                accent={qaPalette.functionalityStatus.inProgress}
-                                className="w-full sm:w-[180px]"
-                              />
-                            </div>
+                            className="w-full sm:w-[180px]"
+                          />
+                          <MetricPill
+                            label="Servicios"
+                            value={serviceBillingSummary.serviceCount}
+                            accent={qaPalette.accent}
+                            className="w-full sm:w-[180px]"
+                          />
+                          <MetricPill
+                            label="Mensual"
+                            value={formatCurrency(serviceBillingSummary.monthlyCost)}
+                            accent={qaPalette.functionalityStatus.completed}
+                            className="w-full sm:w-[180px]"
+                          />
+                          <MetricPill
+                            label="Total"
+                            value={formatCurrency(serviceBillingSummary.totalCost)}
+                            accent={qaPalette.functionalityStatus.inProgress}
+                            className="w-full sm:w-[180px]"
+                          />
+                        </div>
 
-                            {serviceBillingPhases.length > 0 ? (
-                              <div className="space-y-5">
-                                {serviceBillingPhases.map(phase => {
-                                  const phaseMonthlyCost = phase.services.reduce(
-                                    (total, service) => total + (service.monthlyCost || 0),
-                                    0,
-                                  );
-                                  const phaseTotalCost = phase.services.reduce(
-                                    (total, service) => total + (service.totalCost || 0),
-                                    0,
-                                  );
+                        {serviceBillingPhases.length > 0 ? (
+                          <div className="space-y-5">
+                            {serviceBillingPhases.map(phase => {
+                              const phaseMonthlyCost = phase.services.reduce(
+                                (total, service) => total + (service.monthlyCost || 0),
+                                0,
+                              );
+                              const phaseTotalCost = phase.services.reduce(
+                                (total, service) => total + (service.totalCost || 0),
+                                0,
+                              );
 
-                                  return (
-                                    <Card
-                                      key={phase.id}
-                                      variant="borderless"
-                                      className="rounded-[24px] border border-slate-100 bg-white/90"
-                                      styles={{ body: { padding: 22 } }}
-                                    >
-                                      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-                                        <div>
-                                          <Title level={5} className="!mb-1 !text-slate-900">
-                                            {phase.phaseName || 'Fase sin nombre'}
-                                          </Title>
-                                          <Paragraph className="!mb-0 text-sm leading-6 text-slate-500">
-                                            {phase.description ||
-                                              'Organiza aqu\u00ed los servicios, procesos y cobros de esta fase.'}
-                                          </Paragraph>
+                              return (
+                                <Card
+                                  key={phase.id}
+                                  variant="borderless"
+                                  className="rounded-[24px] border border-slate-100 bg-white/90"
+                                  styles={{ body: { padding: 22 } }}
+                                >
+                                  <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+                                    <div>
+                                      <Title level={5} className="!mb-1 !text-slate-900">
+                                        {phase.phaseName || 'Fase sin nombre'}
+                                      </Title>
+                                      <Paragraph className="!mb-0 text-sm leading-6 text-slate-500">
+                                        {phase.description ||
+                                          'Organiza aqu\u00ed los servicios, procesos y cobros de esta fase.'}
+                                      </Paragraph>
+                                    </div>
+                                    <Space size={8} wrap>
+                                      <Tag color="blue">{phase.services.length} servicios</Tag>
+                                      <Tag color="green">Mensual {formatCurrency(phaseMonthlyCost)}</Tag>
+                                      <Tag color="gold">Total {formatCurrency(phaseTotalCost)}</Tag>
+                                    </Space>
+                                  </div>
+
+                                  <div className="space-y-3">
+                                    {phase.services.map(service => (
+                                      <div
+                                        key={service.id}
+                                        className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
+                                      >
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                          <div className="min-w-0 flex-1">
+                                            <Text className="block text-base font-semibold text-slate-800">
+                                              {service.serviceName || 'Servicio sin nombre'}
+                                            </Text>
+                                            <Text className="mt-1 block text-sm text-slate-500">
+                                              {service.relatedProcesses.length > 0
+                                                ? service.relatedProcesses.join(' | ')
+                                                : 'Sin procesos relacionados definidos.'}
+                                            </Text>
+                                          </div>
+                                          <Space size={8} wrap>
+                                            <Tag variant="filled" color="cyan">
+                                              {getBillingModeLabel(service.billingMode)}
+                                            </Tag>
+                                            <Tag variant="filled" color="green">
+                                              Mensual {formatCurrency(service.monthlyCost)}
+                                            </Tag>
+                                            <Tag variant="filled" color="gold">
+                                              Total {formatCurrency(service.totalCost)}
+                                            </Tag>
+                                          </Space>
                                         </div>
-                                        <Space size={8} wrap>
-                                          <Tag color="blue">{phase.services.length} servicios</Tag>
-                                          <Tag color="green">Mensual {formatCurrency(phaseMonthlyCost)}</Tag>
-                                          <Tag color="gold">Total {formatCurrency(phaseTotalCost)}</Tag>
-                                        </Space>
-                                      </div>
-
-                                      <div className="space-y-3">
-                                        {phase.services.map(service => (
-                                          <div
-                                            key={service.id}
-                                            className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
-                                          >
-                                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                              <div className="min-w-0 flex-1">
-                                                <Text className="block text-base font-semibold text-slate-800">
-                                                  {service.serviceName || 'Servicio sin nombre'}
-                                                </Text>
-                                                <Text className="mt-1 block text-sm text-slate-500">
-                                                  {service.relatedProcesses.length > 0
-                                                    ? service.relatedProcesses.join(' | ')
-                                                    : 'Sin procesos relacionados definidos.'}
-                                                </Text>
-                                              </div>
-                                              <Space size={8} wrap>
-                                                <Tag variant="filled" color="cyan">
-                                                  {getBillingModeLabel(service.billingMode)}
-                                                </Tag>
-                                                <Tag variant="filled" color="green">
-                                                  Mensual {formatCurrency(service.monthlyCost)}
-                                                </Tag>
-                                                <Tag variant="filled" color="gold">
-                                                  Total {formatCurrency(service.totalCost)}
-                                                </Tag>
-                                              </Space>
-                                            </div>
-                                            {service.supportReport ? (
-                                              <div className="mt-4 rounded-2xl border border-sky-100 bg-white px-4 py-3">
-                                                <Text className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-600">
-                                                  Informe de respaldo
-                                                </Text>
-                                                <Text className="mt-2 block text-sm font-semibold text-slate-800">
-                                                  {service.supportReport.title || 'Informe sin titulo'}
-                                                </Text>
-                                                <Text className="mt-1 block text-sm leading-6 text-slate-500">
-                                                  {service.supportReport.summary ||
-                                                    'Sin resumen del informe.'}
-                                                </Text>
-                                                {service.supportReport.referenceUrl ? (
-                                                  <a
-                                                    href={service.supportReport.referenceUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="mt-2 inline-flex text-sm font-semibold text-sky-600 hover:text-sky-700"
-                                                  >
-                                                    Abrir referencia del informe
-                                                  </a>
-                                                ) : null}
-                                              </div>
+                                        {service.supportReport ? (
+                                          <div className="mt-4 rounded-2xl border border-sky-100 bg-white px-4 py-3">
+                                            <Text className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-600">
+                                              Informe de respaldo
+                                            </Text>
+                                            <Text className="mt-2 block text-sm font-semibold text-slate-800">
+                                              {service.supportReport.title || 'Informe sin titulo'}
+                                            </Text>
+                                            <Text className="mt-1 block text-sm leading-6 text-slate-500">
+                                              {service.supportReport.summary ||
+                                                'Sin resumen del informe.'}
+                                            </Text>
+                                            {service.supportReport.referenceUrl ? (
+                                              <a
+                                                href={service.supportReport.referenceUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-2 inline-flex text-sm font-semibold text-sky-600 hover:text-sky-700"
+                                              >
+                                                Abrir referencia del informe
+                                              </a>
                                             ) : null}
                                           </div>
-                                        ))}
+                                        ) : null}
                                       </div>
-                                    </Card>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <Empty description="Aun no hay fases de servicios o facturacion configuradas para este proyecto." />
-                            )}
-                          </SurfaceCard>
-                        ) : null}
-                      </div>
-                    ),
-                  },
-                  {
-                    key: 'ia',
-                    label: 'IA y wireframes',
-                    children: (
-                      <SurfaceCard
-                        className="qa-wireframe-insights"
-                        title="Insights con IA y brief de wireframe"
-                        icon={<RobotOutlined className="text-2xl" />}
-                        accent="#6d28d9"
-                        extra={
-                          !isViewer && canUseAi ? (
-                            <Space size={12} wrap>
+                                    ))}
+                                  </div>
+                                </Card>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <Empty description="Aun no hay fases de servicios o facturacion configuradas para este proyecto." />
+                        )}
+                      </SurfaceCard>
+                    ) : null}
+                  </div>
+                ),
+              },
+              {
+                key: 'ia',
+                label: 'IA y wireframes',
+                children: (
+                  <div className="flex flex-col gap-6">
+                    <SurfaceCard
+                      className="qa-wireframe-insights"
+                      title="Insights con IA y brief de wireframe"
+                      icon={<RobotOutlined className="text-2xl" />}
+                      accent="#6d28d9"
+                      collapsed={!iaSections.insights}
+                      extra={
+                        <Space size={12} wrap>
+                          {iaSections.insights && !isViewer && canUseAi ? (
+                            <>
                               <HeaderActionButton
                                 icon={<RobotOutlined />}
                                 label={
@@ -1676,12 +1568,20 @@ export default function AboutView({ project }: AboutViewProps) {
                                 loading={activeAiAction === 'brief'}
                                 disabled={activeAiAction === 'analysis'}
                               />
-                            </Space>
-                          ) : null
-                        }
-                      >
+                            </>
+                          ) : null}
+                          <SectionToggleButton
+                            title="Insights con IA y brief de wireframe"
+                            open={iaSections.insights}
+                            controlsId={`${iaSectionsId}-insights`}
+                            onToggle={() => toggleIaSection('insights')}
+                          />
+                        </Space>
+                      }
+                    >
+                      <div id={`${iaSectionsId}-insights`} hidden={!iaSections.insights}>
                         <div className="mb-6">
-                          <Text className="text-slate-400">
+                          <Text className="text-qa-secondary">
                             Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.
                           </Text>
                         </div>
@@ -1695,504 +1595,464 @@ export default function AboutView({ project }: AboutViewProps) {
                           </div>
                         ) : null}
 
-
-
-                        <Row gutter={[20, 20]}>
-                          <Col xs={24} lg={12}>
-                            <Card
-                              variant="borderless"
-                              className="h-full rounded-[24px] border border-slate-100 bg-white/90"
-                              styles={{ body: { padding: 22 } }}
-                            >
-                              <div className="mb-4">
-                                <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-600">
-                                  Análisis del proyecto
-                                </Text>
-                                <div className="mt-1 text-sm text-slate-400">
-                                  Riesgos, vacíos y recomendaciones accionables
-                                </div>
+                        <div className="grid gap-6 lg:grid-cols-2 lg:gap-0">
+                          <div className="min-w-0 lg:pr-8">
+                            <div className="mb-4">
+                              <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-primary">
+                                Análisis del proyecto
+                              </Text>
+                              <div className="mt-1 text-sm text-qa-secondary">
+                                Riesgos, vacíos y recomendaciones accionables
                               </div>
-                              {project.aiProjectInsights ? (
-                                <div className="flex h-full flex-col gap-4">
-                                  {project.aiProjectInsights.trim() &&
-                                  isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
-                                    <Alert
-                                      type="warning"
-                                      showIcon
-                                      title="El contexto del proyecto cambió desde que se generó este análisis."
-                                      action={
-                                        !isViewer && canUseAi ? (
-                                          <Button
-                                            size="small"
-                                            className="!h-11 sm:!h-6"
-                                            onClick={handleGenerateProjectAnalysis}
-                                            loading={activeAiAction === 'analysis'}
-                                            disabled={activeAiAction === 'brief'}
-                                          >
-                                            Regenerar
-                                          </Button>
-                                        ) : undefined
-                                      }
-                                    />
-                                  ) : null}
-                                  <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm">
-                                    <div className="flex items-start gap-3">
-                                      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-600">
-                                        <BulbOutlined />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <Text className="block text-base font-semibold text-slate-900">
-                                          {analysisPreview.heading || 'Resumen del análisis'}
-                                        </Text>
-                                        <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
-                                          {analysisPreview.summary ||
-                                            'Ya generaste el análisis del proyecto. Abre el detalle para revisar todas las secciones.'}
-                                        </p>
-                                      </div>
-                                    </div>
+                            </div>
+                            {project.aiProjectInsights ? (
+                              <div className="flex flex-col gap-4">
+                                {project.aiProjectInsights.trim() &&
+                                isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
+                                  <Alert
+                                    type="warning"
+                                    showIcon
+                                    title="El contexto del proyecto cambió desde que se generó este análisis."
+                                    action={
+                                      !isViewer && canUseAi ? (
+                                        <Button
+                                          size="small"
+                                          className="!h-11 sm:!h-6"
+                                          onClick={handleGenerateProjectAnalysis}
+                                          loading={activeAiAction === 'analysis'}
+                                          disabled={activeAiAction === 'brief'}
+                                        >
+                                          Regenerar
+                                        </Button>
+                                      ) : undefined
+                                    }
+                                  />
+                                ) : null}
+                                <div className="flex items-start gap-3">
+                                  <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-qa-accent-soft text-qa-primary">
+                                    <BulbOutlined />
                                   </div>
-                                  <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
-                                </div>
-                              ) : (
-                                <Empty
-                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                  description="Aún no has generado el análisis del proyecto."
-                                />
-                              )}
-                            </Card>
-                          </Col>
-
-                          <Col xs={24} lg={12}>
-                            <Card
-                              variant="borderless"
-                              className="h-full rounded-[24px] border border-slate-100 bg-white/90"
-                              styles={{ body: { padding: 22 } }}
-                            >
-                              <div className="mb-4">
-                                <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-600">
-                                  Brief de wireframe
-                                </Text>
-                                <div className="mt-1 text-sm text-slate-400">
-                                  Texto listo para copiar en Stitch u otra herramienta
-                                </div>
-                              </div>
-                              {project.aiWireframeBrief ? (
-                                <div className="flex h-full flex-col gap-4">
-                                  {project.aiWireframeBrief.trim() &&
-                                  isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
-                                    <Alert
-                                      type="warning"
-                                      showIcon
-                                      title="El contexto del proyecto cambió desde que se generó este brief."
-                                      action={
-                                        !isViewer && canUseAi ? (
-                                          <Button
-                                            size="small"
-                                            className="!h-11 sm:!h-6"
-                                            onClick={handleGenerateWireframeBrief}
-                                            loading={activeAiAction === 'brief'}
-                                            disabled={activeAiAction === 'analysis'}
-                                          >
-                                            Regenerar
-                                          </Button>
-                                        ) : undefined
-                                      }
-                                    />
-                                  ) : null}
-                                  <div className="rounded-[22px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm">
-                                    <div className="flex items-start gap-3">
-                                      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
-                                        <FileTextOutlined />
-                                      </div>
-                                      <div className="min-w-0">
-                                        <Text className="block text-base font-semibold text-slate-900">
-                                          {briefPreview.heading || 'Brief listo para wireframing'}
-                                        </Text>
-                                        <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-slate-600">
-                                          {briefPreview.summary ||
-                                            'Ya generaste el brief. Abre el detalle para copiar escenas, estructura y prompt final.'}
-                                        </p>
-                                      </div>
-                                    </div>
+                                  <div className="min-w-0">
+                                    <Text className="block text-base font-semibold text-qa-text">
+                                      {analysisPreview.heading || 'Resumen del análisis'}
+                                    </Text>
+                                    <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-qa-secondary">
+                                      {analysisPreview.summary ||
+                                        'Ya generaste el análisis del proyecto. Abre el detalle para revisar todas las secciones.'}
+                                    </p>
                                   </div>
-                                  {briefPreview.highlights.length > 0 ? (
-                                    <div className="rounded-[22px] border border-slate-100 bg-white p-4">
-                                      <Text className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
-                                        Highlights
-                                      </Text>
-                                      <div className="mt-3 space-y-3">
-                                        {briefPreview.highlights.map((item, index) => (
-                                          <div
-                                            key={`brief-highlight-${index}`}
-                                            className="flex items-start gap-3"
-                                          >
-                                            <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-sky-500" />
-                                            <p className="m-0 text-[14px] leading-6 text-slate-600">
-                                              {item}
-                                            </p>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  ) : null}
-                                  <Button onClick={() => setOpenAiDetail('brief')}>
-                                    Ver detalle completo
-                                  </Button>
                                 </div>
-                              ) : (
-                                <Empty
-                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                  description="Aún no has generado el brief de wireframe."
-                                />
-                              )}
-                            </Card>
-                          </Col>
-                        </Row>
-                        <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
-                          <ProjectSketchWireframes key={project.documentId || project.id}
-                            projectId={project.documentId || project.id}
-                            projectName={project.name}
-                            hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                            canGenerate={!isViewer && canUseAi} />
-                        </Suspense>
-                        <ProjectWireframes key={project.documentId || project.id}
-                          projectId={project.documentId || project.id}
-                          hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                          canGenerate={!isViewer && canUseAi} />
-                      </SurfaceCard>
-                    ),
-                  },
-                  ...(showAccountsTab
-                    ? [
-                        {
-                          key: 'cuentas',
-                          label: (
-                            <span className="inline-flex items-center gap-2">
-                              Cuentas de prueba
-                              {environmentAccountCount > 0 ? (
-                                <>
-                                  <span
-                                    aria-hidden="true"
-                                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
-                                  >
-                                    {environmentAccountCount}
-                                  </span>
-                                  <span className="sr-only">
-                                    , {environmentAccountCount}{' '}
-                                    {environmentAccountCount === 1 ? 'cuenta' : 'cuentas'}
-                                  </span>
-                                </>
-                              ) : null}
-                            </span>
-                          ),
-                          children: (
-                            <ProjectAccountsPanel
-                              project={project}
-                              isLoading={environmentAccountsQuery.isLoading}
-                              isError={environmentAccountsQuery.isError}
-                              accountCount={environmentAccountCount}
-                              onRetry={() => void environmentAccountsQuery.refetch()}
-                              onEdit={!isViewer ? () => handleOpenEdit() : undefined}
-                            />
-                          ),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: 'acceso',
-                    label: (
-                      <span className="inline-flex items-center gap-2">
-                        Acceso
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
-                        >
-                          {projectAccessMembers.length}
-                        </span>
-                        <span className="sr-only">
-                          , {projectAccessMembers.length}{' '}
-                          {projectAccessMembers.length === 1
-                            ? 'miembro con cuenta'
-                            : 'miembros con cuenta'}
-                        </span>
-                      </span>
-                    ),
-                    children: (
-                      <Row gutter={[20, 20]}>
-                        <Col xs={24}>
-                          <SurfaceCard
-                            title="Acceso al proyecto"
-                            icon={<TeamOutlined className="text-2xl" />}
-                            accent={qaPalette.functionalityStatus.completed}
-                          >
-                            <ProjectExternalContactsDisclosure key={project.documentId || project.id}
-                              title="Miembros con cuenta" count={projectAccessMembers.length}>
-                            <Text className="mb-3 block text-slate-400">
-                              {projectAccessMembers.length} miembros con acceso a este proyecto
-                            </Text>
-                            {projectAccessMembers.length > 0 ? (
-                              <div className="flex flex-wrap gap-3">
-                                {projectAccessMembers.map(member => (
-                                  <Tag
-                                    key={member.documentId}
-                                    variant="filled"
-                                    className="m-0 rounded-full px-4 py-2 text-slate-700"
-                                    style={{ backgroundColor: softSurface(qaPalette.accent) }}
-                                  >
-                                    {member.name}
-                                  </Tag>
-                                ))}
+                                <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
                               </div>
                             ) : (
-                              <Empty description="No hay miembros con acceso definidos para este proyecto." />
+                              <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="Aún no has generado el análisis del proyecto."
+                              />
                             )}
-                            </ProjectExternalContactsDisclosure>
-                            <Text className="mt-5 block text-slate-400">
-                              {stats.participants} participantes base asociados al proyecto
-                            </Text>
-                            <ProjectExternalContacts
-                              key={`${activeMembership?.organization?.documentId || ''}:${project.documentId || ''}`}
-                              scope={{
-                                organizationDocumentId: activeMembership?.organization?.documentId || '',
-                                projectDocumentId: project.documentId || '',
-                                roleCode: activeMembership?.role?.code || '',
-                                // Workspace exposes only active memberships, not a status field.
-                                membershipStatus: activeMembership?.documentId && activeMembership.organization?.status !== 'inactive'
-                                  ? 'active' : 'inactive',
-                              }}
-                            />
-                          </SurfaceCard>
-                        </Col>
-                      </Row>
-                    ),
-                  },
-                ]}
-              />
-            </div>
-          </Card>
-        </Col>
+                          </div>
 
-        <Col xs={24} xl={7}>
-          <Card
-            variant="borderless"
-            className="h-full rounded-[30px] qa-surface-card"
-            styles={{ body: { padding: 24 } }}
-          >
-            <div className="flex h-full flex-col gap-6">
-              <SurfaceCard
-                title="Minutas de Reunión"
-                icon={<MessageOutlined className="text-2xl" />}
-                accent={qaPalette.primary}
-                stackHeader
-                className="!rounded-[24px]"
-                extraBelow={
-                  <div className="flex items-center gap-2">
-                    {sortedMeetingNotes.length > 1 ? (
+                          <div className="min-w-0 border-t border-qa-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                            <div className="mb-4">
+                              <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-primary">
+                                Brief de wireframe
+                              </Text>
+                              <div className="mt-1 text-sm text-qa-secondary">
+                                Texto listo para copiar en Stitch u otra herramienta
+                              </div>
+                            </div>
+                            {project.aiWireframeBrief ? (
+                              <div className="flex flex-col gap-4">
+                                {project.aiWireframeBrief.trim() &&
+                                isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
+                                  <Alert
+                                    type="warning"
+                                    showIcon
+                                    title="El contexto del proyecto cambió desde que se generó este brief."
+                                    action={
+                                      !isViewer && canUseAi ? (
+                                        <Button
+                                          size="small"
+                                          className="!h-11 sm:!h-6"
+                                          onClick={handleGenerateWireframeBrief}
+                                          loading={activeAiAction === 'brief'}
+                                          disabled={activeAiAction === 'analysis'}
+                                        >
+                                          Regenerar
+                                        </Button>
+                                      ) : undefined
+                                    }
+                                  />
+                                ) : null}
+                                <div className="flex items-start gap-3">
+                                  <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-qa-accent-soft text-qa-primary">
+                                    <FileTextOutlined />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <Text className="block text-base font-semibold text-qa-text">
+                                      {briefPreview.heading || 'Brief listo para wireframing'}
+                                    </Text>
+                                    <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-qa-secondary">
+                                      {briefPreview.summary ||
+                                        'Ya generaste el brief. Abre el detalle para copiar escenas, estructura y prompt final.'}
+                                    </p>
+                                  </div>
+                                </div>
+                                {briefPreview.highlights.length > 0 ? (
+                                  <div className="border-t border-qa-border pt-4">
+                                    <Text className="text-[11px] font-bold uppercase tracking-[0.18em] text-qa-secondary">
+                                      Highlights
+                                    </Text>
+                                    <div className="mt-3 space-y-3">
+                                      {briefPreview.highlights.map((item, index) => (
+                                        <div
+                                          key={`brief-highlight-${index}`}
+                                          className="flex items-start gap-3"
+                                        >
+                                          <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-qa-accent" />
+                                          <p className="m-0 text-[14px] leading-6 text-qa-secondary">
+                                            {item}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ) : null}
+                                <Button onClick={() => setOpenAiDetail('brief')}>
+                                  Ver detalle completo
+                                </Button>
+                              </div>
+                            ) : (
+                              <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="Aún no has generado el brief de wireframe."
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </SurfaceCard>
+
+                    <Card
+                      variant="borderless"
+                      className="rounded-[28px] qa-surface-card qa-flat-surface"
+                      styles={{ body: { padding: 24 } }}
+                    >
+                      <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
+                        <ProjectSketchWireframes key={project.documentId || project.id}
+                          projectId={project.documentId || project.id}
+                          projectName={project.name}
+                          hasBrief={Boolean(project.aiWireframeBrief?.trim())}
+                          canGenerate={!isViewer && canUseAi}
+                          collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
+                      </Suspense>
+                    </Card>
+
+                    <Card
+                      variant="borderless"
+                      className="rounded-[28px] qa-surface-card qa-flat-surface"
+                      styles={{ body: { padding: 24 } }}
+                    >
+                      <ProjectWireframes key={project.documentId || project.id}
+                        projectId={project.documentId || project.id}
+                        hasBrief={Boolean(project.aiWireframeBrief?.trim())}
+                        canGenerate={!isViewer && canUseAi}
+                        collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
+                    </Card>
+                  </div>
+                ),
+              },
+              ...(showAccountsTab
+                ? [
+                    {
+                      key: 'cuentas',
+                      label: (
+                        <span className="inline-flex items-center gap-2">
+                          Cuentas de prueba
+                          {environmentAccountCount > 0 ? (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
+                              >
+                                {environmentAccountCount}
+                              </span>
+                              <span className="sr-only">
+                                , {environmentAccountCount}{' '}
+                                {environmentAccountCount === 1 ? 'cuenta' : 'cuentas'}
+                              </span>
+                            </>
+                          ) : null}
+                        </span>
+                      ),
+                      children: (
+                        <ProjectAccountsPanel
+                          project={project}
+                          isLoading={environmentAccountsQuery.isLoading}
+                          isError={environmentAccountsQuery.isError}
+                          accountCount={environmentAccountCount}
+                          onRetry={() => void environmentAccountsQuery.refetch()}
+                          onEdit={!isViewer ? () => handleOpenEdit() : undefined}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                key: 'acceso',
+                label: (
+                  <span className="inline-flex items-center gap-2">
+                    Acceso
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
+                    >
+                      {projectAccessMembers.length}
+                    </span>
+                    <span className="sr-only">
+                      , {projectAccessMembers.length}{' '}
+                      {projectAccessMembers.length === 1
+                        ? 'miembro con cuenta'
+                        : 'miembros con cuenta'}
+                    </span>
+                  </span>
+                ),
+                children: (
+                  <Row gutter={[20, 20]}>
+                    <Col xs={24}>
+                      <SurfaceCard
+                        className="qa-flat-surface"
+                        title="Acceso al proyecto"
+                        icon={<TeamOutlined className="text-2xl" />}
+                        accent={qaPalette.functionalityStatus.completed}
+                      >
+                        <ProjectExternalContactsDisclosure key={project.documentId || project.id}
+                          title="Miembros con cuenta" count={projectAccessMembers.length}>
+                        <Text className="mb-3 block text-qa-secondary">
+                          {projectAccessMembers.length} miembros con acceso a este proyecto
+                        </Text>
+                        {projectAccessMembers.length > 0 ? (
+                          <div className="flex flex-wrap gap-3">
+                            {projectAccessMembers.map(member => (
+                              <Tag
+                                key={member.documentId}
+                                variant="filled"
+                                className="m-0 rounded-full px-4 py-2 text-qa-text"
+                                style={{ backgroundColor: softSurface(qaPalette.accent) }}
+                              >
+                                {member.name}
+                              </Tag>
+                            ))}
+                          </div>
+                        ) : (
+                          <Empty description="No hay miembros con acceso definidos para este proyecto." />
+                        )}
+                        </ProjectExternalContactsDisclosure>
+                        <Text className="mt-5 block text-qa-secondary">
+                          {stats.participants} participantes base asociados al proyecto
+                        </Text>
+                        <ProjectExternalContacts
+                          key={`${activeMembership?.organization?.documentId || ''}:${project.documentId || ''}`}
+                          scope={{
+                            organizationDocumentId: activeMembership?.organization?.documentId || '',
+                            projectDocumentId: project.documentId || '',
+                            roleCode: activeMembership?.role?.code || '',
+                            // Workspace exposes only active memberships, not a status field.
+                            membershipStatus: activeMembership?.documentId && activeMembership.organization?.status !== 'inactive'
+                              ? 'active' : 'inactive',
+                          }}
+                        />
+                      </SurfaceCard>
+                    </Col>
+                  </Row>
+                ),
+              },
+            ]}
+          />
+        </div>
+      </div>
+      <Form form={meetingNoteForm} layout="vertical" component={false}>
+        <MeetingNotesDrawer
+          open={isMeetingDrawerOpen}
+          onClose={() => setIsMeetingDrawerOpen(false)}
+          activeTab={meetingPanelTab}
+          onTabChange={handleMeetingPanelTabChange}
+          canEdit={!isViewer}
+          isEditing={Boolean(editingMeetingNote)}
+          totalNotes={sortedMeetingNotes.length}
+          listContent={
+            <MeetingNotesList
+              notes={filteredMeetingNotes}
+              totalNotes={stats.notes}
+              participants={stats.participants}
+              latestDate={stats.latestMeetingDate}
+              searchTerm={meetingSearchTerm}
+              onSearchTermChange={setMeetingSearchTerm}
+              filterDate={meetingFilterDate}
+              onFilterDateChange={setMeetingFilterDate}
+              onClearFilters={() => {
+                setMeetingSearchTerm('');
+                setMeetingFilterDate(null);
+              }}
+              canEdit={!isViewer}
+              onEdit={startMeetingForm}
+            />
+          }
+          formContent={
+            <div className="@container flex flex-col">
+              <Form.Item
+                name="title"
+                label="Título"
+                rules={[{ required: true, message: 'Ingresa un título para la minuta.' }]}
+              >
+                <Input size="large" className="rounded-2xl" placeholder="Ej. Seguimiento sprint 12" />
+              </Form.Item>
+
+              <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2">
+                <Form.Item
+                  name="date"
+                  label="Fecha"
+                  rules={[{ required: true, message: 'Selecciona una fecha.' }]}
+                >
+                  <Input size="large" type="date" className="rounded-2xl" />
+                </Form.Item>
+                <Form.Item name="time" label="Hora">
+                  <Input size="large" type="time" className="rounded-2xl" />
+                </Form.Item>
+              </div>
+
+              <Form.Item
+                name="participants"
+                label="Participantes"
+                extra="Puedes seleccionar participantes existentes o escribir un nombre externo y presionar Enter."
+              >
+                <ParticipantSelect
+                  size="large"
+                  members={participantDirectoryMembers}
+                  valueField="fullName"
+                  multiple
+                  allowCustomOptions
+                  extraOptions={meetingParticipantExtraOptions}
+                  loading={isParticipantDirectoryLoading}
+                  placeholder="Selecciona participantes base del workspace o escribe un participante externo"
+                />
+              </Form.Item>
+
+              {!isViewer && !canUseAi ? (
+                <div className="mb-5">
+                  <AiUpgradeBanner
+                    title="✨ IA disponible en Growth — Escribe minutas más claras sin esfuerzo"
+                    description="Activa sugerencias automáticas para este flujo y convierte notas rápidas en minutas más claras y accionables."
+                    ctaLabel="Probar IA ✨"
+                    compact
+                    onViewPlans={() => setIsUpgradeModalOpen(true)}
+                    onUpgradeGrowth={() =>
+                      void handleUpgradeClick('about-view-meeting-notes-ai-banner')
+                    }
+                  />
+                </div>
+              ) : null}
+
+              <Form.Item
+                name="notes"
+                label={
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span>Notas</span>
+                    {!isViewer && canUseAi ? (
                       <Button
-                        type="text"
-                        onClick={() => setIsMeetingHistoryOpen(true)}
-                        className="rounded-2xl px-3 font-semibold text-slate-500 hover:!bg-slate-50 hover:!text-slate-700"
+                        type="default"
+                        icon={<RobotOutlined />}
+                        onClick={() => void handleImproveMeetingNotes()}
+                        loading={isImprovingMeetingNotes}
+                        className="rounded-2xl border-qa-border px-4 font-semibold text-qa-primary"
                       >
-                        Ver más
+                        Estructurar nota con IA
                       </Button>
-                    ) : null}
-                    {!isViewer ? (
-                      <IconActionButton
-                        onClick={() => openMeetingModal()}
-                        label="Agregar minuta"
-                        title="Agregar minuta"
-                      >
-                        <IconBadge
-                          accent={qaPalette.primary}
-                          className="h-10 w-10 rounded-xl border-current bg-white text-current shadow-none"
-                        >
-                          <PlusOutlined className="text-lg" />
-                        </IconBadge>
-                      </IconActionButton>
                     ) : null}
                   </div>
                 }
+                extra="La IA no reemplaza las notas originales. Genera un resumen estructurado con decisiones, acciones y próximos pasos."
+                rules={[
+                  {
+                    validator: async (_, value) => {
+                      if (hasMeaningfulEvidenceContent(String(value || ''))) return;
+                      throw new Error('Agrega el contenido principal de la minuta.');
+                    },
+                  },
+                ]}
               >
-                <div className="mb-5">
-                  <Text className="block text-slate-400">
-                    Seguimiento de conversaciones y acuerdos
-                  </Text>
-                  {stats.latestMeetingDate ? (
-                    <Text className="mt-1 block text-sm text-qa-secondary">
-                      Última minuta: {dayjs(stats.latestMeetingDate).format('DD MMM YYYY')}
-                    </Text>
-                  ) : null}
-                </div>
-
-                <Row gutter={[12, 12]} className="mb-4">
-                  <Col flex="1 0 144px">
-                    <MetricPill label="Minutas" value={stats.notes} accent={qaPalette.primary} />
-                  </Col>
-                  <Col flex="1 0 144px">
-                    <MetricPill
-                      label="Participantes"
-                      value={stats.participants}
-                      accent={qaPalette.accent}
-                    />
-                  </Col>
-                </Row>
-
-                {sortedMeetingNotes.length > 0 ? (
-                  <div className="space-y-5">
-                    {sortedMeetingNotes.slice(0, 1).map(note => (
-                      <Card
-                        key={note.id}
-                        hoverable
-                        variant="borderless"
-                        className="overflow-hidden rounded-[24px] border border-slate-200/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(247,250,252,0.98)_100%)] shadow-[0_16px_36px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_20px_40px_rgba(15,23,42,0.1)]"
-                        styles={{ body: { padding: 0 } }}
-                      >
-                        <div className="relative">
-                          <div
-                            className="h-1.5 w-full"
-                            style={{
-                              background: `linear-gradient(90deg, ${qaPalette.primary} 0%, ${qaPalette.accent} 100%)`,
-                            }}
-                          />
-
-                          <div className="space-y-3 p-4">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 flex-1">
-                                <div className="mb-2 flex flex-wrap items-center gap-2">
-                                  <Tag
-                                    variant="filled"
-                                    className="m-0 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]"
-                                    style={{
-                                      color: qaPalette.primary,
-                                      backgroundColor: softSurface(qaPalette.primary),
-                                    }}
-                                  >
-                                    General
-                                  </Tag>
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                    <TeamOutlined className="text-[10px]" />
-                                    {getMeetingParticipantCountLabel(note.participants)}
-                                  </span>
-                                </div>
-
-                                <Title
-                                  level={5}
-                                  className="!mb-0 !block !w-full !text-[17px] !font-semibold !leading-6 !text-slate-900"
-                                >
-                                  {note.title || `Minuta del ${formatMeetingNoteDate(note.date)}`}
-                                </Title>
-                              </div>
-
-                              {!isViewer ? (
-                                <Button
-                                  type="text"
-                                  size="small"
-                                  icon={<EditOutlined />}
-                                  onClick={() => openMeetingModal(note)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white p-0 text-slate-500 shadow-sm hover:!border-slate-300 hover:!bg-slate-50 hover:!text-slate-700"
-                                />
-                              ) : null}
-                            </div>
-
-                            <div className="rounded-2xl border border-slate-200/80 bg-white/80 px-3 py-2.5">
-                              <Text className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                                Fecha y hora
-                              </Text>
-                              <span className="mt-1 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
-                                <ClockCircleOutlined className="text-slate-400" />
-                                {formatMeetingNoteDate(note.date)}
-                                <span className="text-slate-300">|</span>
-                                {note.time || 'Sin hora'}
-                              </span>
-                            </div>
-
-                            <Tooltip
-                              placement="bottomLeft"
-                              mouseEnterDelay={0.2}
-                              classNames={{ root: 'max-w-[360px]' }}
-                              title={
-                                <div className="max-w-[360px] whitespace-pre-wrap text-sm leading-6">
-                                  {stripHtmlToText(note.notes) || 'Sin notas registradas.'}
-                                </div>
-                              }
-                            >
-                              <Paragraph
-                                className="!mb-0 cursor-help rounded-[18px] border border-dashed border-slate-200 bg-white/75 px-3.5 py-3 text-sm leading-6 text-slate-600"
-                                ellipsis={{ rows: 3, expandable: false }}
-                              >
-                                {getMeetingPreview(note.notes)}
-                              </Paragraph>
-                            </Tooltip>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                ) : null}
-
-                {sortedMeetingNotes.length === 0 ? (
-                  <Empty description="No hay minutas registradas todavía." />
-                ) : null}
-              </SurfaceCard>
-
-              <div
-                className="mt-auto rounded-[28px] p-6 text-white"
-                style={{
-                  background: `linear-gradient(135deg, ${qaPalette.primary} 0%, ${qaPalette.primary} 100%)`,
-                }}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <Text className="!text-white">Progreso del proyecto</Text>
-                  <Text className="!text-white/75">{stats.documentationScore}%</Text>
-                </div>
-                <Progress
-                  percent={stats.documentationScore}
-                  showInfo={false}
-                  strokeColor={qaPalette.accent}
-                  railColor="rgba(255,255,255,0.16)"
-                  size={{ height: 8 }}
+                <BasicRichTextEditorField
+                      voiceSessionKey={`${editingMeetingNote?.id || 'new-note'}:${meetingFormSession}:${isMeetingDrawerOpen && meetingPanelTab === 'formulario'}`}
+                  minHeightClassName="min-h-[180px]"
+                  className="rounded-2xl"
+                  placeholder="Acuerdos, decisiones, bloqueos y próximos pasos"
                 />
-                <Text className="mt-4 block !text-white/80">
-                  {stats.notes} minutas registradas, {stats.functionalities} funcionalidades y{' '}
-                  {stats.testCases} casos documentados.
-                </Text>
-              </div>
+              </Form.Item>
 
-              <Card
-                variant="borderless"
-                className="rounded-[28px] border border-slate-100 bg-white/90"
-                styles={{ body: { padding: 22 } }}
-              >
-                <div className="mb-4 flex items-center gap-3">
-                  <WarningOutlined
-                    className="text-xl"
-                    style={{ color: qaPalette.functionalityStatus.failed }}
-                  />
-                  <Title level={5} className="!mb-0 !text-slate-900">
-                    Salud QA rápida
-                  </Title>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <Text className="text-slate-500">Bugs activos</Text>
-                    <Text className="font-semibold text-slate-900">{stats.activeBugs}</Text>
+              <Form.Item name="aiSummary" hidden>
+                <Input />
+              </Form.Item>
+              <Form.Item name="aiDecisions" hidden>
+                <Input />
+              </Form.Item>
+              <Form.Item name="aiActions" hidden>
+                <Input />
+              </Form.Item>
+              <Form.Item name="aiNextSteps" hidden>
+                <Input />
+              </Form.Item>
+
+              {canUseAi &&
+              (meetingAiPreview.summary ||
+                meetingAiPreview.decisions.length ||
+                meetingAiPreview.actions.length ||
+                meetingAiPreview.nextSteps.length) ? (
+                <div className="rounded-2xl border border-qa-border bg-qa-accent-soft/60 p-5">
+                  <div className="mb-4 flex items-center gap-3">
+                    <IconBadge accent={qaPalette.primary} className="h-10 w-10 rounded-xl shadow-none">
+                      <RobotOutlined className="text-base" />
+                    </IconBadge>
+                    <div>
+                      <Text className="block text-[11px] font-bold uppercase tracking-[0.18em] text-qa-primary">
+                        Mejora IA
+                      </Text>
+                      <Title level={5} className="!mb-0 !mt-1 !text-qa-text">
+                        Nota resumida por IA
+                      </Title>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <Text className="text-slate-500">Requisitos básicos</Text>
-                    <Text className="font-semibold text-slate-900">
-                      {project.coreRequirements?.length || 0}
+
+                  <div className="rounded-2xl border border-qa-border bg-white p-4">
+                    <Text className="block text-xs font-bold uppercase tracking-[0.14em] text-qa-secondary">
+                      Vista previa IA
                     </Text>
-                  </div>
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <Text className="text-slate-500">Normas empresariales</Text>
-                    <Text className="font-semibold text-slate-900">{businessRules.length}</Text>
+                    <Paragraph className="!mb-0 !mt-3 whitespace-pre-wrap text-sm leading-7 text-qa-text">
+                      {meetingAiPreviewText}
+                    </Paragraph>
                   </div>
                 </div>
-              </Card>
+              ) : null}
+
+              <div className="mt-2 flex flex-wrap justify-end gap-3 border-t border-qa-border pt-4">
+                <Button
+                  onClick={closeMeetingForm}
+                  className="!h-11 rounded-2xl px-5 font-semibold"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="primary"
+                  onClick={handleSaveMeetingNote}
+                  loading={isSavingMeetingNote}
+                  className="!h-11 rounded-2xl px-5 font-semibold"
+                >
+                  {editingMeetingNote ? 'Actualizar minuta' : 'Guardar minuta'}
+                </Button>
+              </div>
             </div>
-          </Card>
-        </Col>
-      </Row>
+          }
+        />
+      </Form>
 
       <ProjectEditModal
         project={project}
@@ -2241,331 +2101,6 @@ export default function AboutView({ project }: AboutViewProps) {
             {renderAiDetailContent(activeAiDetailContent)}
           </div>
         </div>
-      </Modal>
-
-      <Modal
-        title={<span className="text-lg font-bold text-slate-800">Minutas registradas</span>}
-        open={isMeetingHistoryOpen}
-        onCancel={() => {
-          setIsMeetingHistoryOpen(false);
-          setMeetingSearchTerm('');
-          setMeetingFilterDate(null);
-        }}
-        footer={null}
-        width={920}
-        centered
-        destroyOnHidden
-      >
-        <div className="mt-4 space-y-4">
-          <div className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-slate-50/70 p-4 md:flex-row md:items-center">
-            <Input
-              allowClear
-              size="large"
-              value={meetingSearchTerm}
-              onChange={event => setMeetingSearchTerm(event.target.value)}
-              prefix={<SearchOutlined className="text-slate-400" />}
-              placeholder="Buscar por título o palabras dentro de la nota"
-            />
-            <DatePicker
-              allowClear
-              size="large"
-              value={meetingFilterDate ? dayjs(meetingFilterDate) : null}
-              onChange={value => setMeetingFilterDate(value ? value.format('YYYY-MM-DD') : null)}
-              format="DD/MM/YYYY"
-              placeholder="Filtrar por fecha"
-              className="w-full rounded-2xl md:w-[220px]"
-            />
-            <Button
-              size="large"
-              onClick={() => {
-                setMeetingSearchTerm('');
-                setMeetingFilterDate(null);
-              }}
-              className="rounded-2xl px-4 font-semibold"
-            >
-              Limpiar
-            </Button>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 text-sm text-slate-500">
-            <Text className="!text-slate-500">
-              {filteredMeetingNotes.length} resultado
-              {filteredMeetingNotes.length === 1 ? '' : 's'}
-            </Text>
-            {(meetingSearchTerm.trim() || meetingFilterDate) && (
-              <Text className="!text-slate-400">Filtros aplicados</Text>
-            )}
-          </div>
-
-          <Table
-            rowKey="id"
-            columns={meetingHistoryColumns}
-            dataSource={filteredMeetingNotes}
-            tableLayout="fixed"
-            scroll={{ x: 860 }}
-            pagination={{
-              pageSize: 6,
-              showTotal: total => `${total} minuta${total === 1 ? '' : 's'}`,
-            }}
-            locale={{
-              emptyText:
-                meetingSearchTerm.trim() || meetingFilterDate
-                  ? 'No encontramos minutas con esos filtros.'
-                  : 'No hay minutas registradas todavía.',
-            }}
-            expandable={{
-              columnWidth: 56,
-              expandIcon: ({ expanded, onExpand, record }) => (
-                <button
-                  type="button"
-                  aria-label={
-                    expanded ? 'Ocultar detalle de la minuta' : 'Ver detalle de la minuta'
-                  }
-                  className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:text-sky-600"
-                  onClick={event => onExpand(record, event)}
-                >
-                  {expanded ? (
-                    <MinusOutlined className="text-[10px]" />
-                  ) : (
-                    <PlusOutlined className="text-[10px]" />
-                  )}
-                </button>
-              ),
-              expandedRowRender: record => (
-                <div className="rounded-xl bg-slate-50 p-5">
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div>
-                      <Text strong>Participantes:</Text>
-                      <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm text-slate-700">
-                        {record.participants || 'Sin participantes registrados.'}
-                      </Paragraph>
-                    </div>
-                    <div>
-                      <Text strong>Fecha y hora:</Text>
-                      <Paragraph className="!mb-0 !mt-2 text-sm text-slate-700">
-                        {record.date} {record.time ? `a las ${record.time}` : ''}
-                      </Paragraph>
-                    </div>
-                    <div className="md:col-span-2">
-                      <Text strong>Notas:</Text>
-                      {hasMeaningfulEvidenceContent(record.notes) ? (
-                        <div
-                          className="qa-rich-text-content mt-2 text-sm leading-7 text-slate-700"
-                          dangerouslySetInnerHTML={{
-                            __html: normalizeEvidenceHtml(record.notes),
-                          }}
-                        />
-                      ) : (
-                        <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                          Sin notas registradas.
-                        </Paragraph>
-                      )}
-                    </div>
-                    {record.aiSummary ? (
-                      <div className="md:col-span-2">
-                        <Text strong>Resumen IA:</Text>
-                        <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                          {record.aiSummary}
-                        </Paragraph>
-                      </div>
-                    ) : null}
-                    {record.aiDecisions ? (
-                      <div>
-                        <Text strong>Decisiones:</Text>
-                        <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                          {record.aiDecisions}
-                        </Paragraph>
-                      </div>
-                    ) : null}
-                    {record.aiActions ? (
-                      <div>
-                        <Text strong>Acciones:</Text>
-                        <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                          {record.aiActions}
-                        </Paragraph>
-                      </div>
-                    ) : null}
-                    {record.aiNextSteps ? (
-                      <div className="md:col-span-2">
-                        <Text strong>Pr??ximos pasos:</Text>
-                        <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">
-                          {record.aiNextSteps}
-                        </Paragraph>
-                      </div>
-                    ) : null}
-                    {!isViewer ? (
-                      <div className="md:col-span-2">
-                        <Button icon={<EditOutlined />} onClick={() => openMeetingModal(record)}>
-                          Editar minuta
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              ),
-            }}
-          />
-        </div>
-      </Modal>
-
-      <Modal
-        title={
-          <span className="text-lg font-bold text-slate-800">
-            {editingMeetingNote ? 'Editar minuta de reunión' : 'Nueva minuta de reunión'}
-          </span>
-        }
-        open={isMeetingModalOpen}
-        onCancel={closeMeetingModal}
-        onOk={handleSaveMeetingNote}
-        width={640}
-        centered
-        okText={editingMeetingNote ? 'Actualizar minuta' : 'Guardar minuta'}
-        cancelText="Cancelar"
-        destroyOnHidden
-        okButtonProps={{
-          loading: isSavingMeetingNote,
-          className: 'rounded-2xl px-5 font-semibold',
-        }}
-        cancelButtonProps={{ className: 'rounded-2xl px-5 font-semibold' }}
-      >
-        <Form form={meetingNoteForm} layout="vertical" className="mt-4">
-          <Form.Item
-            name="title"
-            label="Título"
-            rules={[{ required: true, message: 'Ingresa un título para la minuta.' }]}
-          >
-            <Input size="large" className="rounded-2xl" placeholder="Ej. Seguimiento sprint 12" />
-          </Form.Item>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="date"
-                label="Fecha"
-                rules={[{ required: true, message: 'Selecciona una fecha.' }]}
-              >
-                <Input size="large" type="date" className="rounded-2xl" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="time" label="Hora">
-                <Input size="large" type="time" className="rounded-2xl" />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Form.Item
-            name="participants"
-            label="Participantes"
-            extra="Puedes seleccionar participantes existentes o escribir un nombre externo y presionar Enter."
-          >
-            <ParticipantSelect
-              size="large"
-              members={participantDirectoryMembers}
-              valueField="fullName"
-              multiple
-              allowCustomOptions
-              extraOptions={meetingParticipantExtraOptions}
-              loading={isParticipantDirectoryLoading}
-              placeholder="Selecciona participantes base del workspace o escribe un participante externo"
-            />
-          </Form.Item>
-
-          {!isViewer && !canUseAi ? (
-            <div className="mb-5">
-              <AiUpgradeBanner
-                title="✨ IA disponible en Growth — Escribe minutas más claras sin esfuerzo"
-                description="Activa sugerencias automáticas para este flujo y convierte notas rápidas en minutas más claras y accionables."
-                ctaLabel="Probar IA ✨"
-                compact
-                onViewPlans={() => setIsUpgradeModalOpen(true)}
-                onUpgradeGrowth={() =>
-                  void handleUpgradeClick('about-view-meeting-notes-ai-banner')
-                }
-              />
-            </div>
-          ) : null}
-
-          <Form.Item
-            name="notes"
-            label={
-              <div className="flex w-full items-center justify-between gap-3">
-                <span>Notas</span>
-                {!isViewer && canUseAi ? (
-                  <Button
-                    type="default"
-                    icon={<RobotOutlined />}
-                    onClick={() => void handleImproveMeetingNotes()}
-                    loading={isImprovingMeetingNotes}
-                    className="rounded-2xl border-slate-200 px-4 font-semibold text-violet-700"
-                  >
-                    Estructurar nota con IA
-                  </Button>
-                ) : null}
-              </div>
-            }
-            extra="La IA no reemplaza las notas originales. Genera un resumen estructurado con decisiones, acciones y próximos pasos."
-            rules={[
-              {
-                validator: async (_, value) => {
-                  if (hasMeaningfulEvidenceContent(String(value || ''))) return;
-                  throw new Error('Agrega el contenido principal de la minuta.');
-                },
-              },
-            ]}
-          >
-            <BasicRichTextEditorField
-                  voiceSessionKey={`${editingMeetingNote?.id || "new-note"}:${isMeetingModalOpen}`}
-              minHeightClassName="min-h-[180px]"
-              className="rounded-2xl"
-              placeholder="Acuerdos, decisiones, bloqueos y próximos pasos"
-            />
-          </Form.Item>
-
-          <Form.Item name="aiSummary" hidden>
-            <Input />
-          </Form.Item>
-          <Form.Item name="aiDecisions" hidden>
-            <Input />
-          </Form.Item>
-          <Form.Item name="aiActions" hidden>
-            <Input />
-          </Form.Item>
-          <Form.Item name="aiNextSteps" hidden>
-            <Input />
-          </Form.Item>
-
-          {canUseAi &&
-          (meetingAiPreview.summary ||
-            meetingAiPreview.decisions.length ||
-            meetingAiPreview.actions.length ||
-            meetingAiPreview.nextSteps.length) ? (
-            <div className="rounded-[24px] border border-violet-100 bg-[linear-gradient(135deg,rgba(124,58,237,0.06)_0%,rgba(255,255,255,0.98)_100%)] p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <IconBadge accent="#7c3aed" className="h-10 w-10 rounded-xl shadow-none">
-                  <RobotOutlined className="text-base" />
-                </IconBadge>
-                <div>
-                  <Text className="block text-[11px] font-bold uppercase tracking-[0.18em] text-violet-500">
-                    Mejora IA
-                  </Text>
-                  <Title level={5} className="!mb-0 !mt-1 !text-slate-900">
-                    Nota resumida por IA
-                  </Title>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/80 bg-white/90 p-4">
-                <Text className="block text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-                  Vista previa IA
-                </Text>
-                <Paragraph className="!mb-0 !mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                  {meetingAiPreviewText}
-                </Paragraph>
-              </div>
-            </div>
-          ) : null}
-        </Form>
       </Modal>
     </>
   );

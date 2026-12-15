@@ -36,12 +36,10 @@ function splitLines(value?: string): string[] {
 function Collapsible({
   total,
   noun,
-  tinted = false,
   children,
 }: {
   total: number;
   noun: string;
-  tinted?: boolean;
   children: (limit: number) => React.ReactNode;
 }) {
   const listId = useId();
@@ -60,7 +58,7 @@ function Collapsible({
           onClick={() => setExpanded(value => !value)}
           icon={expanded ? <UpOutlined /> : <DownOutlined />}
           iconPlacement="end"
-          className={`mt-4 ${tinted ? '!bg-qa-card' : ''} ${TOUCH_BUTTON}`}
+          className={`mt-4 ${TOUCH_BUTTON}`}
         >
           {expanded ? 'Ver menos' : `Ver ${total - COLLAPSED_COUNT} más`}
           <span className="sr-only"> {noun}</span>
@@ -79,7 +77,6 @@ function ColumnHeader({
   canEdit,
   onEdit,
   editLabel,
-  tinted = false,
 }: {
   id: string;
   title: string;
@@ -89,7 +86,6 @@ function ColumnHeader({
   canEdit: boolean;
   onEdit: () => void;
   editLabel: string;
-  tinted?: boolean;
 }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
@@ -117,7 +113,7 @@ function ColumnHeader({
             icon={<EditOutlined />}
             onClick={onEdit}
             aria-label={editLabel}
-            className={`order-2 ml-auto !h-11 !w-11 shrink-0 !p-0 sm:order-3 sm:!h-8 sm:!w-8 ${tinted ? '!bg-qa-card' : ''}`}
+            className={`order-2 ml-auto !h-11 !w-11 shrink-0 !p-0 sm:order-3 sm:!h-8 sm:!w-8`}
           />
         </Tooltip>
       ) : null}
@@ -203,7 +199,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
 
   return (
     <section aria-labelledby={titleId}>
-      <Card variant="borderless" className="rounded-[28px] qa-surface-card" styles={{ body: { padding: 24 } }}>
+      <Card variant="borderless" className="rounded-[28px] qa-surface-card qa-flat-surface" styles={{ body: { padding: 24 } }}>
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div
@@ -263,8 +259,8 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
             </div>
           </div>
 
-          <div className="grid items-start gap-6 border-t border-qa-border pt-6 lg:grid-cols-2 lg:gap-8">
-            <div className="min-w-0 lg:px-5" role="group" aria-labelledby={requirementsId}>
+          <div className="grid items-start gap-6 border-t border-qa-border pt-6 lg:grid-cols-2 lg:gap-0">
+            <div className="min-w-0 lg:pr-8" role="group" aria-labelledby={requirementsId}>
               <ColumnHeader
                 id={requirementsId}
                 title="Requisitos básicos"
@@ -333,7 +329,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
               )}
             </div>
 
-            <div className="min-w-0 rounded-2xl bg-qa-bg p-4 sm:p-5" role="group" aria-labelledby={rulesId}>
+            <div className="min-w-0 border-t border-qa-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" role="group" aria-labelledby={rulesId}>
               <ColumnHeader
                 id={rulesId}
                 title="Normas empresariales"
@@ -343,7 +339,6 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                 canEdit={canEdit}
                 onEdit={() => onEdit('rules')}
                 editLabel="Editar normas empresariales"
-                tinted
               />
               {rules.length === 0 ? (
                 <EmptyState
@@ -353,7 +348,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                   addLabel="Añadir normas empresariales"
                 />
               ) : (
-                <Collapsible total={rules.length} noun="normas" tinted>
+                <Collapsible total={rules.length} noun="normas">
                   {limit => <ul className="m-0 list-none space-y-4 p-0">{ruleNodes.slice(0, limit)}</ul>}
                 </Collapsible>
               )}

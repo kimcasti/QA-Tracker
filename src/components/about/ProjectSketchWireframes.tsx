@@ -1,14 +1,19 @@
 import '@fontsource/patrick-hand/400.css';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Collapse, Empty, Modal, Popconfirm, Skeleton, Typography } from 'antd';
 import { CopyOutlined, DownloadOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
 import { generateSketches, hadServerResponse, loadSketches, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
 import { copySvgText } from './sketch/copySvg';
 import { SketchSvgView } from './sketch/SketchSvgView';
+import { SectionToggleButton } from './SectionToggleButton';
 import { buildBoardSvg, buildScreenSvg, serializeSvg, type SvgNode } from './sketch/sketchSvg';
 
-type Props = { projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean };
+type Props = {
+  projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean;
+  /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
+  collapsible?: { open: boolean; onToggle: () => void };
+};
 
 const slugify = (value: string, fallback: string) =>
   value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || fallback;
@@ -52,7 +57,7 @@ function VersionGallery({ version, projectName, onOpen, showActions = false }: {
     {pending && pending.length > 0 && <Typography.Paragraph className="text-qa-secondary">Módulos sin boceto en esta versión: {pending.join(', ')}</Typography.Paragraph>}
     <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 xl:grid-cols-2">
       {screens.map((screen: SketchScreen, index) => <li key={screen.id} className="min-w-0">
-        <Card size="small" title={<span className="whitespace-normal break-words">{screen.title}</span>}
+        <Card className="qa-wireframe-design-card" size="small" title={<span className="whitespace-normal break-words">{screen.title}</span>}
           extra={<Button className="!min-h-11" size="small" icon={<DownloadOutlined />}
             onClick={() => downloadSvg(nodes[index], `boceto-${String(index + 1).padStart(2, '0')}-${slugify(screen.title, 'pantalla')}.svg`)}>Descargar SVG</Button>}>
           <button type="button" aria-label={`Ampliar boceto: ${screen.title}`} onClick={() => onOpen(nodes[index], screen.title)}
@@ -69,7 +74,9 @@ export function ProjectSketchWireframes(props: Props) {
   return <ProjectSketchWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate }: Props) {
+function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, collapsible }: Props) {
+  const bodyId = useId();
+  const open = collapsible ? collapsible.open : true;
   const [versions, setVersions] = useState<SketchVersion[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -137,15 +144,24 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
   const generateButton = <Button type="primary" className="!min-h-11" icon={<RobotOutlined />} loading={busy} disabled={disabled}
     onClick={latest ? undefined : () => void generate()}>{latest ? 'Regenerar bocetos' : 'Generar bocetos'}</Button>;
 
-  return <section aria-label="Bocetos de pantallas" className="mt-6 min-w-0">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <Typography.Title level={4} style={{ margin: 0 }}>Bocetos de pantallas</Typography.Title>
-      {(canGenerate || latest) && <div className="flex flex-wrap items-center gap-3">
+  const summary = collapsible && !open && latest
+    ? `${latest.spec.screens.length} ${latest.spec.screens.length === 1 ? 'pantalla' : 'pantallas'}`
+    : null;
+
+  return <section aria-label="Bocetos de pantallas" className={`min-w-0 ${collapsible ? '' : 'mt-6'}`.trim()}>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className={`flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 ${collapsible ? 'flex-1' : ''}`.trim()}>
+        <Typography.Title level={4} style={{ margin: 0 }}>Bocetos de pantallas</Typography.Title>
+        {summary && <span className="text-sm text-qa-secondary">{summary}</span>}
+      </div>
+      {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Bocetos de pantallas" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
+      {open && (canGenerate || latest) && <div className={`flex flex-wrap items-center gap-3 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
         {canGenerate && (latest ? <Popconfirm title="Se creará una versión nueva y contará como un uso de IA." okText="Regenerar" cancelText="Cancelar" onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
         {canGenerate && noBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
         {latest && latestActions.buttons}
       </div>}
     </div>
+    <div id={bodyId} hidden={!open} className="mt-3">
     {latest && latestActions.feedback}
     <Typography.Paragraph className="text-qa-secondary">Una pantalla por módulo, en marco de escritorio. Descarga el SVG y arrástralo a Figma para editarlo.</Typography.Paragraph>
 
@@ -169,6 +185,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
           }))} />,
         }]} />}
       </>}
+    </div>
 
     <Modal open={Boolean(preview)} onCancel={() => setPreview(null)} footer={null} destroyOnHidden width="min(1200px, 96vw)" title={preview?.title}>
       {preview && <SketchSvgView node={preview.node} label={`Boceto ampliado: ${preview.title}`} />}

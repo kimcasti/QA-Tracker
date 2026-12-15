@@ -251,7 +251,8 @@
 }
 
 .ant-card.qa-wireframe-insights,
-.ant-card.qa-wireframe-design-card {
+.ant-card.qa-wireframe-design-card,
+.ant-card.qa-flat-surface {
   border: 0;
   box-shadow: none;
 }
