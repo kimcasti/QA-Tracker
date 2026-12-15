@@ -37,6 +37,7 @@ import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgradeBox';
 import { useProjects } from '../modules/projects/hooks/useProjects';
+import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import {
   DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD,
   PROJECT_CREATION_ROLE_MESSAGE,
@@ -779,20 +780,7 @@ export default function ProjectManagement({
         {filteredProjects.map(project => {
               const statusMeta = PROJECT_STATUS_META[project.status];
               const cardText = project.purpose || project.description;
-              const applicationCreatedAt = dayjs(project.applicationCreatedAt || '');
-              const registeredAt = dayjs(project.createdAt || '');
-              const cardDate = applicationCreatedAt.isValid()
-                ? {
-                    label: `Creada ${applicationCreatedAt.format('DD MMM YYYY')}`,
-                    title: 'Fecha de creación de la aplicación',
-                  }
-                : registeredAt.isValid()
-                  ? {
-                      label: `Registrado ${registeredAt.format('DD MMM YYYY')}`,
-                      title:
-                        'Fecha de registro en QA Tracker. Indica la fecha de creación de la aplicación al editar el proyecto.',
-                    }
-                  : null;
+              const cardDate = projectDateLabel(project);
               const projectAccessMemberCount = project.documentId
                 ? projectAccessCounts.get(project.documentId) || 0
                 : 0;

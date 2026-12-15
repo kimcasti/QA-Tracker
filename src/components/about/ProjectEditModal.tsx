@@ -467,8 +467,8 @@ export default function ProjectEditModal({
           <Col xs={24} sm={12}>
             <Form.Item
               name="applicationCreatedAt"
-              label="Fecha de creación de la aplicación"
-              extra="Opcional. Es la fecha en que se creó la aplicación que vas a probar."
+              label="Inicio de desarrollo"
+              extra="Opcional. Es la fecha en que empezó el desarrollo de la aplicación que vas a probar."
             >
               <DatePicker
                 size="large"

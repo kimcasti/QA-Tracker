@@ -77,6 +77,7 @@ import {
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
 import { useProjects } from '../modules/projects/hooks/useProjects';
+import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
@@ -848,6 +849,8 @@ export default function AboutView({ project }: AboutViewProps) {
     });
   }, [organizationTeamQuery.data?.members, project.documentId]);
 
+  const headerDate = projectDateLabel(project);
+
   const stats = useMemo(() => {
     const activeBugs = bugs.filter(bug => bug.status !== BugStatus.RESOLVED).length;
     const latestMeetingDate =
@@ -1370,12 +1373,15 @@ export default function AboutView({ project }: AboutViewProps) {
                             <ProfileOutlined />
                             {project.version || 'Sin versión registrada'}
                           </span>
-                          <span className="inline-flex items-center gap-2">
-                            <CalendarOutlined />
-                            {stats.latestMeetingDate
-                              ? `Última actualización ${dayjs(stats.latestMeetingDate).format('DD MMM YYYY')}`
-                              : 'Sin minutas registradas'}
-                          </span>
+                          {headerDate ? (
+                            <span
+                              className="inline-flex items-center gap-2"
+                              title={headerDate.title}
+                            >
+                              <CalendarOutlined />
+                              {headerDate.label}
+                            </span>
+                          ) : null}
                         </Space>
                         {project.environments?.length ? (
                           <div className="mt-3">
@@ -1892,9 +1898,16 @@ export default function AboutView({ project }: AboutViewProps) {
                   </div>
                 }
               >
-                <Text className="mb-5 block text-slate-400">
-                  Seguimiento de conversaciones y acuerdos
-                </Text>
+                <div className="mb-5">
+                  <Text className="block text-slate-400">
+                    Seguimiento de conversaciones y acuerdos
+                  </Text>
+                  {stats.latestMeetingDate ? (
+                    <Text className="mt-1 block text-sm text-qa-secondary">
+                      Última minuta: {dayjs(stats.latestMeetingDate).format('DD MMM YYYY')}
+                    </Text>
+                  ) : null}
+                </div>
 
                 <Row gutter={[12, 12]} className="mb-4">
                   <Col flex="1 0 144px">
