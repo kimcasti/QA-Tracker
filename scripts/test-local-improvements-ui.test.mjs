@@ -128,6 +128,14 @@ try {
       assert.deepEqual(payload, { data: { projectId: projectDocumentId, report: 'executiveProjectStatus' } });
       await reply({ data: { allowed: true, plan: 'growth', report: 'executiveProjectStatus' } }); return;
     }
+    if (apiPath === '/api/ai/project/wireframes' && method === 'GET') {
+      assert.equal(url.searchParams.get('projectId'), projectDocumentId);
+      await reply({ data: { configured: true, versions: [] } }); return;
+    }
+    if (apiPath === '/api/ai/project/wireframe-sketches' && method === 'GET') {
+      assert.equal(url.searchParams.get('projectId'), projectDocumentId);
+      await reply({ data: { versions: [] } }); return;
+    }
     unexpectedApi.push({ method, path: apiPath });
     await reply({ error: { status: 501, message: `Missing synthetic fixture: ${method} ${apiPath}` } }, 501);
   });
