@@ -149,7 +149,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
     {latest && latestActions.feedback}
     <Typography.Paragraph className="text-qa-secondary">Una pantalla por módulo, en marco de escritorio. Descarga el SVG y arrástralo a Figma para editarlo.</Typography.Paragraph>
 
-    {busy && <Typography.Paragraph role="status" className="text-qa-secondary">Generando bocetos… puede tardar hasta un minuto.</Typography.Paragraph>}
+    {busy && <Typography.Paragraph role="status" className="text-qa-secondary">Generando bocetos… puede tardar hasta dos minutos.</Typography.Paragraph>}
     {error && <Alert className="mb-3" type="warning" showIcon title={error}
       action={needsRetry && <Button className="!min-h-11" size="small" disabled={busy} onClick={() => void generate()}>Reintentar</Button>} />}
     {loadError && <Alert className="mb-3" type="error" showIcon title={loadError}

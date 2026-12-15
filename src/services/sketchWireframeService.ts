@@ -64,6 +64,9 @@ export const SKETCH_LIMITS = {
   versions: 10,
 } as const;
 
+// El servidor espera a la IA hasta 120 s; el margen cubre el respaldo y la red.
+export const SKETCH_GENERATION_TIMEOUT_MS = 150_000;
+
 const FIELD_KINDS: readonly SketchFieldKind[] = ['text', 'textarea', 'select', 'date', 'checkbox', 'radio', 'file'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -217,7 +220,7 @@ export async function loadSketches(projectId: string): Promise<SketchVersion[]> 
 export async function generateSketches(projectId: string, requestId: string): Promise<SketchVersion> {
   let data: unknown;
   try {
-    const response = await Http.post('/api/ai/project/wireframe-sketches', { data: { projectId, requestId } }, { timeout: 90_000 });
+    const response = await Http.post('/api/ai/project/wireframe-sketches', { data: { projectId, requestId } }, { timeout: SKETCH_GENERATION_TIMEOUT_MS });
     data = response.data?.data;
   } catch (error) {
     // Se conserva la respuesta de axios para que la vista distinga «sin respuesta del servidor» (red/timeout).

@@ -95,6 +95,17 @@ test('generateSketches envía el contrato, valida la respuesta y distingue fallo
   await assert.rejects(service.generateSketches('p1', 'req-3'), (error: any) => service.hadServerResponse(error) === true && error.message === 'Límite de IA alcanzado.');
 });
 
+test('generateSketches envía la petición con el tiempo límite ampliado de 150 s', async () => {
+  let timeout: unknown;
+  service.Http.defaults.adapter = async (config: any) => {
+    timeout = config.timeout;
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version({ screens: [screen()] }) } };
+  };
+  await service.generateSketches('p1', 'req-timeout');
+  assert.equal(service.SKETCH_GENERATION_TIMEOUT_MS, 150_000);
+  assert.equal(timeout, service.SKETCH_GENERATION_TIMEOUT_MS);
+});
+
 test('loadSketches filtra versiones inválidas y limita a 10', async () => {
   const good = (n: number) => ({ id: `v${n}`, createdAt: '2026-01-01T00:00:00.000Z', spec: { screens: [screen()] } });
   service.Http.defaults.adapter = async (config: any) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { data: { versions: [...Array.from({ length: 12 }, (_, i) => good(i)), null] } } });
