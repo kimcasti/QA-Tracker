@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { isApplicationType } from '../../../components/about/projectAiContext';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi } from '../../shared/services/enumMappers';
@@ -51,6 +52,9 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     businessRules: document.businessRules || '',
     aiProjectInsights: document.aiProjectInsights || '',
     aiWireframeBrief: document.aiWireframeBrief || '',
+    applicationType: isApplicationType(document.applicationType) ? document.applicationType : undefined,
+    aiProjectInsightsContextHash: document.aiProjectInsightsContextHash || '',
+    aiWireframeBriefContextHash: document.aiWireframeBriefContextHash || '',
     serviceBillingPhases: parseServiceBillingPhases(document.serviceBillingPhases),
     proposalType:
       document.proposalType === ProposalType.PHASES ||

@@ -186,6 +186,8 @@ export interface ProjectServiceBillingPhase {
   services: ProjectServiceBillingItem[];
 }
 
+export type ApplicationType = 'web' | 'mobile' | 'web_mobile' | 'api' | 'desktop';
+
 export interface Project {
   documentId?: string;
   id: string;
@@ -204,6 +206,10 @@ export interface Project {
   businessRules?: string;
   aiProjectInsights?: string;
   aiWireframeBrief?: string;
+  /** `''` = «sin definir» explícito (se envía como null a la API). */
+  applicationType?: ApplicationType | '';
+  aiProjectInsightsContextHash?: string;
+  aiWireframeBriefContextHash?: string;
   serviceBillingPhases?: ProjectServiceBillingPhase[];
   proposalType?: ProposalType;
   proposalSentAt?: string;

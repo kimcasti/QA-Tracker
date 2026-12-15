@@ -1,8 +1,16 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
-import VoiceTextArea from './VoiceTextArea';
+import ProjectContextFields from './about/ProjectContextFields';
+import { normalizeContextLine } from './about/projectContextLines';
+import { ProjectContextSummary, type ContextSection } from './about/ProjectContextSummary';
+import {
+  applicationTypeLabel,
+  isAiOutputStale,
+  isApplicationType,
+  projectContextFingerprint,
+} from './about/projectAiContext';
 import { ProjectWireframes } from './about/ProjectWireframes';
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -15,7 +23,6 @@ import {
   Form,
   Input,
   InputNumber,
-  List,
   Modal,
   Progress,
   Row,
@@ -31,13 +38,11 @@ import {
 import {
   BulbOutlined,
   CalendarOutlined,
-  CheckCircleOutlined,
   ClockCircleOutlined,
   CopyOutlined,
   CrownOutlined,
   EditOutlined,
   FileTextOutlined,
-  FlagOutlined,
   MessageOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -979,8 +984,7 @@ export default function AboutView({ project }: AboutViewProps) {
   const isLoading =
     isLoadingFunctionalities || isLoadingTestCases || isLoadingBugs || isLoadingNotes;
 
-  useEffect(() => {
-    setLogoPreview(project.logo);
+  const fillProjectForm = useCallback(() => {
     projectForm.setFieldsValue({
       name: project.name,
       description: project.description,
@@ -990,17 +994,38 @@ export default function AboutView({ project }: AboutViewProps) {
         project.applicationCreatedAt && dayjs(project.applicationCreatedAt).isValid()
           ? dayjs(project.applicationCreatedAt)
           : null,
+      applicationType: project.applicationType || undefined,
       purpose: project.purpose,
       teamMembers: project.teamMembers || [],
-      coreRequirements: (project.coreRequirements || []).join('\n'),
-      businessRules: project.businessRules || '',
+      coreRequirements: project.coreRequirements || [],
+      businessRules: splitBusinessRules(project.businessRules),
       serviceBillingPhases,
     });
   }, [project, projectForm, serviceBillingPhases]);
 
-  const handleOpenEdit = () => {
+  useEffect(() => {
     setLogoPreview(project.logo);
+    fillProjectForm();
+  }, [project, fillProjectForm]);
+
+  const [pendingEditSection, setPendingEditSection] = useState<ContextSection | null>(null);
+
+  const handleOpenEdit = (section?: ContextSection) => {
+    setLogoPreview(project.logo);
+    fillProjectForm();
+    setPendingEditSection(section ?? null);
     setIsEditModalOpen(true);
+  };
+
+  const handleEditModalAfterOpenChange = (open: boolean) => {
+    if (!open || !pendingEditSection) return;
+    const targetId = {
+      context: 'project-context-title',
+      requirements: 'project-requirements-label',
+      rules: 'project-rules-label',
+    }[pendingEditSection];
+    setPendingEditSection(null);
+    document.getElementById(targetId)?.scrollIntoView({ block: 'start' });
   };
 
   const handleCloseEdit = () => {
@@ -1120,6 +1145,7 @@ export default function AboutView({ project }: AboutViewProps) {
     purpose: project.purpose,
     coreRequirements: project.coreRequirements || [],
     businessRules: project.businessRules || '',
+    ...(isApplicationType(project.applicationType) ? { applicationType: project.applicationType } : {}),
   });
 
   const handleGenerateProjectAnalysis = async () => {
@@ -1129,7 +1155,11 @@ export default function AboutView({ project }: AboutViewProps) {
     try {
       const { analyzeProjectWithAI } = await import('../services/geminiService');
       const aiProjectInsights = await analyzeProjectWithAI(buildProjectAiInput(), project.id);
-      await saveProject({ ...project, aiProjectInsights });
+      await saveProject({
+        ...project,
+        aiProjectInsights,
+        aiProjectInsightsContextHash: projectContextFingerprint(project),
+      });
       message.success('Análisis del proyecto generado con IA');
     } catch (error) {
       console.error('Failed to generate project analysis:', error);
@@ -1151,7 +1181,11 @@ export default function AboutView({ project }: AboutViewProps) {
         buildProjectAiInput(),
         project.documentId || project.id,
       );
-      await saveProject({ ...project, aiWireframeBrief });
+      await saveProject({
+        ...project,
+        aiWireframeBrief,
+        aiWireframeBriefContextHash: projectContextFingerprint(project),
+      });
       message.success('Brief de wireframe generado con IA');
     } catch (error) {
       console.error('Failed to generate wireframe brief:', error);
@@ -1356,15 +1390,18 @@ export default function AboutView({ project }: AboutViewProps) {
         applicationCreatedAt: values.applicationCreatedAt
           ? values.applicationCreatedAt.format('YYYY-MM-DD')
           : '',
+        applicationType: isApplicationType(values.applicationType) ? values.applicationType : '',
         purpose: String(values.purpose || '').trim(),
         teamMembers: Array.isArray(values.teamMembers)
           ? values.teamMembers.map((member: string) => member.trim()).filter(Boolean)
           : [],
-        coreRequirements: String(values.coreRequirements || '')
-          .split('\n')
-          .map(item => item.trim())
+        coreRequirements: (Array.isArray(values.coreRequirements) ? values.coreRequirements : [])
+          .map((item: string) => normalizeContextLine(item))
           .filter(Boolean),
-        businessRules: String(values.businessRules || '').trim(),
+        businessRules: (Array.isArray(values.businessRules) ? values.businessRules : [])
+          .map((item: string) => normalizeContextLine(item))
+          .filter(Boolean)
+          .join('\n'),
         logo: logoPreview,
         serviceBillingPhases: normalizeProjectServiceBillingPhases(values.serviceBillingPhases),
       };
@@ -1498,7 +1535,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             backgroundColor: softSurface(qaPalette.primary),
                           }}
                         >
-                          Project Overview
+                          Resumen del proyecto
                         </Tag>
                         <Tag
                           variant="filled"
@@ -1520,6 +1557,18 @@ export default function AboutView({ project }: AboutViewProps) {
                         >
                           {statusMeta.label}
                         </Tag>
+                        {isApplicationType(project.applicationType) ? (
+                          <Tag
+                            variant="filled"
+                            className="rounded-full px-3 py-1 font-semibold"
+                            style={{
+                              color: qaPalette.secondary,
+                              backgroundColor: softSurface(qaPalette.secondary),
+                            }}
+                          >
+                            {applicationTypeLabel(project.applicationType)}
+                          </Tag>
+                        ) : null}
                       </Space>
 
                       <div>
@@ -1550,7 +1599,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   {!isViewer ? (
                     <div className="flex justify-end">
                       <IconActionButton
-                        onClick={handleOpenEdit}
+                        onClick={() => handleOpenEdit()}
                         label="Editar proyecto"
                         title="Editar proyecto"
                       >
@@ -1603,16 +1652,11 @@ export default function AboutView({ project }: AboutViewProps) {
                 />
               ) : null}
 
-              <SurfaceCard
-                title="Objetivo y visión"
-                icon={<BulbOutlined className="text-2xl" />}
-                accent={qaPalette.accent}
-              >
-                <Paragraph className="!mb-0 text-base leading-8 text-slate-600">
-                  {project.purpose ||
-                    'Define aquí el objetivo estratégico del proyecto y la visión que guía al equipo.'}
-                </Paragraph>
-              </SurfaceCard>
+              <ProjectContextSummary
+                project={project}
+                canEdit={!isViewer}
+                onEdit={section => handleOpenEdit(section)}
+              />
 
               {showServiceBillingSection ? (
                 <SurfaceCard
@@ -1813,6 +1857,27 @@ export default function AboutView({ project }: AboutViewProps) {
                       </div>
                       {project.aiProjectInsights ? (
                         <div className="flex h-full flex-col gap-4">
+                          {project.aiProjectInsights.trim() &&
+                          isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
+                            <Alert
+                              type="warning"
+                              showIcon
+                              title="El contexto del proyecto cambió desde que se generó este análisis."
+                              action={
+                                !isViewer && canUseAi ? (
+                                  <Button
+                                    size="small"
+                                    className="!h-11 sm:!h-6"
+                                    onClick={handleGenerateProjectAnalysis}
+                                    loading={activeAiAction === 'analysis'}
+                                    disabled={activeAiAction === 'brief'}
+                                  >
+                                    Regenerar
+                                  </Button>
+                                ) : undefined
+                              }
+                            />
+                          ) : null}
                           <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm">
                             <div className="flex items-start gap-3">
                               <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-100 text-purple-600">
@@ -1856,6 +1921,27 @@ export default function AboutView({ project }: AboutViewProps) {
                       </div>
                       {project.aiWireframeBrief ? (
                         <div className="flex h-full flex-col gap-4">
+                          {project.aiWireframeBrief.trim() &&
+                          isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
+                            <Alert
+                              type="warning"
+                              showIcon
+                              title="El contexto del proyecto cambió desde que se generó este brief."
+                              action={
+                                !isViewer && canUseAi ? (
+                                  <Button
+                                    size="small"
+                                    className="!h-11 sm:!h-6"
+                                    onClick={handleGenerateWireframeBrief}
+                                    loading={activeAiAction === 'brief'}
+                                    disabled={activeAiAction === 'analysis'}
+                                  >
+                                    Regenerar
+                                  </Button>
+                                ) : undefined
+                              }
+                            />
+                          ) : null}
                           <div className="rounded-[22px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm">
                             <div className="flex items-start gap-3">
                               <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
@@ -1961,57 +2047,6 @@ export default function AboutView({ project }: AboutViewProps) {
                           ? 'active' : 'inactive',
                       }}
                     />
-                  </SurfaceCard>
-                </Col>
-
-                <Col xs={24} md={12}>
-                  <SurfaceCard
-                    title="Core Requirements"
-                    icon={<CheckCircleOutlined className="text-2xl" />}
-                    accent={qaPalette.primary}
-                  >
-                    {project.coreRequirements && project.coreRequirements.length > 0 ? (
-                      <List
-                        dataSource={project.coreRequirements}
-                        renderItem={item => (
-                          <List.Item className="!px-0">
-                            <Text className="text-base leading-7 text-slate-700">{item}</Text>
-                          </List.Item>
-                        )}
-                      />
-                    ) : (
-                      <Empty description="No hay requerimientos core definidos." />
-                    )}
-                  </SurfaceCard>
-                </Col>
-
-                <Col xs={24} md={12}>
-                  <SurfaceCard
-                    title="Business Rules"
-                    icon={<FlagOutlined className="text-2xl" />}
-                    accent={qaPalette.functionalityStatus.inProgress}
-                  >
-                    {businessRules.length > 0 ? (
-                      <div className="space-y-4">
-                        {businessRules.map((rule, index) => (
-                          <div
-                            key={`${rule}-${index}`}
-                            className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
-                            style={{
-                              borderLeft: `4px solid ${
-                                index % 2 === 0 ? qaPalette.primary : qaPalette.accent
-                              }`,
-                            }}
-                          >
-                            <Text className="block text-base font-semibold text-slate-800">
-                              {rule}
-                            </Text>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <Empty description="No hay reglas de negocio definidas." />
-                    )}
                   </SurfaceCard>
                 </Col>
               </Row>
@@ -2182,7 +2217,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 }}
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <Text className="!text-white">Project Progress</Text>
+                  <Text className="!text-white">Progreso del proyecto</Text>
                   <Text className="!text-white/75">{stats.documentationScore}%</Text>
                 </div>
                 <Progress
@@ -2218,13 +2253,13 @@ export default function AboutView({ project }: AboutViewProps) {
                     <Text className="font-semibold text-slate-900">{stats.activeBugs}</Text>
                   </div>
                   <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <Text className="text-slate-500">Requisitos core</Text>
+                    <Text className="text-slate-500">Requisitos básicos</Text>
                     <Text className="font-semibold text-slate-900">
                       {project.coreRequirements?.length || 0}
                     </Text>
                   </div>
                   <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <Text className="text-slate-500">Reglas de negocio</Text>
+                    <Text className="text-slate-500">Normas empresariales</Text>
                     <Text className="font-semibold text-slate-900">{businessRules.length}</Text>
                   </div>
                 </div>
@@ -2239,6 +2274,7 @@ export default function AboutView({ project }: AboutViewProps) {
           <span className="text-lg font-bold text-slate-800">Editar información del proyecto</span>
         }
         open={isEditModalOpen}
+        afterOpenChange={handleEditModalAfterOpenChange}
         onOk={!isViewer ? handleSaveProject : undefined}
         onCancel={handleCloseEdit}
         width={920}
@@ -2252,6 +2288,7 @@ export default function AboutView({ project }: AboutViewProps) {
         }}
       >
         <Form form={projectForm} layout="vertical" className="mt-4" disabled={isViewer}>
+          <h3 className="mb-3 mt-0 text-base font-semibold text-qa-text">Ficha del proyecto</h3>
           <div className="mb-5 flex items-center gap-4 rounded-[24px] border border-slate-100 bg-slate-50/80 p-4">
             <Avatar
               size={72}
@@ -2342,10 +2379,6 @@ export default function AboutView({ project }: AboutViewProps) {
             </Col>
           </Row>
 
-          <Form.Item name="purpose" label="Objetivo del proyecto">
-            <VoiceTextArea voiceSessionKey={`${project.id}:${isEditModalOpen}`} rows={4} />
-          </Form.Item>
-
           <Form.Item name="teamMembers" label="Participantes base del proyecto">
             <ParticipantSelect
               size="large"
@@ -2356,16 +2389,7 @@ export default function AboutView({ project }: AboutViewProps) {
             />
           </Form.Item>
 
-          <Form.Item name="coreRequirements" label="Requisitos básicos (uno por línea)">
-            <VoiceTextArea voiceSessionKey={`${project.id}:${isEditModalOpen}`}
-              rows={5}
-              placeholder="Ej: Autenticación biométrica&#10;Pasarela de pagos"
-            />
-          </Form.Item>
-
-          <Form.Item name="businessRules" label="Normas empresariales">
-            <VoiceTextArea voiceSessionKey={`${project.id}:${isEditModalOpen}`} rows={5} />
-          </Form.Item>
+          <ProjectContextFields voiceSessionKey={`${project.id}:${isEditModalOpen}`} />
         </Form>
       </Modal>
 

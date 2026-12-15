@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { isApplicationType } from '../../../components/about/projectAiContext';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi, projectStatusToApi } from '../../shared/services/enumMappers';
 import { deleteDocument, upsertDocument } from '../../shared/services/strapi';
@@ -46,6 +47,9 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     businessRules: document.businessRules || '',
     aiProjectInsights: document.aiProjectInsights || '',
     aiWireframeBrief: document.aiWireframeBrief || '',
+    applicationType: isApplicationType(document.applicationType) ? document.applicationType : undefined,
+    aiProjectInsightsContextHash: document.aiProjectInsightsContextHash || '',
+    aiWireframeBriefContextHash: document.aiWireframeBriefContextHash || '',
     serviceBillingPhases: parseServiceBillingPhases(document.serviceBillingPhases),
     proposalType:
       document.proposalType === ProposalType.PHASES ||
@@ -97,6 +101,11 @@ export async function saveProject(project: Project) {
     businessRules: project.businessRules || '',
     aiProjectInsights: project.aiProjectInsights || '',
     aiWireframeBrief: project.aiWireframeBrief || '',
+    ...(project.applicationType !== undefined
+      ? { applicationType: project.applicationType || null }
+      : {}),
+    aiProjectInsightsContextHash: project.aiProjectInsightsContextHash || '',
+    aiWireframeBriefContextHash: project.aiWireframeBriefContextHash || '',
     serviceBillingPhases: project.serviceBillingPhases || [],
     proposalType: project.proposalType || null,
     proposalSentAt: project.proposalSentAt || null,

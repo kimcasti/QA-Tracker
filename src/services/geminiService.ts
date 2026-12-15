@@ -109,6 +109,7 @@ type ProjectInsightInput = {
   purpose?: string;
   coreRequirements?: string[];
   businessRules?: string;
+  applicationType?: 'web' | 'mobile' | 'web_mobile' | 'api' | 'desktop';
 };
 
 export type DeliveryUnitAiSummaryContext = {

@@ -169,13 +169,13 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate }: Props) {
       <Typography.Title level={4} style={{ margin: 0 }}>Wireframes lo-fi</Typography.Title>
       <Space wrap>
         <Button type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
-        {canGenerate && <Button type="primary" disabled={disabled} style={disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
+        {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
+        {canGenerate && !hasHistory && !hasBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
       </Space>
     </Space>
     <Typography.Paragraph type="secondary">Cinco pantallas separadas: acceso, menú, listado, formulario y revisión. Según los requisitos del proyecto.</Typography.Paragraph>
 
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
-    {canGenerate && !hasHistory && !hasBrief && <Typography.Paragraph type="secondary">Genera el brief del proyecto para habilitar esta acción.</Typography.Paragraph>}
     {canGenerate && gallery?.versions.some(v => v.status === 'generating') && <Typography.Paragraph type="secondary">La generación está en curso. Espera a que termine antes de solicitar otro flujo.</Typography.Paragraph>}
     {outcomeLocked && <Typography.Paragraph type="secondary">No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.</Typography.Paragraph>}
     {feedback && <Typography.Paragraph role="status" type="secondary">{feedback}</Typography.Paragraph>}

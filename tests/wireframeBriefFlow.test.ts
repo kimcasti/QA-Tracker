@@ -19,7 +19,7 @@ assert.ok(process.env.QA_SECURITY_SCRATCH);
 mkdirSync(process.env.QA_SECURITY_SCRATCH, { recursive: true });
 const dir = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH, 'brief-flow-'));
 const file = join(dir, 'flow.cjs');
-const bundle = buildSync({ stdin: { contents: `export {Http} from '../config/http'; export function flow({project,ensureAiProvider,saveProject,setActiveAiAction,message}) { ${declarations}; return handleGenerateWireframeBrief(); }`, resolveDir: join(process.cwd(), 'src/components'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://brief-fixture.invalid' }) }, logLevel: 'silent' });
+const bundle = buildSync({ stdin: { contents: `export {Http} from '../config/http'; import {isApplicationType, projectContextFingerprint} from './about/projectAiContext'; export function flow({project,ensureAiProvider,saveProject,setActiveAiAction,message}) { ${declarations}; return handleGenerateWireframeBrief(); }`, resolveDir: join(process.cwd(), 'src/components'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://brief-fixture.invalid' }) }, logLevel: 'silent' });
 writeFileSync(file, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(file);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -38,6 +38,8 @@ test('AboutView uses project metadata and persistence identity without manual co
   assert.equal(sent[0].aiProjectInsights, undefined, 'Server must obtain authorized persisted analysis, not trust a client copy');
   assert.equal(saved[0].aiProjectInsights, project.aiProjectInsights);
   assert.equal(saved[0].aiWireframeBrief, 'Brief lo-fi con pendientes separados');
+  assert.match(saved[0].aiWireframeBriefContextHash, /^[a-f0-9]{8,64}$/);
+  assert.equal(sent[0].applicationType, undefined, 'No application type defined, none sent');
   assert.equal(messages.length, 1);
 });
 
