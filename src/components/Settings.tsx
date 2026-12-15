@@ -37,11 +37,13 @@ import { useDeliveryActivityTemplates } from '../modules/delivery-activity-templ
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
 import { ProjectProposalManager } from '../modules/project-proposals/components/ProjectProposalManager';
 import { useProjectProposals } from '../modules/project-proposals/hooks/useProjectProposals';
+import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useModules } from '../modules/settings/hooks/useModules';
 import { useRoles } from '../modules/settings/hooks/useRoles';
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestCaseTemplates } from '../modules/test-case-templates/hooks/useTestCaseTemplates';
 import { caseTypeOptions, normalizeCaseType, caseToolOptions, validatedCaseTool } from '../modules/test-cases/utils/caseAuthoring';
+import { buildModuleDeletionDescription, countFunctionalitiesInModule } from '../modules/settings/utils/moduleDeletion';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
   AutomationStatus,
@@ -132,6 +134,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   const { data: sprints = [], save: saveSprint, delete: deleteSprint } = useSprints(projectId);
   const { data: roles = [], save: saveRole, delete: deleteRole } = useRoles(projectId);
   const { data: modules = [], save: saveModule, delete: deleteModule } = useModules(projectId);
+  const { data: projectFunctionalities, isError: functionalitiesFailed } = useFunctionalities(projectId);
   const {
     data: templates = [],
     save: saveTemplate,
@@ -492,7 +495,16 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           {!isViewer ? (
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
-              <Popconfirm title="Eliminar modulo?" onConfirm={() => handleDelete(record.id)}>
+              <Popconfirm
+                title="¿Eliminar el módulo?"
+                description={buildModuleDeletionDescription(
+                  countFunctionalitiesInModule(record.name, functionalitiesFailed ? null : projectFunctionalities),
+                )}
+                okText="Eliminar"
+                okButtonProps={{ danger: true }}
+                cancelText="Cancelar"
+                onConfirm={() => handleDelete(record.id)}
+              >
                 <Button type="text" danger icon={<DeleteOutlined />} />
               </Popconfirm>
             </>

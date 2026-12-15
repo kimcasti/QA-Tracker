@@ -393,7 +393,7 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
             </Col>
             <Col xs={24} md={12}>
               <Form.Item name="proposalOwner" label="Responsable">
-                <Input placeholder="Ej: Kimberly Conde" />
+                <Input placeholder="Nombre de la persona responsable" />
               </Form.Item>
             </Col>
           </Row>

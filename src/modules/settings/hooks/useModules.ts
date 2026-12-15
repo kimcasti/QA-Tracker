@@ -15,13 +15,19 @@ export function useModules(projectId?: string) {
   const saveMutation = useMutation({
     mutationFn: (module: Module) => saveModule(module),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['settings', 'modules', projectId] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settings', 'modules', projectId] }),
+        queryClient.invalidateQueries({ queryKey: ['functionalities', projectId] }),
+      ]),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => removeModule(id),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['settings', 'modules', projectId] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settings', 'modules', projectId] }),
+        queryClient.invalidateQueries({ queryKey: ['functionalities', projectId] }),
+      ]),
   });
 
   return {

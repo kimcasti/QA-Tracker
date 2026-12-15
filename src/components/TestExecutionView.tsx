@@ -83,6 +83,7 @@ import { usePublicUatManagementAccess, usePublicUatSessionActions } from '../mod
 import { canReopenPublicUatSession, describePublicUatSession, isPublicUatSessionExpired } from '../modules/test-runs/utils/publicUatSessionLifecycle';
 import { PublicUatLifecycleDialog, type PublicUatLifecycleTarget } from "../modules/test-runs/components/PublicUatLifecycleDialog";
 import { getPublicUatSessionStatus } from '../modules/test-runs/services/publicUatSessionsService';
+import { buildTestRunDeletionDetail } from '../modules/test-runs/utils/testRunDeletion';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
   AutomationStatus,
@@ -2435,6 +2436,30 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     setPublicUatStatusInfo(null);
   };
 
+  const confirmDeleteTestRun = (record: TestRun) => {
+    Modal.confirm({
+      title: '¿Eliminar la ejecución?',
+      content: (
+        <>
+          <p>«{record.title}»</p>
+          <p>{buildTestRunDeletionDetail(record.totalResults ?? record.results?.length)}</p>
+        </>
+      ),
+      okText: 'Eliminar',
+      okButtonProps: { danger: true },
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await deleteTestRun(record.id);
+          message.success('Ejecución eliminada');
+        } catch (error) {
+          console.error('Error deleting test run:', error);
+          message.error('No se pudo eliminar la ejecución. Inténtalo de nuevo.');
+        }
+      },
+    });
+  };
+
   const handleClosePublicUatSession = (record: TestRun) => {
     Modal.confirm({
       title: 'Revocar acceso público',
@@ -4335,7 +4360,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             icon: <DeleteOutlined />,
             label: compactMenuLabel('Eliminar'),
             danger: true,
-            onClick: () => void deleteTestRun(record.id),
+            onClick: () => confirmDeleteTestRun(record),
           });
         }
 
@@ -4421,13 +4446,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   </Tooltip>
                 ) : null}
                 {canDeleteTestRuns && (
-                  <Button
-                    icon={<DeleteOutlined />}
-                    aria-label="Eliminar ejecución"
-                    size="small"
-                    danger
-                    onClick={() => void deleteTestRun(record.id)}
-                  />
+                  <Tooltip title="Eliminar ejecución">
+                    <Button
+                      icon={<DeleteOutlined />}
+                      aria-label="Eliminar ejecución"
+                      size="small"
+                      danger
+                      onClick={() => confirmDeleteTestRun(record)}
+                    />
+                  </Tooltip>
                 )}
               </>
             )}
