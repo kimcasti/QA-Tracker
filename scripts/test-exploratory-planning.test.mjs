@@ -12,7 +12,7 @@ assert.ok(scratch && !resolve(scratch).toLowerCase().startsWith(resolve('.').toL
 await mkdir(scratch, { recursive: true });
 const checks = [], errors = [], outbound = [], notebookRequests = [];
 const recoveryScenario=process.env.QA_EXPLORATORY_CREATE_RECOVERY==='1';
-let persistedNotebook;
+let persistedNotebook,quotaError=false,downloads=0;
 const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
 import React from 'react'; import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
@@ -33,10 +33,10 @@ const cases=[
 const results=cases.map(c=>({id:'result-'+c.id,testCaseId:c.id,functionalityId:c.functionalityId,result:c.result,notes:'<p>Retained synthetic evidence</p>'}));
 const run={id:'run-1',projectId:'FILTERS',title:'Synthetic filter run',testType:TestType.FUNCTIONAL,status:ExecutionStatus.DRAFT,executionDate:'2026-01-01',tester:'Synthetic QA',selectedModules:['Alpha','Beta'],selectedFunctionalities:['F1','F2'],results};
 window.fixture={cases,runs:[run,{...run,id:'run-exploratory',title:'Historical exploration',testType:TestType.EXPLORATORY}],functionalities:[{id:'F1',projectId:'FILTERS',name:'First feature',module:'Alpha',status:'En desarrollo'},{id:'F3',projectId:'FILTERS',name:'No-case functionality',module:'Alpha',status:'En desarrollo'},{id:'F2',projectId:'FILTERS',name:'Second feature',module:'Beta',status:'Completado'}]};
-window.writes=[];window.reads=[];window.fixtureViewer=false;
+window.writes=[];window.reads=[];window.fixtureRole='owner';
 const root=createRoot(document.getElementById('root'));let revision=0;
-window.mount=(viewer=false)=>{window.fixtureViewer=viewer;const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><TestExecutionView projectId="FILTERS"/></ConfigProvider></QueryClientProvider>);};
-` }, bundle: true, write: false, outfile: join(scratch, 'exploratory-planning.js'), platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent',
+window.mount=(role='owner')=>{window.fixtureRole=role;const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><TestExecutionView projectId="FILTERS"/></ConfigProvider></QueryClientProvider>);};
+` }, bundle: true, write: false, outfile: join(scratch, 'exploratory-planning.js'), platform: 'browser', format: 'iife', loader: { '.webp': 'dataurl' }, jsx: 'automatic', logLevel: 'silent',
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://exploratory-planning.invalid', DEV: false }) },
   plugins: [{ name: 'synthetic-data-boundaries', setup(b) {
     b.onLoad({ filter: /[\\/]hooks[\\/]use(Functionalities|TestCases|TestRunSummaries|TestRuns|Modules|Sprints|Bugs|AutomationImportHistories|ParticipantDirectoryMembers)\.ts$/ }, args => {
@@ -44,7 +44,7 @@ window.mount=(viewer=false)=>{window.fixtureViewer=viewer;const client=new Query
       const data = { useFunctionalities: 'window.fixture.functionalities', useTestCases: 'window.fixture.cases', useTestRunSummaries: 'window.fixture.runs', useModules: 'moduleFixtures', useSprints: 'sprintFixtures' }[name] || 'empty';
       return { loader: 'ts', contents: `const empty=[];const moduleFixtures=[{name:"Alpha"},{name:"Beta"}];const sprintFixtures=[{name:"Synthetic sprint"}];const save=async v=>{window.writes.push(v);const saved={...(v.testRun||v),id:'new-exploratory'};if(window.createReadbackFail){window.fixture.runs.push(saved);throw Object.assign(new Error('Verification read unavailable'),{uncertain:true,documentId:saved.id})}return saved};export function ${name}(){return {data:${data},save,delete:save,saveManyWithSingleRefresh:save}}` };
     });
-    b.onLoad({ filter: /[\\/]hooks[\\/]useWorkspaceAccess\.ts$/ }, () => ({ loader: 'ts', contents: `export function useWorkspaceAccess(){return {data:{memberships:[],projects:[]},isOwner:!window.fixtureViewer,isViewer:window.fixtureViewer,projectQuota:{plan:'enterprise',features:{exports:true,ai:false},billing:{planStatus:'active'}}}}` }));
+    b.onLoad({ filter: /[\\/]hooks[\\/]useWorkspaceAccess\.ts$/ }, () => ({ loader: 'ts', resolveDir: process.cwd(), contents: `import {getAccessPermissions} from './src/modules/workspace/utils/accessPermissions';export function useWorkspaceAccess(){const role=window.fixtureRole;return {data:{memberships:[],projects:[]},activeRoleCode:role,...getAccessPermissions(role),projectQuota:{plan:'enterprise',features:{exports:true,ai:false},billing:{planStatus:'active'}}}}` }));
     b.onLoad({ filter: /[\\/]hooks[\\/]useAutomationRunner\.ts$/ }, () => ({ loader: 'ts', contents: `export function useAutomationRunner(){return {inspection:{data:{jobs:[],runners:[],cases:[]}},enqueue:{mutateAsync:async v=>window.writes.push(v)}}}` }));
     b.onLoad({ filter: /[\\/]hooks[\\/]usePublicUatSession\.ts$/ }, () => ({ loader: 'ts', contents: `export function usePublicUatManagementAccess(){return false} export function usePublicUatSessionActions(){return {}} export function usePublicUatSessionStatus(){return {}}` }));
     b.onLoad({ filter: /[\\/]services[\\/]testRunsService\.ts$/ }, async args => {
@@ -80,8 +80,17 @@ try {
       notebookRequests.push({method:'GET',revision:persistedNotebook?.revision});
       return route.fulfill({json:{data:{documentId:'new-exploratory',exploratoryNotebook:persistedNotebook}}});
     }
+    // Plan/export endpoints used by runTrackedExport, answered in the browser (no network).
+    if(url.origin==='https://exploratory-planning.invalid'){
+      if(url.pathname==='/api/me/project-contexts')return route.fulfill({json:{projects:[{documentId:'proj-doc',key:'FILTERS'}]}});
+      if(url.pathname==='/api/plan-access/export'&&request.method()==='POST')return quotaError
+        ?route.fulfill({status:403,json:{error:{message:'Has alcanzado el límite de exportaciones de tu plan'}}})
+        :route.fulfill({json:{data:{allowed:true,plan:'enterprise',feature:'exports'}}});
+      if(url.pathname==='/api/plan-access/export/consume'&&request.method()==='POST')return route.fulfill({json:{data:{usedThisMonth:1,resetAt:null}}});
+    }
     outbound.push(request.method() + ' ' + request.url()); return route.abort();
   });
+  page.on('download',()=>downloads++);
   await page.goto('https://exploratory-planning.invalid/');
   await page.addStyleTag({ content: css }); await page.addScriptTag({ content: js });
 
@@ -186,6 +195,78 @@ try {
   await expect(page.locator('.execution-detail-table tr[data-row-key]')).toHaveCount(7);
   await expect(page.locator('.execution-detail-table').getByRole('combobox').first()).toBeDisabled();
   checks.push('Historical exploratory results remain accessible and read-only');
+  // The legacy results view returns to the notebook first, then to the list.
+  await page.getByRole('button',{name:/Volver$/}).first().click();
+  await page.getByRole('button',{name:/Volver$/}).first().click();
+  // Real downloads. The fixture run has a saved notebook with one note.
+  await page.evaluate(()=>{const [base,exploratory]=window.fixture.runs;window.fixture.runs.push({...base,id:'run-notebook',title:'Exploración con bitácora',testType:exploratory.testType,selectedModules:['Alpha'],selectedFunctionalities:['F1'],results:[],
+    exploratoryNotebook:{schemaVersion:1,revision:1,state:'active',conclusionsHtml:'',functionalityStates:{},notes:[{id:'saved-1',functionalityId:'F1',type:'Bug',title:'Nota guardada del fixture',contentHtml:'',createdAt:'2026-01-02T10:00:00',updatedAt:'2026-01-02T10:00:00'}]}})});
+  const downloadPdf=async trigger=>{
+    const [file]=await Promise.all([page.waitForEvent('download'),trigger()]);
+    return {name:file.suggestedFilename(),text:(await readFile(await file.path())).toString('latin1')};
+  };
+  const assertSavedPdf=pdf=>{
+    assert.ok(pdf.name.endsWith('.pdf'),pdf.name);assert.ok(pdf.text.startsWith('%PDF'));
+    assert.ok(pdf.text.includes('Reporte de exploraci'));assert.ok(pdf.text.includes('Nota guardada del fixture'));
+  };
+  const notebookRow=()=>page.locator('tr[data-row-key="run-notebook"]');
+  const openNotebook=async()=>{await notebookRow().getByRole('button',{name:/Continuar|Iniciar|Ver/}).first().click();await expect(page.getByRole('button',{name:/Nueva nota/})).toBeVisible()};
+  const pdfButton=page.getByRole('button',{name:/Descargar PDF$/});
+  const editButton=page.getByRole('button',{name:'Editar información',exact:true});
+
+  // Owner: PDF and delete are two actions, so they live in the menu (permissions from the real table).
+  await page.evaluate(()=>window.mount('owner'));
+  await expect(page.locator('tr[data-row-key="run-1"]').getByRole('button',{name:'Descargar PDF',exact:true})).toHaveCount(0);
+  await expect(notebookRow().getByRole('button',{name:'Descargar PDF',exact:true})).toHaveCount(0);
+  await notebookRow().getByRole('button',{name:'Más acciones',exact:true}).click();
+  await expect(page.getByRole('menuitem',{name:'Eliminar'})).toBeVisible();
+  assertSavedPdf(await downloadPdf(()=>page.getByRole('menuitem',{name:'Descargar PDF'}).click()));
+  await expect(page.locator('.ant-message').getByText('PDF exportado correctamente').first()).toBeVisible();
+  checks.push('Owner: row menu offers Descargar PDF and Eliminar; download is a real .pdf with header and saved note');
+  // qa-engineer: one action (no delete), direct button in the row and in the notebook.
+  await page.evaluate(()=>window.mount('qa-engineer'));
+  await expect(notebookRow().getByRole('button',{name:'Más acciones',exact:true})).toHaveCount(0);
+  await expect(notebookRow().getByRole('button',{name:'Eliminar ejecución',exact:true})).toHaveCount(0);
+  assertSavedPdf(await downloadPdf(()=>notebookRow().getByRole('button',{name:'Descargar PDF',exact:true}).click()));
+  await openNotebook();
+  await expect(editButton).toBeVisible();
+  assertSavedPdf(await downloadPdf(()=>pdfButton.click()));
+  checks.push('qa-engineer: direct PDF button in row and notebook, no delete, can edit; both download');
+  // manager: can export but cannot run tests, so no «Editar información».
+  await page.evaluate(()=>window.mount('manager'));
+  await expect(notebookRow().getByRole('button',{name:'Eliminar ejecución',exact:true})).toHaveCount(0);
+  assertSavedPdf(await downloadPdf(()=>notebookRow().getByRole('button',{name:'Descargar PDF',exact:true}).click()));
+  await openNotebook();
+  await expect(editButton).toHaveCount(0);
+  assertSavedPdf(await downloadPdf(()=>pdfButton.click()));
+  checks.push('manager: direct PDF button in row and notebook, downloads, no edit');
+  // viewer: the API answers 403 to exports, so no PDF entry point is offered at all.
+  await page.evaluate(()=>window.mount('viewer'));
+  await expect(notebookRow()).toBeVisible();
+  await expect(page.locator('tr[data-row-key="run-exploratory"]').getByRole('button',{name:'Descargar PDF',exact:true})).toHaveCount(0);
+  await expect(notebookRow().getByRole('button',{name:'Descargar PDF',exact:true})).toHaveCount(0);
+  await expect(notebookRow().getByRole('button',{name:'Más acciones',exact:true})).toHaveCount(0);
+  await openNotebook();
+  await expect(pdfButton).toHaveCount(0);
+  await expect(editButton).toHaveCount(0);
+  checks.push('viewer: no PDF button in row nor notebook');
+  // Draft and quota: owner.
+  await page.evaluate(()=>window.mount('owner'));
+  await openNotebook();
+  await noteEditor.fill('Borrador sin guardar para el PDF');
+  const withDraft=await downloadPdf(()=>pdfButton.click());
+  await expect(page.locator('.ant-message').getByText('Los borradores sin guardar no se incluyen en el PDF.').first()).toBeVisible();
+  assertSavedPdf(withDraft);
+  assert.ok(!withDraft.text.includes('Borrador sin guardar'),'Draft text must not be in the PDF');
+  await expect(noteEditor).toContainText('Borrador sin guardar para el PDF');
+  checks.push('Unsaved draft: notice shown, PDF excludes it, draft stays in the editor');
+  quotaError=true;const before=downloads;
+  await pdfButton.click();
+  await expect(page.locator('.ant-message').getByText('Has alcanzado el límite de exportaciones de tu plan').first()).toBeVisible();
+  await page.waitForTimeout(500);assert.equal(downloads,before,'No download when the export quota fails');
+  await expect(noteEditor).toContainText('Borrador sin guardar para el PDF');
+  quotaError=false;
+  checks.push('Quota error shows the real message and produces no download');
   assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
   await writeFile(join(scratch,'exploratory-planning-results.json'),JSON.stringify({passed:true,checks,errors,outbound,notebookRequests},null,2));
   console.log(JSON.stringify({passed:true,checks,errors,outbound,notebookRequests},null,2));

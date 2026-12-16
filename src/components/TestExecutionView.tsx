@@ -144,6 +144,7 @@ import {
   stripHtmlToText,
 } from '../utils/evidenceRichText';
 import { exportTestRunToPdf } from '../utils/reportUtils';
+import { exportExploratoryRunToPdf } from '../utils/exploratoryRunPdf';
 import type { ExecutionRecommendationCandidate } from '../services/geminiService';
 import { PlanUpgradeCard } from '../modules/plans/components/PlanUpgradeCard';
 import {
@@ -1546,6 +1547,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const [activeTestRun, setActiveTestRun] = useState<TestRun | null>(null);
   const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
   const [hasExploratoryDrafts, setHasExploratoryDrafts] = useState(false);
+  const [isExportingExploratoryPdf, setIsExportingExploratoryPdf] = useState(false);
   const { setDirty: setWorkspaceExploratoryDrafts } = useExploratoryNavigationGuard();
   const reportExploratoryDrafts = useCallback((dirty: boolean) => {
     setHasExploratoryDrafts(dirty);
@@ -3247,21 +3249,36 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         return;
       }
 
+      // Explorations live in the notebook. Legacy ones with only case results
+      // (no notes or conclusions) keep the per-case report.
+      const notebook = fullRun.exploratoryNotebook;
+      const hasNotebookContent = Boolean(
+        notebook && (notebook.notes.length > 0 || hasMeaningfulEvidenceContent(notebook.conclusionsHtml)),
+      );
+      const useExploratoryReport =
+        fullRun.testType === TestType.EXPLORATORY && (hasNotebookContent || fullRun.results.length === 0);
+
       await runTrackedExport({
         projectId: projectIdForExport,
         action: () =>
-          exportTestRunToPdf({
-            testRun: fullRun,
-            results: fullRun.results,
-            functionalities,
-            testCases,
-            publicUatSession: fullRun.publicUatSession,
-          }),
+          useExploratoryReport
+            ? exportExploratoryRunToPdf({ testRun: fullRun, functionalities })
+            : exportTestRunToPdf({
+                testRun: fullRun,
+                results: fullRun.results,
+                functionalities,
+                testCases,
+                publicUatSession: fullRun.publicUatSession,
+              }),
       });
       message.success('PDF exportado correctamente');
     } catch (error) {
       console.error('Error exporting run pdf:', error);
-      message.error('No fue posible exportar el PDF de esta ejecución.');
+      message.error(
+        error instanceof Error && error.message
+          ? toApiError(error).message
+          : 'No fue posible exportar el PDF de esta ejecución.',
+      );
     }
   };
 
@@ -4412,6 +4429,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           }
         }
 
+        if (canExport && record.testType === TestType.EXPLORATORY) {
+          extraActions.push({
+            key: 'export-pdf',
+            icon: <ExportOutlined />,
+            label: compactMenuLabel('Descargar PDF'),
+            onClick: () => void handleExportPdfForRun(record),
+          });
+        }
+
         if (canDeleteTestRuns) {
           extraActions.push({
             key: 'delete',
@@ -4501,6 +4527,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       aria-label="Descargar PDF"
                       size="small"
                       disabled={!hasCompletedOrActivePublicSession}
+                      onClick={() => void handleExportPdfForRun(record)}
+                    />
+                  </Tooltip>
+                ) : null}
+                {canExport && record.testType === TestType.EXPLORATORY ? (
+                  <Tooltip title="Descargar PDF">
+                    <Button
+                      icon={<ExportOutlined />}
+                      aria-label="Descargar PDF"
+                      size="small"
                       onClick={() => void handleExportPdfForRun(record)}
                     />
                   </Tooltip>
@@ -4625,7 +4661,22 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     };
     return <div className="space-y-4 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
-      {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}</div>
+      <Space wrap>
+        {canExport && <Button
+          icon={<ExportOutlined />}
+          loading={isExportingExploratoryPdf}
+          onClick={async () => {
+            if (isExportingExploratoryPdf) return;
+            // handleExportPdfForRun re-reads what is saved; drafts stay untouched in the editor.
+            if (hasExploratoryDrafts) message.info('Los borradores sin guardar no se incluyen en el PDF.');
+            setIsExportingExploratoryPdf(true);
+            try { await handleExportPdfForRun(activeTestRun); } finally { setIsExportingExploratoryPdf(false); }
+          }}
+        >
+          Descargar PDF
+        </Button>}
+        {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}
+      </Space></div>
       {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
       <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>

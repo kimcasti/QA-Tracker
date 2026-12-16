@@ -5,7 +5,7 @@ const MAX_IMAGE_PIXELS = 40_000_000;
 export function validatePdfImageSource(value: string): string {
   const source = String(value || '').trim();
   if (!source || source.length > MAX_SOURCE_LENGTH) throw new Error('PDF_IMAGE_INVALID_SOURCE');
-  if (/^data:image\/(?:png|jpeg);base64,[a-z\d+/]+={0,2}$/i.test(source)) return source;
+  if (/^data:image\/(?:png|jpeg|webp);base64,[a-z\d+/]+={0,2}$/i.test(source)) return source;
   let url: URL;
   try { url = new URL(source); } catch { throw new Error('PDF_IMAGE_UNSUPPORTED_SOURCE'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
@@ -22,9 +22,11 @@ export function validatePdfImageDimensions(width: number, height: number) {
 
 export async function loadPdfInlineImage(value: string): Promise<string> {
   const source = validatePdfImageSource(value);
-  // jsPDF decodes these directly, preserving PNG alpha and JPEG data without a
-  // lossy canvas roundtrip. Its decoder also validates corrupt image bytes.
-  if (source.startsWith('data:')) return source;
+  // jsPDF decodes PNG/JPEG directly, preserving PNG alpha and JPEG data without
+  // a lossy canvas roundtrip. Its decoder also validates corrupt image bytes.
+  // WebP (accepted by the editor) is not decodable by jsPDF: it goes through the
+  // same canvas conversion to PNG as remote URLs.
+  if (source.startsWith('data:') && !/^data:image\/webp;/i.test(source)) return source;
   return new Promise<string>((resolve, reject) => {
     const image = new Image();
     image.crossOrigin = 'anonymous';

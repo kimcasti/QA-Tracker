@@ -160,7 +160,9 @@ export class TestRunPdfLayout {
       this.y += lineHeight;
     }
   }
-  startCase(title: string, metadata: string, status: string) {
+  /** Stops the "· continuación" heading for sections that follow the last case. */
+  endCase() { this.caseTitle = ''; }
+  startCase(title: string, metadata: string, status: string, statusLabel = 'Resultado') {
     this.style(12, true);
     const height = this.pdf.splitTextToSize(normalizePdfEvidenceBody(title), this.width - 8).length * 5.72;
     this.caseTitle = '';
@@ -173,7 +175,7 @@ export class TestRunPdfLayout {
     this.y += 4;
     this.text(metadata, 9);
     this.y += 1;
-    this.text(`Resultado: ${status}`, 10, true);
+    this.text(`${statusLabel}: ${status}`, 10, true);
     this.y += 3;
   }
   section(label: string, paragraphs: string[]) {
@@ -306,7 +308,7 @@ export class TestRunPdfLayout {
     }
     if (headingPending) this.section(label, []);
   }
-  finish() {
+  finish(footerLabel = 'Reporte de ejecución de pruebas') {
     const count = this.pdf.getNumberOfPages();
     for (let page = 1; page <= count; page++) {
       this.pdf.setPage(page);
@@ -320,7 +322,7 @@ export class TestRunPdfLayout {
       this.pdf.line(this.margin, 15, this.margin + this.width, 15);
       const footerY = this.pdf.internal.pageSize.getHeight() - 11;
       this.pdf.line(this.margin, footerY - 4, this.margin + this.width, footerY - 4);
-      this.pdf.text('Reporte de ejecución de pruebas', this.margin, footerY);
+      this.pdf.text(footerLabel, this.margin, footerY);
       this.pdf.text(`Página ${page} de ${count}`, this.margin + this.width, footerY, { align: 'right' });
     }
   }
