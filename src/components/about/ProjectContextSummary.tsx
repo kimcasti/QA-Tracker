@@ -250,7 +250,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                 Objetivo
               </h4>
               {purpose ? (
-                <p className="m-0 max-w-[72ch] whitespace-pre-line break-words text-[15px] leading-7 text-qa-text">
+                <p className="m-0 whitespace-pre-line break-words text-[15px] leading-7 text-qa-text">
                   {purpose}
                 </p>
               ) : (
