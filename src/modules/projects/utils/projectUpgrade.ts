@@ -9,7 +9,17 @@ type ProjectUpgradeMessageInput = {
   currentCount: number;
   limit: number;
   upgradePriceMonthlyUsd: number;
-  messageVariant?: 'project-capacity' | 'ai-access';
+  messageVariant?: 'project-capacity' | 'ai-access' | 'user-capacity';
+  /** Solo para `user-capacity`: plan actual de la organización (por defecto starter). */
+  currentPlan?: OrganizationPlan;
+  /** Solo para `user-capacity`: plan que se pide (por defecto growth). */
+  requestedPlan?: 'growth' | 'enterprise';
+};
+
+const PLAN_LABELS: Record<OrganizationPlan, string> = {
+  starter: 'Starter',
+  growth: 'Growth',
+  enterprise: 'Enterprise',
 };
 
 function normalizeWhatsAppPhone(value?: string) {
@@ -22,7 +32,7 @@ function buildUrlWithContext(baseUrl: string, input: ProjectUpgradeMessageInput)
     url.searchParams.set('organization', input.organizationName || '');
     url.searchParams.set('currentCount', String(input.currentCount));
     url.searchParams.set('limit', String(input.limit));
-    url.searchParams.set('plan', 'growth');
+    url.searchParams.set('plan', input.requestedPlan ?? 'growth');
     url.searchParams.set('priceMonthlyUsd', String(input.upgradePriceMonthlyUsd));
     return url.toString();
   } catch {
@@ -77,11 +87,20 @@ export function buildProjectUpgradeWhatsAppMessage({
   limit,
   upgradePriceMonthlyUsd,
   messageVariant = 'project-capacity',
+  currentPlan = 'starter',
+  requestedPlan = 'growth',
 }: ProjectUpgradeMessageInput) {
   const organizationSegment = organizationName ? ` para ${organizationName}` : '';
 
   if (messageVariant === 'ai-access') {
     return `Hola, quiero activar Growth${organizationSegment} en QA Tracker porque deseo usar las funciones de IA dentro de la app. Me interesa desbloquear sugerencias, generación de casos y otras capacidades de IA disponibles en Growth.`;
+  }
+
+  if (messageVariant === 'user-capacity') {
+    const currentLabel = PLAN_LABELS[currentPlan];
+    const target =
+      requestedPlan === 'enterprise' ? 'Enterprise' : `Growth de $${upgradePriceMonthlyUsd}/mes`;
+    return `Hola, quiero actualizar${organizationSegment} en QA Tracker del plan ${currentLabel} al plan ${target}. Ya alcanzamos el límite de ${limit} usuarios del plan ${currentLabel} y necesito sumar más personas al equipo.`;
   }
 
   return `Hola, quiero actualizar${organizationSegment} en QA Tracker al plan Growth de $${upgradePriceMonthlyUsd}/mes. Ya alcancé el límite de ${limit} proyectos del plan Starter y necesito habilitar más proyectos.`;

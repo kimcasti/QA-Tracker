@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getAuthClearedEventName, getStoredToken } from '../../../config/http';
-import type { AuthClearedDetail } from '../../../config/http';
+import type { AuthClearedDetail, AuthClearedReason } from '../../../config/http';
 import { invalidateWorkspaceCache } from '../../workspace/services/workspaceService';
 import {
   clearStoredAuthSession,
@@ -12,7 +12,7 @@ import {
   signup as signupRequest,
 } from '../services/authService';
 import type { AuthUser, LoginInput, SignupInput } from '../types/model';
-import { classifySessionFailure } from '../utils/sessionFailure';
+import { classifySessionFailure, isAccessRestrictedError } from '../utils/sessionFailure';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable';
 
@@ -23,7 +23,7 @@ type AuthSessionValue = {
   login: (input: LoginInput) => Promise<AuthUser>;
   signup: (input: SignupInput) => Promise<AuthUser>;
   logout: () => void;
-  sessionNotice: 'expired' | null;
+  sessionNotice: AuthClearedReason | null;
   dismissSessionNotice: () => void;
   retrySession: () => void;
 };
@@ -42,7 +42,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(getStoredAuthUser());
-  const [sessionNotice, setSessionNotice] = useState<'expired' | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<AuthClearedReason | null>(null);
   const [hydrateAttempt, setHydrateAttempt] = useState(0);
   const statusRef = useRef<AuthStatus>(status);
   statusRef.current = status;
@@ -81,7 +81,9 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         if (!cancelled) {
           setUser(null);
           setStatus('unauthenticated');
-          if (failure === 'expired') setSessionNotice('expired');
+          if (failure === 'expired' || failure === 'inactive_organization' || failure === 'inactive_membership') {
+            setSessionNotice(failure);
+          }
         }
       }
     }
@@ -96,8 +98,8 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     const handleAuthCleared = (event: Event) => {
       const reason = (event as CustomEvent<AuthClearedDetail | undefined>).detail?.reason;
-      if (reason === 'expired' && statusRef.current === 'authenticated') {
-        setSessionNotice('expired');
+      if (reason && statusRef.current === 'authenticated') {
+        setSessionNotice(current => current ?? reason);
       }
       invalidateWorkspaceCache();
       clearWorkspaceSelection();
@@ -123,7 +125,14 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       user,
       isAuthenticated: status === 'authenticated' && Boolean(user),
       async login(input: LoginInput) {
-        const result = await loginRequest(input);
+        let result;
+        try {
+          result = await loginRequest(input);
+        } catch (error) {
+          // Organización o membresía inactiva: la escena de acceso suspendido sustituye al formulario.
+          if (isAccessRestrictedError(error)) setSessionNotice(error.reason);
+          throw error;
+        }
         invalidateWorkspaceCache();
         setUser(result.user);
         setSessionNotice(null);

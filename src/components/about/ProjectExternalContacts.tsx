@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input, Modal, Spin, message } from 'antd';
 import { createExternalParticipant, removeExternalParticipant } from '../../modules/participant-directory/services/participantDirectoryService';
 import { listDocuments, updateDocument } from '../../modules/shared/services/strapi';
-import { Http } from '../../config/http';
+import { Http, toApiError } from '../../config/http';
 import { ProjectExternalContactsSection } from './ProjectExternalContactsSection';
 import {
   canManageProjectExternalContacts,
@@ -88,7 +88,7 @@ export function ProjectExternalContacts({ scope }: { scope: ExternalContactScope
       message.success('Contacto externo guardado. No se ha concedido acceso ni enviado correo.');
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
-      message.error(error instanceof Error ? error.message : 'No pudimos guardar el contacto externo.');
+      message.error(error instanceof Error ? toApiError(error).message : 'No pudimos guardar el contacto externo.');
     } finally {
       savingRef.current = false;
       setIsSaving(false);

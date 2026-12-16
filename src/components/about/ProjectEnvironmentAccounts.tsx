@@ -228,7 +228,7 @@ function AccountsCard({
   projectDocumentId: string;
   environments: ProjectEnvironment[];
 }) {
-  const { isViewer } = useWorkspaceAccess();
+  const { canRevealEnvironmentAccounts } = useWorkspaceAccess();
   const { data: accounts } = useEnvironmentAccounts(projectDocumentId, true);
 
   const groups = environments
@@ -275,7 +275,7 @@ function AccountsCard({
               projectDocumentId={projectDocumentId}
               environment={group.environment}
               accounts={group.accounts}
-              canReveal={!isViewer}
+              canReveal={canRevealEnvironmentAccounts}
             />
           ))}
         </div>

@@ -141,6 +141,7 @@ test('Dashboard uses project module bars, precise functionality meaning and meta
     if (id.includes('functionalitiesService')) return { normalizeDateOnly: () => null };
     if (id.includes('projectUpgrade')) return { normalizeOrganizationPlan: () => 'starter', buildProjectUpgradeWhatsAppUrl: () => '' };
     if (id.includes('planAccessService') || id.includes('billingService')) return {};
+    if (id.endsWith('config/http')) return { toApiError: (error: any) => ({ message: error?.message }) };
     return dashboardRequire(id);
   }, exports);
   const markup = renderToStaticMarkup(exports.default({ projectId: 'project' }));

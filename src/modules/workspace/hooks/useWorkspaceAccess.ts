@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { getAccessPermissions } from '../utils/accessPermissions';
 import { useWorkspace } from './useWorkspace';
 
 export function useWorkspaceAccess() {
@@ -29,8 +30,13 @@ export function useWorkspaceAccess() {
     const canCreateProjectsByRole = projectQuota?.allowedByRole ?? canManageCycleConfig;
     const hasReachedProjectLimit = projectQuota?.limitReached ?? false;
     const canCreateProjects = projectQuota?.canCreate ?? canCreateProjectsByRole;
-    const canUseAi = projectQuota?.aiUsage?.canUse ?? Boolean(projectQuota?.features?.ai);
-    const canUseExports = projectQuota?.exportUsage?.canUse ?? Boolean(projectQuota?.features?.exports);
+    const permissions = getAccessPermissions(activeRoleCode);
+    // Lo que el plan permite, sin mirar el rol: sirve para decidir si se ofrece «mejorar el plan».
+    const canUseAiByPlan = projectQuota?.aiUsage?.canUse ?? Boolean(projectQuota?.features?.ai);
+    const canUseExportsByPlan = projectQuota?.exportUsage?.canUse ?? Boolean(projectQuota?.features?.exports);
+    // Plan Y rol: lo que realmente se puede ejecutar.
+    const canUseAi = canUseAiByPlan && permissions.canUseAiByRole;
+    const canUseExports = canUseExportsByPlan && permissions.canExport;
     const canUseAdvancedReports =
       Boolean(projectQuota?.reports?.qaProgress) || Boolean(projectQuota?.reports?.executiveProjectStatus);
 
@@ -53,6 +59,9 @@ export function useWorkspaceAccess() {
       canCreateProjectsByRole,
       hasReachedProjectLimit,
       canCreateProjects,
+      ...permissions,
+      canUseAiByPlan,
+      canUseExportsByPlan,
       canUseAi,
       canUseExports,
       canUseAdvancedReports,

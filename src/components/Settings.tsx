@@ -130,7 +130,7 @@ function renderDeliveryUnitStatusTag(status: DeliveryUnitStatus) {
 }
 
 const Settings: React.FC<SettingsProps> = ({ projectId }) => {
-  const { isViewer } = useWorkspaceAccess();
+  const { isViewer, canManageProposals } = useWorkspaceAccess();
   const { data: sprints = [], save: saveSprint, delete: deleteSprint } = useSprints(projectId);
   const { data: roles = [], save: saveRole, delete: deleteRole } = useRoles(projectId);
   const { data: modules = [], save: saveModule, delete: deleteModule } = useModules(projectId);
@@ -721,7 +721,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     <div className="mt-6 space-y-6">
       <ProjectProposalManager
         projectId={projectId}
-        isViewer={isViewer}
+        canManage={canManageProposals}
       />
 
       <Card className="rounded-2xl border-gray-100">

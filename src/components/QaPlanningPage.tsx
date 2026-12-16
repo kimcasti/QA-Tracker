@@ -835,7 +835,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const { t } = useTranslation();
   const screens = useBreakpoint();
   const isMdUp = useMediaQuery('(min-width: 768px)');
-  const { isViewer, activeRoleCode } = useWorkspaceAccess();
+  const { isViewer, activeRoleCode, canExport, canUseAiByRole } = useWorkspaceAccess();
   const canCompareReferences = ['owner', 'qa-lead', 'qa-engineer'].includes(activeRoleCode);
   const { data: projectComments = [] } = useProjectComments(projectId);
   const {
@@ -4940,21 +4940,23 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             </div>
             <div className="flex items-center gap-2">
               <Button onClick={() => setIsAiAnalysisModalOpen(false)}>Cerrar</Button>
-              <Button
-                icon={<DownloadOutlined />}
-                disabled={!aiAnalysisResult || isAiAnalysisLoading}
-                onClick={() => void handleExportAiAnalysisPdf()}
-              >
-                Exportar PDF
-              </Button>
-              <Button
+              {canExport ? (
+                <Button
+                  icon={<DownloadOutlined />}
+                  disabled={!aiAnalysisResult || isAiAnalysisLoading}
+                  onClick={() => void handleExportAiAnalysisPdf()}
+                >
+                  Exportar PDF
+                </Button>
+              ) : null}
+              {canUseAiByRole ? <Button
                 type="primary"
                 icon={<ThunderboltOutlined />}
                 loading={isAiAnalysisLoading}
                 onClick={() => void runQaStrategyAiAnalysis()}
               >
                 Reanalizar
-              </Button>
+              </Button> : null}
             </div>
           </div>
 

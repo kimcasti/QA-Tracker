@@ -37,6 +37,7 @@ import { qaBrand } from './theme/palette';
 import { observacionesConfig } from './config';
 import { useAppLanguage } from './i18n/LanguageProvider';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { AccessRestrictedScreen } from './components/system/AccessRestrictedScreen';
 import { ServiceUnavailableScreen } from './components/system/ServiceUnavailableScreen';
 import { NotFoundScreen } from './components/system/NotFoundScreen';
 import { SessionExpiredModal } from './components/system/SessionExpiredModal';
@@ -315,6 +316,26 @@ export default function App() {
     publicView !== 'ai-policy'
   ) {
     return <ServiceUnavailableScreen onRetry={retrySession} onLogout={logout} />;
+  }
+
+  if (
+    !isAuthenticated &&
+    !hasInvitationFlow &&
+    !hasPasswordRecoveryFlow &&
+    (sessionNotice === 'inactive_organization' || sessionNotice === 'inactive_membership') &&
+    publicView !== 'terms' &&
+    publicView !== 'privacy' &&
+    publicView !== 'ai-policy'
+  ) {
+    return (
+      <AccessRestrictedScreen
+        reason={sessionNotice}
+        onBackToLogin={() => {
+          dismissSessionNotice();
+          navigate('/auth?mode=login', { replace: true });
+        }}
+      />
+    );
   }
 
   if (!isAuthenticated || !user || (publicView === 'auth' && (hasInvitationFlow || hasPasswordRecoveryFlow))) {

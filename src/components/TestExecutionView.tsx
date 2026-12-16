@@ -57,6 +57,7 @@ import {
   UploadOutlined,
   MenuOutlined,
 } from '@ant-design/icons';
+import { toApiError } from '../config/http';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner';
@@ -124,6 +125,11 @@ import { softTagStyle } from '../theme/statusStyles';
 import { previewNextInternalBugId, syncBugReport } from '../services/bugTrackerService';
 import BugHistoryView from './BugHistoryView';
 import { BugitoCompletionModal } from './bugito/BugitoCompletionModal';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
+import {
+  getExecutionReadOnlyBadge,
+  getExecutionsEmptyDescription,
+} from '../modules/test-runs/utils/executionAccess';
 import type { CompletionInput } from './bugito/completionSummary';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import dayjs from 'dayjs';
@@ -1396,8 +1402,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     data: workspace,
     activeMembership,
     projectQuota,
-    isViewer,
-    isOwner,
+    activeRoleCode,
+    canRunTests,
+    canManageAutomation,
+    canDeleteTestRuns,
+    canExport,
+    canUseAi,
+    canUseAiByRole,
   } = useWorkspaceAccess();
   const { data: functionalitiesData } = useFunctionalities(projectId);
   const { data: testRunSummariesData } = useTestRunSummaries(projectId);
@@ -1449,7 +1460,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     : [];
   const bugs = Array.isArray(bugsData) ? bugsData : [];
   const testCases = Array.isArray(allTestCases) ? allTestCases : [];
-  const canDeleteTestRuns = isOwner || activeMembership?.role?.code === 'owner';
   const activeOrganizationPlan = normalizeOrganizationPlan(
     projectQuota?.plan || activeMembership?.organization?.plan,
   );
@@ -1468,7 +1478,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     inGracePeriod: projectQuota?.billing?.inGracePeriod ?? false,
     downgradedToStarter: projectQuota?.billing?.downgradedToStarter ?? false,
   };
-  const canUseAi = projectQuota?.aiUsage?.canUse ?? Boolean(projectQuota?.features?.ai);
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
   const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
@@ -1491,7 +1500,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -1507,7 +1516,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -1988,7 +1997,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       if (await handlePublicUatLockError(error)) return;
       message.error(
         error instanceof Error && error.message
-          ? error.message
+          ? toApiError(error).message
           : 'No fue posible guardar el orden de los casos.',
       );
     } finally {
@@ -2439,7 +2448,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       console.error('Error activating public UAT session:', error);
       message.error(
         error instanceof Error
-          ? error.message
+          ? toApiError(error).message
           : 'No fue posible activar la sesión pública para esta ejecución UAT.',
       );
     }
@@ -2503,7 +2512,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           message.success('El acceso público UAT fue revocado correctamente.');
         } catch (error) {
           console.error('Error revoking public UAT session:', error);
-          message.error(error instanceof Error ? error.message : 'No fue posible revocar el acceso público UAT.');
+          message.error(error instanceof Error ? toApiError(error).message : 'No fue posible revocar el acceso público UAT.');
         }
       },
     });
@@ -2699,7 +2708,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       console.error('Validation failed:', error);
       message.error(
         error instanceof Error && error.message
-          ? error.message
+          ? toApiError(error).message
           : 'No fue posible crear la ejecucion de pruebas.',
       );
     } finally {
@@ -2770,7 +2779,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         key: loadingMessageKey,
         content:
           error instanceof Error && error.message
-            ? error.message
+            ? toApiError(error).message
             : 'No fue posible actualizar la información de la ejecución.',
       });
     } finally {
@@ -2860,7 +2869,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       if (await handlePublicUatLockError(error)) return;
       message.error(
         error instanceof Error && error.message
-          ? error.message
+          ? toApiError(error).message
           : isFinalStatus
             ? 'No fue posible finalizar la ejecucion.'
             : 'No fue posible guardar la ejecucion.',
@@ -3174,7 +3183,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       if (await handlePublicUatLockError(importError)) return;
       message.error(
         importError instanceof Error
-          ? `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}: ${importError.message}`
+          ? `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}: ${toApiError(importError).message}`
           : `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}.`,
       );
     } finally {
@@ -3223,7 +3232,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       message.success('PDF exportado correctamente');
     } catch (error) {
       const exportErrorMessage =
-        error instanceof Error && error.message ? error.message : 'Error al exportar el PDF';
+        error instanceof Error && error.message ? toApiError(error).message : 'Error al exportar el PDF';
       message.error(exportErrorMessage);
     }
   };
@@ -3427,7 +3436,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   };
 
   const submitPlanning = async () => {
-    if (isSubmittingTestRun || isViewer) return;
+    if (isSubmittingTestRun || !canRunTests) return;
     if (!isEditingRunInfo && pendingExploratoryCreationRef.current) { await handleCreateTestRun(); return; }
     if (!(await validatePlanningStep(0)) || !(await validatePlanningStep(1))) return;
     if (isEditingRunInfo) await handleUpdateTestRunInfo();
@@ -3444,7 +3453,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <Button type="primary" disabled={isSubmittingTestRun} onClick={async () => {
           if (await validatePlanningStep(planningStep)) goToPlanningStep(planningStep + 1);
         }}>Siguiente</Button>
-      ) : !isViewer ? (
+      ) : canRunTests ? (
         <Button type="primary" onClick={() => void submitPlanning()} loading={isSubmittingTestRun} disabled={isSubmittingTestRun}>
           {isSubmittingTestRun ? (isEditingRunInfo ? 'Guardando información...' : 'Creando ejecución...') : testRunModalPrimaryLabel}
         </Button>
@@ -3458,7 +3467,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}
       layout="vertical"
       preserve
-      disabled={isSubmittingTestRun || isViewer || Boolean(pendingExploratoryCreation)}
+      disabled={isSubmittingTestRun || !canRunTests || Boolean(pendingExploratoryCreation)}
       onValuesChange={changedValues => {
         if (changedValues.testType) {
           setSelectedExecutionType(changedValues.testType as TestType);
@@ -3721,7 +3730,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </Space>
               </div>
 
-              {!canUseAi ? (
+              {canUseAiByRole && !canUseAi ? (
                 <PlanUpgradeCard
                   className="mb-4"
                   variant="inline-banner"
@@ -4358,7 +4367,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         const extraActions: MenuProps['items'] = [];
 
         if (record.testType === TestType.UAT) {
-          extraActions.push({
+          if (canManagePublicUat) extraActions.push({
             key: 'public-uat-link',
             icon: hasCompletedOrActivePublicSession ? <CopyOutlined /> : <LinkOutlined />,
             label: compactMenuLabel(
@@ -4374,7 +4383,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             extraActions.push({ key: 'public-uat-expiration', icon: <CalendarOutlined aria-hidden="true" />, label: compactMenuLabel('Cambiar fecha de caducidad'), onClick: () => setPublicUatLifecycleTarget({ id: record.id, title: record.title, mode: 'expiration' }) });
           }
 
-          extraActions.push({
+          if (canManagePublicUat) extraActions.push({
             key: 'public-uat-status',
             icon: <EyeOutlined />,
             label: compactMenuLabel('Ver estado de sesión'),
@@ -4382,7 +4391,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             onClick: () => void openPublicUatStatusModal(record),
           });
 
-          if (record.publicUatSession?.status === 'active') {
+          if (canManagePublicUat && record.publicUatSession?.status === 'active') {
             extraActions.push({
               key: 'public-uat-close',
               icon: <StopOutlined />,
@@ -4392,13 +4401,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             });
           }
 
-          extraActions.push({
-            key: 'export-pdf',
-            icon: <ExportOutlined />,
-            label: compactMenuLabel('Descargar PDF'),
-            disabled: !hasCompletedOrActivePublicSession,
-            onClick: () => void handleExportPdfForRun(record),
-          });
+          if (canExport) {
+            extraActions.push({
+              key: 'export-pdf',
+              icon: <ExportOutlined />,
+              label: compactMenuLabel('Descargar PDF'),
+              disabled: !hasCompletedOrActivePublicSession,
+              onClick: () => void handleExportPdfForRun(record),
+            });
+          }
         }
 
         if (canDeleteTestRuns) {
@@ -4415,7 +4426,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         const executedResults =
           record.executedResults ??
           record.results.filter(result => result.result !== TestResult.NOT_EXECUTED).length;
-        const executionActionLabel = record.status === ExecutionStatus.DRAFT
+        // Sin permiso para ejecutar solo se puede consultar, sea cual sea el estado.
+        const isDraftForUser = canRunTests && record.status === ExecutionStatus.DRAFT;
+        const executionActionLabel = isDraftForUser
           ? executedResults > 0
             ? 'Continuar ejecución de Prueba'
             : 'Iniciar ejecución de Prueba'
@@ -4425,13 +4438,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           <Space size="small" className="flex-nowrap items-center">
             <Tooltip title={executionActionLabel}>
               <Button
-                icon={record.status === ExecutionStatus.DRAFT ? <EditOutlined /> : <EyeOutlined />}
+                icon={isDraftForUser ? <EditOutlined /> : <EyeOutlined />}
                 aria-label={executionActionLabel}
                 size="small"
                 loading={openingRunId === record.id}
                 onClick={() => openTestRunDetail(record)}
                 className={
-                  record.status === ExecutionStatus.DRAFT ? 'text-amber-600' : 'text-qa-primary'
+                  isDraftForUser ? 'text-amber-600' : 'text-qa-primary'
                 }
               />
             </Tooltip>
@@ -4441,7 +4454,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               </Dropdown>
             ) : (
               <>
-                {record.testType === TestType.UAT ? (
+                {canManagePublicUat && record.testType === TestType.UAT ? (
                   <Tooltip
                     title={
                       hasCompletedOrActivePublicSession
@@ -4457,7 +4470,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     />
                   </Tooltip>
                 ) : null}
-                {record.testType === TestType.UAT ? (
+                {canManagePublicUat && record.testType === TestType.UAT ? (
                   <Tooltip title="Ver estado de sesión">
                     <Button
                       icon={<EyeOutlined />}
@@ -4468,7 +4481,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     />
                   </Tooltip>
                 ) : null}
-                {record.testType === TestType.UAT &&
+                {canManagePublicUat && record.testType === TestType.UAT &&
                 record.publicUatSession?.status === 'active' ? (
                   <Tooltip title="Revocar acceso público">
                     <Button
@@ -4481,7 +4494,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     />
                   </Tooltip>
                 ) : null}
-                {record.testType === TestType.UAT ? (
+                {canExport && record.testType === TestType.UAT ? (
                   <Tooltip title="Descargar PDF">
                     <Button
                       icon={<ExportOutlined />}
@@ -4612,9 +4625,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     };
     return <div className="space-y-4 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
-      {!isViewer && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}</div>
+      {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}</div>
       {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
-      <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={!isViewer && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
+      <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
     </div>;
   }
@@ -4622,7 +4635,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   if (activeTestRun) {
     const hasActivePublicUatSession = activeTestRun.publicUatSession?.status === 'active';
     const isReadOnly =
-      activeTestRun.status === ExecutionStatus.FINAL || isViewer || hasActivePublicUatSession || activeTestRun.testType === TestType.EXPLORATORY;
+      activeTestRun.status === ExecutionStatus.FINAL || !canRunTests || hasActivePublicUatSession || activeTestRun.testType === TestType.EXPLORATORY;
     const isReferenceAlertDismissed = dismissedReferenceAlertRunIds.includes(activeTestRun.id);
     const {
       passedCount,
@@ -4645,8 +4658,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         value: moduleName,
       }));
 
+    const readOnlyBadge = getExecutionReadOnlyBadge({
+      isReadOnly,
+      isFinal: activeTestRun.status === ExecutionStatus.FINAL,
+      hasActivePublicUatSession,
+    });
     const managementItems: MenuProps['items'] = [];
-    if (!isReadOnly && !isViewer) {
+    if (!isReadOnly && canRunTests) {
       managementItems.push(
         {
           type: 'group',
@@ -4669,14 +4687,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         { type: 'divider' },
       );
     }
-    managementItems.push({
-      type: 'group',
-      key: 'export',
-      label: 'EXPORTACIÓN',
-      children: [
-        { key: 'pdf', label: 'Descargar PDF', icon: <ExportOutlined />, onClick: () => void handleExportReport() },
-      ],
-    });
+    // Exportar consume el cupo de la organización: el Viewer no ve la acción.
+    if (canExport) {
+      managementItems.push({
+        type: 'group',
+        key: 'export',
+        label: 'EXPORTACIÓN',
+        children: [
+          { key: 'pdf', label: 'Descargar PDF', icon: <ExportOutlined />, onClick: () => void handleExportReport() },
+        ],
+      });
+    }
 
     return (
       <div className="space-y-6 pb-10">
@@ -4694,12 +4715,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 Ejecución de Pruebas
               </Title>
               <div className="flex items-center gap-2">
-                {isReadOnly && (
+                {readOnlyBadge && (
                   <Tag
-                    color={hasActivePublicUatSession ? 'processing' : 'success'}
+                    color={readOnlyBadge.color}
                     className="m-0 font-bold uppercase text-[11px] px-2 py-0.5 rounded-sm"
                   >
-                    {hasActivePublicUatSession ? 'UAT PÚBLICA ACTIVA' : 'FINALIZADA'}
+                    {readOnlyBadge.label}
                   </Tag>
                 )}
                 <Title level={3} className="m-0 text-qa-text">
@@ -4786,7 +4807,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               )}
             </div>
           </div>
-          <Space wrap size="middle" className="w-full xl:w-auto xl:justify-end">
+          {managementItems.length > 0 ? <Space wrap size="middle" className="w-full xl:w-auto xl:justify-end">
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
@@ -4797,7 +4818,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 Gestionar <DownOutlined className="text-xs" />
               </Button>
             </Dropdown>
-          </Space>
+          </Space> : null}
         </div>
 
         {/* Metrics Row */}
@@ -5335,9 +5356,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             }}
           />
         </Modal>
-        {!isReadOnly && !isViewer && (
+        {!isReadOnly && canRunTests && (
           <div className="p-6 bg-qa-bg border-t border-qa-border flex justify-end gap-3">
-            <RunAutomationButton
+            {canManageAutomation && <RunAutomationButton
               key={activeTestRun.id}
               runId={activeTestRun.id}
               hasUnsavedChanges={getDirtyExecutionResults(executionResults, lastSyncedExecutionResults).length > 0}
@@ -5352,7 +5373,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 await queryClient.invalidateQueries({ queryKey: ['test-runs', 'summary', projectId] });
                 await queryClient.invalidateQueries({ queryKey: ['test-cases', projectId] });
               }}
-            />
+            />}
             <Button
               icon={<SaveOutlined />}
               onClick={() => void handleSaveExecution(ExecutionStatus.DRAFT)}
@@ -5457,6 +5478,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 >
                   <EvidenceRichEditorField
                     projectId={isEvidenceModalOpen ? projectId : undefined}
+                    allowAi={canUseAiByRole}
                     enableImageEditing
                     aiRecordId={currentEvidenceRecord.id} voiceSessionKey={`${currentEvidenceRecord.id}:${isEvidenceModalOpen}`}
                     aiContext={JSON.stringify(activeEvidenceTestCase && {
@@ -5804,10 +5826,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             Planificación y Ejecución de Pruebas
           </Title>
           <Text type="secondary" className="text-qa-secondary">
-            Planifica el alcance de las pruebas, crea ejecuciones y monitorea sus resultados.
+            {canRunTests
+              ? 'Planifica el alcance de las pruebas, crea ejecuciones y monitorea sus resultados.'
+              : 'Consulta las ejecuciones del equipo y el avance de sus resultados.'}
           </Text>
         </div>
-        {!isViewer ? (
+        {canRunTests ? (
           <Button
             type="primary"
             icon={<PlusOutlined />}
@@ -5819,7 +5843,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         ) : null}
       </div>
 
-      {isPlanningNoticeVisible && (
+      {canRunTests && isPlanningNoticeVisible && (
         <Card className="relative mb-6 rounded-2xl border-qa-accent/30 bg-qa-accent-soft/70 shadow-sm">
           <Button
             type="text"
@@ -5884,6 +5908,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     className="executive-table [&_thead_th]:whitespace-nowrap"
                     tableLayout="fixed"
                     scroll={{ x: 1260 }}
+                    locale={
+                      testRuns.length === 0 && activeRoleCode
+                        ? {
+                            emptyText: (
+                              <BugitoEmpty
+                                pose="explorando"
+                                size={104}
+                                description={getExecutionsEmptyDescription(canRunTests)}
+                              />
+                            ),
+                          }
+                        : undefined
+                    }
                     onChange={(_, filters) => handleNativeTableChange(filters)}
                   />
                 </Card>

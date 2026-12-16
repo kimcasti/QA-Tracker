@@ -45,6 +45,8 @@ type EvidenceRichEditorProps = {
   projectId?: string;
   aiContext?: string;
   aiRecordId?: string;
+  /** Con `false` no se ofrece «Interpretar con IA» (el rol no puede usar IA). */
+  allowAi?: boolean;
   /** Con `false` se ocultan (no se eliminan) los controles de formato y el botón Checklist. */
   showFormatting?: boolean;
   /** `inline` pinta el dictado al pie de la caja del área de texto en lugar de la barra superior. */
@@ -138,6 +140,7 @@ export default function EvidenceRichEditor({
   projectId,
   aiContext,
   aiRecordId,
+  allowAi = true,
   showFormatting = true,
   dictationPlacement = 'toolbar',
   headerLabel,
@@ -471,7 +474,7 @@ export default function EvidenceRichEditor({
               Subir imagen
             </Button>
           )}
-          {projectId && (
+          {projectId && allowAi && (
             <Tooltip title="Interpretar error con IA">
               <Button
                 size="small"

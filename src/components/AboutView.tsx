@@ -90,6 +90,7 @@ import {
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
+import { toApiError } from '../config/http';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
   BugStatus,
@@ -648,7 +649,15 @@ export default function AboutView({ project }: AboutViewProps) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const showServiceBillingSection = false;
-  const { isViewer, activeMembership, projectQuota, canUseAi } = useWorkspaceAccess();
+  const {
+    activeMembership,
+    projectQuota,
+    canUseAi,
+    canUseAiByRole,
+    canUseAiByPlan,
+    canEditProject,
+    canEditMeetingNotes,
+  } = useWorkspaceAccess();
   const { save: saveProject } = useProjects();
   const { data: functionalities = [], isLoading: isLoadingFunctionalities } = useFunctionalities(
     project.id,
@@ -965,7 +974,7 @@ export default function AboutView({ project }: AboutViewProps) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -983,7 +992,7 @@ export default function AboutView({ project }: AboutViewProps) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -1013,7 +1022,7 @@ export default function AboutView({ project }: AboutViewProps) {
     } catch (error) {
       console.error('Failed to generate project analysis:', error);
       message.error(
-        error instanceof Error ? error.message : 'No pudimos generar el análisis del proyecto.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos generar el análisis del proyecto.',
       );
     } finally {
       setActiveAiAction(null);
@@ -1039,7 +1048,7 @@ export default function AboutView({ project }: AboutViewProps) {
     } catch (error) {
       console.error('Failed to generate wireframe brief:', error);
       message.error(
-        error instanceof Error ? error.message : 'No pudimos generar el brief de wireframe.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos generar el brief de wireframe.',
       );
     } finally {
       setActiveAiAction(null);
@@ -1101,7 +1110,7 @@ export default function AboutView({ project }: AboutViewProps) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Failed to improve meeting notes with AI:', error);
       message.error(
-        error instanceof Error ? error.message : 'No pudimos mejorar la minuta con IA.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos mejorar la minuta con IA.',
       );
     } finally {
       setIsImprovingMeetingNotes(false);
@@ -1195,7 +1204,7 @@ export default function AboutView({ project }: AboutViewProps) {
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Failed to save meeting note:', error);
-      message.error(error instanceof Error ? error.message : 'No pudimos guardar la minuta.');
+      message.error(error instanceof Error ? toApiError(error).message : 'No pudimos guardar la minuta.');
     } finally {
       setIsSavingMeetingNote(false);
     }
@@ -1267,7 +1276,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     >
                       {!logoPreview ? getInitials(project.name) : null}
                     </Avatar>
-                    {!isViewer ? (
+                    {canEditProject ? (
                       <Upload
                         showUploadList={false}
                         beforeUpload={handleLogoUpload}
@@ -1330,7 +1339,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   >
                     <MessageOutlined />
                   </HeaderSquareButton>
-                  {!isViewer ? (
+                  {canEditProject ? (
                     <HeaderSquareButton
                       label="Editar proyecto"
                       tooltip="Editar proyecto"
@@ -1397,7 +1406,7 @@ export default function AboutView({ project }: AboutViewProps) {
 
                     <ProjectContextSummary
                       project={project}
-                      canEdit={!isViewer}
+                      canEdit={canEditProject}
                       onEdit={section => handleOpenEdit(section)}
                     />
 
@@ -1551,7 +1560,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       collapsed={!iaSections.insights}
                       extra={
                         <Space size={12} wrap>
-                          {iaSections.insights && !isViewer && canUseAi ? (
+                          {iaSections.insights && canEditProject && canUseAi ? (
                             <>
                               <HeaderActionButton
                                 icon={<RobotOutlined />}
@@ -1589,7 +1598,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           </Text>
                         </div>
 
-                        {!isViewer && !canUseAi ? (
+                        {canEditProject && !canUseAiByPlan ? (
                           <div className="mb-6">
                             <AiUpgradeBanner
                               onViewPlans={() => setIsUpgradeModalOpen(true)}
@@ -1617,7 +1626,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                     showIcon
                                     title="El contexto del proyecto cambió desde que se generó este análisis."
                                     action={
-                                      !isViewer && canUseAi ? (
+                                      canEditProject && canUseAi ? (
                                         <Button
                                           size="small"
                                           className="!h-11 sm:!h-6"
@@ -1674,7 +1683,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                     showIcon
                                     title="El contexto del proyecto cambió desde que se generó este brief."
                                     action={
-                                      !isViewer && canUseAi ? (
+                                      canEditProject && canUseAi ? (
                                         <Button
                                           size="small"
                                           className="!h-11 sm:!h-6"
@@ -1747,7 +1756,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           projectId={project.documentId || project.id}
                           projectName={project.name}
                           hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                          canGenerate={!isViewer && canUseAi}
+                          canGenerate={canUseAi}
                           collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
                       </Suspense>
                     </Card>
@@ -1760,7 +1769,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       <ProjectWireframes key={project.documentId || project.id}
                         projectId={project.documentId || project.id}
                         hasBrief={Boolean(project.aiWireframeBrief?.trim())}
-                        canGenerate={!isViewer && canUseAi}
+                        canGenerate={canUseAi}
                         collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
                     </Card>
                   </div>
@@ -1796,7 +1805,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           isError={environmentAccountsQuery.isError}
                           accountCount={environmentAccountCount}
                           onRetry={() => void environmentAccountsQuery.refetch()}
-                          onEdit={!isViewer ? () => handleOpenEdit() : undefined}
+                          onEdit={canEditProject ? () => handleOpenEdit() : undefined}
                         />
                       ),
                     },
@@ -1863,7 +1872,7 @@ export default function AboutView({ project }: AboutViewProps) {
           onClose={() => setIsMeetingDrawerOpen(false)}
           activeTab={meetingPanelTab}
           onTabChange={handleMeetingPanelTabChange}
-          canEdit={!isViewer}
+          canEdit={canEditMeetingNotes}
           isEditing={Boolean(editingMeetingNote)}
           totalNotes={sortedMeetingNotes.length}
           listContent={
@@ -1880,7 +1889,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 setMeetingSearchTerm('');
                 setMeetingFilterDate(null);
               }}
-              canEdit={!isViewer}
+              canEdit={canEditMeetingNotes}
               onEdit={startMeetingForm}
             />
           }
@@ -1924,7 +1933,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 />
               </Form.Item>
 
-              {!isViewer && !canUseAi ? (
+              {canUseAiByRole && !canUseAiByPlan ? (
                 <div className="mb-5">
                   <AiUpgradeBanner
                     title="✨ IA disponible en Growth — Escribe minutas más claras sin esfuerzo"
@@ -1944,7 +1953,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 label={
                   <div className="flex w-full items-center justify-between gap-3">
                     <span>Notas</span>
-                    {!isViewer && canUseAi ? (
+                    {canUseAi ? (
                       <Button
                         type="default"
                         icon={<RobotOutlined />}

@@ -10,6 +10,17 @@ import axios, {
 import { apiIdentifier, apiPassword, apiUrl, useServiceAuth } from '..';
 import { reportAppError } from '../../utils/errorMonitoring';
 import {
+  ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE,
+  INACTIVE_MEMBERSHIP_MESSAGE,
+  INACTIVE_ORGANIZATION_MESSAGE,
+  classifyAccessRestriction,
+  isBlockedAccountError,
+  readApiErrorCode,
+  readApiErrorMessage,
+  translateApiErrorMessage,
+} from './apiErrorMessages';
+import type { AccessRestrictionReason } from './apiErrorMessages';
+import {
   clearLegacyLocalValue,
   migrateLegacyLocalValue,
   readSessionValue,
@@ -18,10 +29,7 @@ import {
 
 const JWT_STORAGE_KEY = 'qa_tracker_api_jwt';
 const AUTH_CLEARED_EVENT = 'qa-tracker-auth-cleared';
-export const ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE =
-  'An active organization membership is required.';
-export const INACTIVE_MEMBERSHIP_MESSAGE = 'Your organization membership is inactive.';
-export const INACTIVE_ORGANIZATION_MESSAGE = 'Your organization is inactive.';
+export { ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE, INACTIVE_MEMBERSHIP_MESSAGE, INACTIVE_ORGANIZATION_MESSAGE };
 
 export interface ApiError {
   error?: {
@@ -59,7 +67,7 @@ export function getStoredToken() {
   return readSessionValue(JWT_STORAGE_KEY) ?? migrateLegacyLocalValue(JWT_STORAGE_KEY);
 }
 
-export type AuthClearedReason = 'expired';
+export type AuthClearedReason = 'expired' | AccessRestrictionReason;
 
 export interface AuthClearedDetail {
   reason?: AuthClearedReason;
@@ -87,61 +95,55 @@ export function clearStoredToken(reason?: AuthClearedReason) {
 
 export function toApiError(error: unknown) {
   if (isAxiosError<ApiError>(error)) {
-    const responseMessage =
-      error.response?.data?.error?.message || error.response?.data?.message || error.message;
+    const status = error.response?.status;
+    const code = readApiErrorCode(error.response?.data);
+    const responseMessage = readApiErrorMessage(error.response?.data) || error.message;
 
     return {
-      status: error.response?.status,
-      message: responseMessage || 'Unexpected API error.',
+      status,
+      code,
+      message:
+        translateApiErrorMessage({ status, code, message: responseMessage }) ||
+        'Unexpected API error.',
       originalError: error,
     };
   }
 
   return {
     status: undefined,
+    code: undefined,
     message: error instanceof Error ? error.message : 'Unexpected API error.',
     originalError: error,
   };
 }
 
-export function isActiveMembershipRequiredError(error: unknown) {
-  if (!isAxiosError<ApiError>(error)) {
-    return false;
-  }
+function readAxiosErrorInfo(error: unknown) {
+  if (!isAxiosError<ApiError>(error)) return null;
+  return {
+    status: error.response?.status,
+    code: readApiErrorCode(error.response?.data),
+    message: readApiErrorMessage(error.response?.data) || error.message,
+  };
+}
 
-  const message =
-    error.response?.data?.error?.message || error.response?.data?.message || error.message;
+export function isActiveMembershipRequiredError(error: unknown) {
+  const info = readAxiosErrorInfo(error);
+  if (!info) return false;
 
   return (
-    error.response?.status === HttpStatusCode.Forbidden &&
-    message === ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE
+    info.status === HttpStatusCode.Forbidden &&
+    (info.code === 'MEMBERSHIP_REQUIRED' || info.message === ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE)
   );
 }
 
-export function getAccessRestrictionReason(error: unknown) {
-  if (!isAxiosError<ApiError>(error)) {
-    return null;
-  }
+export function isBlockedAccountHttpError(error: unknown) {
+  const info = readAxiosErrorInfo(error);
+  return info ? isBlockedAccountError(info) : false;
+}
 
-  const message =
-    error.response?.data?.error?.message || error.response?.data?.message || error.message;
-
-  if (error.response?.status !== HttpStatusCode.Forbidden) {
-    return null;
-  }
-
-  if (message === INACTIVE_ORGANIZATION_MESSAGE) {
-    return 'inactive_organization' as const;
-  }
-
-  if (
-    message === INACTIVE_MEMBERSHIP_MESSAGE ||
-    message === ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE
-  ) {
-    return 'inactive_membership' as const;
-  }
-
-  return null;
+export function getAccessRestrictionReason(error: unknown): AccessRestrictionReason | null {
+  const info = readAxiosErrorInfo(error);
+  return info ? classifyAccessRestriction(info) : null;
 }
 
 export function isDomainBackendError<T = any, D = any>(error: unknown): error is AxiosError<T, D> {
@@ -211,10 +213,12 @@ Http.interceptors.request.use(async config => withAuthHeader(config));
 Http.interceptors.response.use(
   response => response,
   (error: AxiosResponseError) => {
+    const accessRestrictionReason = getAccessRestrictionReason(error);
+
     if (error.response?.status === HttpStatusCode.Unauthorized) {
       clearStoredToken('expired');
-    } else if (isActiveMembershipRequiredError(error)) {
-      clearStoredToken();
+    } else if (accessRestrictionReason) {
+      clearStoredToken(accessRestrictionReason);
     }
 
     if (isAxiosError(error)) {

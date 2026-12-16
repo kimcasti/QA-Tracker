@@ -186,7 +186,9 @@ export default function ProjectEditModal({
   onClose,
   initialSection,
 }: ProjectEditModalProps) {
-  const { isViewer } = useWorkspaceAccess();
+  const { canEditProject } = useWorkspaceAccess();
+  // Guardar el proyecto y las cuentas de entorno son rutas de Owner y QA Lead; el resto solo consulta.
+  const isViewer = !canEditProject;
   const { save: saveProject, isSaving } = useProjects();
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(true);

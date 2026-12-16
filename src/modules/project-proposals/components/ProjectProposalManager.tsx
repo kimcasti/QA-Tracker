@@ -86,10 +86,11 @@ function buildNextProposalNumber(proposals: ProjectProposal[]) {
 
 type Props = {
   projectId: string;
-  isViewer: boolean;
+  /** Crear, editar y eliminar propuestas son rutas ADMIN (Owner y QA Lead). */
+  canManage: boolean;
 };
 
-export function ProjectProposalManager({ projectId, isViewer }: Props) {
+export function ProjectProposalManager({ projectId, canManage }: Props) {
   const { data: proposals = [], isLoading, save, delete: deleteProposal, isSaving } =
     useProjectProposals(projectId);
   const [form] = Form.useForm();
@@ -221,12 +222,12 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
       key: 'actions',
       render: (_: unknown, record: ProjectProposal) => (
         <Space wrap>
-          {!record.isPrimary && !isViewer ? (
+          {!record.isPrimary && canManage ? (
             <Button type="link" onClick={() => void handleSetPrimary(record)}>
               Marcar principal
             </Button>
           ) : null}
-          {!isViewer ? (
+          {canManage ? (
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(record)} />
               <Popconfirm title="Eliminar propuesta?" onConfirm={() => void handleDelete(record)}>
@@ -249,7 +250,7 @@ export function ProjectProposalManager({ projectId, isViewer }: Props) {
               Administra varias propuestas comerciales por proyecto sin mezclar el alcance operativo.
             </Text>
           </div>
-          {!isViewer ? (
+          {canManage ? (
             <Space wrap>
               <Button
                 type="primary"

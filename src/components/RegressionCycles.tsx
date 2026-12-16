@@ -42,6 +42,7 @@ import { Suspense, lazy, useState, useEffect, useMemo } from 'react';
 import type { ColumnsType, FilterDropdownProps, FilterValue } from 'antd/es/table/interface';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { toApiError } from '../config/http';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
@@ -277,7 +278,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
   const { data: allTestCases } = useTestCases(projectId);
   const { data: sprintsData = [] } = useSprints(projectId);
   const { user } = useAuthSession();
-  const { isOwner, isViewer, canManageCycleConfig } = useWorkspaceAccess();
+  const { isOwner, isViewer, activeRoleCode, canManageCycleConfig, canRunTests, canExport, canUseAiByRole } = useWorkspaceAccess();
 
   const cycles = Array.isArray(cyclesData) ? cyclesData : [];
   const functionalities = Array.isArray(functionalitiesData) ? functionalitiesData : [];
@@ -364,7 +365,8 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     }));
   };
 
-  const isReadOnly = selectedCycle?.status === 'FINALIZADA' || isViewer;
+  // Registrar resultados de ejecución es de ingeniería (Owner, QA Lead, QA Engineer): Manager y Viewer consultan.
+  const isReadOnly = selectedCycle?.status === 'FINALIZADA' || !canRunTests;
   const isFailureEvidenceRequired = currentExecution?.result === TestResult.FAILED;
   const currentUserEmail = user?.email || null;
   const currentUserName = user?.username || null;
@@ -1208,7 +1210,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         return;
       }
       if (error instanceof Error && error.message) {
-        message.error(error.message);
+        message.error(toApiError(error).message);
         return;
       }
 
@@ -1620,20 +1622,22 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   Editar Info
                 </Button>
               )}
-              <Button
-                icon={<FileTextOutlined />}
-                className="rounded-xl h-11 px-6 border-qa-border text-qa-secondary font-semibold"
-                onClick={() =>
-                  void runTrackedExport({
-                    projectId: projectId || '',
-                    action: () => exportCycleToCSV(selectedCycle),
-                  }).catch(() => {
-                    message.error('No fue posible exportar el reporte del ciclo.');
-                  })
-                }
-              >
-                Export Report
-              </Button>
+              {canExport && (
+                <Button
+                  icon={<FileTextOutlined />}
+                  className="rounded-xl h-11 px-6 border-qa-border text-qa-secondary font-semibold"
+                  onClick={() =>
+                    void runTrackedExport({
+                      projectId: projectId || '',
+                      action: () => exportCycleToCSV(selectedCycle),
+                    }).catch(() => {
+                      message.error('No fue posible exportar el reporte del ciclo.');
+                    })
+                  }
+                >
+                  Export Report
+                </Button>
+              )}
               {!isReadOnly && !isViewer && isOwner && (
                 <Tooltip
                   title={
@@ -2222,13 +2226,13 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   Solo consulta
                 </Tag>
               </Space>
-              {isViewer && (
+              {activeRoleCode && !canRunTests && (
                 <Space size={[8, 8]} wrap>
                   <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
                     Solo lectura
                   </Tag>
                   <Text type="secondary">
-                    Puedes consultar ciclos y resultados, pero no editar ni ejecutar acciones.
+                    Puedes consultar ciclos y resultados, pero no registrar resultados ni ejecutar acciones.
                   </Text>
                 </Space>
               )}
@@ -2254,13 +2258,15 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   Esta vista queda disponible solo para consultar ciclos anteriores. Las nuevas
                   corridas de regresión deben crearse desde Ejecución de Pruebas.
                 </span>
-                <Button
-                  size="small"
-                  className="w-fit shrink-0 rounded-lg"
-                  onClick={goToTestExecution}
-                >
-                  Crear ejecución nueva
-                </Button>
+                {canRunTests ? (
+                  <Button
+                    size="small"
+                    className="w-fit shrink-0 rounded-lg"
+                    onClick={goToTestExecution}
+                  >
+                    Crear ejecución nueva
+                  </Button>
+                ) : null}
               </div>
             }
           />
@@ -3135,7 +3141,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   : undefined
               }
             >
-              <EvidenceRichEditorField enableImageEditing voiceSessionKey={`${currentExecution?.id || ""}:${evidenceModalOpen}`}
+              <EvidenceRichEditorField allowAi={canUseAiByRole} enableImageEditing voiceSessionKey={`${currentExecution?.id || ""}:${evidenceModalOpen}`}
                 projectId={evidenceModalOpen ? selectedCycle?.projectId || projectId : undefined}
                 aiRecordId={currentExecution?.id}
                 aiContext={currentExecution?.functionalityName}

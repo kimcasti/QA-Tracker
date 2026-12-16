@@ -60,6 +60,7 @@ import {
   authorizeReportAccess,
   runTrackedExport,
 } from '../modules/plans/services/planAccessService';
+import { toApiError } from '../config/http';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useProjects } from '../modules/projects/hooks/useProjects';
@@ -124,7 +125,7 @@ interface SelectionCardProps {
   type: ReportVariant;
   title: string;
   description: string;
-  format: string;
+  format?: string;
   selected: boolean;
   onSelect: (type: ReportVariant) => void;
   icon: React.ReactNode;
@@ -550,6 +551,15 @@ const AiInsightCard: React.FC<{
   );
 };
 
+/**
+ * La IA consume el cupo de la organización: el Viewer no ve ni los paneles ni sus botones.
+ * Aquí el contenido de IA solo vive en memoria (no se guarda), así que no hay nada que conservar.
+ */
+const AiRoleGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { canUseAiByRole } = useWorkspaceAccess();
+  return canUseAiByRole ? <>{children}</> : null;
+};
+
 const AiPremiumTeaserCard: React.FC<{
   title: string;
   description: string;
@@ -653,7 +663,7 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
     } catch (error) {
       console.error('Technical report AI analysis failed:', error);
       message.error(
-        error instanceof Error ? error.message : 'No pudimos generar el análisis técnico.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos generar el análisis técnico.',
       );
     } finally {
       setIsGenerating(false);
@@ -793,7 +803,7 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
     } catch (error) {
       console.error('QA status executive AI analysis failed:', error);
       message.error(
-        error instanceof Error ? error.message : 'No pudimos generar el analisis de la ejecución.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos generar el analisis de la ejecución.',
       );
     } finally {
       setIsGenerating(false);
@@ -926,12 +936,14 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
             Reporte premium disponible en Growth
           </Text>
         ) : null}
-        <Tag
-          color={selected ? 'blue' : 'default'}
-          className="rounded-full px-3 border-none font-medium"
-        >
-          {format}
-        </Tag>
+        {format ? (
+          <Tag
+            color={selected ? 'blue' : 'default'}
+            className="rounded-full px-3 border-none font-medium"
+          >
+            {format}
+          </Tag>
+        ) : null}
       </div>
     </div>
   </Card>
@@ -1303,14 +1315,16 @@ const QAStatusSummary: React.FC<{
         </Col>
       </Row>
 
-      <QAStatusExecutiveAnalysisCard
-        projectId={projectId}
-        input={technicalAnalysisInput}
-        resetKey={testRun.id}
-        canUseAi={canUseAi}
-        onRequireUpgrade={onRequireUpgrade}
-        insightCards={insightCards}
-      />
+      <AiRoleGate>
+        <QAStatusExecutiveAnalysisCard
+          projectId={projectId}
+          input={technicalAnalysisInput}
+          resetKey={testRun.id}
+          canUseAi={canUseAi}
+          onRequireUpgrade={onRequireUpgrade}
+          insightCards={insightCards}
+        />
+      </AiRoleGate>
 
       <div className="pt-3">
         <Card title="Detalle de ejecución" className="rounded-2xl border-qa-border overflow-hidden">
@@ -1767,13 +1781,15 @@ const QAProgressReport: React.FC<{
         </Row>
       </div>
 
-      <TechnicalReportAnalysisCard
-        projectId={projectId}
-        input={technicalAnalysisInput}
-        resetKey={`${sprint || 'all'}-${filteredRuns.map(testRun => testRun.id).join(',')}`}
-        canUseAi={canUseAi}
-        onRequireUpgrade={onRequireUpgrade}
-      />
+      <AiRoleGate>
+        <TechnicalReportAnalysisCard
+          projectId={projectId}
+          input={technicalAnalysisInput}
+          resetKey={`${sprint || 'all'}-${filteredRuns.map(testRun => testRun.id).join(',')}`}
+          canUseAi={canUseAi}
+          onRequireUpgrade={onRequireUpgrade}
+        />
+      </AiRoleGate>
     </div>
   );
 };
@@ -2216,15 +2232,17 @@ const ProjectStatusReport: React.FC<{
         </Row>
       </Card>
 
-      <div className="pt-3">
-        <TechnicalReportAnalysisCard
-        projectId={projectId}
-        input={technicalAnalysisInput}
-        resetKey={`${sprint || 'global'}-${stats.total}-${stats.activeBugsCount}-${stats.averagePassRate}`}
-        canUseAi={canUseAi}
-        onRequireUpgrade={onRequireUpgrade}
-        />
-      </div>
+      <AiRoleGate>
+        <div className="pt-3">
+          <TechnicalReportAnalysisCard
+          projectId={projectId}
+          input={technicalAnalysisInput}
+          resetKey={`${sprint || 'global'}-${stats.total}-${stats.activeBugsCount}-${stats.averagePassRate}`}
+          canUseAi={canUseAi}
+          onRequireUpgrade={onRequireUpgrade}
+          />
+        </div>
+      </AiRoleGate>
     </div>
   );
 };
@@ -2244,6 +2262,7 @@ const DeliveryUnitProgressReport: React.FC<{
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { canExport } = useWorkspaceAccess();
   const { data: deliveryUnits = [] } = useDeliveryUnits(projectId);
   const { data: functionalities = [] } = useFunctionalities(projectId);
   const { data: testCases = [] } = useTestCases(projectId);
@@ -2651,15 +2670,17 @@ const DeliveryUnitProgressReport: React.FC<{
             </div>
           </div>
 
-          <div className="mt-5 flex justify-end">
-            <Button
-              icon={<FileTextOutlined />}
-              onClick={() => void handleExportWord()}
-              disabled={!canUseExports}
-            >
-              Exportar Word (.docx)
-            </Button>
-          </div>
+          {canExport ? (
+            <div className="mt-5 flex justify-end">
+              <Button
+                icon={<FileTextOutlined />}
+                onClick={() => void handleExportWord()}
+                disabled={!canUseExports}
+              >
+                Exportar Word (.docx)
+              </Button>
+            </div>
+          ) : null}
 
           <div className="mt-5 space-y-2">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
@@ -2771,15 +2792,17 @@ const DeliveryUnitProgressReport: React.FC<{
         </Card>
       </div>
 
-      <div className="pt-3">
-        <TechnicalReportAnalysisCard
-          projectId={projectId}
-          input={technicalAnalysisInput}
-          resetKey={selectedDeliveryUnit.documentId || selectedDeliveryUnit.id}
-          canUseAi={canUseAi}
-          onRequireUpgrade={onRequireUpgrade}
-        />
-      </div>
+      <AiRoleGate>
+        <div className="pt-3">
+          <TechnicalReportAnalysisCard
+            projectId={projectId}
+            input={technicalAnalysisInput}
+            resetKey={selectedDeliveryUnit.documentId || selectedDeliveryUnit.id}
+            canUseAi={canUseAi}
+            onRequireUpgrade={onRequireUpgrade}
+          />
+        </div>
+      </AiRoleGate>
 
       <div className="pt-3">
         <Card className="rounded-3xl border-qa-border shadow-sm">
@@ -2890,7 +2913,7 @@ export default function Reports({ projectId }: { projectId: string }) {
   const [selectedDeliveryUnitId, setSelectedDeliveryUnitId] = useState<string | null>(null);
   const [view, setView] = useState<'CONFIG' | 'REPORT'>('CONFIG');
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
-  const { activeMembership, projectQuota, canUseAi, canUseExports } = useWorkspaceAccess();
+  const { activeMembership, projectQuota, canUseAi, canUseExports, canExport } = useWorkspaceAccess();
   const activeOrganizationPlan = normalizeOrganizationPlan(
     projectQuota?.plan || activeMembership?.organization?.plan,
   );
@@ -3001,7 +3024,7 @@ export default function Reports({ projectId }: { projectId: string }) {
     try {
       await authorizeReportAccess(projectId, REPORT_ACCESS_KEYS[selectedVariant]);
     } catch (error) {
-      message.warning(error instanceof Error ? error.message : 'No tienes acceso a este reporte.');
+      message.warning(error instanceof Error ? toApiError(error).message : 'No tienes acceso a este reporte.');
       return;
     }
 
@@ -3053,7 +3076,7 @@ export default function Reports({ projectId }: { projectId: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -3070,7 +3093,7 @@ export default function Reports({ projectId }: { projectId: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -3086,17 +3109,19 @@ export default function Reports({ projectId }: { projectId: string }) {
           >
             Volver a configuración
           </Button>
-          <Space wrap>
-            <Button
-              type="primary"
-              icon={<PrinterOutlined />}
-              onClick={handlePrintReport}
-              disabled={!canUseExports}
-              className="rounded-xl border-none bg-[#0f4d7a] !text-white hover:bg-[#13608f] hover:!text-white"
-            >
-              Imprimir / Guardar PDF
-            </Button>
-          </Space>
+          {canExport ? (
+            <Space wrap>
+              <Button
+                type="primary"
+                icon={<PrinterOutlined />}
+                onClick={handlePrintReport}
+                disabled={!canUseExports}
+                className="rounded-xl border-none bg-[#0f4d7a] !text-white hover:bg-[#13608f] hover:!text-white"
+              >
+                Imprimir / Guardar PDF
+              </Button>
+            </Space>
+          ) : null}
         </div>
 
         {selectedVariant === 'QA_STATUS_SUMMARY' && (
@@ -3169,7 +3194,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="QA_STATUS_SUMMARY"
           title="Resumen de Estado QA"
           description="Visión detallada de una ejecución específica, métricas de aprobación y fallos."
-          format="PDF / EXCEL / WORD"
+          format={canExport ? "PDF / EXCEL / WORD" : undefined}
           icon={<FileTextOutlined />}
           selected={selectedVariant === 'QA_STATUS_SUMMARY'}
           onSelect={setSelectedVariant}
@@ -3179,7 +3204,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="QA_PROGRESS_REPORT"
           title="Reporte de Progreso QA"
           description="Tendencias de calidad funcional por ejecuciones y evolución de la ejecución."
-          format="PDF / EXCEL"
+          format={canExport ? "PDF / EXCEL" : undefined}
           icon={<LineChartOutlined />}
           selected={selectedVariant === 'QA_PROGRESS_REPORT'}
           onSelect={setSelectedVariant}
@@ -3189,7 +3214,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="PROJECT_STATUS_REPORT"
           title="Estado del Proyecto"
           description="Resumen ejecutivo del avance funcional, cobertura por casos y riesgos."
-          format="PDF / WORD"
+          format={canExport ? "PDF / WORD" : undefined}
           icon={<ProjectOutlined />}
           selected={selectedVariant === 'PROJECT_STATUS_REPORT'}
           onSelect={setSelectedVariant}
@@ -3199,7 +3224,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="DELIVERY_UNIT_PROGRESS_REPORT"
           title="Progreso por Unidad"
           description="Avance premium por fase, servicio, mantenimiento o hito configurado."
-          format="PDF / WORD"
+          format={canExport ? "PDF / WORD" : undefined}
           icon={<FolderOpenOutlined />}
           selected={selectedVariant === 'DELIVERY_UNIT_PROGRESS_REPORT'}
           onSelect={setSelectedVariant}

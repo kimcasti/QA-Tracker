@@ -294,7 +294,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     delete: deleteTestCase,
   } = useTestCases(projectId, functionalityId, functionalityDocumentId, assertWriteActive);
   const { data: templates = [] } = useTestCaseTemplates(projectId, moduleName);
-  const { isViewer: workspaceIsViewer, activeMembership, projectQuota, data: workspaceData, isError: workspaceIsError } = useWorkspaceAccess();
+  const { isViewer: workspaceIsViewer, activeMembership, projectQuota, data: workspaceData, isError: workspaceIsError, canUseAi, canUseAiByRole } = useWorkspaceAccess();
   const isViewer = readOnly === true || (organizationDocumentId !== undefined
     ? workspaceIsError || !canManageCanvas(organizationDocumentId, workspaceData?.memberships)
     : workspaceIsViewer);
@@ -478,7 +478,6 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     inGracePeriod: projectQuota?.billing?.inGracePeriod ?? false,
     downgradedToStarter: projectQuota?.billing?.downgradedToStarter ?? false,
   };
-  const canUseAi = projectQuota?.aiUsage?.canUse ?? Boolean(projectQuota?.features?.ai);
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
   const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
@@ -782,7 +781,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     } catch (error) {
       message.error(
         error instanceof Error
-          ? error.message
+          ? toApiError(error).message
           : 'No pudimos actualizar el orden de los casos de prueba.',
       );
       return false;
@@ -1193,7 +1192,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         onRenewClick={() => handleUpgradeClick('test-case-billing-banner')}
       />
 
-      {!isViewer && !canUseAi ? (
+      {canUseAiByRole && !canUseAi ? (
         <PlanUpgradeCard
           className="mb-4"
           variant="inline-banner"

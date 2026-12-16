@@ -117,6 +117,8 @@ export default function ProjectManagement({
   const {
     activeMembership,
     isViewer,
+    activeRoleCode,
+    canEditProject,
     canManageCycleConfig,
     canCreateProjectsByRole,
     projectQuota,
@@ -131,9 +133,19 @@ export default function ProjectManagement({
   const [organizationForm] = Form.useForm<{ name: string }>();
 
   const editingProject = useMemo(
-    () => (isViewer ? null : projects.find(project => project.id === editingProjectId) || null),
-    [editingProjectId, isViewer, projects],
+    () => (canEditProject ? projects.find(project => project.id === editingProjectId) || null : null),
+    [canEditProject, editingProjectId, projects],
   );
+  // Quien puede abrir proyectos pero no editarlos (Viewer, Manager, QA Engineer) ve una nota
+  // con lo que sí puede hacer. Mientras el rol carga no se muestra nada.
+  const roleLimitNote = isViewer
+    ? { tag: 'Solo lectura', text: 'Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni editar.' }
+    : activeRoleCode && !canEditProject
+      ? {
+          tag: 'Edición limitada',
+          text: 'Tu rol puede abrir los proyectos y trabajar en ellos, pero la configuración del proyecto la edita el Owner o el QA Lead.',
+        }
+      : null;
 
   const activeOrganization = activeMembership?.organization;
   const canEditOrganization = canManageCycleConfig;
@@ -487,16 +499,13 @@ export default function ProjectManagement({
                       </Paragraph>
                     </div>
 
-                    {isViewer ? (
+                    {roleLimitNote ? (
                       <div className="rounded-2xl border border-qa-border/80 bg-white/70 px-4 py-3">
                         <Space size={[8, 8]} wrap>
                           <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                            Solo lectura
+                            {roleLimitNote.tag}
                           </Tag>
-                          <Text className="text-qa-secondary">
-                            Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni
-                            editar.
-                          </Text>
+                          <Text className="text-qa-secondary">{roleLimitNote.text}</Text>
                         </Space>
                       </div>
                     ) : null}
@@ -734,15 +743,13 @@ export default function ProjectManagement({
               </div>
             </div>
 
-            {isViewer ? (
+            {roleLimitNote ? (
               <div className="rounded-2xl border border-qa-border/80 bg-qa-bg/80 px-4 py-3">
                 <Space size={[8, 8]} wrap>
                   <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                    Solo lectura
+                    {roleLimitNote.tag}
                   </Tag>
-                  <Text className="text-qa-secondary">
-                    Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni editar.
-                  </Text>
+                  <Text className="text-qa-secondary">{roleLimitNote.text}</Text>
                 </Space>
               </div>
             ) : null}
@@ -791,7 +798,7 @@ export default function ProjectManagement({
                   label: 'Abrir proyecto',
                   icon: <FolderOpenOutlined />,
                 },
-                ...(!isViewer
+                ...(canEditProject
                   ? [
                       {
                         key: 'edit',
@@ -891,7 +898,7 @@ export default function ProjectManagement({
                             items: menuItems,
                             onClick: info => {
                               info.domEvent.stopPropagation();
-                              if (info.key === 'edit' && !isViewer) {
+                              if (info.key === 'edit' && canEditProject) {
                                 setEditingProjectId(project.id);
                                 return;
                               }

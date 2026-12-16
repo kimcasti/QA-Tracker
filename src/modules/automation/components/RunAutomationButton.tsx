@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Collapse, Empty, Input, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, SearchOutlined } from '@ant-design/icons';
+import { toApiError } from '../../../config/http';
 import { AutomationJobResults } from './AutomationJobResults';
 import { useAutomationRunner } from '../hooks/useAutomationRunner';
 import { runnerReferenceProblem, runnerService, type AutomationEnvironment, type AutomationJob, type RunnerCase } from '../services/runnerService';
@@ -13,8 +14,7 @@ interface Props {
 }
 const states = { pending: 'Pendiente', running: 'Ejecutando', completed: 'Finalizado', interrupted: 'Interrumpido' };
 function errorMessage(error: unknown) {
-  const response = error as { response?: { data?: { error?: { message?: string } } }; message?: string };
-  return response?.response?.data?.error?.message || response?.message || 'No se pudo contactar con QA Tracker.';
+  return toApiError(error).message || 'No se pudo contactar con QA Tracker.';
 }
 function JobResults({ runId, jobId, executionNumber }: { runId: string; jobId: number; executionNumber: number }) {
   const query = useQuery({ queryKey: ['automation-job-results', runId, jobId],

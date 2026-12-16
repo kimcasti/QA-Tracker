@@ -24,8 +24,19 @@ import {
   UserSwitchOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { toApiError } from '../../../config/http';
+import { UpgradeModal } from '../../plans/components/UpgradeModal';
+import { startUpgradeRequestFlow } from '../../plans/services/billingService';
+import {
+  DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD,
+  buildProjectUpgradeWhatsAppUrl,
+  normalizeOrganizationPlan,
+} from '../../projects/utils/projectUpgrade';
+import { invalidateWorkspaceCache } from '../../workspace/services/workspaceService';
+import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { qaPalette, softSurface } from '../../../theme/palette';
 import type { Project } from '../../../types';
 import { useOrganizationTeam } from '../hooks/useOrganizationTeam';
@@ -37,8 +48,15 @@ import type {
   OrganizationTeamRole,
   OrganizationTeamRoleCode,
 } from '../types/model';
+import { computeTeamCapacity } from '../utils/teamCapacity';
 
 const { Paragraph, Text, Title } = Typography;
+
+function formatPlanLabel(plan: 'starter' | 'growth' | 'enterprise') {
+  if (plan === 'growth') return 'Growth';
+  if (plan === 'enterprise') return 'Enterprise';
+  return 'Starter';
+}
 
 interface OrganizationTeamModalProps {
   open: boolean;
@@ -127,11 +145,15 @@ export function OrganizationTeamModal({
   const [editingProjectsMember, setEditingProjectsMember] = useState<OrganizationTeamMember | null>(
     null,
   );
+  const queryClient = useQueryClient();
+  const { activeMembership, projectQuota } = useWorkspaceAccess();
+  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const {
     data,
     error,
     isLoading,
     isFetching,
+    refetch,
     inviteMember,
     updateMemberRole,
     updateMemberProjects,
@@ -152,6 +174,57 @@ export function OrganizationTeamModal({
   const isOwner = data?.currentMembership.roleCode === 'owner';
   const canManageOrganizationAccess = canManage && isOwner;
   const availableRoles = data?.availableRoles ?? [];
+  const activeOrganization = activeMembership?.organization;
+  const effectivePlan = normalizeOrganizationPlan(
+    projectQuota?.effectivePlan || projectQuota?.plan || activeOrganization?.plan,
+  );
+  const teamCapacity = useMemo(
+    () =>
+      computeTeamCapacity({
+        activeMembers: (data?.members ?? []).filter(member => member.status === 'active').length,
+        pendingInvitations: (data?.invitations ?? []).filter(
+          invitation => invitation.status === 'pending',
+        ).length,
+        limit: projectQuota?.limits?.users,
+        plan: effectivePlan,
+      }),
+    [data?.invitations, data?.members, effectivePlan, projectQuota?.limits?.users],
+  );
+  const upgradePriceMonthlyUsd =
+    projectQuota?.upgradePriceMonthlyUsd ?? DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD;
+  const buildContactUrl = (requestedPlan: 'growth' | 'enterprise') =>
+    buildProjectUpgradeWhatsAppUrl({
+      organizationName: activeOrganization?.name,
+      currentCount: teamCapacity.occupied,
+      limit: teamCapacity.limit ?? teamCapacity.occupied,
+      upgradePriceMonthlyUsd,
+      messageVariant: 'user-capacity',
+      currentPlan: effectivePlan,
+      requestedPlan,
+    });
+
+  const handleUpgradeRequest = async (requestedPlan: 'growth' | 'enterprise') => {
+    try {
+      await startUpgradeRequestFlow({
+        requestedPlan,
+        source: `organization-team-users-${requestedPlan}`,
+        currentCount: teamCapacity.occupied,
+        limitValue: teamCapacity.limit,
+        priceMonthlyUsd: requestedPlan === 'growth' ? upgradePriceMonthlyUsd : null,
+        contactUrl: buildContactUrl(requestedPlan),
+      });
+    } catch (upgradeError) {
+      message.error(toApiError(upgradeError).message);
+    }
+  };
+
+  // Tras un rechazo del servidor se vuelve a leer el equipo (y la cuota) para que
+  // la lista y el aviso de equipo completo reflejen lo que la API cuenta.
+  const refreshTeamAfterFailure = () => {
+    invalidateWorkspaceCache();
+    void queryClient.invalidateQueries({ queryKey: ['workspace'] });
+    void refetch();
+  };
   const selectedRoleDocumentId = Form.useWatch('roleDocumentId', form);
   const primaryInviteRole =
     availableRoles.find(role => role.code === 'qa-engineer')?.documentId ||
@@ -201,7 +274,7 @@ export function OrganizationTeamModal({
           ? values.workspaceProjectDocumentIds
           : undefined,
       });
-      message.success('Invitacion creada');
+      message.success('Invitación creada');
       form.setFieldsValue({
         email: '',
         workspaceProjectDocumentIds: requiresProjectAssignment
@@ -209,7 +282,9 @@ export function OrganizationTeamModal({
           : undefined,
       });
     } catch (inviteError) {
+      // El formulario conserva lo escrito: solo se avisa y se refresca la lista.
       message.error(toApiError(inviteError).message);
+      refreshTeamAfterFailure();
     }
   };
 
@@ -273,16 +348,17 @@ export function OrganizationTeamModal({
   const handleResend = async (invitation: OrganizationTeamInvitation) => {
     try {
       await resendInvitation(invitation.documentId);
-      message.success(`Invitacion reenviada a ${invitation.email}`);
+      message.success(`Invitación reenviada a ${invitation.email}`);
     } catch (resendError) {
       message.error(toApiError(resendError).message);
+      refreshTeamAfterFailure();
     }
   };
 
   const handleCancelInvitation = async (invitation: OrganizationTeamInvitation) => {
     try {
       await cancelInvitation(invitation.documentId);
-      message.success(`Invitacion cancelada para ${invitation.email}`);
+      message.success(`Invitación cancelada para ${invitation.email}`);
     } catch (cancelError) {
       message.error(toApiError(cancelError).message);
     }
@@ -578,6 +654,26 @@ export function OrganizationTeamModal({
               showIcon
               title="Solo el Owner puede invitar, cambiar roles y desactivar accesos."
             />
+          ) : teamCapacity.isFull ? (
+            <div className="mt-5 flex flex-col items-center gap-4 rounded-[20px] border border-qa-border bg-qa-accent-soft p-5 text-center sm:flex-row sm:text-left">
+              <BugitoFigure pose="sorpresa" size={110} className="shrink-0" />
+              <div className="min-w-0 flex-1">
+                <Title level={5} className="!mb-1 !text-qa-text">
+                  Tu equipo está completo
+                </Title>
+                <Paragraph className="!mb-0 text-qa-secondary">
+                  {`Usas ${teamCapacity.occupied} de ${teamCapacity.limit} usuarios del plan ${formatPlanLabel(effectivePlan)}, contando las invitaciones pendientes. Amplía el plan o libera un lugar desactivando un acceso o cancelando una invitación.`}
+                </Paragraph>
+              </div>
+              <Button
+                type="primary"
+                size="large"
+                className="w-full min-h-11 sm:w-auto"
+                onClick={() => setIsUpgradeModalOpen(true)}
+              >
+                Ver planes
+              </Button>
+            </div>
           ) : (
             <Card size="small" className="mt-5 rounded-[20px]" styles={{ body: { padding: 20 } }}>
               <div className="mb-4 flex items-center gap-3">
@@ -617,7 +713,7 @@ export function OrganizationTeamModal({
                     label="Correo"
                     rules={[
                       { required: true, message: 'Ingresa un correo.' },
-                      { type: 'email', message: 'Ingresa un correo valido.' },
+                      { type: 'email', message: 'Ingresa un correo válido.' },
                     ]}
                     className="mb-0"
                   >
@@ -766,6 +862,17 @@ export function OrganizationTeamModal({
         </Card>
       </div>
     </Modal>
+      <UpgradeModal
+        open={isUpgradeModalOpen}
+        onClose={() => setIsUpgradeModalOpen(false)}
+        organizationName={activeOrganization?.name}
+        currentPlan={effectivePlan}
+        hideGrowthRecommendation={effectivePlan !== 'starter'}
+        title="Amplía tu equipo de trabajo"
+        description="Compara planes y elige el que da lugar a más personas en tu organización."
+        onUpgradeGrowth={() => void handleUpgradeRequest('growth')}
+        onContactEnterprise={() => void handleUpgradeRequest('enterprise')}
+      />
       <Modal
         open={Boolean(editingProjectsMember)}
         title={`Editar proyectos de ${editingProjectsMember?.name || ''}`}

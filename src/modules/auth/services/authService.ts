@@ -2,6 +2,7 @@ import {
   PublicHttp,
   clearStoredToken,
   getAccessRestrictionReason,
+  isBlockedAccountHttpError,
   getStoredToken,
   setStoredToken,
 } from '../../../config/http';
@@ -11,6 +12,7 @@ import {
   readSessionValue,
   writeSessionValue,
 } from '../utils/sessionStorage';
+import { AccessRestrictedError } from '../utils/sessionFailure';
 import type { WorkspaceDto } from '../../workspace/types/api';
 import type {
   AuthResult,
@@ -151,14 +153,19 @@ export async function login(input: LoginInput): Promise<AuthResult> {
   } catch (error) {
     clearStoredAuthSession();
 
+    // Contraseña correcta pero cuenta bloqueada: es una membresía desactivada.
+    if (isBlockedAccountHttpError(error)) {
+      throw new AccessRestrictedError('inactive_membership', INACTIVE_MEMBERSHIP_ACCESS_MESSAGE);
+    }
+
     const accessRestrictionReason = getAccessRestrictionReason(error);
 
     if (accessRestrictionReason === 'inactive_organization') {
-      throw new Error(INACTIVE_ORGANIZATION_ACCESS_MESSAGE);
+      throw new AccessRestrictedError(accessRestrictionReason, INACTIVE_ORGANIZATION_ACCESS_MESSAGE);
     }
 
     if (accessRestrictionReason === 'inactive_membership') {
-      throw new Error(INACTIVE_MEMBERSHIP_ACCESS_MESSAGE);
+      throw new AccessRestrictedError(accessRestrictionReason, INACTIVE_MEMBERSHIP_ACCESS_MESSAGE);
     }
 
     throw error;

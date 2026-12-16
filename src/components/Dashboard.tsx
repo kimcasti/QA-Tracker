@@ -31,6 +31,7 @@ import { useBugs } from '../modules/bugs/hooks/useBugs';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { normalizeDateOnly } from '../modules/functionalities/services/functionalitiesService';
 import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner';
+import { toApiError } from '../config/http';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import {
@@ -275,7 +276,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
   const [deliveryDateRange, setDeliveryDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(
     null,
   );
-  const { activeMembership, projectQuota } = useWorkspaceAccess();
+  const { activeMembership, projectQuota, canExport } = useWorkspaceAccess();
   const { data: functionalitiesData } = useFunctionalities(projectId);
   const { data: executionsData } = useExecutions(projectId);
   const { data: regressionCyclesData } = useRegressionCycleSummaries(projectId);
@@ -335,7 +336,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
       );
     }
   };
@@ -1531,13 +1532,15 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                     setDeliveryDateRange((dates as [Dayjs | null, Dayjs | null]) || null)
                   }
                 />
-                <Button
-                  icon={<DownloadOutlined />}
-                  disabled={!tableData.length}
-                  onClick={exportTableData}
-                >
-                  Exportar lista
-                </Button>
+                {canExport ? (
+                  <Button
+                    icon={<DownloadOutlined />}
+                    disabled={!tableData.length}
+                    onClick={exportTableData}
+                  >
+                    Exportar lista
+                  </Button>
+                ) : null}
               </div>
             }
             variant="borderless"

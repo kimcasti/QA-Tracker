@@ -23,6 +23,8 @@ type UpgradeModalProps = {
   growthPriceLabel?: string;
   onUpgradeGrowth?: () => void | Promise<void>;
   onContactEnterprise?: () => void | Promise<void>;
+  /** Oculta el cuadro «Siguiente paso recomendado» (empuja a Growth) cuando ya no aplica. */
+  hideGrowthRecommendation?: boolean;
 };
 
 const planCards = [
@@ -77,6 +79,7 @@ export function UpgradeModal({
   growthPriceLabel = '24.900 COP / mes',
   onUpgradeGrowth,
   onContactEnterprise,
+  hideGrowthRecommendation = false,
 }: UpgradeModalProps) {
   return (
     <Modal
@@ -253,6 +256,7 @@ export function UpgradeModal({
             </div>
           </div>
 
+          {hideGrowthRecommendation ? null : (
           <div className="rounded-[26px] border border-[rgba(18,63,104,0.12)] bg-white p-5 shadow-sm">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
               Siguiente paso recomendado
@@ -277,6 +281,7 @@ export function UpgradeModal({
               Continuar con Growth
             </Button>
           </div>
+          )}
         </div>
       </div>
     </Modal>

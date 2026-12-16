@@ -1552,7 +1552,7 @@ export default function FunctionalityList({
   const { data: rolesData = [] } = useRoles(projectId);
   const { data: sprintsData = [], refetch: refetchSprints, save: saveImportedSprint } = useSprints(projectId);
   const { data: deliveryUnitsData = [] } = useDeliveryUnits(projectId);
-  const { isViewer } = useWorkspaceAccess();
+  const { isViewer, canExport } = useWorkspaceAccess();
 
   const allFunctionalities = Array.isArray(functionalitiesData) ? functionalitiesData : [];
 
@@ -2010,7 +2010,7 @@ export default function FunctionalityList({
     } catch (error) {
       message.error(
         error instanceof Error
-          ? error.message
+          ? toApiError(error).message
           : 'No pudimos actualizar el orden de las funcionalidades.',
       );
     } finally {
@@ -2132,7 +2132,7 @@ export default function FunctionalityList({
     } catch (error) {
       message.error(
         error instanceof Error
-          ? error.message
+          ? toApiError(error).message
           : 'No pudimos actualizar el orden de las funcionalidades.',
       );
     } finally {
@@ -2530,9 +2530,11 @@ export default function FunctionalityList({
           </Text>
         </div>
         <Space size={[8, 8]} wrap>
-          <Button icon={<UploadOutlined />} onClick={handleExport} className="rounded-lg h-10">
-            Exportar
-          </Button>
+          {canExport ? (
+            <Button icon={<UploadOutlined />} onClick={handleExport} className="rounded-lg h-10">
+              Exportar
+            </Button>
+          ) : null}
           {!isViewer ? (
             <>
               <Upload

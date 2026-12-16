@@ -1,0 +1,73 @@
+/**
+ * Tabla única de permisos por rol. Espeja las constantes de `api/src/utils/access.ts`:
+ *
+ *   ADMIN_ROLES       = owner, qa-lead
+ *   ENGINEERING_ROLES = owner, qa-lead, qa-engineer
+ *   MANAGE_ROLES      = owner, qa-lead, qa-engineer, manager
+ *   READ_ROLES        = todos (incluye viewer)
+ *
+ * La API es la que decide de verdad; esto solo evita ofrecer acciones que devolverían 403.
+ * Sin rol (espacio de trabajo cargando o sin membresía) o con un rol desconocido, todo es false.
+ */
+const ADMIN_ROLES = ['owner', 'qa-lead'];
+const ENGINEERING_ROLES = ['owner', 'qa-lead', 'qa-engineer'];
+const MANAGE_ROLES = ['owner', 'qa-lead', 'qa-engineer', 'manager'];
+
+export interface AccessPermissions {
+  /** PUT /projects/:documentId (api/src/api/project/routes/project.ts, ADMIN_ROLES). */
+  canEditProject: boolean;
+  /** DELETE /projects/:documentId (project.ts, ADMIN_ROLES). */
+  canDeleteProject: boolean;
+  /** POST/PUT/DELETE /project-proposals (project-proposal.ts, ADMIN_ROLES). */
+  canManageProposals: boolean;
+  /** PUT /projects/:documentId/environment-accounts (project-environment-account.ts, ADMIN_ROLES). */
+  canManageEnvironmentAccounts: boolean;
+  /** POST .../environment-accounts/:id/reveal (project-environment-account.ts, MANAGE_ROLES). */
+  canRevealEnvironmentAccounts: boolean;
+  /**
+   * POST/PUT /test-runs (test-run.ts), /test-run-results (test-run-result.ts, batch-sync.ts),
+   * /test-cycle-executions (test-cycle-execution.ts, persist.ts, batch-sync.ts) y la bitácora
+   * exploratoria (test-run/routes/exploration.ts): todos ENGINEERING_ROLES.
+   */
+  canRunTests: boolean;
+  /** DELETE /test-runs/:documentId (test-run.ts, ADMIN_ROLES). */
+  canDeleteTestRuns: boolean;
+  /**
+   * Automatización: abrir/publicar ejecuciones, aprobar conexiones, catálogo y ejecutor.
+   * `findAccessibleProject` llama a `ensureEngineeringProjectAccess` (automation-ingestion.ts, ENGINEERING_ROLES).
+   */
+  canManageAutomation: boolean;
+  /** Notas de reunión: POST/PUT/DELETE /meeting-notes (meeting-note.ts, MANAGE_ROLES). */
+  canEditMeetingNotes: boolean;
+  /**
+   * Exportar consume el cupo de la organización: POST /plan-access/export y /export/consume.
+   * El servicio (plan-access.ts) exige MANAGE_ROLES y responde 403 ROLE_NOT_ALLOWED al Viewer.
+   */
+  canExport: boolean;
+  /**
+   * IA: POST /ai/* y /plan-access/ai consumen el cupo mensual. El servicio (plan-access.ts) exige
+   * MANAGE_ROLES y responde 403 ROLE_NOT_ALLOWED al Viewer.
+   */
+  canUseAiByRole: boolean;
+}
+
+export function getAccessPermissions(roleCode?: string | null): AccessPermissions {
+  const role = String(roleCode || '');
+  const isAdmin = ADMIN_ROLES.includes(role);
+  const isEngineering = ENGINEERING_ROLES.includes(role);
+  const isManage = MANAGE_ROLES.includes(role);
+
+  return {
+    canEditProject: isAdmin,
+    canDeleteProject: isAdmin,
+    canManageProposals: isAdmin,
+    canManageEnvironmentAccounts: isAdmin,
+    canRevealEnvironmentAccounts: isManage,
+    canRunTests: isEngineering,
+    canDeleteTestRuns: isAdmin,
+    canManageAutomation: isEngineering,
+    canEditMeetingNotes: isManage,
+    canExport: isManage,
+    canUseAiByRole: isManage,
+  };
+}

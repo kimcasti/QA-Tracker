@@ -14,6 +14,7 @@ import { PublicShell, PUBLIC_CONTAINER } from '../../public/components/PublicShe
 import { useAuthSession } from '../context/AuthSessionProvider';
 import { requestPasswordReset, resetPassword, fetchPublicInvitation, readInvitationToken, invitationProofForSubmit, authNavigationTarget } from '../services/authService';
 import { translateAuthError } from '../utils/authErrorMessages';
+import { isAccessRestrictedError } from '../utils/sessionFailure';
 import { AuthAside } from './auth/AuthAside';
 import { AuthLegalNotice } from './auth/AuthLegalNotice';
 import { usePublicDocumentTitle } from '../../public/hooks/usePublicDocumentTitle';
@@ -82,7 +83,7 @@ const marketingPoints = [
 ] as const;
 
 export default function AuthPage() {
-  const { login, signup } = useAuthSession();
+  const { login, signup, dismissSessionNotice } = useAuthSession();
   const [loginForm] = Form.useForm<LoginValues>();
   const [signupForm] = Form.useForm<SignupValues>();
   const [forgotPasswordForm] = Form.useForm<ForgotPasswordValues>();
@@ -296,28 +297,6 @@ export default function AuthPage() {
     [invitationContext],
   );
 
-  const accessHelpAlert = useMemo(() => {
-    if (!errorMessage) return null;
-
-    if (errorMessage.includes('Tu organización está inactiva')) {
-      return {
-        title: 'Organización inactiva',
-        description:
-          'El acceso del equipo está suspendido temporalmente. Un superadmin debe volver a activar la organización para retomar el trabajo.',
-      };
-    }
-
-    if (errorMessage.includes('Tu membresía está inactiva')) {
-      return {
-        title: 'Membresía inactiva',
-        description:
-          'Tu cuenta existe, pero tu acceso individual fue desactivado. Pide a un administrador de la organización que reactive tu membresía.',
-      };
-    }
-
-    return null;
-  }, [errorMessage]);
-
   const isStandardAuthMode = mode === 'login' || mode === 'signup';
 
   const handleLogin = async (values: LoginValues) => {
@@ -329,6 +308,14 @@ export default function AuthPage() {
       navigate('/', { replace: true });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
+      if (isAccessRestrictedError(error)) {
+        // Sin invitación ni recuperación en la URL, App muestra la escena de acceso suspendido en lugar del formulario.
+        if (!invitationId && !isResetPasswordRoute && requestedMode !== 'forgot-password') return;
+        // Con el enlace en la URL App no la muestra: se avisa aquí y se descarta el aviso para que no salte después.
+        dismissSessionNotice();
+        setErrorMessage(error.message);
+        return;
+      }
       setErrorMessage(translateAuthError(toApiError(error).message));
     } finally {
       setIsSubmitting(false);
@@ -476,8 +463,7 @@ export default function AuthPage() {
               <Alert
                 type="error"
                 showIcon
-                title={accessHelpAlert?.title || errorMessage}
-                description={accessHelpAlert?.description}
+                title={errorMessage}
                 className="mb-6"
               />
             ) : null}

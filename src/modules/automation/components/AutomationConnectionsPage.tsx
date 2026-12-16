@@ -3,6 +3,9 @@ import { BugitoEmpty } from '../../../components/bugito/BugitoEmpty';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Checkbox, Form, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
 import { useProjects } from '../../projects/hooks/useProjects';
+import { AccessDeniedState } from '../../../components/system/AccessDeniedState';
+import { toApiError } from '../../../config/http';
+import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { useConnections } from '../hooks/useConnections';
 
 export default function AutomationConnectionsPage() {
@@ -10,8 +13,17 @@ export default function AutomationConnectionsPage() {
   const projects = useProjects();
   const { list, approve, revoke } = useConnections();
   const { message } = App.useApp();
+  const access = useWorkspaceAccess();
   const [confirmed, setConfirmed] = useState(false);
-  const errorMessage = (error: unknown) => (error as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || 'No se pudo completar la operación. Intenta nuevamente.';
+  const errorMessage = (error: unknown) => toApiError(error).message || 'No se pudo completar la operación. Intenta nuevamente.';
+  // Autorizar una conexión exige rol de ingeniería (la API lo rechaza con 403 para Manager y Viewer).
+  if (access.isLoading) return <main className="flex min-h-dvh items-center justify-center bg-qa-bg"><Spin /></main>;
+  if (access.isSuccess && !access.canManageAutomation) return <main className="flex min-h-dvh items-center justify-center bg-qa-bg px-4">
+    <AccessDeniedState
+      title="Las conexiones de automatización son para el equipo de QA"
+      description="Tu rol no puede conectar carpetas de pruebas. Si lo necesitas, pídeselo al Owner de tu organización."
+      action={<Link to="/"><Button type="primary">Volver a proyectos</Button></Link>} />
+  </main>;
   return <main className="min-h-screen bg-slate-50 px-4 py-10">
     <div className="mx-auto max-w-2xl space-y-5">
       <Link to="/">← Volver a proyectos</Link>
