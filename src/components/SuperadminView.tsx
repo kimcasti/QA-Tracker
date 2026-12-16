@@ -46,6 +46,11 @@ import type {
   SuperadminMembership,
   SuperadminOrganizationSummary,
 } from '../modules/superadmin/types/model';
+import {
+  buildOrganizationFormValues,
+  planSatisfiesRequest,
+  type OrganizationFormOverrides,
+} from '../modules/superadmin/utils/organizationForm';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -53,6 +58,10 @@ function formatPlanLabel(plan?: string) {
   if (plan === 'growth') return 'Growth';
   if (plan === 'enterprise') return 'Enterprise';
   return 'Starter';
+}
+
+function buildPendingRequestWarning(savedPlan?: string, requestedPlan?: string) {
+  return `La organización se guardó con el plan ${formatPlanLabel(savedPlan)}, pero la solicitud pedía ${formatPlanLabel(requestedPlan)}. La solicitud sigue pendiente.`;
 }
 
 function formatOperationalStatusLabel(status?: string) {
@@ -353,6 +362,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
     paymentMethod: 'manual_transfer' | 'nequi' | 'whatsapp' | 'wompi' | 'mercadopago' | 'other' | null;
     externalReference: string;
   }>();
+  const watchedOrganizationPlan = Form.useWatch('plan', organizationForm);
   const [billingRequestForm] = Form.useForm<{
     status: 'pending' | 'contacted' | 'approved' | 'rejected' | 'fulfilled';
     paymentMethod:
@@ -376,6 +386,8 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
   const [selectedAuditLog, setSelectedAuditLog] = useState<SuperadminAuditLog | null>(null);
   const [billingRequestActivationContext, setBillingRequestActivationContext] =
     useState<SuperadminBillingRequest | null>(null);
+  const [organizationFormOverrides, setOrganizationFormOverrides] =
+    useState<OrganizationFormOverrides | null>(null);
   const [organizationModalOpen, setOrganizationModalOpen] = useState(false);
   const [billingRequestModalOpen, setBillingRequestModalOpen] = useState(false);
 
@@ -397,25 +409,10 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     if (!selectedOrganization || !organizationModalOpen) return;
-    organizationForm.setFieldsValue({
-      plan: selectedOrganization.plan || 'starter',
-      status: selectedOrganization.status || 'active',
-      planStatus: selectedOrganization.planStatus || 'active',
-      planExpiresAt: selectedOrganization.planExpiresAt ? dayjs(selectedOrganization.planExpiresAt) : null,
-      gracePeriodEndsAt: selectedOrganization.gracePeriodEndsAt
-        ? dayjs(selectedOrganization.gracePeriodEndsAt)
-        : null,
-      aiLimit: typeof selectedOrganization.aiLimit === 'number' ? selectedOrganization.aiLimit : null,
-      exportLimitMonthly:
-        typeof selectedOrganization.exportLimitMonthly === 'number'
-          ? selectedOrganization.exportLimitMonthly
-          : null,
-      contactNumber: selectedOrganization.contactNumber || '',
-      billingNotes: selectedOrganization.billingNotes || '',
-      paymentMethod: null,
-      externalReference: '',
-    });
-  }, [organizationForm, organizationModalOpen, selectedOrganization]);
+    organizationForm.setFieldsValue(
+      buildOrganizationFormValues(selectedOrganization, organizationFormOverrides),
+    );
+  }, [organizationForm, organizationFormOverrides, organizationModalOpen, selectedOrganization]);
 
   useEffect(() => {
     if (!selectedBillingRequest || !billingRequestModalOpen) return;
@@ -443,50 +440,18 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const openOrganizationEditor = (
     organization: SuperadminOrganizationSummary,
-    overrides?: Partial<{
-      plan: 'starter' | 'growth' | 'enterprise';
-      status: 'active' | 'inactive';
-      planStatus: 'active' | 'past_due' | 'canceled';
-      planExpiresAt: Dayjs | null;
-      gracePeriodEndsAt: Dayjs | null;
-      paymentMethod:
-        | 'manual_transfer'
-        | 'nequi'
-        | 'whatsapp'
-        | 'wompi'
-        | 'mercadopago'
-        | 'other'
-        | null;
-      externalReference: string;
-    }>,
+    overrides?: OrganizationFormOverrides,
   ) => {
     setSelectedOrganization(organization);
-    organizationForm.setFieldsValue({
-      plan: overrides?.plan || organization.plan || 'starter',
-      status: overrides?.status || organization.status || 'active',
-      planStatus: overrides?.planStatus || organization.planStatus || 'active',
-      planExpiresAt:
-        typeof overrides?.planExpiresAt !== 'undefined'
-          ? overrides.planExpiresAt
-          : organization.planExpiresAt
-            ? dayjs(organization.planExpiresAt)
-            : null,
-      gracePeriodEndsAt:
-        typeof overrides?.gracePeriodEndsAt !== 'undefined'
-          ? overrides.gracePeriodEndsAt
-          : organization.gracePeriodEndsAt
-            ? dayjs(organization.gracePeriodEndsAt)
-            : null,
-      aiLimit: typeof organization.aiLimit === 'number' ? organization.aiLimit : null,
-      exportLimitMonthly:
-        typeof organization.exportLimitMonthly === 'number' ? organization.exportLimitMonthly : null,
-      contactNumber: organization.contactNumber || '',
-      billingNotes: organization.billingNotes || '',
-      paymentMethod:
-        typeof overrides?.paymentMethod !== 'undefined' ? overrides.paymentMethod : null,
-      externalReference: overrides?.externalReference || '',
-    });
+    setOrganizationFormOverrides(overrides ?? null);
+    organizationForm.setFieldsValue(buildOrganizationFormValues(organization, overrides));
     setOrganizationModalOpen(true);
+  };
+
+  const closeOrganizationModal = () => {
+    setOrganizationModalOpen(false);
+    setBillingRequestActivationContext(null);
+    setOrganizationFormOverrides(null);
   };
 
   const openOrganizationEditorFromBillingRequest = (request: SuperadminBillingRequest) => {
@@ -1340,6 +1305,12 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             setSelectedBillingRequest(null);
             billingRequestForm.resetFields();
           } catch (error: any) {
+            if (error?.response?.data?.error?.details?.code === 'BILLING_REQUEST_PLAN_NOT_APPLIED') {
+              message.error(
+                'No se puede completar la solicitud: la organización todavía no tiene el plan solicitado.',
+              );
+              return;
+            }
             message.error(
               error?.response?.data?.error?.message || error?.message || 'No se pudo actualizar la solicitud',
             );
@@ -1478,10 +1449,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       <Modal
         title="Editar organización"
         open={organizationModalOpen}
-        onCancel={() => {
-          setOrganizationModalOpen(false);
-          setBillingRequestActivationContext(null);
-        }}
+        onCancel={closeOrganizationModal}
         footer={null}
         destroyOnHidden
       >
@@ -1507,7 +1475,18 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 externalReference: String(values.externalReference || '').trim() || null,
               });
               message.success('Organización actualizada');
-              if (billingRequestActivationContext) {
+              const savedPlan =
+                updatedOrganizations.find(
+                  (organization) => organization.documentId === selectedOrganization?.documentId,
+                )?.plan || values.plan;
+              if (
+                billingRequestActivationContext &&
+                !planSatisfiesRequest(savedPlan, billingRequestActivationContext.requestedPlan)
+              ) {
+                message.warning(
+                  buildPendingRequestWarning(savedPlan, billingRequestActivationContext.requestedPlan),
+                );
+              } else if (billingRequestActivationContext) {
                 try {
                   await billingRequestActions.updateBillingRequest.mutateAsync({
                     billingRequestDocumentId: billingRequestActivationContext.documentId,
@@ -1522,8 +1501,14 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                   });
                 } catch (billingRequestError: any) {
                   message.warning(
-                    billingRequestError?.response?.data?.error?.message ||
-                      'El plan se aplico, pero no pudimos marcar la solicitud como completada.',
+                    billingRequestError?.response?.data?.error?.details?.code ===
+                      'BILLING_REQUEST_PLAN_NOT_APPLIED'
+                      ? buildPendingRequestWarning(
+                          savedPlan,
+                          billingRequestActivationContext.requestedPlan,
+                        )
+                      : billingRequestError?.response?.data?.error?.message ||
+                          'El plan se aplicó, pero no pudimos marcar la solicitud como completada.',
                   );
                 }
               }
@@ -1532,8 +1517,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                   (organization) => organization.documentId === selectedOrganization?.documentId,
                 ) || null,
               );
-              setOrganizationModalOpen(false);
-              setBillingRequestActivationContext(null);
+              closeOrganizationModal();
             } catch (error: any) {
               message.error(error?.response?.data?.error?.message || 'No se pudo actualizar la organización');
             }
@@ -1543,8 +1527,18 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             <Alert
               type="success"
               showIcon
-              title="Activacion guiada desde una solicitud comercial"
-              description={`Al guardar esta organización también marcaremos la solicitud de ${billingRequestActivationContext.organization?.name || 'la organización'} como completada.`}
+              title="Activación guiada desde una solicitud comercial"
+              description={`Plan solicitado: ${formatPlanLabel(billingRequestActivationContext.requestedPlan)}. Al guardar con ese plan o uno superior, también marcaremos la solicitud de ${billingRequestActivationContext.organization?.name || 'la organización'} como completada.`}
+              className="mb-4 rounded-2xl"
+            />
+          ) : null}
+          {billingRequestActivationContext &&
+          watchedOrganizationPlan &&
+          !planSatisfiesRequest(watchedOrganizationPlan, billingRequestActivationContext.requestedPlan) ? (
+            <Alert
+              type="warning"
+              showIcon
+              title={`El plan elegido no cubre el solicitado (${formatPlanLabel(billingRequestActivationContext.requestedPlan)}). Si guardas así, la solicitud seguirá pendiente.`}
               className="mb-4 rounded-2xl"
             />
           ) : null}
@@ -1636,7 +1630,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             <VoiceTextArea voiceSessionKey={`${selectedOrganization?.documentId || ""}:${selectedBillingRequest?.documentId || ""}:${billingRequestModalOpen}:${organizationModalOpen}`} rows={4} placeholder="Notas manuales sobre cobro, acuerdo, renovacion o seguimiento." />
           </Form.Item>
           <div className="flex justify-end gap-3">
-            <Button onClick={() => setOrganizationModalOpen(false)}>Cancelar</Button>
+            <Button onClick={closeOrganizationModal}>Cancelar</Button>
             <Button type="primary" htmlType="submit" loading={organizationActions.updateOrganization.isPending}>
               Guardar
             </Button>

@@ -1,4 +1,5 @@
 import { effectivePublicUatSessionStatus } from '../utils/publicUatSessionLifecycle';
+import { buildTestRunDetailParams, resolvePublicUatParticipant } from '../utils/testRunDetailParams';
 import type { TestRun, TestRunResult } from '../../../types';
 import type { PublicUatSessionSummary } from '../../../types';
 import {
@@ -62,7 +63,7 @@ function mapPublicUatSession(document?: TestRunDto['publicUatSession']): PublicU
     return null;
   }
 
-  const participant = document.participant || document.externalParticipant || null;
+  const participant = resolvePublicUatParticipant(document);
 
   return {
     documentId: document.documentId,
@@ -232,9 +233,7 @@ export async function getTestRunSummaries(projectId?: string) {
 
 export async function getTestRunById(documentId: string) {
   const [document, resultsByRun] = await Promise.all([
-    getDocument<TestRunDto>('/api/test-runs', documentId, {
-      ...populateParams([...testRunBasePopulatePaths]),
-    }),
+    getDocument<TestRunDto>('/api/test-runs', documentId, buildTestRunDetailParams()),
     getResultsByRun(undefined, documentId),
   ]);
 

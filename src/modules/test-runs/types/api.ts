@@ -72,6 +72,8 @@ export interface TestRunDto {
     allowEvidenceUpload?: boolean;
     allowCommentEditing?: boolean;
     completionLocked?: boolean;
+    participantNameSnapshot?: string | null;
+    participantEmailSnapshot?: string | null;
     publicUrl?: string | null;
     participant?: {
       documentId?: string | null;

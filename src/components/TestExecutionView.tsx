@@ -84,6 +84,7 @@ import { canReopenPublicUatSession, describePublicUatSession, isPublicUatSession
 import { PublicUatLifecycleDialog, type PublicUatLifecycleTarget } from "../modules/test-runs/components/PublicUatLifecycleDialog";
 import { getPublicUatSessionStatus } from '../modules/test-runs/services/publicUatSessionsService';
 import { buildTestRunDeletionDetail } from '../modules/test-runs/utils/testRunDeletion';
+import { isPublicUatLockError } from '../modules/test-runs/utils/publicUatLockError';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
   AutomationStatus,
@@ -1400,9 +1401,34 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   } = useWorkspaceAccess();
   const { data: functionalitiesData } = useFunctionalities(projectId);
   const { data: testRunSummariesData } = useTestRunSummaries(projectId);
-  const { save: saveTestRun, delete: deleteTestRun } = useTestRuns(projectId, {
+  const { save: saveTestRunRaw, delete: deleteTestRun } = useTestRuns(projectId, {
     enabled: false,
   });
+  // La respuesta de guardado no trae la sesión UAT pública: se conserva la que ya tenía la ejecución abierta.
+  const saveTestRun = async (...args: Parameters<typeof saveTestRunRaw>) => {
+    const saved = await saveTestRunRaw(...args);
+    if (saved.publicUatSession) return saved;
+    return { ...saved, publicUatSession: args[0].testRun.publicUatSession ?? null };
+  };
+  // Si la API rechaza la edición por una sesión UAT pública activa, avisa y recarga la sesión para mostrar el bloqueo.
+  const handlePublicUatLockError = async (error: unknown) => {
+    if (!isPublicUatLockError(error)) return false;
+    message.warning(
+      'Esta ejecución tiene una sesión UAT pública activa. La edición interna está bloqueada hasta que la sesión termine.',
+    );
+    const runId = activeTestRun?.id;
+    if (runId) {
+      try {
+        const fresh = await getTestRunById(runId);
+        setActiveTestRun(previous =>
+          previous?.id === runId ? { ...previous, publicUatSession: fresh.publicUatSession } : previous,
+        );
+      } catch (reloadError) {
+        console.error('Failed to reload test run after public UAT lock:', reloadError);
+      }
+    }
+    return true;
+  };
   const { data: automationImportHistoryData, save: saveAutomationImportHistory } =
     useAutomationImportHistories(projectId);
   const { data: bugsData = [] } = useBugs(projectId);
@@ -1959,6 +1985,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       message.success('El orden de los casos fue actualizado.');
     } catch (error) {
       console.error('Failed to save execution order:', error);
+      if (await handlePublicUatLockError(error)) return;
       message.error(
         error instanceof Error && error.message
           ? error.message
@@ -2735,6 +2762,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       console.error('Update failed:', error);
+      if (await handlePublicUatLockError(error)) {
+        message.destroy(loadingMessageKey);
+        return;
+      }
       message.error({
         key: loadingMessageKey,
         content:
@@ -2826,6 +2857,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setLastSyncedExecutionResults(savedRun.results);
     } catch (error) {
       console.error('Failed to save execution:', error);
+      if (await handlePublicUatLockError(error)) return;
       message.error(
         error instanceof Error && error.message
           ? error.message
@@ -2969,6 +3001,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         `Error importing ${labelAutomationImportToolPlural(automationImportTool)} results into execution:`,
         importError,
       );
+      if (await handlePublicUatLockError(importError)) return;
       message.error(
         `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}.`,
       );
@@ -3138,6 +3171,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         `Error importing ${labelAutomationImportToolPlural(automationImportTool)} results into execution:`,
         importError,
       );
+      if (await handlePublicUatLockError(importError)) return;
       message.error(
         importError instanceof Error
           ? `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}: ${importError.message}`
