@@ -3,6 +3,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -49,9 +50,11 @@ export async function saveDeliveryActivityTemplate(
     '/api/delivery-activity-templates',
     template.documentId || null,
     {
-      name: template.name,
-      category: template.category || null,
-      isActive: template.isActive,
+      ...nullifyUndefined({
+        name: template.name,
+        category: template.category || null,
+        isActive: template.isActive,
+      }),
       organization: relation(context.organizationDocumentId),
       project: relation(context.documentId),
     },

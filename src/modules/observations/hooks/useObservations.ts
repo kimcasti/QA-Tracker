@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { findProjectContext } from '../../workspace/services/workspaceService';
 import {
+  deleteObservation,
   getObservation,
   getObservationSource,
   listObservations,
@@ -59,6 +60,19 @@ export function useUpdateObservationStatus(projectDocumentId?: string) {
       ]);
     },
   });
+}
+
+export function useDeleteObservation(projectDocumentId?: string) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({ mutationFn: (documentId: string) => deleteObservation(documentId) });
+  // Se llama DESPUÉS de que quien llama haya cerrado el detalle: si se descartara antes, el observador
+  // del drawer recargaría una observación que ya no existe (404). El timeout deja que React suelte la consulta.
+  const discard = async (documentId: string) => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    queryClient.removeQueries({ queryKey: ['observation', documentId] });
+    await queryClient.invalidateQueries({ queryKey: ['observations', projectDocumentId] });
+  };
+  return { remove: mutation.mutateAsync, discard };
 }
 
 export function useObservationSource(projectDocumentId: string | undefined, enabled: boolean) {

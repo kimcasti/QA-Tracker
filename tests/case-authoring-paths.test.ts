@@ -56,7 +56,7 @@ test('new case service writes normalize all historic types, keeping UAT and hist
         getDocument: async () => ({ testType: mappers.testTypeToApi(testType) }),
         automationStatusToApi: (x: any) => x, automationTypeToApi: (x: any) => x,
         automationToolToApi: (x: any) => x, automationResultStatusToApi: (x: any) => x,
-        upsertDocument: async (_: any, __: any, data: any) => { payload = data; return data; },
+        nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_: any, __: any, data: any) => { payload = data; return data; },
         mapTestCase: (x: any) => x,
       });
       await save({ id, projectId: 'P', testType });
@@ -90,7 +90,7 @@ test('template service normalizes creations and permits only its persisted origi
         listDocuments: async () => original ? [{ documentId: 'template', testType: mappers.testTypeToApi(original) }] : [],
         relation: (x: any) => x, automationStatusToApi: (x: any) => x,
         automationTypeToApi: (x: any) => x, automationToolToApi: (x: any) => x,
-        upsertDocument: async (_: any, __: any, v: any) => { payload = v; return v; }, mapTemplate: (x: any) => x,
+        nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_: any, __: any, v: any) => { payload = v; return v; }, mapTemplate: (x: any) => x,
       });
       await save({ id: 'T1', projectId: 'P', moduleId: 'M', testType: incoming });
       assert.equal(payload.testType, mappers.testTypeToApi(policy.normalizeCaseType(incoming, original)));
@@ -113,7 +113,7 @@ test('new case/template services reject unsupported automated tools before writi
           automationTypeToApi: (x: any) => x, automationToolToApi: (x: any) => x,
           automationToolFromApi: (x: any) => x === 'cypress' ? types.AutomationTool.CYPRESS : undefined,
           automationResultStatusToApi: (x: any) => x,
-          upsertDocument: async (_: any, __: any, v: any) => { writes++; payload = v; return v; },
+          nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_: any, __: any, v: any) => { writes++; payload = v; return v; },
           mapTemplate: (x: any) => x, mapTestCase: (x: any) => x,
         });
         const input = { id: existing ? 'persisted' : 'TC-NEW', projectId: 'P', moduleId: 'M', testType: types.TestType.SMOKE, automationTool: types.AutomationTool.CYPRESS, automationStatus: status };
@@ -123,7 +123,7 @@ test('new case/template services reject unsupported automated tools before writi
         } else {
           await save(input);
           assert.equal(writes, 1);
-          assert.equal(payload.automationTool, existing ? types.AutomationTool.CYPRESS : undefined);
+          assert.equal(payload.automationTool, existing ? types.AutomationTool.CYPRESS : null);
         }
       }
     }
@@ -173,11 +173,11 @@ test('case service rereads the exact original and cannot switch one historic typ
     getDocument: async (endpoint: string, id: string) => { assert.equal(endpoint, '/api/test-cases'); assert.equal(id, 'persisted'); reads++; return { testType: 'smoke', automationTool: 'cypress' }; },
     relation: (x: any) => x, automationStatusToApi: (x: any) => x, automationTypeToApi: (x: any) => x,
     automationToolToApi: (x: any) => x, automationResultStatusToApi: (x: any) => x,
-    upsertDocument: async (_: any, __: any, v: any) => { payload = v; return v; }, mapTestCase: (x: any) => x,
+    nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_: any, __: any, v: any) => { payload = v; return v; }, mapTestCase: (x: any) => x,
   });
   await save({ id: 'persisted', projectId: 'P', testType: types.TestType.INTEGRATION, automationTool: types.AutomationTool.POSTMAN });
   assert.equal(payload.testType, 'functional');
-  assert.equal(payload.automationTool, undefined);
+  assert.equal(payload.automationTool, null);
   assert.equal(reads, 1);
 });
 
@@ -209,7 +209,7 @@ for (const template of [false, true]) {
           findProjectContext: async () => ({ documentId: 'P', organizationDocumentId: 'O' }),
           getFunctionalities: async () => [], getDocument: async () => original,
           listDocuments: async () => original ? [original] : [], relation: (x: any) => x,
-          upsertDocument: async (_: any, __: any, data: any) => { writes++; payload = data; return data; },
+          nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_: any, __: any, data: any) => { writes++; payload = data; return data; },
           mapTemplate: (x: any) => x, mapTestCase: (x: any) => x,
         };
         // Use the service's real enum conversions, not identity mocks.

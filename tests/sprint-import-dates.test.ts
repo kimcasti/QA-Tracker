@@ -30,7 +30,7 @@ test('saveSprint omits unavailable dates instead of sending invalid empty API da
     findProjectContext: async () => ({ documentId: 'p', organizationDocumentId: 'o' }),
     requireProjectId: (id: string) => id,
     listDocuments: async () => [],
-    upsertDocument: async (_url: string, _id: string, data: unknown) => { payload = data; return data; },
+    nullifyUndefined: (d: any) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? null : v])), upsertDocument: async (_url: string, _id: string, data: unknown) => { payload = data; return data; },
     sprintStatusToApi: () => 'planned', relation: (id: string) => id, mapSprint: (item: unknown) => item,
   });
   vm.runInContext(compiled, context);

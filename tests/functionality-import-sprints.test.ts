@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import { syncImportedSprints } from '../src/modules/settings/services/importedSprints';
+import * as importValues from '../src/utils/functionalityImportValues';
 import { calculateRiskLevel } from '../src/modules/functionalities/utils/riskMatrix';
 import { ImpactLevel, ProbabilityLevel, TestStatus, Priority, RiskLevel, TestType } from '../src/types';
 import type { Functionality, Sprint } from '../src/types';
@@ -25,8 +26,7 @@ const sprintHook = component.body.statements.find(node => ts.isVariableStatement
     ts.isCallExpression(declaration.initializer) && declaration.initializer.expression.getText(source) === 'useSprints'));
 assert.ok(sprintHook, 'real useSprints destructuring must be extracted');
 const helperNames = [
-  'getImportedFieldValue', 'normalizeImportedStatus', 'normalizeImportedPriority',
-  'normalizeImportedImpactLevel', 'normalizeImportedProbabilityLevel', 'parseBooleanLike',
+  'getImportedFieldValue', 'parseBooleanLike',
   'normalizeComparableText', 'resolveImportedSprint', 'isJiraImportedRow',
   'resolveImportedJiraTaskUrl', 'mapImportedRowsToFunctionalities', 'resolveImportedFunctionalityIds',
 ];
@@ -94,7 +94,7 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
     // Deliberately stale hook cache: the handler must use verified fresh names.
     configuredSprintNames: [], allFunctionalities: [],
     ...(hasSyncImport ? { syncImportedSprints } : {}),
-    calculateRiskLevel, ImpactLevel, ProbabilityLevel, TestStatus, Priority, RiskLevel, TestType,
+    ...importValues, calculateRiskLevel, ImpactLevel, ProbabilityLevel, TestStatus, Priority, RiskLevel, TestType,
     toApiError: (error: Error) => ({ message: error.message }),
     buildNextFunctionalityCode: () => assert.fail('unique synthetic issue keys need no generated IDs'),
     bulkAdd: async (items: Functionality[]) => {

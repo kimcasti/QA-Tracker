@@ -89,3 +89,39 @@ test('arrange respects measured expanded card heights and module membership', ()
   const arranged = model!.arrangeCanvas(withSecond, state, { 'functionality:f1': 600 });
   assert.equal(arranged['functionality:f2'].y >= arranged['functionality:f1'].y + 628, true);
 });
+
+const manual = (nodes: Record<string, any>) => ({ ...state, nodes });
+test('plan de ordenar: sin posiciones guardadas o ya ordenado no mueve nada', () => {
+  assert.equal(model!.planCanvasArrange(catalog, state).changed, 0);
+  const arranged = model!.arrangeCanvas(catalog, state);
+  assert.equal(model!.planCanvasArrange(catalog, manual(arranged)).changed, 0);
+});
+test('plan de ordenar: detecta las posiciones puestas a mano y conserva los colores', () => {
+  const current = manual({ 'module:m1': { x: 900, y: 900, color: 'pink' }, 'functionality:f1': { x: 410, y: 50, color: 'green' } });
+  const plan = model!.planCanvasArrange(catalog, current);
+  assert.equal(plan.changed, 1);
+  assert.deepEqual(plan.previous, { 'module:m1': { x: 900, y: 900 } });
+  assert.equal(plan.nodes['module:m1'].color, 'pink');
+  assert.deepEqual([plan.nodes['module:m1'].x, plan.nodes['module:m1'].y], [40, 50]);
+});
+test('deshacer ordenar restaura solo x/y sobre el estado actual', () => {
+  const before = manual({ 'module:m1': { x: 900, y: 900, color: 'pink' }, 'functionality:f1': { x: 410, y: 50, color: 'green' }, 'functionality:gone': { x: 5, y: 5 } });
+  const plan = model!.planCanvasArrange(catalog, before);
+  const arrangedState = { ...before, nodes: plan.nodes };
+  const after = { ...arrangedState, newElementColor: 'blue', nodes: { ...plan.nodes, 'module:m1': { ...plan.nodes['module:m1'], color: 'blue' }, 'note:n1': { x: 1, y: 2 } } };
+  const undone = model!.undoCanvasArrange(after, plan);
+  assert.deepEqual([undone.nodes['module:m1'].x, undone.nodes['module:m1'].y], [900, 900]);
+  assert.equal(undone.nodes['module:m1'].color, 'blue', 'no pisa cambios posteriores de color');
+  assert.deepEqual(undone.nodes['note:n1'], { x: 1, y: 2 });
+  assert.equal(undone.newElementColor, 'blue');
+});
+test('deshacer ordenar no revive nodos eliminados ni pisa tarjetas movidas después', () => {
+  const before = manual({ 'module:m1': { x: 900, y: 900 }, 'functionality:f1': { x: 0, y: 0 } });
+  const plan = model!.planCanvasArrange(catalog, before);
+  const { ['module:m1']: _removed, ...rest } = plan.nodes;
+  const removed = model!.undoCanvasArrange({ ...before, nodes: rest }, plan);
+  assert.equal('module:m1' in removed.nodes, false);
+  const moved = model!.undoCanvasArrange({ ...before, nodes: { ...plan.nodes, 'functionality:f1': { x: 7, y: 8 } } }, plan);
+  assert.deepEqual([moved.nodes['functionality:f1'].x, moved.nodes['functionality:f1'].y], [7, 8]);
+  assert.deepEqual([moved.nodes['module:m1'].x, moved.nodes['module:m1'].y], [900, 900]);
+});

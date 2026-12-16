@@ -17,7 +17,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { aiEvidenceParagraph, replaceEvidenceText } from '../utils/aiEvidence';
+import { aiEvidenceParagraph, appendEvidenceInterpretation } from '../utils/aiEvidence';
 import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
 import { createEditableImage } from './evidenceEditableImage';
 import { prepareEditedImage, replaceImageSrc } from '../utils/evidenceImageEdit';
@@ -360,8 +360,14 @@ export default function EvidenceRichEditor({
       setSuggestion('');
       return;
     }
-    const document = replaceEvidenceText(editor.getJSON(), suggestion);
-    editor.chain().focus().selectAll().insertContent(document.content || []).run();
+    const document = appendEvidenceInterpretation(editor.getJSON(), suggestion);
+    // Mismo tope que se exige para interpretar (20000 caracteres de notas).
+    const result = editor.schema.nodeFromJSON(document);
+    if (result.textBetween(0, result.content.size, '\n').length > 20000) {
+      message.warning('Las notas más la interpretación superan los 20000 caracteres. Reduce las notas e inténtalo de nuevo.');
+      return;
+    }
+    editor.chain().focus().setContent(document.content || []).focus('end').run();
     setSuggestion('');
   };
 
@@ -570,7 +576,7 @@ export default function EvidenceRichEditor({
         okButtonProps={{ disabled }}
       >
         <p className="mb-4 text-sm text-slate-500">
-          Revisa la interpretación antes de aplicarla. Reemplazará el texto de las notas y conservará las imágenes.
+          Revisa la interpretación antes de aplicarla. Se añadirá al final de las notas, bajo «Interpretación con IA», sin borrar lo que ya has escrito.
         </p>
         <p className="whitespace-pre-wrap break-words text-sm leading-6">
           {aiEvidenceParagraph(suggestion).content?.map((node, index) =>

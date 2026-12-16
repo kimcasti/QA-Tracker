@@ -32,6 +32,17 @@ export function relation(documentId?: string | null) {
   return { documentId };
 }
 
+/**
+ * The API keeps every field that is absent from a PUT, and `undefined` vanishes when the body is
+ * serialised. Full-form saves wrap their scalar fields with this so a blanked field is sent as an
+ * explicit `null`. Never wrap relations or keys the API treats by presence (sprint, functionality...).
+ */
+export function nullifyUndefined<T extends Record<string, unknown>>(data: T) {
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, value === undefined ? null : value]),
+  ) as { [K in keyof T]: Exclude<T[K], undefined> | (undefined extends T[K] ? null : never) };
+}
+
 export function populateParams(paths: string[]) {
   return paths.reduce<Record<string, string>>((params, path, index) => {
     params[`populate[${index}]`] = path;

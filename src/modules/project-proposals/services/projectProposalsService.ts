@@ -7,6 +7,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -85,19 +86,21 @@ export async function saveProjectProposal(proposal: ProjectProposal) {
     '/api/project-proposals',
     proposal.documentId || null,
     {
-      name: proposal.name,
-      status: proposal.status,
       isPrimary: proposal.isPrimary,
-      serviceBillingPhases: normalizeProjectServiceBillingPhases(proposal.serviceBillingPhases),
-      proposalType: proposal.proposalType || null,
-      proposalSentAt: proposal.proposalSentAt || null,
-      projectStartAt: proposal.projectStartAt || null,
-      contractNumber: proposal.contractNumber || null,
-      proposalNumber: proposal.proposalNumber || null,
-      currency: proposal.currency || null,
-      paymentTermsDays:
-        typeof proposal.paymentTermsDays === 'number' ? proposal.paymentTermsDays : null,
-      proposalOwner: proposal.proposalOwner || null,
+      ...nullifyUndefined({
+        name: proposal.name,
+        status: proposal.status,
+        serviceBillingPhases: normalizeProjectServiceBillingPhases(proposal.serviceBillingPhases),
+        proposalType: proposal.proposalType || null,
+        proposalSentAt: proposal.proposalSentAt || null,
+        projectStartAt: proposal.projectStartAt || null,
+        contractNumber: proposal.contractNumber || null,
+        proposalNumber: proposal.proposalNumber || null,
+        currency: proposal.currency || null,
+        paymentTermsDays:
+          typeof proposal.paymentTermsDays === 'number' ? proposal.paymentTermsDays : null,
+        proposalOwner: proposal.proposalOwner || null,
+      }),
       organization: relation(context.organizationDocumentId),
       project: relation(context.documentId),
     },

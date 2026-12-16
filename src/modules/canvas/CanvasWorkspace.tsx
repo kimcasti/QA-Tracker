@@ -9,7 +9,8 @@ import { BulkPasteCasesModal } from '../test-cases/components/BulkPasteCasesModa
 import type { TestCase } from '../../types';
 import type { BatchResult } from '../test-cases/utils/saveBatch';
 import { CanvasBoard } from './components/CanvasBoard';
-import { arrangeCanvas, canManageCanvas, canvasColors, CanvasWriteGate } from './hooks/canvasUiModel';
+import { arrangeCanvas, canManageCanvas, canvasColors, CanvasWriteGate, planCanvasArrange, undoCanvasArrange } from './hooks/canvasUiModel';
+import type { CanvasArrangePlan } from './hooks/canvasUiModel';
 import { canvasKey } from './utils/canvasState';
 import { canvasNoteText, sanitizeCanvasNoteHtml } from './utils/noteHtml';
 import { createCanvasCases, loadCanvas, saveCanvas, saveCanvasFunctionality, saveCanvasModule } from './services/canvasService';
@@ -61,6 +62,8 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
   const [targetId, setTargetId] = useState('');
   const [bulkId, setBulkId] = useState<string>();
   const [colorKey, setColorKey] = useState<string>();
+  const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [undoArrangePlan, setUndoArrangePlan] = useState<CanvasArrangePlan>();
   const [search, setSearch] = useSearchParams();
   const rootRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -71,6 +74,12 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
     if (element) element.innerHTML = sanitizeCanvasNoteHtml(noteEditor?.html || '');
   }, [noteEditor?.id, noteEditor?.html]);
   const selection = useRef<Range | null>(null);
+  // El aviso «Deshacer» dura unos segundos; al salir del Canvas el componente se desmonta y desaparece.
+  useEffect(() => {
+    if (!undoArrangePlan) return;
+    const timer = setTimeout(() => setUndoArrangePlan(undefined), 12000);
+    return () => clearTimeout(timer);
+  }, [undoArrangePlan]);
   const [linkBox, setLinkBox] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const busy = pending || query.isFetching || query.isError || gate.blocked;
@@ -108,13 +117,32 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
     } finally { if (gate.active) setPending(false); }
   }
   const writeVisual = (transform: (current: CanvasState) => CanvasState) => runWrite(() => commitVisual(transform(latest.current!.snapshot.state)));
-  function clearEditors() { setHelpOpen(false); setEditor(undefined); setNoteEditor(undefined); setReader(undefined); setDeleteNoteId(undefined); setTargetKind(undefined); setBulkId(undefined); setColorKey(undefined); setLinkBox(false); }
+  function clearEditors() { setHelpOpen(false); setEditor(undefined); setNoteEditor(undefined); setReader(undefined); setDeleteNoteId(undefined); setTargetKind(undefined); setBulkId(undefined); setColorKey(undefined); setLinkBox(false); setArrangeOpen(false); setUndoArrangePlan(undefined); }
   async function refresh() {
     if (gate.pending) return;
     clearEditors(); setError(''); setPending(true);
     try { await fresh(); gate.reset(); setNotice('Canvas actualizado desde el servidor.'); }
     catch (cause) { gate.blocked = true; setError(cause instanceof Error ? cause.message : 'No se pudo recargar.'); }
     finally { if (gate.active) setPending(false); }
+  }
+  function askArrange() {
+    if (!canEdit || busy || !catalog || !state) return;
+    if (planCanvasArrange(catalog, state, heights()).changed === 0) { setUndoArrangePlan(undefined); setNotice('El Canvas ya está ordenado.'); return; }
+    setNotice(''); setArrangeOpen(true);
+  }
+  async function confirmArrange() {
+    if (!catalog || busy || !canEdit) return;
+    setArrangeOpen(false);
+    let applied: CanvasArrangePlan | undefined;
+    await writeVisual(current => { applied = planCanvasArrange(catalog, current, heights()); return { ...current, nodes: applied.nodes }; })
+      .then(() => { if (gate.active && applied && applied.changed > 0) setUndoArrangePlan(applied); }).catch(ignore);
+  }
+  async function undoArrange() {
+    const plan = undoArrangePlan;
+    if (!plan || busy || !canEdit) return;
+    setUndoArrangePlan(undefined);
+    await writeVisual(current => undoCanvasArrange(current, plan))
+      .then(() => { if (gate.active) setNotice('Se restauraron las posiciones anteriores.'); }).catch(ignore);
   }
   function heights() {
     const result: Record<string, number> = {};
@@ -270,7 +298,7 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
   const returnToCanvas = () => { setSearch({}); void refresh(); };
   if (caseId) return <section className="canvas-screen canvas-case-page"><Button onClick={returnToCanvas}>← Volver al Canvas</Button>{caseContext ? <Suspense fallback={<Spin />}><TestCaseManagement key={`${projectId}:${caseContext.functionality.documentId}:${caseId}`} projectId={projectId} functionalityId={caseContext.functionality.code} functionalityDocumentId={caseContext.functionality.documentId} organizationDocumentId={data.context.organizationDocumentId} functionalityName={caseContext.functionality.name} moduleName={caseContext.moduleName} initialCaseId={caseId} readOnly={!canEdit || busy} assertWriteActive={assertWriteActive} onClose={returnToCanvas} /></Suspense> : <Alert type="error" title="Este caso no pertenece al Canvas del proyecto o ya no está disponible." />}</section>;
   return <section className="canvas-screen" ref={rootRef} aria-label="Canvas del proyecto">
-    <header className="canvas-screen-heading"><div className="canvas-heading-title"><h1>Canvas</h1><div className="canvas-summary">{catalog.modules.length} módulos · {catalog.functionalities.length} funcionalidades · {catalog.cases.length + unassignedCases.length} casos de prueba</div></div><div className="canvas-toolbar"><Button icon={<ReloadOutlined aria-hidden />} disabled={pending} onClick={() => void refresh()}>Recargar</Button><Button disabled={!canEdit || busy} onClick={() => void writeVisual(current => ({ ...current, nodes: arrangeCanvas(catalog, current, heights()) })).catch(ignore)}>Ordenar Canvas</Button>{canEdit && <Button type="primary" disabled={busy} onClick={() => openRecord('module')}>+ Módulo</Button>}</div></header>
+    <header className="canvas-screen-heading"><div className="canvas-heading-title"><h1>Canvas</h1><div className="canvas-summary">{catalog.modules.length} módulos · {catalog.functionalities.length} funcionalidades · {catalog.cases.length + unassignedCases.length} casos de prueba</div></div><div className="canvas-toolbar"><Button icon={<ReloadOutlined aria-hidden />} disabled={pending} onClick={() => void refresh()}>Recargar</Button><Button disabled={!canEdit || busy} onClick={askArrange}>Ordenar Canvas</Button>{canEdit && <Button type="primary" disabled={busy} onClick={() => openRecord('module')}>+ Módulo</Button>}</div></header>
     {unassignedCases.length > 0 && <section role="region" aria-label="Casos sin funcionalidad" className="mb-4 min-w-0" style={{ overflowWrap: 'anywhere' }}>
       <Alert type="warning" showIcon title="Casos sin funcionalidad disponible" description="Se conservan sin cambios y no se asignan automáticamente. Puedes consultar sus títulos; los módulos, funcionalidades y casos vinculados siguen disponibles en el Canvas." />
       <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -278,7 +306,7 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
         <ul className="mt-2 max-h-48 list-inside list-disc overflow-y-auto">{unassignedCases.map(item => <li key={item.documentId}>{item.title}</li>)}</ul>
       </details>
     </section>}
-    <div aria-live="polite"><ErrorNotice />{notice && <p className="canvas-feedback" role="status">{notice}</p>}{!canEdit && <p className="canvas-feedback">Solo lectura. Puedes explorar los casos y consultar las notas.</p>}</div>
+    <div aria-live="polite"><ErrorNotice />{undoArrangePlan && <Alert type="success" showIcon title="Canvas ordenado." action={<Button size="small" disabled={busy} onClick={() => void undoArrange()}>Deshacer</Button>} />}{notice && <p className="canvas-feedback" role="status">{notice}</p>}{!canEdit && <p className="canvas-feedback">Solo lectura. Puedes explorar los casos y consultar las notas.</p>}</div>
     <div className="canvas-workspace">
       {canEdit && <aside className="canvas-toolbox" data-collapsed={toolboxCollapsed || undefined} aria-label="Elementos del Canvas"><div className="canvas-toolbox-heading flex items-center justify-between gap-1"><h2 hidden={toolboxCollapsed}>Elementos</h2>{!toolboxCollapsed && <Popover placement="bottom" trigger="click" open={helpOpen} onOpenChange={setHelpOpen} destroyOnHidden title="Información del Canvas" content={<div id={helpId} role="region" aria-label="Ayuda del Canvas" className="space-y-2 text-xs" style={{ maxWidth: 'min(260px, calc(100vw - 48px))' }} onKeyDown={event => { if (event.key === 'Escape') setHelpOpen(false); }}><p>Solo se aplica a módulos, funcionalidades y notas nuevas.</p><p>Módulo → Funcionalidad → Casos.</p><p>Las conexiones indican pertenencia, no orden de ejecución.</p><Button size="small" aria-label="Cerrar información" onClick={() => setHelpOpen(false)}>Cerrar</Button></div>}><Button type="text" shape="circle" icon={<InfoCircleOutlined aria-hidden />} aria-label="Información del Canvas" aria-expanded={helpOpen} aria-controls={helpOpen ? helpId : undefined} style={{ width: 36, height: 36, flexShrink: 0 }} onKeyDown={event => { if (event.key === 'Escape') setHelpOpen(false); }} /></Popover>}<Button type="text" className="canvas-toolbox-toggle" icon={toolboxCollapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />} aria-label={toolboxCollapsed ? 'Expandir panel de elementos' : 'Contraer panel de elementos'} title={toolboxCollapsed ? 'Expandir panel de elementos' : 'Contraer panel de elementos'} aria-expanded={!toolboxCollapsed} aria-controls={toolboxId} style={{ width: 36, height: 36, flexShrink: 0 }} onClick={() => { setHelpOpen(false); setToolboxCollapsed(value => !value); }} /></div><div id={toolboxId} className="canvas-toolbox-body" hidden={toolboxCollapsed}><p>Pulsa o arrastra al Canvas.</p><div className="canvas-tool-buttons">{(['module', 'functionality', 'note', 'cases'] as Tool[]).map((kind, index) => <button key={kind} type="button" disabled={busy} draggable={!busy} onClick={() => startTool(kind)} onDragStart={event => { if (busy) { event.preventDefault(); return; } event.dataTransfer.setData('application/x-qa-canvas', JSON.stringify({ projectId, kind })); event.dataTransfer.effectAllowed = 'copy'; }}>{['Módulo', 'Funcionalidad', 'Nota', 'Casos de prueba'][index]}</button>)}</div><h3>Color para nuevos elementos</h3><div role="radiogroup" aria-label="Color para nuevos elementos" className="canvas-new-colors">{colors.map(([key, value]) => <button role="radio" aria-checked={state.newElementColor === key} aria-label={value.label} title={value.label} disabled={busy} key={key} style={{ background: value.value }} onClick={() => void writeVisual(current => ({ ...current, newElementColor: key })).catch(ignore)}><span aria-hidden="true">{state.newElementColor === key ? '✓' : ''}</span></button>)}</div><p>{canvasColors[state.newElementColor].label}</p></div></aside>}
       <div className="canvas-board-stage"><CanvasBoard projectId={projectId} catalog={catalog} state={state} canEdit={canEdit} busy={busy} zoom={zoom} expanded={expanded} onToggle={id => setExpanded(current => ({ ...current, [id]: !current[id] }))} onEditCase={(code, id) => setSearch({ case: id, functionality: code })} onNotes={openNotes} onEditModule={id => openRecord('module', id)} onEditFunctionality={id => openRecord('functionality', id)} onCreateFunctionality={id => openRecord('functionality', undefined, id)} onAddCases={id => { if (canEdit && !busy) setBulkId(id); }} onEditNote={id => openNote(id)} onDeleteNote={id => { if (canEdit && !busy) setDeleteNoteId(id); }} onColor={key => { if (canEdit && !busy) setColorKey(key); }} onMove={(key, x, y) => { if (canEdit && !busy) void writeVisual(current => ({ ...current, nodes: { ...current.nodes, [key]: { ...current.nodes[key], x, y } } })).catch(ignore); }} onDropTool={dropTool} /><div className="canvas-zoom" role="group" aria-label="Zoom del Canvas"><button aria-label="Alejar" disabled={zoom <= .5} onClick={() => setZoom(value => Math.max(.5, Number((value - .1).toFixed(1))))}>−</button><output>{Math.round(zoom * 100)}%</output><button aria-label="Acercar" disabled={zoom >= 1.5} onClick={() => setZoom(value => Math.min(1.5, Number((value + .1).toFixed(1))))}>+</button><button onClick={() => setZoom(1)}>100%</button></div></div>
@@ -291,6 +319,9 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
     </Modal>
     <Modal open={!!reader} title="Notas del elemento" onCancel={() => setReader(undefined)} footer={<Button onClick={() => setReader(undefined)}>Cerrar</Button>} destroyOnHidden width={540}>
       <p>{targets.find(item => item.key === reader)?.name}<br />Proyecto: <strong>{projectId}</strong></p><ErrorNotice />{state.notes.filter(note => note.anchorId === reader).map(note => <section className="canvas-attached-note" key={note.id}><header style={{ background: canvasColors[state.nodes[canvasKey('note', note.id)]?.color || 'default'].value }}>Nota</header><div className="canvas-attached-note-body" dangerouslySetInnerHTML={{ __html: sanitizeCanvasNoteHtml(note.html) }} />{canEdit && <div className="canvas-attached-note-actions"><Button type="text" icon={<EditOutlined aria-hidden />} aria-label="Editar nota" title="Editar nota" disabled={busy} onClick={() => openNote(note.id)} /><Button type="text" danger icon={<DeleteOutlined aria-hidden />} aria-label="Eliminar nota" title="Eliminar nota" disabled={busy} onClick={() => setDeleteNoteId(note.id)} /></div>}</section>)}{canEdit && <Button type="primary" disabled={busy} onClick={() => openNote(undefined, reader)}>Añadir otra nota</Button>}
+    </Modal>
+    <Modal open={arrangeOpen} title="¿Ordenar el canvas?" onCancel={() => { if (!pending) setArrangeOpen(false); }} mask={{ closable: !pending }} keyboard={!pending} destroyOnHidden footer={null} width={450}>
+      <p>Las tarjetas vuelven a la distribución estándar. Se pierden las posiciones que hayas puesto a mano; los colores se mantienen. Después podrás deshacerlo durante unos segundos.</p><div className="canvas-form-actions"><Button autoFocus disabled={pending} onClick={() => setArrangeOpen(false)}>Cancelar</Button><Button type="primary" disabled={busy} loading={pending} onClick={() => void confirmArrange()}>Ordenar</Button></div>
     </Modal>
     <Modal open={!!deleteNoteId} title="¿Eliminar esta nota?" onCancel={() => { if (!pending) setDeleteNoteId(undefined); }} mask={{ closable: !pending }} keyboard={!pending} destroyOnHidden footer={null} width={450}>
       <p>Proyecto: <strong>{projectId}</strong></p><blockquote className="canvas-note-preview">{canvasNoteText(state.notes.find(note => note.id === deleteNoteId)?.html || '').slice(0, 180)}</blockquote><p>Se eliminará únicamente esta nota y su color/posición. No se borrarán módulos, funcionalidades ni casos de prueba. Esta acción no se puede deshacer.</p><ErrorNotice /><div className="canvas-form-actions"><Button autoFocus disabled={pending} onClick={() => setDeleteNoteId(undefined)}>Cancelar</Button><Button type="primary" danger disabled={busy} loading={pending} onClick={() => void confirmDeleteNote()}>Eliminar nota</Button></div>

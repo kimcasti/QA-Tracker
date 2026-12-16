@@ -85,6 +85,13 @@ import { canReopenPublicUatSession, describePublicUatSession, isPublicUatSession
 import { PublicUatLifecycleDialog, type PublicUatLifecycleTarget } from "../modules/test-runs/components/PublicUatLifecycleDialog";
 import { getPublicUatSessionStatus } from '../modules/test-runs/services/publicUatSessionsService';
 import { buildTestRunDeletionDetail } from '../modules/test-runs/utils/testRunDeletion';
+import { resolveImportedExecutionResult } from '../modules/test-runs/utils/automationImportResult';
+import {
+  filterIncludableCandidates,
+  groupListedFunctionalities,
+  outsideModuleIds,
+  reconcileSelection,
+} from '../modules/test-runs/utils/suggestedFunctionalities';
 import { isPublicUatLockError } from '../modules/test-runs/utils/publicUatLockError';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
@@ -797,20 +804,6 @@ function mapPlaywrightStatusToAutomationResult(status?: string): AutomationResul
   }
 }
 
-function mapAutomationResultToExecutionResult(status: AutomationResultStatus): TestResult {
-  switch (status) {
-    case AutomationResultStatus.PASSED:
-      return TestResult.PASSED;
-    case AutomationResultStatus.FAILED:
-      return TestResult.FAILED;
-    case AutomationResultStatus.SKIPPED:
-      return TestResult.BLOCKED;
-    case AutomationResultStatus.UNKNOWN:
-    default:
-      return TestResult.NOT_EXECUTED;
-  }
-}
-
 function buildExecutionResultSyncKey(result: TestRunResult) {
   return `${result.functionalityId || '__functionality__'}::${result.testCaseId || '__test_case__'}`;
 }
@@ -947,6 +940,12 @@ function buildAutomationResultSummaryMetrics(
       ? {
           toneClassName: 'text-rose-600',
           text: pluralizeAutomationSummaryLabel(totals.failed, 'fallida'),
+        }
+      : null,
+    totals.skipped > 0
+      ? {
+          toneClassName: 'text-amber-600',
+          text: `${pluralizeAutomationSummaryLabel(totals.skipped, 'omitida')} (sin resultado nuevo)`,
         }
       : null,
   ].filter((metric): metric is AutomationSummaryMetric => metric !== null);
@@ -1580,6 +1579,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const [selectedModules, setSelectedModules] = useState<string[]>([]);
   const [selectedFuncIds, setSelectedFuncIds] = useState<string[]>([]);
   const [excludedTestCaseIds, setExcludedTestCaseIds] = useState<string[]>([]);
+  // Ids añadidos desde «Agregar sugeridas» que pertenecen a módulos no elegidos.
+  const [addedBySuggestionIds, setAddedBySuggestionIds] = useState<string[]>([]);
+  const addedBySuggestionIdsRef = useRef<string[]>([]);
+  addedBySuggestionIdsRef.current = addedBySuggestionIds;
   const [scopeAutomationFilter, setScopeAutomationFilter] = useState<ScopeAutomationFilter>('all');
   const [scopeAutomationToolFilter, setScopeAutomationToolFilter] = useState<
     AutomationTool | 'all'
@@ -2033,12 +2036,26 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     return parsed.isValid() && dayjs().diff(parsed, 'day') <= 14;
   };
 
+  const executableFunctionalityIds = useMemo(() => {
+    if (selectedTestType === TestType.EXPLORATORY) return new Set(scopeFunctionalities.map(func => func.id));
+    return new Set(
+      completedFunctionalitiesWithTestCases
+        .filter(func => (filteredTestCasesByFunctionality.get(func.id) || []).length > 0)
+        .map(func => func.id),
+    );
+  }, [completedFunctionalitiesWithTestCases, filteredTestCasesByFunctionality, scopeFunctionalities, selectedTestType]);
+
   const ruleBasedSuggestionPool = useMemo(() => {
     if (!selectedModules.length) return [];
 
     const selectedRoleSet = new Set(selectedFunctionalityModels.flatMap(func => func.roles || []));
+    const scopeIds = new Set(scopeFunctionalities.map(func => func.id));
 
-    const scored = completedFunctionalitiesWithTestCases
+    const scored = filterIncludableCandidates(
+      completedFunctionalitiesWithTestCases,
+      scopeIds,
+      executableFunctionalityIds,
+    )
       .filter(func => !selectedFuncIds.includes(func.id))
       .map(func => {
         let score = 0;
@@ -2116,6 +2133,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     return scored;
   }, [
     completedFunctionalitiesWithTestCases,
+    executableFunctionalityIds,
+    scopeFunctionalities,
     selectedFuncIds,
     selectedFunctionalityModels,
     selectedModules,
@@ -2128,23 +2147,23 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     );
   }, [aiSuggestions, selectedFuncIds]);
 
-  const groupedFunctionalities = useMemo(() => {
-    const groups: Record<string, typeof functionalities> = {};
-    availableFunctionalities.forEach(f => {
-      if (!groups[f.module]) groups[f.module] = [];
-      groups[f.module].push(f);
-    });
-    return groups;
-  }, [availableFunctionalities]);
+  const addedBySuggestionFunctionalities = useMemo(
+    () =>
+      addedBySuggestionIds
+        .map(id => functionalityById.get(id))
+        .filter((item): item is Functionality => Boolean(item)),
+    [addedBySuggestionIds, functionalityById],
+  );
 
-  const executableFunctionalityIds = useMemo(() => {
-    if (selectedTestType === TestType.EXPLORATORY) return new Set(scopeFunctionalities.map(func => func.id));
-    return new Set(
-      completedFunctionalitiesWithTestCases
-        .filter(func => (filteredTestCasesByFunctionality.get(func.id) || []).length > 0)
-        .map(func => func.id),
-    );
-  }, [completedFunctionalitiesWithTestCases, filteredTestCasesByFunctionality, scopeFunctionalities, selectedTestType]);
+  const listedFunctionalities = useMemo(
+    () => [...availableFunctionalities, ...addedBySuggestionFunctionalities],
+    [availableFunctionalities, addedBySuggestionFunctionalities],
+  );
+
+  const groupedFunctionalities = useMemo(
+    () => groupListedFunctionalities(availableFunctionalities, addedBySuggestionFunctionalities),
+    [availableFunctionalities, addedBySuggestionFunctionalities],
+  );
 
   const selectedTestCaseCount = useMemo(
     () =>
@@ -2160,8 +2179,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   );
 
   const availableExecutableFunctionalities = useMemo(() => {
-    return availableFunctionalities.filter(func => executableFunctionalityIds.has(func.id));
-  }, [availableFunctionalities, executableFunctionalityIds]);
+    return listedFunctionalities.filter(func => executableFunctionalityIds.has(func.id));
+  }, [listedFunctionalities, executableFunctionalityIds]);
 
   const executionAutomationMix = useMemo(() => {
     return executionResults.reduce(
@@ -2182,7 +2201,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   }, [executionResults, testCaseById]);
 
   const unavailableFunctionalitiesCount =
-    availableFunctionalities.length - availableExecutableFunctionalities.length;
+    listedFunctionalities.length - availableExecutableFunctionalities.length;
 
   const shouldShowScopeCoverageNotice =
     (selectedTestType === TestType.SMOKE || selectedTestType === TestType.REGRESSION) &&
@@ -2204,11 +2223,20 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     : undefined;
 
   useEffect(() => {
-    // Auto-select all functionalities when modules change
-    const newIds = availableFunctionalities
-      .filter(f => executableFunctionalityIds.has(f.id))
-      .map(f => f.id);
-    setSelectedFuncIds(newIds);
+    // Auto-select all functionalities when modules change, keeping the ones the user
+    // added from a suggestion that are still valid.
+    const reconciled = reconcileSelection({
+      availableExecutableIds: availableFunctionalities
+        .filter(f => executableFunctionalityIds.has(f.id))
+        .map(f => f.id),
+      addedBySuggestionIds: addedBySuggestionIdsRef.current,
+      selectedModules,
+      scopeFunctionalities,
+      executableIds: executableFunctionalityIds,
+    });
+    setSelectedFuncIds(reconciled.selectedIds);
+    setAddedBySuggestionIds(reconciled.addedBySuggestionIds);
+    // selectedModules is already reflected in availableFunctionalities
   }, [availableFunctionalities, executableFunctionalityIds]);
 
   useEffect(() => {
@@ -2339,8 +2367,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     }
   };
 
-  const addSuggestedFunctionality = (functionalityId: string) => {
-    setSelectedFuncIds(prev => Array.from(new Set([...prev, functionalityId])));
+  const addSuggestedFunctionalities = (functionalityIds: string[]) => {
+    setSelectedFuncIds(prev => Array.from(new Set([...prev, ...functionalityIds])));
+    const outsideIds = outsideModuleIds(
+      functionalityIds
+        .map(id => functionalityById.get(id))
+        .filter((item): item is Functionality => Boolean(item)),
+      selectedModules,
+    );
+    setAddedBySuggestionIds(prev => Array.from(new Set([...prev, ...outsideIds])));
   };
 
   const resetTestRunModal = () => {
@@ -2351,6 +2386,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     form.resetFields();
     setSelectedModules([]);
     setSelectedFuncIds([]);
+    setAddedBySuggestionIds([]);
     setExcludedTestCaseIds([]);
   };
 
@@ -2535,6 +2571,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     });
     setSelectedModules([]);
     setSelectedFuncIds([]);
+    setAddedBySuggestionIds([]);
     setExcludedTestCaseIds([]);
     setPlanningStep(0);
     setIsModalOpen(true);
@@ -2567,6 +2604,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     });
     setSelectedModules(activeTestRun.selectedModules || []);
     setSelectedFuncIds(activeTestRun.selectedFunctionalities || []);
+    setAddedBySuggestionIds([]);
     setExcludedTestCaseIds([]);
     setPlanningStep(0);
     setIsModalOpen(true);
@@ -2624,7 +2662,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         resolution: values.resolution,
         identifiedRisks: values.identifiedRisks || [],
         exitCriteria: values.exitCriteria || [],
-        selectedModules,
+        // Incluye los módulos de las funcionalidades añadidas por sugerencia para que el alcance sea coherente.
+        selectedModules: Array.from(
+          new Set([
+            ...selectedModules,
+            ...addedBySuggestionFunctionalities
+              .filter(func => selectedFuncIds.includes(func.id))
+              .map(func => func.module)
+              .filter(Boolean),
+          ]),
+        ),
         selectedFunctionalities: selectedFuncIds,
         results: [],
       };
@@ -2975,7 +3022,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
         return {
           ...result,
-          result: mapAutomationResultToExecutionResult(matchedReport.status),
+          result: resolveImportedExecutionResult(matchedReport.status, result.result),
         };
       });
 
@@ -3112,7 +3159,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
         return {
           ...result,
-          result: mapAutomationResultToExecutionResult(matchedReport.status),
+          result: resolveImportedExecutionResult(matchedReport.status, result.result),
         };
       });
 
@@ -3738,6 +3785,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     danger
                     onClick={() => {
                       setSelectedFuncIds([]);
+                      setAddedBySuggestionIds([]);
                       setExcludedTestCaseIds([]);
                     }}
                     className="text-[11px] p-0"
@@ -3861,6 +3909,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                 setSelectedFuncIds(prev =>
                                   prev.filter(id => !executableFuncIds.includes(id)),
                                 );
+                                setAddedBySuggestionIds(prev =>
+                                  prev.filter(id => !executableFuncIds.includes(id)),
+                                );
                                 setExcludedTestCaseIds(prev =>
                                   prev.filter(
                                     testCaseId =>
@@ -3916,6 +3967,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                           : prev.filter(id => id !== item.id),
                                       );
                                       if (!isSelected) {
+                                        setAddedBySuggestionIds(prev =>
+                                          prev.filter(id => id !== item.id),
+                                        );
                                         setExcludedTestCaseIds(prev =>
                                           prev.filter(
                                             testCaseId =>
@@ -3929,6 +3983,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     <div className="ml-1 flex flex-col">
                                       <span className="text-xs font-bold leading-tight text-qa-text">
                                         {item.id}
+                                        {addedBySuggestionIds.includes(item.id) ? (
+                                          <Tag className="ml-2 rounded-full border-none bg-qa-accent-soft text-[10px] text-qa-primary-deep">
+                                            Añadida por sugerencia
+                                          </Tag>
+                                        ) : null}
                                       </span>
                                       <span
                                         className="max-w-[200px] truncate text-[11px] text-qa-secondary"
@@ -4008,6 +4067,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       </div>
                       <Text type="secondary" className="text-xs">
                         Recomendaciones complementarias para ampliar el alcance de esta ejecución.
+                        Pueden venir de otros módulos, además de los elegidos.
                       </Text>
                     </div>
                     {visibleAiSuggestions.length > 0 && (
@@ -4015,13 +4075,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         size="small"
                         type="link"
                         onClick={() =>
-                          setSelectedFuncIds(prev =>
-                            Array.from(
-                              new Set([
-                                ...prev,
-                                ...visibleAiSuggestions.map(item => item.functionalityId),
-                              ]),
-                            ),
+                          addSuggestedFunctionalities(
+                            visibleAiSuggestions.map(item => item.functionalityId),
                           )
                         }
                       >
@@ -4044,17 +4099,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                               <div className="text-sm font-semibold text-qa-text">
                                 {functionality.id} - {functionality.name}
                               </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-qa-secondary">
+                                <span>Módulo: {functionality.module || 'Sin módulo'}</span>
+                                {selectedModules.includes(functionality.module || '') ? null : (
+                                  <Tag className="m-0 rounded-full border-none bg-qa-accent-soft text-[10px] text-qa-primary-deep">
+                                    Otro módulo
+                                  </Tag>
+                                )}
+                              </div>
                               <div className="mt-1 text-xs text-qa-secondary">{suggestion.reason}</div>
                             </div>
                             <Button
                               size="small"
-                              onClick={() =>
-                                setSelectedFuncIds(prev =>
-                                  prev.includes(suggestion.functionalityId)
-                                    ? prev
-                                    : [...prev, suggestion.functionalityId],
-                                )
-                              }
+                              onClick={() => addSuggestedFunctionalities([suggestion.functionalityId])}
                             >
                               Agregar
                             </Button>
@@ -5771,6 +5828,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <div className="mb-2 text-sm font-semibold text-qa-text">
                     Casos actualizados
                   </div>
+                  {playwrightImportSummary.matchedExecutionCases.some(
+                    item => item.status === AutomationResultStatus.SKIPPED,
+                  ) ? (
+                    <div className="mb-2 text-xs text-qa-secondary">
+                      Los casos omitidos quedan como No ejecutado; si ya tenían un resultado, se
+                      conserva.
+                    </div>
+                  ) : null}
                   <List
                     size="small"
                     bordered

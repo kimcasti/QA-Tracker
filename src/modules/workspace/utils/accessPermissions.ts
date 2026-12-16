@@ -32,6 +32,8 @@ export interface AccessPermissions {
   canRunTests: boolean;
   /** DELETE /test-runs/:documentId (test-run.ts, ADMIN_ROLES). */
   canDeleteTestRuns: boolean;
+  /** DELETE /observations/:documentId (observation.ts, ADMIN_ROLES). */
+  canDeleteObservations: boolean;
   /**
    * Automatización: abrir/publicar ejecuciones, aprobar conexiones, catálogo y ejecutor.
    * `findAccessibleProject` llama a `ensureEngineeringProjectAccess` (automation-ingestion.ts, ENGINEERING_ROLES).
@@ -65,6 +67,7 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
     canRevealEnvironmentAccounts: isManage,
     canRunTests: isEngineering,
     canDeleteTestRuns: isAdmin,
+    canDeleteObservations: isAdmin,
     canManageAutomation: isEngineering,
     canEditMeetingNotes: isManage,
     canExport: isManage,

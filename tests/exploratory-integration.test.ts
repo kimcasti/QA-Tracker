@@ -30,7 +30,7 @@ function creation(type: TestType, cases: any[] = [], uncertain = false) {
   const scope = {
     TestType, TestResult, TestStatus, ExecutionStatus, Priority,
     form: { validateFields: async () => ({ title: 'Exploration', testType: type, executionDate: { format: () => '2026-01-01' }, priority: Priority.MEDIUM, tester: 'QA' }) },
-    selectedTestType: type, selectedFuncIds: [functionality.id], selectedModules: ['Patients'], selectedTestCaseCount: cases.length,
+    selectedTestType: type, selectedFuncIds: [functionality.id], selectedModules: ['Patients'], addedBySuggestionFunctionalities: [], selectedTestCaseCount: cases.length,
     projectId: 'DEMO', functionalityById: new Map([[functionality.id, functionality]]), selectedModuleOrder: new Map([['Patients', 0]]), selectedFunctionalityOrder: new Map([[functionality.id, 0]]),
     filteredTestCasesByFunctionality: new Map([[functionality.id, cases]]), excludedTestCaseIds: [],
     pendingExploratoryCreationRef, setPendingExploratoryCreation: noOp, setWorkspaceExploratoryDrafts: noOp,

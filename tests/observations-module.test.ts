@@ -5,7 +5,7 @@ import {
   mapObservation,
   mapObservationDetail,
 } from '../src/modules/observations/utils/observationMapping';
-import { requiresConclusion } from '../src/modules/observations/utils/observationRules';
+import { conclusionBlock, requiresConclusion } from '../src/modules/observations/utils/observationRules';
 
 test('buildObservationListParams siempre filtra por proyecto y pagina/ordena en servidor', () => {
   const params = buildObservationListParams({ projectDocumentId: 'proj1' });
@@ -55,4 +55,12 @@ test('mapea el DTO de listado y de detalle al modelo', () => {
   assert.equal(detail.screenshot, null);
   assert.equal(detail.resolvedByName, 'lead');
   assert.equal(detail.conclusion, 'Listo');
+});
+
+test('el detalle muestra la conclusión vigente al atender y la anterior al reabrir', () => {
+  assert.equal(conclusionBlock('resolved', 'Listo'), 'current');
+  assert.equal(conclusionBlock('pending', 'Listo'), 'previous');
+  assert.equal(conclusionBlock('in_progress', ' Listo '), 'previous');
+  assert.equal(conclusionBlock('pending', undefined), null);
+  assert.equal(conclusionBlock('pending', '   '), null);
 });

@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi, projectStatusToApi } from '../../shared/services/enumMappers';
-import { deleteDocument, upsertDocument } from '../../shared/services/strapi';
+import { deleteDocument, nullifyUndefined, upsertDocument } from '../../shared/services/strapi';
 import {
   findProjectContext,
   getActiveOrganizationDocumentId,
@@ -90,37 +90,40 @@ export async function saveProject(project: Project) {
   }
 
   const saved = await upsertDocument<ProjectDto>('/api/projects', documentId, {
-    name: project.name,
-    key: project.id,
-    description: project.description,
-    version: project.version,
-    status: projectStatusToApi(project.status),
-    icon: project.icon,
-    logoDataUrl: project.logo,
-    teamMembers: project.teamMembers || [],
-    purpose: project.purpose || '',
-    coreRequirements: project.coreRequirements || [],
-    businessRules: project.businessRules || '',
-    aiProjectInsights: project.aiProjectInsights || '',
-    aiWireframeBrief: project.aiWireframeBrief || '',
+    ...nullifyUndefined({
+      name: project.name,
+      key: project.id,
+      description: project.description,
+      version: project.version,
+      status: projectStatusToApi(project.status),
+      icon: project.icon || '',
+      logoDataUrl: project.logo,
+      teamMembers: project.teamMembers || [],
+      purpose: project.purpose || '',
+      coreRequirements: project.coreRequirements || [],
+      businessRules: project.businessRules || '',
+      aiProjectInsights: project.aiProjectInsights || '',
+      aiWireframeBrief: project.aiWireframeBrief || '',
+      aiProjectInsightsContextHash: project.aiProjectInsightsContextHash || '',
+      aiWireframeBriefContextHash: project.aiWireframeBriefContextHash || '',
+      serviceBillingPhases: project.serviceBillingPhases || [],
+      proposalType: project.proposalType || null,
+      proposalSentAt: project.proposalSentAt || null,
+      projectStartAt: project.projectStartAt || null,
+      contractNumber: project.contractNumber || null,
+      proposalNumber: project.proposalNumber || null,
+      currency: project.currency || null,
+      paymentTermsDays: typeof project.paymentTermsDays === 'number' ? project.paymentTermsDays : null,
+      proposalOwner: project.proposalOwner || null,
+    }),
+    // Keys the API handles by presence: undefined stays omitted.
     ...(project.applicationType !== undefined
       ? { applicationType: project.applicationType || null }
       : {}),
-    aiProjectInsightsContextHash: project.aiProjectInsightsContextHash || '',
-    aiWireframeBriefContextHash: project.aiWireframeBriefContextHash || '',
-    serviceBillingPhases: project.serviceBillingPhases || [],
-    proposalType: project.proposalType || null,
-    proposalSentAt: project.proposalSentAt || null,
-    projectStartAt: project.projectStartAt || null,
     ...(project.applicationCreatedAt !== undefined
       ? { applicationCreatedAt: project.applicationCreatedAt || null }
       : {}),
     ...(project.environments !== undefined ? { environments: project.environments } : {}),
-    contractNumber: project.contractNumber || null,
-    proposalNumber: project.proposalNumber || null,
-    currency: project.currency || null,
-    paymentTermsDays: typeof project.paymentTermsDays === 'number' ? project.paymentTermsDays : null,
-    proposalOwner: project.proposalOwner || null,
   });
 
   invalidateWorkspaceCache();

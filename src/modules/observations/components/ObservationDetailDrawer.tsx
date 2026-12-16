@@ -7,6 +7,8 @@ import { findShortcutLabel } from '../embed/shortcuts';
 import { useObservationDetail } from '../hooks/useObservations';
 import type { ObservationContext, ObservationDetail } from '../types/model';
 import { isSafeRecordingSrc, isSafeScreenshotSrc, sanitizeObservationHtml } from '../utils/observationHtml';
+import { conclusionBlock } from '../utils/observationRules';
+import ObservationDeleteButton from './ObservationDeleteButton';
 import ObservationStatusControl from './ObservationStatusControl';
 
 const DATE_FORMAT = 'DD/MM/YYYY HH:mm';
@@ -96,13 +98,17 @@ interface Props {
   documentId: string | null;
   projectDocumentId?: string;
   canEdit: boolean;
+  canDelete?: boolean;
   onClose: () => void;
+  /** Se llama tras eliminar; quien lo recibe cierra el detalle y corrige la página de la bandeja. */
+  onDeleted?: (documentId: string) => void;
 }
 
-export default function ObservationDetailDrawer({ documentId, projectDocumentId, canEdit, onClose }: Props) {
+export default function ObservationDetailDrawer({ documentId, projectDocumentId, canEdit, canDelete = false, onClose, onDeleted }: Props) {
   const { t } = useTranslation();
   const screens = Grid.useBreakpoint();
   const { data: detail, isLoading, isError, refetch } = useObservationDetail(documentId);
+  const block = detail ? conclusionBlock(detail.status, detail.conclusion) : null;
   const safeHtml = useMemo(() => (detail?.noteHtml ? sanitizeObservationHtml(detail.noteHtml) : ''), [detail?.noteHtml]);
 
   return (
@@ -155,14 +161,14 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
               size="middle"
             />
           </div>
-          {detail.status === 'resolved' ? (
+          {block ? (
             <Descriptions
               bordered
               size="small"
               column={1}
               className="mt-2"
               items={[
-                { key: 'conclusion', label: t('observations.detail.conclusion'), children: <span className="whitespace-pre-wrap break-words">{detail.conclusion}</span> },
+                { key: 'conclusion', label: t(block === 'previous' ? 'observations.detail.previous_conclusion' : 'observations.detail.conclusion'), children: <span className="whitespace-pre-wrap break-words">{detail.conclusion}</span> },
                 ...(detail.resolvedAt ? [{ key: 'at', label: t('observations.detail.resolved_at'), children: dayjs(detail.resolvedAt).format(DATE_FORMAT) }] : []),
                 ...(detail.resolvedByName ? [{ key: 'by', label: t('observations.detail.resolved_by'), children: detail.resolvedByName }] : []),
               ]}
@@ -211,6 +217,21 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
           <Divider className="my-3" />
           <Typography.Title level={5} className="!mb-1">{t('observations.detail.context')}</Typography.Title>
           <ContextSection detail={detail} />
+
+          {canDelete ? (
+            <>
+              <Divider className="my-3" />
+              <div>
+                <ObservationDeleteButton
+                  documentId={detail.documentId}
+                  reporterName={detail.reporterName}
+                  projectDocumentId={projectDocumentId}
+                  variant="text"
+                  onDeleted={onDeleted}
+                />
+              </div>
+            </>
+          ) : null}
         </div>
       ) : null}
     </Drawer>

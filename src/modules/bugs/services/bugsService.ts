@@ -12,6 +12,7 @@ import {
 import {
   deleteDocument,
   listDocuments,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -106,21 +107,23 @@ export async function saveBug(bug: QABug) {
   }
 
   const payload = {
-    internalBugId: bug.internalBugId,
-    externalBugId: bug.externalBugId || null,
-    title: bug.title,
-    description: bug.description || null,
-    severity: severityToApi(bug.severity),
-    bugLink: bug.bugLink || null,
-    evidenceImage: bug.evidenceImage || null,
-    origin: bugOriginToApi(bug.origin),
-    functionalityName: bug.functionalityName,
-    moduleName: bug.module,
-    detectedAt: bug.detectedAt || dayjs().toISOString(),
-    reportedBy: bug.reportedBy || null,
-    status: bugStatusToApi(bug.status),
-    testCaseTitle: bug.testCaseTitle || null,
-    linkedSourceId: bug.linkedSourceId || null,
+    ...nullifyUndefined({
+      internalBugId: bug.internalBugId,
+      externalBugId: bug.externalBugId || null,
+      title: bug.title,
+      description: bug.description || null,
+      severity: severityToApi(bug.severity),
+      bugLink: bug.bugLink || null,
+      evidenceImage: bug.evidenceImage || null,
+      origin: bugOriginToApi(bug.origin),
+      functionalityName: bug.functionalityName,
+      moduleName: bug.module,
+      detectedAt: bug.detectedAt || dayjs().toISOString(),
+      reportedBy: bug.reportedBy || null,
+      status: bugStatusToApi(bug.status),
+      testCaseTitle: bug.testCaseTitle || null,
+      linkedSourceId: bug.linkedSourceId || null,
+    }),
     organization: context.organizationDocumentId,
     project: context.documentId,
     functionality: bug.functionalityId || null,

@@ -28,6 +28,7 @@ import {
   listDocuments,
   populateParams,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -180,17 +181,19 @@ async function syncResults(
       items: resultsToSync.map(result => ({
         documentId: result.id.startsWith('TR-') ? null : result.id,
         data: {
-          orderIndex:
-            typeof result.orderIndex === 'number' && Number.isFinite(result.orderIndex)
-              ? result.orderIndex
-              : null,
-          result: testResultToApi(result.result),
-          notes: result.notes || null,
-          evidenceImage: result.evidenceImage || null,
-          bugTitle: result.bugTitle || null,
-          bugLink: result.bugLink || null,
-          severity: severityToApi(result.severity),
-          linkedBugId: result.linkedBugId || null,
+          ...nullifyUndefined({
+            orderIndex:
+              typeof result.orderIndex === 'number' && Number.isFinite(result.orderIndex)
+                ? result.orderIndex
+                : null,
+            result: testResultToApi(result.result),
+            notes: result.notes || null,
+            evidenceImage: result.evidenceImage || null,
+            bugTitle: result.bugTitle || null,
+            bugLink: result.bugLink || null,
+            severity: severityToApi(result.severity),
+            linkedBugId: result.linkedBugId || null,
+          }),
           organization: relation(organizationDocumentId),
           project: relation(projectDocumentId),
           testRun: relation(testRunDocumentId),
@@ -249,25 +252,27 @@ export async function saveTestRun(testRun: TestRun, options?: SaveTestRunOptions
   const documentId = testRun.id.startsWith('TR-') ? null : testRun.id;
 
   const saved = await upsertDocument<TestRunDto>('/api/test-runs', documentId, {
-    title: testRun.title,
-    description: testRun.description,
-    executionDate: testRun.executionDate,
-    status: executionStatusToApi(testRun.status),
-    testType: testTypeToApi(testRun.testType),
-    priority: priorityToApi(testRun.priority),
-    tester: testRun.tester,
-    buildVersion: testRun.buildVersion || null,
-    environment: environmentToApi(testRun.environment),
-    browser: browserToApi(testRun.browser),
-    deviceType: deviceTypeToApi(testRun.deviceType),
-    operatingSystem: operatingSystemToApi(testRun.operatingSystem),
-    browserVersion: testRun.browserVersion || null,
-    osVersion: testRun.osVersion || null,
-    resolution: testRun.resolution || null,
-    identifiedRisks: testRun.identifiedRisks || [],
-    exitCriteria: testRun.exitCriteria || [],
-    selectedModules: testRun.selectedModules || [],
-    selectedFunctionalities: testRun.selectedFunctionalities || [],
+    ...nullifyUndefined({
+      title: testRun.title,
+      description: testRun.description,
+      executionDate: testRun.executionDate,
+      status: executionStatusToApi(testRun.status),
+      testType: testTypeToApi(testRun.testType),
+      priority: priorityToApi(testRun.priority),
+      tester: testRun.tester,
+      buildVersion: testRun.buildVersion || null,
+      environment: environmentToApi(testRun.environment),
+      browser: browserToApi(testRun.browser),
+      deviceType: deviceTypeToApi(testRun.deviceType),
+      operatingSystem: operatingSystemToApi(testRun.operatingSystem),
+      browserVersion: testRun.browserVersion || null,
+      osVersion: testRun.osVersion || null,
+      resolution: testRun.resolution || null,
+      identifiedRisks: testRun.identifiedRisks || [],
+      exitCriteria: testRun.exitCriteria || [],
+      selectedModules: testRun.selectedModules || [],
+      selectedFunctionalities: testRun.selectedFunctionalities || [],
+    }),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
     sprint: testRun.sprint || null,

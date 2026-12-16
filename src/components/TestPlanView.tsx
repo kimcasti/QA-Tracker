@@ -724,7 +724,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
                   members={participantDirectoryMembers}
                   valueField="fullName"
                   multiple
-                  maxCount={1}
+                  allowCustomOptions
                   placeholder="Selecciona un responsable del workspace o escribe uno manualmente"
                   extraOptions={ownerExtraOptions}
                   onChange={values => planForm.setFieldValue('ownerSelection', values.slice(-1))}
@@ -737,6 +737,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
                   members={participantDirectoryMembers}
                   valueField="fullName"
                   multiple
+                  allowCustomOptions
                   placeholder="Selecciona participantes del workspace o escribe participantes extra"
                   extraOptions={attendeeExtraOptions}
                 />

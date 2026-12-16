@@ -9,6 +9,7 @@ import {
   listDocuments,
   populateParams,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import {
@@ -94,18 +95,20 @@ export async function saveTestPlan(plan: TestPlan) {
   const isTestEvent = plan.eventType === CalendarEventType.TEST;
 
   const saved = await upsertDocument<TestPlanDto>('/api/test-plans', documentId, {
-    eventType: eventTypeToApi(plan.eventType),
-    title: plan.title,
-    scope: isTestEvent ? functionalityScopeToApi(plan.scope || FunctionalityScope.TOTAL) : null,
-    impactModules: isTestEvent ? plan.impactModules || [] : [],
-    date: plan.date,
-    time: plan.time || null,
-    attendees: plan.attendees || null,
-    owner: plan.owner || null,
-    testType: isTestEvent ? testTypeToApi(plan.testType || TestType.REGRESSION) : null,
-    priority: isTestEvent ? priorityToApi(plan.priority || Priority.MEDIUM) : null,
-    jiraId: isTestEvent ? plan.jiraId || null : null,
-    description: plan.description || '',
+    ...nullifyUndefined({
+      eventType: eventTypeToApi(plan.eventType),
+      title: plan.title,
+      scope: isTestEvent ? functionalityScopeToApi(plan.scope || FunctionalityScope.TOTAL) : null,
+      impactModules: isTestEvent ? plan.impactModules || [] : [],
+      date: plan.date,
+      time: plan.time || null,
+      attendees: plan.attendees || null,
+      owner: plan.owner || null,
+      testType: isTestEvent ? testTypeToApi(plan.testType || TestType.REGRESSION) : null,
+      priority: isTestEvent ? priorityToApi(plan.priority || Priority.MEDIUM) : null,
+      jiraId: isTestEvent ? plan.jiraId || null : null,
+      description: plan.description || '',
+    }),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
     sprint: isTestEvent ? relation(sprint?.id) : null,

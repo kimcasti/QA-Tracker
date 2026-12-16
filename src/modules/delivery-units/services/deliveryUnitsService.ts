@@ -8,6 +8,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -95,17 +96,19 @@ export async function saveDeliveryUnit(deliveryUnit: DeliveryUnit) {
     '/api/delivery-units',
     deliveryUnit.documentId || null,
     {
-      name: deliveryUnit.name,
-      type: deliveryUnit.type,
-      baseDescription: deliveryUnit.baseDescription || null,
-      startDate: deliveryUnit.startDate || null,
-      estimatedEndDate: deliveryUnit.estimatedEndDate || null,
-      periodLabel: deliveryUnit.periodLabel || null,
-      amount:
-        typeof deliveryUnit.amount === 'number' && Number.isFinite(deliveryUnit.amount)
-          ? deliveryUnit.amount
-          : null,
-      status: deliveryUnit.status,
+      ...nullifyUndefined({
+        name: deliveryUnit.name,
+        type: deliveryUnit.type,
+        baseDescription: deliveryUnit.baseDescription || null,
+        startDate: deliveryUnit.startDate || null,
+        estimatedEndDate: deliveryUnit.estimatedEndDate || null,
+        periodLabel: deliveryUnit.periodLabel || null,
+        amount:
+          typeof deliveryUnit.amount === 'number' && Number.isFinite(deliveryUnit.amount)
+            ? deliveryUnit.amount
+            : null,
+        status: deliveryUnit.status,
+      }),
       sortOrder:
         typeof deliveryUnit.sortOrder === 'number' && Number.isFinite(deliveryUnit.sortOrder)
           ? deliveryUnit.sortOrder

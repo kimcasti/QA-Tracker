@@ -72,6 +72,14 @@ import {
   labelTestStatus,
 } from '../i18n/labels';
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
+import {
+  collectImportedValueSubstitutions,
+  normalizeImportedImpactLevel,
+  normalizeImportedPriority,
+  normalizeImportedProbabilityLevel,
+  normalizeImportedStatus,
+  summarizeImportedValueSubstitutions,
+} from '../utils/functionalityImportValues';
 import type { FormInstance, InputRef } from 'antd';
 import type { ColumnsType, FilterValue } from 'antd/es/table/interface';
 
@@ -1087,72 +1095,6 @@ function getImportedFieldValue(item: ImportedFunctionalityRow, keys: string[]) {
   }
 
   return undefined;
-}
-
-function normalizeImportedStatus(value: unknown): TestStatus {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (normalized === 'completado' || normalized === 'completed') return TestStatus.COMPLETED;
-  if (normalized === 'fallido' || normalized === 'failed') return TestStatus.IN_PROGRESS;
-  if (
-    normalized === 'en progreso' ||
-    normalized === 'in progress' ||
-    normalized === 'in_progress'
-  ) {
-    return TestStatus.IN_PROGRESS;
-  }
-  if (normalized === 'mvp') return TestStatus.MVP;
-  if (normalized === 'post mvp' || normalized === 'post-mvp' || normalized === 'post_mvp') {
-    return TestStatus.POST_MVP;
-  }
-
-  return TestStatus.BACKLOG;
-}
-
-function normalizeImportedPriority(value: unknown): Priority {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (normalized === 'critical' || normalized === 'critico' || normalized === 'crítico') {
-    return Priority.CRITICAL;
-  }
-  if (normalized === 'high' || normalized === 'alto') return Priority.HIGH;
-  if (normalized === 'low' || normalized === 'bajo') return Priority.LOW;
-
-  return Priority.MEDIUM;
-}
-
-function normalizeImportedImpactLevel(value: unknown): ImpactLevel {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (normalized === 'high' || normalized === 'alto') {
-    return ImpactLevel.HIGH;
-  }
-  if (normalized === 'low' || normalized === 'bajo') {
-    return ImpactLevel.LOW;
-  }
-
-  return ImpactLevel.MEDIUM;
-}
-
-function normalizeImportedProbabilityLevel(value: unknown): ProbabilityLevel {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (normalized === 'high' || normalized === 'alta' || normalized === 'probabilidad alta') {
-    return ProbabilityLevel.HIGH;
-  }
-  if (normalized === 'low' || normalized === 'baja' || normalized === 'probabilidad baja') {
-    return ProbabilityLevel.LOW;
-  }
-
-  return ProbabilityLevel.MEDIUM;
 }
 
 function parseBooleanLike(value: unknown) {
@@ -2340,11 +2282,14 @@ export default function FunctionalityList({
             const headers = lines[0].split(',').map(h => h.trim());
             importedData = lines
               .slice(1)
-              .filter(l => l.trim())
-              .map(line => {
+              .map((line, lineIndex) => ({ line, lineIndex }))
+              .filter(({ line }) => line.trim())
+              .map(({ line, lineIndex }) => {
                 const values = line.split(',').map(v => v.trim());
                 const obj: any = {};
                 headers.forEach((h, i) => (obj[h] = values[i]));
+                // Número de fila tal como se ve en un editor (la 1 es la cabecera).
+                Object.defineProperty(obj, '__rowNum__', { value: lineIndex + 1 });
                 return obj;
               });
           }
@@ -2354,6 +2299,51 @@ export default function FunctionalityList({
           message.destroy('functionality-import');
           message.warning('No se encontraron datos válidos en el archivo.');
           return;
+        }
+
+        const valueSubstitutions = collectImportedValueSubstitutions(
+          importedData as ImportedFunctionalityRow[],
+        );
+        if (valueSubstitutions.length > 0) {
+          // Antes de guardar nada (ni siquiera sprints): el usuario decide.
+          message.destroy('functionality-import');
+          const substitutionSummary = summarizeImportedValueSubstitutions(valueSubstitutions);
+          const confirmed = await new Promise<boolean>(resolve => {
+            Modal.confirm({
+              title: 'Hay valores que no se reconocen',
+              width: 640,
+              okText: 'Importar igualmente',
+              cancelText: 'Cancelar',
+              content: (
+                <div className="space-y-3 pt-2">
+                  <p className="m-0 text-slate-600">
+                    {substitutionSummary.total === 1
+                      ? 'Un valor no coincide con ninguno de la aplicación y se sustituirá por el valor por defecto.'
+                      : `${substitutionSummary.total} valores no coinciden con ninguno de la aplicación y se sustituirán por el valor por defecto.`}
+                  </p>
+                  <ul className="m-0 max-h-72 list-disc space-y-1 overflow-y-auto pl-5 text-sm">
+                    {substitutionSummary.lines.map(line => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  {substitutionSummary.hidden > 0 ? (
+                    <p className="m-0 text-sm text-slate-600">
+                      {`y ${substitutionSummary.hidden} más (total: ${substitutionSummary.total}).`}
+                    </p>
+                  ) : null}
+                </div>
+              ),
+              onOk: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+          });
+          if (!confirmed) return;
+          message.open({
+            key: 'functionality-import',
+            type: 'loading',
+            content: `Importando ${file.name}...`,
+            duration: 0,
+          });
         }
 
         const sprintSync = await syncImportedSprints(importedData, projectId, {

@@ -16,6 +16,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { normalizeCaseType, validatedCaseTool } from '../../test-cases/utils/caseAuthoring';
@@ -194,24 +195,26 @@ export async function saveTestCaseTemplate(template: TestCaseTemplate) {
   const documentId = existingDocuments[0]?.documentId || null;
 
   const saved = await upsertDocument<TestCaseTemplateDto>('/api/test-case-templates', documentId, {
-    name: template.name,
-    description: template.description,
-    preconditions: template.preconditions,
-    testSteps: template.testSteps,
-    expectedResult: template.expectedResult,
-    testType: testTypeToApi(normalizeCaseType(template.testType,
-      documentId ? testTypeFromApi(existingDocuments[0].testType) : undefined)),
-    priority: priorityToApi(template.priority),
-    isAutomated: isAutomatedCoverageStatus(deriveAutomationStatus(template)),
-    automationStatus: automationStatusToApi(deriveAutomationStatus(template)),
-    automationType: automationTypeToApi(template.automationType),
-    automationTool: automationToolToApi(validatedCaseTool(template.automationTool, deriveAutomationStatus(template),
-      documentId ? automationToolFromApi(existingDocuments[0].automationTool) : undefined,
-      documentId ? { originalAutomationStatus: deriveAutomationStatus({
-        automationStatus: automationStatusFromApi(existingDocuments[0].automationStatus), isAutomated: existingDocuments[0].isAutomated,
-      }) } : undefined)),
-    automationReference: template.automationReference?.trim() || null,
-    automationOwner: template.automationOwner?.trim() || null,
+    ...nullifyUndefined({
+      name: template.name,
+      description: template.description,
+      preconditions: template.preconditions,
+      testSteps: template.testSteps,
+      expectedResult: template.expectedResult,
+      testType: testTypeToApi(normalizeCaseType(template.testType,
+        documentId ? testTypeFromApi(existingDocuments[0].testType) : undefined)),
+      priority: priorityToApi(template.priority),
+      isAutomated: isAutomatedCoverageStatus(deriveAutomationStatus(template)),
+      automationStatus: automationStatusToApi(deriveAutomationStatus(template)),
+      automationType: automationTypeToApi(template.automationType),
+      automationTool: automationToolToApi(validatedCaseTool(template.automationTool, deriveAutomationStatus(template),
+        documentId ? automationToolFromApi(existingDocuments[0].automationTool) : undefined,
+        documentId ? { originalAutomationStatus: deriveAutomationStatus({
+          automationStatus: automationStatusFromApi(existingDocuments[0].automationStatus), isAutomated: existingDocuments[0].isAutomated,
+        }) } : undefined)),
+      automationReference: template.automationReference?.trim() || null,
+      automationOwner: template.automationOwner?.trim() || null,
+    }),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
     module: relation(template.moduleId),

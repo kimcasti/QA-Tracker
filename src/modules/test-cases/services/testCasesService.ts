@@ -19,6 +19,7 @@ import {
   getDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { Http } from '../../../config/http';
@@ -273,30 +274,32 @@ export async function saveTestCase(testCase: TestCase, functionalityDocumentId?:
   }
 
   const payload = {
-    title: testCase.title,
-    description: testCase.description,
-    preconditions: testCase.preconditions,
-    testSteps: testCase.testSteps,
-    expectedResult: testCase.expectedResult,
-    testType: testTypeToApi(normalizeCaseType(testCase.testType,
-      original ? testTypeFromApi(original.testType) : undefined)),
-    priority: priorityToApi(testCase.priority),
-    isAutomated: isAutomatedCoverageStatus(deriveAutomationStatus(testCase)),
-    automationStatus: automationStatusToApi(deriveAutomationStatus(testCase)),
-    automationType: automationTypeToApi(testCase.automationType),
-    automationTool: automationToolToApi(validatedCaseTool(testCase.automationTool, deriveAutomationStatus(testCase),
-      original ? automationToolFromApi(original.automationTool) : undefined,
-      original ? { originalAutomationStatus: deriveAutomationStatus({
-        automationStatus: automationStatusFromApi(original.automationStatus), isAutomated: original.isAutomated,
-      }) } : undefined)),
-    automationReference: testCase.automationReference?.trim() || null,
-    automationOwner: testCase.automationOwner?.trim() || null,
-    lastAutomationStatus: automationResultStatusToApi(testCase.lastAutomationStatus),
-    lastAutomationRunAt: testCase.lastAutomationRunAt || null,
-    sortOrder:
-      typeof testCase.sortOrder === 'number' && Number.isFinite(testCase.sortOrder)
-        ? testCase.sortOrder
-        : 0,
+    ...nullifyUndefined({
+      title: testCase.title,
+      description: testCase.description,
+      preconditions: testCase.preconditions,
+      testSteps: testCase.testSteps,
+      expectedResult: testCase.expectedResult,
+      testType: testTypeToApi(normalizeCaseType(testCase.testType,
+        original ? testTypeFromApi(original.testType) : undefined)),
+      priority: priorityToApi(testCase.priority),
+      isAutomated: isAutomatedCoverageStatus(deriveAutomationStatus(testCase)),
+      automationStatus: automationStatusToApi(deriveAutomationStatus(testCase)),
+      automationType: automationTypeToApi(testCase.automationType),
+      automationTool: automationToolToApi(validatedCaseTool(testCase.automationTool, deriveAutomationStatus(testCase),
+        original ? automationToolFromApi(original.automationTool) : undefined,
+        original ? { originalAutomationStatus: deriveAutomationStatus({
+          automationStatus: automationStatusFromApi(original.automationStatus), isAutomated: original.isAutomated,
+        }) } : undefined)),
+      automationReference: testCase.automationReference?.trim() || null,
+      automationOwner: testCase.automationOwner?.trim() || null,
+      lastAutomationStatus: automationResultStatusToApi(testCase.lastAutomationStatus),
+      lastAutomationRunAt: testCase.lastAutomationRunAt || null,
+      sortOrder:
+        typeof testCase.sortOrder === 'number' && Number.isFinite(testCase.sortOrder)
+          ? testCase.sortOrder
+          : 0,
+    }),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
     functionality: relation(functionalityDocumentId || functionality?.documentId || (functionality && 'id' in functionality ? functionality.id : undefined)),

@@ -59,3 +59,40 @@ export function arrangeCanvas(catalog: CanvasCatalog, state: CanvasState, height
   }
   return nodes;
 }
+
+export interface CanvasArrangePlan {
+  /** Nodos tal como quedarían tras ordenar (solo cambian x/y; los colores se mantienen). */
+  nodes: Record<string, CanvasNodeVisual>;
+  /** Posición anterior de las tarjetas con posición guardada que ordenar movería. */
+  previous: Record<string, { x: number; y: number }>;
+  /** Cuántas tarjetas con posición guardada se moverían. 0 = ya está ordenado. */
+  changed: number;
+}
+
+/** Calcula qué movería «Ordenar Canvas» sin guardar nada. */
+export function planCanvasArrange(catalog: CanvasCatalog, state: CanvasState, heights: Record<string, number> = {}): CanvasArrangePlan {
+  const nodes = arrangeCanvas(catalog, state, heights);
+  const previous: CanvasArrangePlan['previous'] = {};
+  for (const [key, before] of Object.entries(state.nodes)) {
+    const after = nodes[key];
+    // Sin posición guardada la tarjeta ya se dibuja en la posición estándar: ordenar no la mueve.
+    if (after && (after.x !== before.x || after.y !== before.y)) previous[key] = { x: before.x, y: before.y };
+  }
+  return { nodes, previous, changed: Object.keys(previous).length };
+}
+
+/**
+ * Deshace «Ordenar Canvas» sobre el estado ACTUAL: devuelve solo x/y a las tarjetas que siguen
+ * existiendo y que nadie ha movido desde entonces. No revive nodos eliminados ni toca colores,
+ * notas ni tarjetas nuevas.
+ */
+export function undoCanvasArrange(current: CanvasState, plan: CanvasArrangePlan): CanvasState {
+  const nodes = { ...current.nodes };
+  for (const [key, before] of Object.entries(plan.previous)) {
+    const now = nodes[key];
+    const arranged = plan.nodes[key];
+    if (!now || !arranged || now.x !== arranged.x || now.y !== arranged.y) continue;
+    nodes[key] = { ...now, x: before.x, y: before.y };
+  }
+  return { ...current, nodes };
+}

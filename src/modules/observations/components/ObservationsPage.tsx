@@ -10,6 +10,7 @@ import { useObservationProjectDocumentId, useObservations } from '../hooks/useOb
 import { OBSERVATIONS_PAGE_SIZE } from '../services/observationsService';
 import { OBSERVATION_STATUSES, type ObservationStatus } from '../types/contract';
 import type { Observation } from '../types/model';
+import ObservationDeleteButton from './ObservationDeleteButton';
 import ObservationDetailDrawer from './ObservationDetailDrawer';
 import ObservationSourceModal from './ObservationSourceModal';
 import ObservationStatusControl from './ObservationStatusControl';
@@ -19,7 +20,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 
 export default function ObservationsPage({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
-  const { isViewer, canAccessSettings } = useWorkspaceAccess();
+  const { isViewer, canAccessSettings, canDeleteObservations } = useWorkspaceAccess();
   const { projectDocumentId, isResolving, resolveError } = useObservationProjectDocumentId(projectId);
   // Misma consulta ['projects'] que usa App.tsx: sale de la caché, no hace otra petición.
   const { data: projects } = useProjects();
@@ -50,6 +51,12 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
 
   const hasFilters = Boolean(search.trim() || status);
   const canEdit = !isViewer;
+
+  // Si se elimina la única fila de una página que no es la primera, se vuelve a la anterior.
+  const handleDeleted = (documentId: string) => {
+    if (page > 1 && data?.items.length === 1) setPage(page - 1);
+    if (selectedId === documentId) setSelectedId(null);
+  };
 
   const columns: ColumnsType<Observation> = [
     {
@@ -119,17 +126,27 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
     {
       title: t('observations.col.actions'),
       key: 'actions',
-      width: 90,
+      width: canDeleteObservations ? 120 : 90,
       align: 'center',
       render: (_value, record) => (
-        <Tooltip title={t('observations.view_detail')}>
-          <Button
-            type="text"
-            icon={<EyeOutlined />}
-            aria-label={`${t('observations.view_detail')}: ${record.reporterName}`}
-            onClick={() => setSelectedId(record.documentId)}
-          />
-        </Tooltip>
+        <div className="flex items-center justify-center">
+          <Tooltip title={t('observations.view_detail')}>
+            <Button
+              type="text"
+              icon={<EyeOutlined />}
+              aria-label={`${t('observations.view_detail')}: ${record.reporterName}`}
+              onClick={() => setSelectedId(record.documentId)}
+            />
+          </Tooltip>
+          {canDeleteObservations ? (
+            <ObservationDeleteButton
+              documentId={record.documentId}
+              reporterName={record.reporterName}
+              projectDocumentId={projectDocumentId}
+              onDeleted={handleDeleted}
+            />
+          ) : null}
+        </div>
       ),
     },
   ];
@@ -227,7 +244,9 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
         documentId={selectedId}
         projectDocumentId={projectDocumentId}
         canEdit={canEdit}
+        canDelete={canDeleteObservations}
         onClose={() => setSelectedId(null)}
+        onDeleted={handleDeleted}
       />
       {canAccessSettings ? (
         <ObservationSourceModal

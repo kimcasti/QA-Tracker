@@ -12,6 +12,7 @@ const ALL_FALSE: AccessPermissions = {
   canRevealEnvironmentAccounts: false,
   canRunTests: false,
   canDeleteTestRuns: false,
+  canDeleteObservations: false,
   canManageAutomation: false,
   canEditMeetingNotes: false,
   canExport: false,
@@ -24,6 +25,7 @@ const admin = {
   canManageProposals: true,
   canManageEnvironmentAccounts: true,
   canDeleteTestRuns: true,
+  canDeleteObservations: true,
 };
 const engineering = { canRunTests: true, canManageAutomation: true };
 const manage = { canRevealEnvironmentAccounts: true, canEditMeetingNotes: true, canExport: true, canUseAiByRole: true };

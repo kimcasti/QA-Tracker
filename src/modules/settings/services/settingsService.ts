@@ -4,6 +4,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -121,8 +122,7 @@ export async function saveRole(role: Role) {
     '/api/project-persona-roles',
     documentId,
     {
-      name: role.name,
-      description: role.description,
+      ...nullifyUndefined({ name: role.name, description: role.description }),
       organization: relation(context.organizationDocumentId),
       project: relation(context.documentId),
     },
@@ -164,11 +164,13 @@ export async function saveSprint(sprint: Sprint) {
   const documentId = existingDocuments[0]?.documentId || null;
 
   const saved = await upsertDocument<SprintDto>('/api/sprints', documentId, {
-    name: sprint.name,
+    ...nullifyUndefined({
+      name: sprint.name,
+      status: sprintStatusToApi(sprint.status),
+      objective: sprint.objective,
+    }),
     ...(sprint.startDate ? { startDate: sprint.startDate } : {}),
     ...(sprint.endDate ? { endDate: sprint.endDate } : {}),
-    status: sprintStatusToApi(sprint.status),
-    objective: sprint.objective,
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
   });

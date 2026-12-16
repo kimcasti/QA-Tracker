@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Empty,
+  Modal,
   Space,
   Spin,
   Tag,
@@ -84,6 +85,7 @@ export default function PublicUatSessionPage() {
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
   const [completionReceipt, setCompletionReceipt] = useState<PublicUatSessionDetail | null>(null);
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [modal, confirmContextHolder] = Modal.useModal();
 
   useEffect(() => {
     setCollapsedCases({});
@@ -182,6 +184,28 @@ export default function PublicUatSessionPage() {
   };
 
   const handleComplete = async () => {
+    if (isCompletingSession) return;
+    const confirmed = await new Promise<boolean>(resolve => {
+      modal.confirm({
+        title: '¿Finalizar la evaluación UAT?',
+        content: (
+          <div className="space-y-2">
+            <p>
+              Se cerrará con {executedCount} {executedCount === 1 ? 'prueba evaluada' : 'pruebas evaluadas'}.
+              Después ya no podrás cambiar los resultados.
+            </p>
+            <p>
+              Si necesitas corregir algo, deberás pedírselo al equipo que te envió el enlace.
+            </p>
+          </div>
+        ),
+        okText: 'Finalizar evaluación',
+        cancelText: 'Seguir revisando',
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
     try {
       const completed = await completeSession();
       setCompletionReceipt(completed);
@@ -231,6 +255,7 @@ export default function PublicUatSessionPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      {confirmContextHolder}
       <div className="mx-auto grid max-w-7xl items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {orderedResults.length > 0 ? (
           <aside className="min-w-0 lg:sticky lg:top-6">

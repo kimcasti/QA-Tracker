@@ -59,6 +59,10 @@ export async function updateObservationStatus(
   await Http.put(`/api/observations/${encodeURIComponent(documentId)}`, { data });
 }
 
+export async function deleteObservation(documentId: string): Promise<void> {
+  await Http.delete(`/api/observations/${encodeURIComponent(documentId)}`);
+}
+
 export async function getObservationSource(projectDocumentId: string): Promise<ObservationSource> {
   const response = await Http.get<StrapiEntityResponse<ObservationSourceDto>>(
     `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,

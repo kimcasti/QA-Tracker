@@ -2,6 +2,7 @@ import {
   deleteDocument,
   listDocuments,
   relation,
+  nullifyUndefined,
   upsertDocument,
 } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
@@ -71,15 +72,17 @@ export async function saveMeetingNote(note: MeetingNote) {
 
   const documentId = note.id.startsWith('note-') ? null : note.id;
   const saved = await upsertDocument<MeetingNoteDto>('/api/meeting-notes', documentId, {
-    title: note.title,
-    date: note.date,
-    time: normalizeMeetingNoteTime(note.time),
-    participants: note.participants,
-    notes: note.notes,
-    aiSummary: normalizeMeetingNoteText(note.aiSummary),
-    aiDecisions: normalizeMeetingNoteText(note.aiDecisions),
-    aiActions: normalizeMeetingNoteText(note.aiActions),
-    aiNextSteps: normalizeMeetingNoteText(note.aiNextSteps),
+    ...nullifyUndefined({
+      title: note.title,
+      date: note.date,
+      time: normalizeMeetingNoteTime(note.time),
+      participants: note.participants,
+      notes: note.notes,
+      aiSummary: normalizeMeetingNoteText(note.aiSummary),
+      aiDecisions: normalizeMeetingNoteText(note.aiDecisions),
+      aiActions: normalizeMeetingNoteText(note.aiActions),
+      aiNextSteps: normalizeMeetingNoteText(note.aiNextSteps),
+    }),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
   });
