@@ -12,9 +12,13 @@ export type MobileSlot = {
   rotate: number;
 };
 
+/** Carácter del pulgón (decide qué imagen se pinta). */
+export type PulgonKind = 'travieso' | 'malicioso' | 'destructor' | 'critico';
+
 export type HuntBugSpec = {
   /** Id único en todo el sitio. */
   id: string;
+  kind: PulgonKind;
   /** Posición del centro, en porcentaje del contenedor. */
   left: number;
   top: number;
@@ -58,11 +62,11 @@ export const BACKDROPS: Record<BackdropId, BackdropConfig> = {
   hero: {
     lupas: HERO_LUPAS,
     bugs: [
-      { id: 'hero-1', left: 10, top: 90, size: 80, rotate: -20, opacity: 0.05, mobile: true, mobileSlot: { left: 18, bottom: 6, size: 32, rotate: -20 } },
-      { id: 'hero-2', left: 38, top: 98, size: 64, rotate: 25, opacity: 0.06, mobile: false },
-      { id: 'hero-3', left: 62, top: 94, size: 36, rotate: 140, opacity: 0.08, mobile: false },
-      { id: 'hero-4', left: 82, top: 88, size: 56, rotate: -50, opacity: 0.06, mobile: true, mobileSlot: { left: 78, bottom: 6, size: 30, rotate: 35 } },
-      { id: 'hero-5', left: 94, top: 66, size: 28, rotate: 70, opacity: 0.08, mobile: false },
+      { id: 'hero-1', kind: 'travieso', left: 10, top: 96, size: 80, rotate: -20, opacity: 0.05, mobile: true, mobileSlot: { left: 18, bottom: 6, size: 32, rotate: -20 } },
+      { id: 'hero-2', kind: 'malicioso', left: 38, top: 98, size: 64, rotate: 25, opacity: 0.06, mobile: false },
+      { id: 'hero-3', kind: 'destructor', left: 62, top: 94, size: 36, rotate: 140, opacity: 0.08, mobile: false },
+      { id: 'hero-4', kind: 'travieso', left: 82, top: 96, size: 56, rotate: -50, opacity: 0.06, mobile: true, mobileSlot: { left: 78, bottom: 6, size: 30, rotate: 35 } },
+      { id: 'hero-5', kind: 'travieso', left: 96, top: 93, size: 28, rotate: 70, opacity: 0.08, mobile: false },
     ],
   },
   // Sección baja (~480 px): 2 lupas pequeñas arriba y 6 bugs por las zonas libres.
@@ -72,23 +76,23 @@ export const BACKDROPS: Record<BackdropId, BackdropConfig> = {
       { left: 72, top: 10, size: 44, rotate: 205, opacity: 0.07, mobile: true },
     ],
     bugs: [
-      { id: 'cierre-1', left: 3, top: 42, size: 40, rotate: 80, opacity: 0.07, mobile: false },
-      { id: 'cierre-2', left: 40, top: 8, size: 34, rotate: -30, opacity: 0.08, mobile: false, mobileSlot: { left: 50, top: 10, size: 32, rotate: -30 } },
-      { id: 'cierre-3', left: 92, top: 12, size: 56, rotate: 150, opacity: 0.06, mobile: false },
-      { id: 'cierre-4', left: 62, top: 91, size: 30, rotate: 70, opacity: 0.08, mobile: false },
-      { id: 'cierre-5', left: 30, top: 93, size: 64, rotate: -60, opacity: 0.05, mobile: false, mobileSlot: { left: 20, bottom: 6, size: 34, rotate: -60 } },
-      { id: 'cierre-6', left: 97, top: 82, size: 44, rotate: 110, opacity: 0.06, mobile: false, mobileSlot: { left: 80, bottom: 6, size: 30, rotate: 35 } },
+      { id: 'cierre-1', kind: 'travieso', left: 3, top: 42, size: 40, rotate: 80, opacity: 0.07, mobile: false },
+      { id: 'cierre-2', kind: 'malicioso', left: 40, top: 8, size: 34, rotate: -30, opacity: 0.08, mobile: false, mobileSlot: { left: 50, top: 10, size: 32, rotate: -30 } },
+      { id: 'cierre-3', kind: 'destructor', left: 92, top: 12, size: 56, rotate: 150, opacity: 0.06, mobile: false },
+      { id: 'cierre-4', kind: 'travieso', left: 62, top: 91, size: 30, rotate: 70, opacity: 0.08, mobile: false },
+      { id: 'cierre-5', kind: 'critico', left: 30, top: 93, size: 64, rotate: -60, opacity: 0.05, mobile: false, mobileSlot: { left: 20, bottom: 6, size: 34, rotate: -60 } },
+      { id: 'cierre-6', kind: 'travieso', left: 97, top: 82, size: 44, rotate: 110, opacity: 0.06, mobile: false, mobileSlot: { left: 80, bottom: 6, size: 30, rotate: 35 } },
     ],
   },
   // Acceso: solo margen izquierdo y franjas superior e inferior (el panel blanco ocupa la derecha).
   acceso: {
     lupas: HERO_LUPAS,
     bugs: [
-      { id: 'acceso-1', left: 20, top: 3, size: 40, rotate: -30, opacity: 0.06, mobile: false },
-      { id: 'acceso-2', left: 48, top: 4, size: 30, rotate: 110, opacity: 0.08, mobile: false },
-      { id: 'acceso-3', left: 1.5, top: 45, size: 44, rotate: 80, opacity: 0.06, mobile: false },
-      { id: 'acceso-4', left: 30, top: 96, size: 56, rotate: 25, opacity: 0.05, mobile: true, mobileSlot: { left: 18, bottom: 6, size: 32, rotate: -20 } },
-      { id: 'acceso-5', left: 52, top: 95, size: 34, rotate: -70, opacity: 0.07, mobile: true, mobileSlot: { left: 78, bottom: 6, size: 30, rotate: 35 } },
+      { id: 'acceso-1', kind: 'travieso', left: 20, top: 3, size: 40, rotate: -30, opacity: 0.06, mobile: false },
+      { id: 'acceso-2', kind: 'malicioso', left: 48, top: 4, size: 30, rotate: 110, opacity: 0.08, mobile: false },
+      { id: 'acceso-3', kind: 'travieso', left: 1.5, top: 45, size: 44, rotate: 80, opacity: 0.06, mobile: false },
+      { id: 'acceso-4', kind: 'malicioso', left: 30, top: 96, size: 56, rotate: 25, opacity: 0.05, mobile: true, mobileSlot: { left: 18, bottom: 6, size: 32, rotate: -20 } },
+      { id: 'acceso-5', kind: 'travieso', left: 52, top: 95, size: 34, rotate: -70, opacity: 0.07, mobile: true, mobileSlot: { left: 78, bottom: 6, size: 30, rotate: 35 } },
     ],
   },
 };
@@ -96,17 +100,17 @@ export const BACKDROPS: Record<BackdropId, BackdropConfig> = {
 /** Bugs del reverso de cada tarjeta de precios (posición en % de la cara trasera). */
 export const PRICING_BUGS: Record<PricingPlanId, readonly HuntBugSpec[]> = {
   starter: [
-    { id: 'precios-starter-1', left: 28, top: 55, size: 52, rotate: -25, opacity: 0.6, mobile: true },
-    { id: 'precios-starter-2', left: 70, top: 68, size: 44, rotate: 40, opacity: 0.6, mobile: true },
+    { id: 'precios-starter-1', kind: 'travieso', left: 28, top: 55, size: 52, rotate: -25, opacity: 0.6, mobile: true },
+    { id: 'precios-starter-2', kind: 'malicioso', left: 70, top: 68, size: 44, rotate: 40, opacity: 0.6, mobile: true },
   ],
   growth: [
-    { id: 'precios-growth-1', left: 22, top: 52, size: 48, rotate: -40, opacity: 0.6, mobile: true },
-    { id: 'precios-growth-2', left: 68, top: 50, size: 56, rotate: 30, opacity: 0.6, mobile: true },
-    { id: 'precios-growth-3', left: 45, top: 72, size: 40, rotate: 160, opacity: 0.6, mobile: true },
+    { id: 'precios-growth-1', kind: 'malicioso', left: 22, top: 52, size: 48, rotate: -40, opacity: 0.6, mobile: true },
+    { id: 'precios-growth-2', kind: 'travieso', left: 68, top: 50, size: 56, rotate: 30, opacity: 0.6, mobile: true },
+    { id: 'precios-growth-3', kind: 'destructor', left: 45, top: 72, size: 40, rotate: 160, opacity: 0.6, mobile: true },
   ],
   enterprise: [
-    { id: 'precios-enterprise-1', left: 30, top: 58, size: 56, rotate: 20, opacity: 0.6, mobile: true },
-    { id: 'precios-enterprise-2', left: 72, top: 66, size: 44, rotate: -50, opacity: 0.6, mobile: true },
+    { id: 'precios-enterprise-1', kind: 'travieso', left: 30, top: 58, size: 56, rotate: 20, opacity: 0.6, mobile: true },
+    { id: 'precios-enterprise-2', kind: 'travieso', left: 72, top: 66, size: 44, rotate: -50, opacity: 0.6, mobile: true },
   ],
 };
 

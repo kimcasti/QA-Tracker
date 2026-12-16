@@ -3,6 +3,7 @@ import { PrinterOutlined } from '@ant-design/icons';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { TestResult } from '../../../types';
+import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import type { PublicUatSessionDetail } from '../types/model';
 import './publicUatCompletionSummary.css';
 
@@ -94,6 +95,9 @@ export default function PublicUatCompletionSummary({ data, open, onClose }: Prop
           </div>
         }
       >
+        <div className="mb-3 flex justify-center">
+          <BugitoFigure pose="gracias" size={96} />
+        </div>
         <SummaryContent data={data} />
       </Modal>
       {open ? createPortal(

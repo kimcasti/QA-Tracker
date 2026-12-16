@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { Alert, Button, Result, Space, Typography } from 'antd';
+import { BugitoFigure } from './bugito/BugitoFigure';
 import { reportAppError } from '../utils/errorMonitoring';
 
 type AppErrorBoundaryProps = {
@@ -53,6 +54,7 @@ export class AppErrorBoundary extends React.Component<
         <div className="w-full max-w-3xl">
           <Result
             status="error"
+            icon={<BugitoFigure pose="sorpresa" size={160} />}
             title="No pudimos seguir cargando QA Tracker"
             subTitle="La aplicacion encontro un error inesperado. Puedes recargar la pagina para reintentar."
             extra={

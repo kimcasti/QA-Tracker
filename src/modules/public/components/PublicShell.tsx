@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
 import '@fontsource-variable/archivo/wdth.css';
+import { HuntCompanion } from '../bugHunt/HuntCompanion';
+import { HuntFlight } from '../bugHunt/HuntFlight';
 import { preloadPublicViews } from '../utils/preloadPublicViews';
 import { PublicFooter } from './PublicFooter';
 import { PublicHeader, type PublicHeaderProps } from './PublicHeader';
@@ -48,6 +50,8 @@ export function PublicShell({ children, ...headerProps }: PublicShellProps) {
           {children}
         </main>
         <PublicFooter />
+        <HuntFlight />
+        <HuntCompanion />
       </div>
     </ConfigProvider>
   );

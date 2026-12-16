@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getAuthClearedEventName, getStoredToken } from '../../../config/http';
+import type { AuthClearedDetail } from '../../../config/http';
 import { invalidateWorkspaceCache } from '../../workspace/services/workspaceService';
 import {
   clearStoredAuthSession,
@@ -11,8 +12,9 @@ import {
   signup as signupRequest,
 } from '../services/authService';
 import type { AuthUser, LoginInput, SignupInput } from '../types/model';
+import { classifySessionFailure } from '../utils/sessionFailure';
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable';
 
 type AuthSessionValue = {
   status: AuthStatus;
@@ -21,6 +23,9 @@ type AuthSessionValue = {
   login: (input: LoginInput) => Promise<AuthUser>;
   signup: (input: SignupInput) => Promise<AuthUser>;
   logout: () => void;
+  sessionNotice: 'expired' | null;
+  dismissSessionNotice: () => void;
+  retrySession: () => void;
 };
 
 const AuthSessionContext = createContext<AuthSessionValue | null>(null);
@@ -37,6 +42,10 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(getStoredAuthUser());
+  const [sessionNotice, setSessionNotice] = useState<'expired' | null>(null);
+  const [hydrateAttempt, setHydrateAttempt] = useState(0);
+  const statusRef = useRef<AuthStatus>(status);
+  statusRef.current = status;
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +65,15 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
           setUser(currentUser);
           setStatus(currentUser ? 'authenticated' : 'unauthenticated');
         }
-      } catch {
+      } catch (error) {
+        const failure = classifySessionFailure(error);
+
+        if (failure === 'unavailable') {
+          // API caída o sin red: se conserva la sesión guardada para poder reintentar.
+          if (!cancelled) setStatus('unavailable');
+          return;
+        }
+
         clearStoredAuthSession();
         invalidateWorkspaceCache();
         clearWorkspaceSelection();
@@ -64,6 +81,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         if (!cancelled) {
           setUser(null);
           setStatus('unauthenticated');
+          if (failure === 'expired') setSessionNotice('expired');
         }
       }
     }
@@ -73,10 +91,14 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     return () => {
       cancelled = true;
     };
-  }, [queryClient]);
+  }, [queryClient, hydrateAttempt]);
 
   useEffect(() => {
-    const handleAuthCleared = () => {
+    const handleAuthCleared = (event: Event) => {
+      const reason = (event as CustomEvent<AuthClearedDetail | undefined>).detail?.reason;
+      if (reason === 'expired' && statusRef.current === 'authenticated') {
+        setSessionNotice('expired');
+      }
       invalidateWorkspaceCache();
       clearWorkspaceSelection();
       setStoredAuthUser(null);
@@ -89,6 +111,12 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     return () => window.removeEventListener(getAuthClearedEventName(), handleAuthCleared);
   }, [queryClient]);
 
+  const dismissSessionNotice = useCallback(() => setSessionNotice(null), []);
+  const retrySession = useCallback(() => {
+    setStatus('loading');
+    setHydrateAttempt(attempt => attempt + 1);
+  }, []);
+
   const value = useMemo<AuthSessionValue>(
     () => ({
       status,
@@ -98,6 +126,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         const result = await loginRequest(input);
         invalidateWorkspaceCache();
         setUser(result.user);
+        setSessionNotice(null);
         setStatus('authenticated');
         queryClient.clear();
         return result.user;
@@ -106,6 +135,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         const result = await signupRequest(input);
         invalidateWorkspaceCache();
         setUser(result.user);
+        setSessionNotice(null);
         setStatus('authenticated');
         queryClient.clear();
         return result.user;
@@ -118,8 +148,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         setStatus('unauthenticated');
         queryClient.clear();
       },
+      sessionNotice,
+      dismissSessionNotice,
+      retrySession,
     }),
-    [queryClient, status, user],
+    [queryClient, status, user, sessionNotice, dismissSessionNotice, retrySession],
   );
 
   return <AuthSessionContext.Provider value={value}>{children}</AuthSessionContext.Provider>;

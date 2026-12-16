@@ -146,6 +146,7 @@ export function PricingPlanCard({ plan, onSignup }: { plan: PricingPlan; onSignu
               <HuntBug
                 key={bug.id}
                 id={bug.id}
+                kind={bug.kind}
                 size={bug.size}
                 rotate={bug.rotate}
                 opacity={bug.opacity}

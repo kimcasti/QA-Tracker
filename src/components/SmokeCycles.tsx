@@ -1,11 +1,13 @@
 import VoiceTextArea from './VoiceTextArea';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
+import { BugitoCompletionModal } from './bugito/BugitoCompletionModal';
+import type { CompletionInput } from './bugito/completionSummary';
 import {
   Alert,
   Button,
   Card,
   Col,
   DatePicker,
-  Empty,
   Form,
   Input,
   Modal,
@@ -279,6 +281,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     useParticipantDirectoryMembers(isModalOpen);
   const [editingCycle, setEditingCycle] = useState<RegressionCycle | null>(null);
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(null);
+  const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
   const [selectedFunctionalityIds, setSelectedFunctionalityIds] = useState<string[]>([]);
   const [assignmentSelections, setAssignmentSelections] = useState<
     Record<string, string | undefined>
@@ -1315,7 +1318,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
     }
 
     if (cycle.pending > 0) {
-      message.warning('AÃºn hay casos pendientes por ejecutar');
+      message.warning('Aún hay casos pendientes por ejecutar');
       return;
     }
 
@@ -1342,7 +1345,13 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
 
     const savedCycle = await save(updatedCycle);
     setSelectedCycleId(savedCycle.id);
-    message.success('Ciclo finalizado correctamente');
+    setCompletionSummary({
+      kind: 'ciclo',
+      total: cycle.totalTests,
+      passed: cycle.passed,
+      failed: cycle.failed,
+      blocked: cycle.blocked,
+    });
   };
 
   const handleReopenCycle = async (cycle: RegressionCycle) => {
@@ -2394,7 +2403,7 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           ) : (
             <Card className="rounded-2xl border-qa-border shadow-sm">
               <div className="py-6">
-                <Empty description="No hay ciclos históricos de smoke para este proyecto." />
+                <BugitoEmpty pose="dormido" description="No hay ciclos históricos de smoke para este proyecto." />
                 <div className="mt-4 flex justify-center">
                   <Button
                     type="primary"
@@ -3170,6 +3179,10 @@ export default function SmokeCycles({ projectId }: { projectId?: string }) {
           </Form>
         </div>
       </Modal>
+      <BugitoCompletionModal
+        summary={completionSummary}
+        onClose={() => setCompletionSummary(null)}
+      />
     </>
   );
 }

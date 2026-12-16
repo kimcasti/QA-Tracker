@@ -37,6 +37,9 @@ import { qaBrand } from './theme/palette';
 import { observacionesConfig } from './config';
 import { useAppLanguage } from './i18n/LanguageProvider';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { ServiceUnavailableScreen } from './components/system/ServiceUnavailableScreen';
+import { NotFoundScreen } from './components/system/NotFoundScreen';
+import { SessionExpiredModal } from './components/system/SessionExpiredModal';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const FunctionalityList = lazy(() => import('./components/FunctionalityList'));
@@ -254,7 +257,9 @@ function normalizePublicPathname(pathname: string) {
 
 export default function App() {
   const location = useLocation();
-  const { status, isAuthenticated, user, logout } = useAuthSession();
+  const navigate = useNavigate();
+  const { status, isAuthenticated, user, logout, sessionNotice, dismissSessionNotice, retrySession } =
+    useAuthSession();
   const hideWhatsAppSupportButton = location.pathname === '/superadmin';
   const hasInvitationFlow = Boolean(new URLSearchParams(location.search).get('invitation'));
   const hasPasswordRecoveryFlow = location.pathname === '/reset-password' ||
@@ -303,15 +308,34 @@ export default function App() {
     );
   }
 
+  if (
+    status === 'unavailable' &&
+    publicView !== 'terms' &&
+    publicView !== 'privacy' &&
+    publicView !== 'ai-policy'
+  ) {
+    return <ServiceUnavailableScreen onRetry={retrySession} onLogout={logout} />;
+  }
+
   if (!isAuthenticated || !user || (publicView === 'auth' && (hasInvitationFlow || hasPasswordRecoveryFlow))) {
     return (
-      <Suspense fallback={<PageLoader />}>
-        {publicView === 'landing' ? <PublicLandingPage /> : null}
-        {publicView === 'terms' ? <TermsPage /> : null}
-        {publicView === 'privacy' ? <PrivacyPage /> : null}
-        {publicView === 'ai-policy' ? <AIPolicyPage /> : null}
-        {publicView === 'auth' ? <AuthPage /> : null}
-      </Suspense>
+      <>
+        <Suspense fallback={<PageLoader />}>
+          {publicView === 'landing' ? <PublicLandingPage /> : null}
+          {publicView === 'terms' ? <TermsPage /> : null}
+          {publicView === 'privacy' ? <PrivacyPage /> : null}
+          {publicView === 'ai-policy' ? <AIPolicyPage /> : null}
+          {publicView === 'auth' ? <AuthPage /> : null}
+        </Suspense>
+        <SessionExpiredModal
+          open={sessionNotice === 'expired'}
+          onClose={dismissSessionNotice}
+          onLogin={() => {
+            dismissSessionNotice();
+            if (publicView === 'landing') navigate('/auth?mode=login');
+          }}
+        />
+      </>
     );
   }
 
@@ -956,5 +980,5 @@ function WorkspaceApp({
     );
   }
 
-  return <Navigate to="/" replace />;
+  return <NotFoundScreen onGoHome={() => navigate('/')} />;
 }

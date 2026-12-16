@@ -19,6 +19,11 @@ const defaultTimers: BugHuntTimers = {
 export function createBugHuntStore(timers: BugHuntTimers = defaultTimers) {
   let squashed: ReadonlySet<string> = new Set();
   let lastSquashedId: string | null = null;
+  let respawnCount = 0;
+  // El acompañante sobrevive al cambio de vista: `awakened` nunca vuelve a `false`.
+  let awakened = false;
+  // `null` = sin elección del usuario: manda el tamaño de pantalla.
+  let minimized: boolean | null = null;
   const pending = new Map<string, unknown>();
   const listeners = new Set<() => void>();
 
@@ -30,6 +35,7 @@ export function createBugHuntStore(timers: BugHuntTimers = defaultTimers) {
       if (squashed.has(id)) return false;
       squashed = new Set(squashed).add(id);
       lastSquashedId = id;
+      awakened = true;
       pending.set(
         id,
         timers.set(() => {
@@ -37,6 +43,7 @@ export function createBugHuntStore(timers: BugHuntTimers = defaultTimers) {
           const next = new Set(squashed);
           next.delete(id);
           squashed = next;
+          respawnCount += 1;
           emit();
         }, respawnDelayMs(id)),
       );
@@ -56,7 +63,24 @@ export function createBugHuntStore(timers: BugHuntTimers = defaultTimers) {
     getLastSquashedId(): string | null {
       return lastSquashedId;
     },
-    /** Cancela los temporizadores y vacía el estado (pruebas). */
+    /** Cuántas reapariciones han ocurrido desde que se cargó la página (no se reinicia con `reset()`). */
+    getRespawnCount(): number {
+      return respawnCount;
+    },
+    /** `true` desde la primera captura; ni `reset()` lo devuelve a `false`. */
+    isAwakened(): boolean {
+      return awakened;
+    },
+    /** Elección del usuario sobre el acompañante, o `null` si aún no eligió. */
+    getMinimized(): boolean | null {
+      return minimized;
+    },
+    setMinimized(value: boolean) {
+      if (minimized === value) return;
+      minimized = value;
+      emit();
+    },
+    /** Cancela los temporizadores y vacía las capturas («Volver a jugar» y pruebas). */
     reset() {
       pending.forEach(handle => timers.clear(handle));
       pending.clear();

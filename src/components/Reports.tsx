@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
 import {
   Button,
   Card,
@@ -1608,7 +1609,7 @@ const QAProgressReport: React.FC<{
   );
 
   if (filteredRuns.length === 0) {
-    return <Empty description="No hay ejecuciones finalizadas para el filtro seleccionado" />;
+    return <BugitoEmpty pose="explorando" description="No hay ejecuciones finalizadas para el filtro seleccionado" />;
   }
 
   return (

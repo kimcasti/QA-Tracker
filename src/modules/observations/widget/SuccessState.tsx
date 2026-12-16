@@ -1,6 +1,6 @@
-import { CheckCircleFilled } from '@ant-design/icons';
 import { Button } from 'antd';
 import { useEffect, useRef } from 'react';
+import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import type { WidgetMessages } from './messages';
 
 interface Props {
@@ -14,7 +14,7 @@ export default function SuccessState({ t, onAnother, onClose }: Props) {
   useEffect(() => heading.current?.focus(), []);
   return (
     <div role="status" aria-live="polite" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <CheckCircleFilled className="text-5xl" style={{ color: 'var(--qa-color-status-completed, #149b8b)' }} aria-hidden />
+      <BugitoFigure pose="gracias" size={112} />
       <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold text-slate-800 outline-none">
         {t.successTitle}
       </h2>

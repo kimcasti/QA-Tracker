@@ -1,4 +1,5 @@
 import React, { type ReactNode } from 'react';
+import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { Alert, Button, Result, Space, Typography } from 'antd';
 import { reportAppError } from '../../../utils/errorMonitoring';
 
@@ -51,6 +52,7 @@ export class StoryMapErrorBoundary extends React.Component<
     return (
       <Result
         status="warning"
+        icon={<BugitoFigure pose="sorpresa" size={140} />}
         title="No pudimos renderizar el Story Map"
         subTitle="La vista falló al procesar una tarjeta o una relación. Puedes reintentar sin perder el resto del proyecto."
         extra={

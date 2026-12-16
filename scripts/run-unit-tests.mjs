@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { dirname, resolve, relative, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +17,7 @@ const files = folders.flatMap(folder => collect(join(root, folder))).sort();
 if (!files.length) throw new Error('No unit tests found.');
 const preload = join(root, 'scripts', 'unit-test-no-network.cjs').replaceAll('\\', '/');
 const nodeOptions = [process.env.NODE_OPTIONS, `--require="${preload}"`].filter(Boolean).join(' ');
-const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', ...process.argv.slice(2), ...files], {
+const result = spawnSync(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(root, 'scripts', 'unit-test-assets-register.mjs')).href, '--test', ...process.argv.slice(2), ...files], {
   cwd: root, stdio: 'inherit', env: { ...process.env, NODE_OPTIONS: nodeOptions },
 });
 if (result.error) throw result.error;

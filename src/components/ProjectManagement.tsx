@@ -4,11 +4,11 @@ import {
   Button,
   Card,
   Dropdown,
-  Empty,
   Form,
   Input,
   Modal,
   Select,
+  Skeleton,
   Space,
   Tag,
   Typography,
@@ -51,6 +51,7 @@ import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAcces
 import { useOrganizationUsage } from '../modules/workspace/hooks/useOrganizationUsage';
 import { renameActiveOrganization } from '../modules/workspace/services/workspaceService';
 import { Project, ProjectStatus } from '../types';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
 import { qaBrand, qaPalette, softSurface } from '../theme/palette';
 
 const { Title, Text, Paragraph } = Typography;
@@ -112,7 +113,7 @@ export default function ProjectManagement({
   onViewDetails,
   onOpenCreateModal,
 }: ProjectManagementProps) {
-  const { data: projects = [] } = useProjects();
+  const { data: projects = [], isLoading: isProjectsLoading } = useProjects();
   const {
     activeMembership,
     isViewer,
@@ -949,10 +950,25 @@ export default function ProjectManagement({
             className="qa-surface-card rounded-[28px]"
             styles={{ body: { padding: 32 } }}
           >
-            <Empty
-              description="No se encontraron proyectos con los filtros actuales."
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-            >
+            {isProjectsLoading ? (
+              <Skeleton active title paragraph={{ rows: 3 }} />
+            ) : projects.length === 0 ? (
+              <BugitoEmpty
+                pose="bienvenida"
+                size={140}
+                description={
+                  <div className="space-y-1">
+                    <div className="text-base font-semibold text-qa-text">
+                      Aquí vivirán tus proyectos
+                    </div>
+                    <div className="text-qa-secondary">
+                      {isViewer
+                        ? 'Todavía no hay proyectos en esta organización.'
+                        : 'Crea el primero para empezar a organizar funcionalidades, casos de prueba y ejecuciones.'}
+                    </div>
+                  </div>
+                }
+              >
               {!isViewer ? (
                 <Button
                   type="primary"
@@ -964,7 +980,25 @@ export default function ProjectManagement({
                   Crear proyecto
                 </Button>
               ) : null}
-            </Empty>
+              </BugitoEmpty>
+            ) : (
+              <BugitoEmpty
+                pose="explorando"
+                description="No se encontraron proyectos con los filtros actuales."
+              >
+              {!isViewer ? (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={onOpenCreateModal}
+                  disabled={!canCreateProjectsInUi}
+                  className="rounded-2xl px-5 font-semibold [&.ant-btn-disabled]:!border-qa-accent/30 [&.ant-btn-disabled]:!bg-qa-accent-soft/90 [&.ant-btn-disabled]:!text-qa-secondary [&.ant-btn-disabled]:!opacity-100"
+                >
+                  Crear proyecto
+                </Button>
+              ) : null}
+              </BugitoEmpty>
+            )}
           </Card>
         )}
 

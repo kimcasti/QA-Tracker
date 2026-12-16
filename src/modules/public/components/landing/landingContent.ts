@@ -183,7 +183,7 @@ export const pricingContent = {
 /** Reverso de las tarjetas de precios (cacería de bugs). */
 export const pricingBackContent = {
   huntTitle: (count: number) => `Este plan escondía ${count} bugs`,
-  huntDetail: 'Aplástalos todos.',
+  huntDetail: 'Atrápalos todos.',
   doneTitle: 'Plan sin bugs',
   doneDetail: 'Así debería sentirse cada entrega.',
   back: 'Volver al plan',

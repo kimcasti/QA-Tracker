@@ -1,3 +1,5 @@
+import { BugitoFigure } from '../../../../components/bugito/BugitoFigure';
+import { useMediaQuery } from '../../../../hooks/useMediaQuery';
 import { PUBLIC_CONTAINER } from '../PublicShell';
 import { testimonialsContent } from './landingContent';
 import { SectionHeading } from './SectionHeading';
@@ -32,12 +34,14 @@ function Quote({ item, large = false }: { item: Testimonial; large?: boolean }) 
 export function TestimonialsSection() {
   const featured = testimonialsContent.items.find(item => 'featured' in item);
   const others = testimonialsContent.items.filter(item => item !== featured);
+  // Una sola figura (y una sola animación) con el tamaño del breakpoint actual.
+  const isMd = useMediaQuery('(min-width: 768px)');
 
   return (
     <section
       id="clientes"
       aria-labelledby="clientes-titulo"
-      className="scroll-mt-20 bg-white py-12 sm:py-20 lg:py-24"
+      className="flow-root scroll-mt-20 bg-white pb-0 pt-12 sm:pt-20 lg:pt-24"
     >
       <div className={PUBLIC_CONTAINER}>
         <SectionHeading id="clientes-titulo">{testimonialsContent.title}</SectionHeading>
@@ -55,6 +59,14 @@ export function TestimonialsSection() {
                 <Quote item={item} />
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Decorativo: Bugito acecha sobre la costura con la franja marina. El -mb compensa
+            el margen transparente del .webp (~6 px a 320 px de alto) para que los pies toquen. */}
+        <div className="mt-10 sm:mt-14 md:mr-[340px] lg:mr-[444px]">
+          <div className="-mb-[2px] md:-mb-[3px]">
+            <BugitoFigure pose="ninja" size={isMd ? 150 : 112} className="!ml-auto !mr-0" />
           </div>
         </div>
       </div>

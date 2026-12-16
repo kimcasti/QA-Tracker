@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Button, DatePicker, Empty, Input, Pagination, Tooltip, Typography } from 'antd';
+import { BugitoEmpty } from '../bugito/BugitoEmpty';
+import { Button, DatePicker, Input, Pagination, Tooltip, Typography } from 'antd';
 import {
   ClockCircleOutlined,
   EditOutlined,
@@ -334,7 +335,8 @@ export function MeetingNotesList({
           </div>
         </>
       ) : (
-        <Empty
+        <BugitoEmpty
+          pose={hasFilters ? 'explorando' : 'dormido'}
           className="mt-6"
           description={
             hasFilters

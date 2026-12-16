@@ -8,6 +8,7 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { Button, Modal, Tag, Typography } from 'antd';
+import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { qaPalette, softSurface } from '../../../theme/palette';
 
 const { Text, Title, Paragraph } = Typography;
@@ -40,7 +41,7 @@ const planCards = [
     key: 'growth',
     name: 'Growth',
     badge: 'Recomendado',
-    icon: <RocketOutlined style={{ color: '#6D5EF9', fontSize: 18 }} />,
+    icon: <RocketOutlined style={{ color: qaPalette.accent, fontSize: 18 }} />,
     points: [
       'Hasta 15 proyectos y 25 usuarios',
       'IA con cupo mensual y reportes avanzados',
@@ -82,31 +83,39 @@ export function UpgradeModal({
       open={open}
       onCancel={onClose}
       footer={null}
-      width={980}
+      width={1120}
       destroyOnHidden
       title={null}
     >
       <div className="space-y-6">
-        <div className="rounded-[28px] border border-slate-200/80 bg-[linear-gradient(135deg,rgba(109,94,249,0.08)_0%,rgba(255,255,255,1)_48%,rgba(23,182,211,0.08)_100%)] p-6">
+        <div className="rounded-[28px] border border-slate-200/80 bg-linear-135 from-qa-primary/8 via-qa-card to-qa-accent/10 p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-2xl">
-              <Tag
-                variant="filled"
-                className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#6D5EF9]"
-                style={{ backgroundColor: 'rgba(109,94,249,0.12)' }}
-              >
-                Planes QA Tracker
-              </Tag>
-              <Title level={3} className="!mb-2 !mt-4 !text-slate-950">
-                {title}
-              </Title>
-              <Paragraph className="!mb-0 max-w-2xl text-sm leading-7 text-slate-600">
-                {description}
-              </Paragraph>
+            <div className="flex items-start gap-5">
+              <div className="hidden shrink-0 sm:block">
+                <BugitoFigure pose="despliegue" size={104} />
+              </div>
+              <div className="max-w-2xl">
+                <Tag
+                  variant="filled"
+                  className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em]"
+                  style={{
+                    color: qaPalette.primary,
+                    backgroundColor: softSurface(qaPalette.primary),
+                  }}
+                >
+                  Planes QA Tracker
+                </Tag>
+                <Title level={3} className="!mb-2 !mt-4 !text-slate-950">
+                  {title}
+                </Title>
+                <Paragraph className="!mb-0 max-w-2xl text-sm leading-7 text-slate-600">
+                  {description}
+                </Paragraph>
+              </div>
             </div>
 
-            <div className="rounded-[22px] border border-white/80 bg-white/90 px-4 py-4 shadow-sm">
-              <Text className="block text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+            <div className="rounded-[22px] border border-white/80 bg-white/90 px-4 py-4 shadow-sm lg:min-w-[200px] lg:shrink-0">
+              <Text className="block whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
                 Organización
               </Text>
               <Title level={5} className="!mb-0 !mt-2 !text-slate-900">
@@ -130,7 +139,7 @@ export function UpgradeModal({
                 key={plan.key}
                 className={`rounded-[28px] border p-5 shadow-[0_16px_34px_rgba(16,42,67,0.05)] ${
                   isGrowth
-                    ? 'border-[rgba(109,94,249,0.22)] bg-[linear-gradient(180deg,rgba(109,94,249,0.08)_0%,rgba(255,255,255,1)_36%)]'
+                    ? 'border-qa-accent/30 bg-linear-to-b from-qa-accent/10 to-qa-card'
                     : 'border-slate-200/80 bg-white'
                 }`}
               >
@@ -140,9 +149,9 @@ export function UpgradeModal({
                       variant="filled"
                       className="m-0 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em]"
                       style={{
-                        color: isGrowth ? '#6D5EF9' : isEnterprise ? '#B45309' : qaPalette.primary,
+                        color: isGrowth ? qaPalette.primary : isEnterprise ? '#B45309' : qaPalette.primary,
                         backgroundColor: isGrowth
-                          ? 'rgba(109,94,249,0.10)'
+                          ? softSurface(qaPalette.accent)
                           : isEnterprise
                             ? 'rgba(217,119,6,0.10)'
                             : softSurface(qaPalette.primary),
@@ -156,7 +165,7 @@ export function UpgradeModal({
                     <Text
                       className="mt-1 block text-lg font-semibold"
                       style={{
-                        color: isGrowth ? '#6D5EF9' : isEnterprise ? '#B45309' : qaPalette.primary,
+                        color: isGrowth ? qaPalette.primary : isEnterprise ? '#B45309' : qaPalette.primary,
                       }}
                     >
                       {plan.key === 'starter'

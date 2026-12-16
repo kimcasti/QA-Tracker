@@ -5,7 +5,6 @@ import {
   Card,
   Col,
   DatePicker,
-  Empty,
   Form,
   Input,
   Modal,
@@ -81,6 +80,9 @@ import {
   OperatingSystem,
 } from '../types';
 import { labelTestResult } from '../i18n/labels';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
+import { BugitoCompletionModal } from './bugito/BugitoCompletionModal';
+import type { CompletionInput } from './bugito/completionSummary';
 import { exportCycleToCSV } from '../utils/exportUtils';
 import { previewNextInternalBugId, syncBugReport } from '../services/bugTrackerService';
 import dayjs from 'dayjs';
@@ -287,6 +289,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     useParticipantDirectoryMembers(isModalOpen);
   const [editingCycle, setEditingCycle] = useState<RegressionCycle | null>(null);
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(null);
+  const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
   const [selectedFunctionalityIds, setSelectedFunctionalityIds] = useState<string[]>([]);
   const [assignmentSelections, setAssignmentSelections] = useState<
     Record<string, string | undefined>
@@ -1339,7 +1342,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     }
 
     if (cycle.pending > 0) {
-      message.warning('AÃºn hay casos pendientes por ejecutar');
+      message.warning('Aún hay casos pendientes por ejecutar');
       return;
     }
 
@@ -1350,7 +1353,13 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
     const savedCycle = await save(updatedCycle);
     setSelectedCycleId(savedCycle.id);
-    message.success('Ciclo finalizado correctamente');
+    setCompletionSummary({
+      kind: 'ciclo',
+      total: cycle.totalTests,
+      passed: cycle.passed,
+      failed: cycle.failed,
+      blocked: cycle.blocked,
+    });
   };
 
   const handleReopenCycle = async (cycle: RegressionCycle) => {
@@ -2458,7 +2467,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           ) : (
             <Card className="rounded-2xl border-qa-border shadow-sm">
               <div className="py-6">
-                <Empty description="No hay ciclos históricos de regresión para este proyecto." />
+                <BugitoEmpty pose="dormido" description="No hay ciclos históricos de regresión para este proyecto." />
                 <div className="mt-4 flex justify-center">
                   <Button
                     type="primary"
@@ -3194,6 +3203,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           </Form>
         </div>
       </Modal>
+      <BugitoCompletionModal
+        summary={completionSummary}
+        onClose={() => setCompletionSummary(null)}
+      />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
 import { baseParticipantsLabel } from './about/projectAccessText';
@@ -1647,8 +1648,9 @@ export default function AboutView({ project }: AboutViewProps) {
                                 <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
                               </div>
                             ) : (
-                              <Empty
-                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                              <BugitoEmpty
+                                pose="pensando"
+                                size={104}
                                 description="Aún no has generado el análisis del proyecto."
                               />
                             )}

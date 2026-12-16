@@ -59,13 +59,21 @@ export function getStoredToken() {
   return readSessionValue(JWT_STORAGE_KEY) ?? migrateLegacyLocalValue(JWT_STORAGE_KEY);
 }
 
-export function setStoredToken(token: string | null) {
+export type AuthClearedReason = 'expired';
+
+export interface AuthClearedDetail {
+  reason?: AuthClearedReason;
+}
+
+export function setStoredToken(token: string | null, reason?: AuthClearedReason) {
   if (typeof window === 'undefined') return;
 
   if (!token) {
     writeSessionValue(JWT_STORAGE_KEY, null);
     clearLegacyLocalValue(JWT_STORAGE_KEY);
-    window.dispatchEvent(new Event(AUTH_CLEARED_EVENT));
+    window.dispatchEvent(
+      new CustomEvent<AuthClearedDetail>(AUTH_CLEARED_EVENT, { detail: { reason } }),
+    );
     return;
   }
 
@@ -73,8 +81,8 @@ export function setStoredToken(token: string | null) {
   clearLegacyLocalValue(JWT_STORAGE_KEY);
 }
 
-export function clearStoredToken() {
-  setStoredToken(null);
+export function clearStoredToken(reason?: AuthClearedReason) {
+  setStoredToken(null, reason);
 }
 
 export function toApiError(error: unknown) {
@@ -203,10 +211,9 @@ Http.interceptors.request.use(async config => withAuthHeader(config));
 Http.interceptors.response.use(
   response => response,
   (error: AxiosResponseError) => {
-    if (
-      error.response?.status === HttpStatusCode.Unauthorized ||
-      isActiveMembershipRequiredError(error)
-    ) {
+    if (error.response?.status === HttpStatusCode.Unauthorized) {
+      clearStoredToken('expired');
+    } else if (isActiveMembershipRequiredError(error)) {
       clearStoredToken();
     }
 

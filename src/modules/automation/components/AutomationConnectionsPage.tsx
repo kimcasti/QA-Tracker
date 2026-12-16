@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { BugitoEmpty } from '../../../components/bugito/BugitoEmpty';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Card, Checkbox, Empty, Form, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
+import { Alert, App, Button, Card, Checkbox, Form, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
 import { useProjects } from '../../projects/hooks/useProjects';
 import { useConnections } from '../hooks/useConnections';
 
@@ -34,7 +35,7 @@ export default function AutomationConnectionsPage() {
         </>}
       </Card>
       <Card title="Mis conexiones activas">
-        {list.isLoading ? <Spin /> : list.isError ? <Alert type="error" title="No se pudieron cargar las conexiones" action={<Button onClick={() => list.refetch()}>Reintentar</Button>} /> : !list.data?.length ? <Empty description="No tienes conexiones activas" /> : <Space orientation="vertical" className="w-full" size="middle">{list.data.map(connection => <div key={connection.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        {list.isLoading ? <Spin /> : list.isError ? <Alert type="error" title="No se pudieron cargar las conexiones" action={<Button onClick={() => list.refetch()}>Reintentar</Button>} /> : !list.data?.length ? <BugitoEmpty pose="computadora" description="No tienes conexiones activas" /> : <Space orientation="vertical" className="w-full" size="middle">{list.data.map(connection => <div key={connection.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div><Typography.Text strong>{connection.label}</Typography.Text><div>{connection.projectName} · {connection.projectKey}</div><Typography.Text type="secondary">Vence: {new Date(connection.expiresAt).toLocaleDateString()}</Typography.Text></div>
           <Popconfirm title="¿Revocar esta conexión?" description="El script necesitará una nueva autorización." onConfirm={async () => { try { await revoke.mutateAsync(connection.id); message.success('Conexión revocada'); } catch (error) { message.error(errorMessage(error)); } }}><Button danger loading={revoke.isPending}>Revocar</Button></Popconfirm>
         </div>)}</Space>}

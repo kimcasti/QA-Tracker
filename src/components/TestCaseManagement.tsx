@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { BugitoEmpty } from './bugito/BugitoEmpty';
 import {
   Table,
   Button,
@@ -1385,7 +1386,13 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   locale={{
                     emptyText: isError
                       ? 'No se pudieron cargar los casos de prueba.'
-                      : 'Aún no hay casos de prueba registrados para esta funcionalidad.',
+                      : (
+                        <BugitoEmpty
+                          pose="casos-de-prueba"
+                          size={104}
+                          description="Aún no hay casos de prueba registrados para esta funcionalidad."
+                        />
+                      ),
                   }}
                   expandable={{
                     expandedRowRender: record => (

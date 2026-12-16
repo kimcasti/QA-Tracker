@@ -14,6 +14,22 @@ function subscribeDesktop(onChange: () => void) {
 const getDesktop = () => window.matchMedia(DESKTOP_QUERY).matches;
 const getDesktopServer = () => true;
 
+export function useIsDesktop(): boolean {
+  return useSyncExternalStore(subscribeDesktop, getDesktop, getDesktopServer);
+}
+
+/** Estado del acompañante que sobrevive al cambio de vista. */
+export function useCompanionState() {
+  const awakened = useSyncExternalStore(bugHuntStore.subscribe, bugHuntStore.isAwakened, bugHuntStore.isAwakened);
+  const choice = useSyncExternalStore(bugHuntStore.subscribe, bugHuntStore.getMinimized, bugHuntStore.getMinimized);
+  const isDesktop = useIsDesktop();
+  return { awakened, minimized: choice ?? !isDesktop };
+}
+
+export function useRespawnCount(): number {
+  return useSyncExternalStore(bugHuntStore.subscribe, bugHuntStore.getRespawnCount, bugHuntStore.getRespawnCount);
+}
+
 export function useBugHunt() {
   const squashedIds = useSyncExternalStore(bugHuntStore.subscribe, bugHuntStore.getSnapshot, bugHuntStore.getSnapshot);
   const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktop, getDesktopServer);

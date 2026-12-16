@@ -61,6 +61,7 @@ export function NavyBackdropDecor({ variant = 'hero' }: { variant?: NavyBackdrop
           <HuntBug
             key={bug.id}
             id={bug.id}
+            kind={bug.kind}
             size={bug.size}
             rotate={bug.rotate}
             opacity={bug.opacity}
@@ -79,6 +80,7 @@ export function NavyBackdropDecor({ variant = 'hero' }: { variant?: NavyBackdrop
           <HuntBug
             key={`${bug.id}-m`}
             id={bug.id}
+            kind={bug.kind}
             size={slot.size}
             rotate={slot.rotate}
             opacity={bug.opacity}

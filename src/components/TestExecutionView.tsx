@@ -122,6 +122,8 @@ import { qaPalette } from '../theme/palette';
 import { softTagStyle } from '../theme/statusStyles';
 import { previewNextInternalBugId, syncBugReport } from '../services/bugTrackerService';
 import BugHistoryView from './BugHistoryView';
+import { BugitoCompletionModal } from './bugito/BugitoCompletionModal';
+import type { CompletionInput } from './bugito/completionSummary';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import dayjs from 'dayjs';
 import type { MenuProps } from 'antd';
@@ -1507,6 +1509,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(isModalOpen);
   const [activeTestRun, setActiveTestRun] = useState<TestRun | null>(null);
+  const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
   const [hasExploratoryDrafts, setHasExploratoryDrafts] = useState(false);
   const { setDirty: setWorkspaceExploratoryDrafts } = useExploratoryNavigationGuard();
   const reportExploratoryDrafts = useCallback((dirty: boolean) => {
@@ -2801,7 +2804,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           removeMissingResults: false,
         },
       });
-      message.success(`Ejecución guardada como ${status}`);
+      if (isFinalStatus) {
+        setCompletionSummary({
+          kind: 'ejecucion',
+          total: executionResults.length,
+          passed: executionResults.filter(result => result.result === TestResult.PASSED).length,
+          failed: executionResults.filter(result => result.result === TestResult.FAILED).length,
+          blocked: executionResults.filter(result => result.result === TestResult.BLOCKED).length,
+        });
+      } else {
+        message.success(`Ejecución guardada como ${status}`);
+      }
       if (isFinalStatus) {
         setActiveTestRun(null);
         setExecutionResults([]);
@@ -6193,6 +6206,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           {testRunPlanningFormContent}
         </div>
       </Modal>
+      <BugitoCompletionModal
+        summary={completionSummary}
+        onClose={() => setCompletionSummary(null)}
+      />
     </div>
   );
 }
