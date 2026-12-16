@@ -5,7 +5,7 @@ import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent, stripHtmlToText } from '../../../utils/evidenceRichText';
 import type { Functionality, TestRun } from '../../../types';
 import type { ExploratoryNote, ExploratoryNoteType, ExploratoryNotebookData } from '../types/exploratory';
-import { emptyNotebook, newNote, noteIsDirty, NOTE_TYPES, saveNote, notebookCounts, notebookSummary, GENERAL_TEMPLATE, safeReferenceUrl, prepareExploratoryIssue } from './exploratoryNotebookModel';
+import { emptyNotebook, newNote, noteIsDirty, NOTE_TYPES, saveNote, notebookCounts, notebookSummary, splitByNotes, GENERAL_TEMPLATE, safeReferenceUrl, prepareExploratoryIssue } from './exploratoryNotebookModel';
 import './ExploratoryNotebook.css';
 
 export interface ExploratoryNotebookProps {
@@ -44,6 +44,8 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [referenceEditing, setReferenceEditing] = useState<string | null>(null);
   const [jiraNoteId, setJiraNoteId] = useState<string | null>(null);
+  const [titleFocusRequest, setTitleFocusRequest] = useState(0);
+  const titleRef = useRef<HTMLInputElement>(null);
   const conclusions = conclusionDraft ?? data.conclusionsHtml;
   const conclusionDirty = conclusionDraft !== null && conclusionDraft !== data.conclusionsHtml;
   const counts = notebookCounts(data);
@@ -90,6 +92,8 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     document.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('keydown', handleKey); if (previousFocus?.isConnected) previousFocus.focus(); };
   }, [discardOpen, templateOpen, finishDialog]);
+  // Declared after the dialog effect on purpose: its cleanup restores focus first, then the title takes it.
+  useEffect(() => { if (titleFocusRequest) titleRef.current?.focus(); }, [titleFocusRequest]);
   const update = (changes: Partial<ExploratoryNote>) => setDrafts(previous => {
     const next = { ...previous };
     const updated = { ...note, ...changes };
@@ -143,6 +147,14 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     if (!drafts.new) setDrafts(previous => ({ ...previous, new: makeNote(lastFunctionality) }));
     setSelected('new');
   };
+  const grouping = splitByNotes(functionalities, data);
+  const optionLabel = (id: string) => { const count = grouping.noteCounts[id] || 0; return count ? `${featureName(id)} · ${count} ${count === 1 ? 'nota' : 'notas'}` : featureName(id); };
+  const writeNoteFor = (functionalityId: string) => {
+    if (!editable) return;
+    // The review dialog only opens without pending drafts, so reusing the clean new draft loses nothing.
+    setDrafts(previous => ({ ...previous, new: { ...(previous.new ?? makeNote(functionalityId)), functionalityId } }));
+    setSelected('new'); setTab('notes'); setFinishDialog(null); setTitleFocusRequest(value => value + 1);
+  };
   const visibleNotes = data.notes.filter(item => (!featureFilter || item.functionalityId === featureFilter) && (!typeFilter || item.type === typeFilter)).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   return <section className="exploratory-notebook" aria-label="Cuaderno exploratorio">
@@ -152,7 +164,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     {!canEdit && <p className="en-muted">Solo lectura.</p>}
     {data.state === 'paused' && <p className="en-alert">La exploración está pausada. Reanuda para editar; tus borradores se conservan.</p>}
     {templateOpen && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label="Insertar plantilla General"><h2>¿Cómo insertar la plantilla General?</h2><p>La plantilla contiene preguntas orientativas, no resultados inferidos.</p><div className="en-actions"><button className="en-quiet" onClick={() => setTemplateOpen(false)}>Cancelar</button><button className="en-quiet" onClick={() => { setConclusionDraft(GENERAL_TEMPLATE); setTemplateOpen(false); }}>Reemplazar contenido</button><button className="en-primary" onClick={() => { setConclusionDraft(conclusions + GENERAL_TEMPLATE); setTemplateOpen(false); }}>Añadir al final</button></div></section></div>}
-    {finishDialog && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={finishDialog === 'dirty' ? 'Borradores pendientes' : 'Revisar finalización'}><h2>{finishDialog === 'dirty' ? 'Hay borradores sin guardar' : 'Revisar finalización'}</h2>{finishDialog === 'dirty' ? <><p>Guarda o descarta explícitamente tus borradores de notas y conclusiones antes de finalizar. No se ha finalizado la exploración.</p><div className="en-actions"><button className="en-primary" onClick={() => setFinishDialog(null)}>Volver al cuaderno</button></div></> : <><p className="en-muted">Revisa las mismas conclusiones del resumen. Finalizar bloqueará la edición del cuaderno.</p><EvidenceRichEditor aria-label="Conclusiones para finalizar" value={conclusions} disabled showMarkers={false} showImageUpload={false} minHeightClassName="en-note-height" /><div className="en-actions"><button className="en-quiet" disabled={pending} onClick={() => setFinishDialog(null)}>Cancelar</button><button className="en-primary" disabled={!editable} onClick={async () => { const result = await persist({ ...data, conclusionsHtml: conclusions, state: 'completed' }); if (result) { setConclusionDraft(null); setFinishDialog(null); } }}>Confirmar finalización</button></div></>}</section></div>}
+    {finishDialog && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={finishDialog === 'dirty' ? 'Borradores pendientes' : 'Revisar finalización'}><h2>{finishDialog === 'dirty' ? 'Hay borradores sin guardar' : 'Revisar finalización'}</h2>{finishDialog === 'dirty' ? <><p>Guarda o descarta explícitamente tus borradores de notas y conclusiones antes de finalizar. No se ha finalizado la exploración.</p><div className="en-actions"><button className="en-primary" onClick={() => setFinishDialog(null)}>Volver al cuaderno</button></div></> : <>{grouping.withoutNotes.length > 0 && <section className="en-alert en-unnoted" aria-label="Funcionalidades sin notas"><p><strong>{grouping.withoutNotes.length} {grouping.withoutNotes.length === 1 ? 'funcionalidad sin notas' : 'funcionalidades sin notas'}</strong></p><ul className="en-unnoted-list">{grouping.withoutNotes.map(item => <li key={item.id}><span>{featureName(item.id)}</span><button className="en-quiet" disabled={!editable} aria-label={`Escribir nota de ${featureName(item.id)}`} onClick={() => writeNoteFor(item.id)}>Escribir nota</button></li>)}</ul><p className="en-muted">Puedes finalizar igualmente, pero después no podrás añadir notas.</p></section>}<p className="en-muted">Revisa las mismas conclusiones del resumen. Finalizar bloqueará la edición del cuaderno.</p><EvidenceRichEditor aria-label="Conclusiones para finalizar" value={conclusions} disabled showMarkers={false} showImageUpload={false} minHeightClassName="en-note-height" /><div className="en-actions"><button className="en-quiet" disabled={pending} onClick={() => setFinishDialog(null)}>Cancelar</button><button className="en-primary" disabled={!editable} onClick={async () => { const result = await persist({ ...data, conclusionsHtml: conclusions, state: 'completed' }); if (result) { setConclusionDraft(null); setFinishDialog(null); } }}>Confirmar finalización</button></div></>}</section></div>}
     <div className="en-workspace" hidden={tab !== 'notes'}>
       <aside className={`en-history ${historyExpanded ? '' : 'is-collapsed'}`} aria-label="Índice de notas">
         <div className="en-history-heading"><h2>Bitácora <span>{data.notes.length}</span></h2><button className="en-quiet en-mobile-history" aria-expanded={historyExpanded} onClick={() => setHistoryExpanded(value => !value)}>{historyExpanded ? 'Ocultar historial' : 'Ver historial'}</button></div>
@@ -173,8 +185,8 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
         <p className="en-muted">Selecciona una nota del historial para consultarla o editarla.</p>
       </section> : <section className="en-editor" aria-label="Editor de nota">
         <header className="en-editor-heading"><div><h2>{selected === 'new' ? 'Nueva nota' : 'Editar nota'}</h2><p className="en-muted">Documenta mientras exploras.</p></div><div className="en-actions">{dirty && canEdit && <button className="en-quiet" disabled={pending} onClick={() => setDiscardOpen(true)}>Descartar cambios</button>}<span className="en-tag">{dirty ? 'Borrador sin guardar' : saved ? 'Nota guardada' : 'Borrador'}</span></div></header>
-        <div className="en-context"><label>Funcionalidad<select aria-label="Funcionalidad de la nota" value={note.functionalityId} disabled={!editable} onChange={event => update({ functionalityId: event.target.value })}><option value="" disabled>Selecciona una funcionalidad</option>{functionalities.map(item => <option key={item.id} value={item.id}>{featureName(item.id)}</option>)}</select></label><label>Tipo<select aria-label="Tipo de nota" value={note.type} disabled={!editable} onChange={event => update({ type: event.target.value as ExploratoryNoteType })}>{Object.entries(NOTE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
-        <div className="en-writing"><input className="en-title" aria-label="Título opcional" placeholder="Título opcional" value={note.title} disabled={!editable} onChange={event => update({ title: event.target.value })} />
+        <div className="en-context"><label>Funcionalidad<select aria-label="Funcionalidad de la nota" value={note.functionalityId} disabled={!editable} onChange={event => update({ functionalityId: event.target.value })}><option value="" disabled>Selecciona una funcionalidad</option>{grouping.withoutNotes.length > 0 && <optgroup label={`Sin notas (${grouping.withoutNotes.length})`}>{grouping.withoutNotes.map(item => <option key={item.id} value={item.id}>{optionLabel(item.id)}</option>)}</optgroup>}{grouping.withNotes.length > 0 && <optgroup label={`Con notas (${grouping.withNotes.length})`}>{grouping.withNotes.map(item => <option key={item.id} value={item.id}>{optionLabel(item.id)}</option>)}</optgroup>}</select></label><label>Tipo<select aria-label="Tipo de nota" value={note.type} disabled={!editable} onChange={event => update({ type: event.target.value as ExploratoryNoteType })}>{Object.entries(NOTE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
+        <div className="en-writing"><input ref={titleRef} className="en-title" aria-label="Título opcional" placeholder="Título opcional" value={note.title} disabled={!editable} onChange={event => update({ title: event.target.value })} />
           <EvidenceRichEditor key={selected} enableImageEditing aria-label="Contenido de la nota" value={note.contentHtml} onChange={contentHtml => update({ contentHtml })} disabled={!editable} showMarkers={false} showTables minHeightClassName="en-note-height" placeholder="¿Qué estás probando? ¿Qué descubriste? Escribe o pega una imagen aquí…" />
           <p className="en-muted">Adjunta una imagen o pégala con Ctrl + V.</p>
         </div>

@@ -20,7 +20,7 @@ window.mount = (overrides = {}) => {
  window.server = overrides.exploratoryNotebook;
  function Harness() {
  const [current, setCurrent] = useState(run);
- return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={[{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} onDirtyChange={value => window.dirty=value}
+ return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={overrides.functionalities || [{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} onDirtyChange={value => window.dirty=value}
  onSave={async data => { data=parseExploratoryNotebook(data); window.writes.push(data); await new Promise(resolve=>setTimeout(resolve,50)); if(window.failure) { const e = new Error(window.failure); if(window.failure==='uncertain') e.uncertain=true; throw e; } window.server={...data,revision:data.revision+1}; return window.server; }}
  onReload={async()=>{ if(window.reloadFails) throw new Error('Sin conexión'); setCurrent({...run, exploratoryNotebook:window.server}); }} /></QueryClientProvider>;
  }
@@ -365,9 +365,95 @@ try {
  await expect(noteEditor.locator('img')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Guardar nota',exact:true})).toBeDisabled();
  await expect.poll(()=>page.evaluate(()=>window.dirty)).toBe(false);
+
+ // Grouped functionality selector and unnoted-functionality warning on the finish review.
+ const scope=[{id:'F-1',documentId:'d1',module:'Registro',name:'Alta'},{id:'F-2',documentId:'d2',module:'Consulta',name:'Buscar'},{id:'F-3',documentId:'d3',module:'Reportes',name:'Exportar un informe con un nombre extraordinariamente largo para comprobar el ajuste de línea en pantallas pequeñas'}];
+ const longName=`${scope[2].module} / ${scope[2].name}`;
+ const featureSelect=page.getByLabel('Funcionalidad de la nota',{exact:true});
+ const groupLabels=()=>featureSelect.locator('optgroup').evaluateAll(groups=>groups.map(group=>group.label));
+ const optionTexts=()=>featureSelect.locator('option').evaluateAll(options=>options.map(option=>option.textContent));
+ const saveBitacoraNote=async(featureId,text)=>{await featureSelect.selectOption(featureId);await noteEditor.fill(text);await page.getByRole('button',{name:'Guardar nota',exact:true}).click();await expect(noteEditor).toBeEmpty();};
+ await page.setViewportSize({width:1280,height:900});
+ await page.evaluate(functionalities=>window.mount({functionalities}),scope);
+ await expect(noteEditor).toBeVisible();
+ assert.deepEqual(await groupLabels(),['Sin notas (3)'],'a group without options is not drawn');
+ assert.deepEqual(await optionTexts(),['Selecciona una funcionalidad','Registro / Alta','Consulta / Buscar',longName]);
+ await expect(featureSelect.locator('option[disabled]')).toHaveText('Selecciona una funcionalidad');
+ await saveBitacoraNote('F-2','Nota sobre Buscar');
+ await expect(featureSelect).toHaveValue('F-2','after saving the new note keeps the same functionality');
+ assert.deepEqual(await groupLabels(),['Sin notas (2)','Con notas (1)']);
+ assert.deepEqual(await optionTexts(),['Selecciona una funcionalidad','Registro / Alta',longName,'Consulta / Buscar · 1 nota']);
+ await saveBitacoraNote('F-2','Segunda nota sobre Buscar');
+ assert.deepEqual(await optionTexts(),['Selecciona una funcionalidad','Registro / Alta',longName,'Consulta / Buscar · 2 notas']);
+ await featureSelect.selectOption('F-1');
+ await noteEditor.fill('Borrador sin guardar sobre Alta');
+ assert.deepEqual(await groupLabels(),['Sin notas (2)','Con notas (1)'],'drafts do not count as notes');
+ await page.screenshot({path:join(scratch,'selector.png'),fullPage:true,animations:'disabled'});
+ await featureSelect.evaluate(select=>select.setAttribute('size','7'));
+ await page.locator('.en-context').screenshot({path:join(scratch,'selector-grupos.png'),animations:'disabled'});
+ await featureSelect.evaluate(select=>select.removeAttribute('size'));
+ await page.getByRole('button',{name:'Guardar nota',exact:true}).click();
+ await expect(noteEditor).toBeEmpty();
+ assert.deepEqual(await groupLabels(),['Sin notas (1)','Con notas (2)']);
+ // The history filter keeps listing every functionality, ungrouped.
+ assert.equal(await page.getByLabel('Filtrar notas por funcionalidad').locator('optgroup').count(),0);
+ // One functionality left without notes: warning with a direct way to write its note.
+ await page.getByRole('button',{name:'Finalizar exploración',exact:true}).click();
+ const reviewDialog=page.getByRole('dialog',{name:'Revisar finalización'});
+ await expect(reviewDialog.getByText('1 funcionalidad sin notas',{exact:true})).toBeVisible();
+ await expect(reviewDialog.getByRole('listitem')).toHaveCount(1);
+ await expect(reviewDialog.getByRole('listitem')).toContainText(longName);
+ await expect(reviewDialog).toContainText('Puedes finalizar igualmente, pero después no podrás añadir notas.');
+ await page.screenshot({path:join(scratch,'aviso-escritorio.png'),animations:'disabled'});
+ await page.setViewportSize({width:375,height:760});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ assert.ok((await reviewDialog.getByRole('button',{name:`Escribir nota de ${longName}`,exact:true}).boundingBox()).height>=44,'touch target >= 44px on mobile');
+ const dialogBox=await reviewDialog.boundingBox();
+ assert.ok(dialogBox.x>=0&&dialogBox.x+dialogBox.width<=375,'dialog fits 375px '+JSON.stringify(dialogBox));
+ await page.screenshot({path:join(scratch,'aviso-movil.png'),animations:'disabled'});
+ await reviewDialog.getByRole('button',{name:'Confirmar finalización',exact:true}).scrollIntoViewIfNeeded();
+ await expect(reviewDialog.getByRole('button',{name:'Confirmar finalización',exact:true})).toBeInViewport();
+ await page.setViewportSize({width:1280,height:900});
+ await reviewDialog.getByRole('button',{name:`Escribir nota de ${longName}`,exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(featureSelect).toHaveValue('F-3');
+ await expect(page.getByLabel('Título opcional',{exact:true})).toBeFocused();
+ await page.waitForTimeout(300);
+ await expect(page.getByLabel('Título opcional',{exact:true})).toBeFocused();
+ await expect(page.getByRole('heading',{name:'Nueva nota',exact:true})).toBeVisible();
+ assert.equal(await page.evaluate(()=>window.dirty),false,'nothing was lost or dirtied by jumping to the note');
+ assert.equal(await page.evaluate(()=>window.server.state),'active','writing a note does not finish');
+ // Not blocking: finishing anyway still works and leaves the notebook read-only.
+ await page.getByRole('button',{name:'Finalizar exploración',exact:true}).click();
+ await expect(page.getByRole('dialog')).toContainText('1 funcionalidad sin notas');
+ await page.getByRole('button',{name:'Confirmar finalización',exact:true}).click();
+ await expect(page.getByText('Exploración finalizada',{exact:true})).toBeVisible();
+ assert.equal(await page.evaluate(()=>window.server.state),'completed');
+ // Several pending ones: plural title, and the written note leaves the list when reopened.
+ await page.evaluate(functionalities=>window.mount({functionalities}),scope);
+ await page.getByRole('button',{name:'Finalizar exploración',exact:true}).click();
+ await expect(reviewDialog.getByText('3 funcionalidades sin notas',{exact:true})).toBeVisible();
+ await expect(reviewDialog.getByRole('listitem')).toHaveCount(3);
+ await reviewDialog.getByRole('button',{name:'Escribir nota de Consulta / Buscar',exact:true}).click();
+ await expect(featureSelect).toHaveValue('F-2');
+ await expect(page.getByLabel('Título opcional',{exact:true})).toBeFocused();
+ await saveBitacoraNote('F-2','Nota escrita desde el aviso');
+ await page.getByRole('button',{name:'Finalizar exploración',exact:true}).click();
+ await expect(reviewDialog.getByText('2 funcionalidades sin notas',{exact:true})).toBeVisible();
+ await expect(reviewDialog.getByRole('listitem')).toHaveCount(2);
+ await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ // Every functionality has notes: the dialog is the same as before, without warning.
+ const everyNote=scope.map((item,index)=>({id:`n-${index}`,functionalityId:item.id,type:'Observación',title:`Nota ${index}`,contentHtml:'<p>Texto</p>',createdAt:`2026-12-08T12:0${index}:00.000Z`,updatedAt:`2026-12-08T12:0${index}:00.000Z`}));
+ await page.evaluate(([functionalities,notes])=>window.mount({functionalities,exploratoryNotebook:{schemaVersion:1,revision:1,state:'active',conclusionsHtml:'',functionalityStates:{},notes}}),[scope,everyNote]);
+ assert.deepEqual(await groupLabels(),['Con notas (3)']);
+ await page.getByRole('button',{name:'Finalizar exploración',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Revisar finalización'})).toBeVisible();
+ await expect(page.getByLabel('Funcionalidades sin notas',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('Puedes finalizar igualmente',{exact:false})).toHaveCount(0);
+ await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
- const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','history type filter and thin SVG marker','390px no overflow and collapsible history'], requests:requests.length, pageErrors:errors.length, scratch };
+ const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','grouped selector with counts and group order','selector updates after saving and ignores drafts','finish review warning for one and several unnoted functionalities','Escribir nota selects the functionality and focuses the title','finish anyway with warning','no warning when every functionality has notes','375px review dialog without overflow','history type filter and thin SVG marker','390px no overflow and collapsible history'], requests:requests.length, pageErrors:errors.length, scratch };
  await writeFile(join(scratch,'notebook-result.json'),JSON.stringify(result,null,2));
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }

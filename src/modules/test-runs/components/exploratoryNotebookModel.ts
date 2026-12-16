@@ -46,6 +46,15 @@ export function notebookSummary(data: ExploratoryNotebookData) {
   return { types, functionalities: [...groups.values()] };
 }
 
+/** Splits the scope by whether a functionality already has saved notes (drafts never count). Keeps the incoming order in both groups. */
+export function splitByNotes<T extends { id: string }>(functionalities: readonly T[], data: Pick<ExploratoryNotebookData, 'notes'>) {
+  const noteCounts: Record<string, number> = {};
+  for (const note of data.notes) noteCounts[note.functionalityId] = (noteCounts[note.functionalityId] || 0) + 1;
+  const withoutNotes: T[] = [], withNotes: T[] = [];
+  for (const item of functionalities) (noteCounts[item.id] ? withNotes : withoutNotes).push(item);
+  return { withoutNotes, withNotes, noteCounts };
+}
+
 export function emptyNotebook(): ExploratoryNotebookData {
   return { schemaVersion: 1, revision: 0, state: 'active', conclusionsHtml: '', functionalityStates: {}, notes: [] };
 }

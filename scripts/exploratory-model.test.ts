@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyNotebook, newNote, saveNote, noteIsDirty, notebookCounts, safeReferenceUrl, prepareExploratoryIssue, GENERAL_TEMPLATE } from '../src/modules/test-runs/components/exploratoryNotebookModel';
+import { emptyNotebook, newNote, saveNote, noteIsDirty, notebookCounts, safeReferenceUrl, splitByNotes, prepareExploratoryIssue, GENERAL_TEMPLATE } from '../src/modules/test-runs/components/exploratoryNotebookModel';
 import * as notebookModel from '../src/modules/test-runs/components/exploratoryNotebookModel';
 
 test('new notes default to observation without inferring functionality progress', () => {
@@ -68,4 +68,30 @@ test('clearing optional references omits empty URL values accepted by neither tr
   const saved = saveNote(emptyNotebook(), note, '2026-12-08T12:01:00Z').notes[0];
   assert.equal(Object.hasOwn(saved, 'jiraIssueKey'), false);
   assert.equal(Object.hasOwn(saved, 'jiraIssueUrl'), false);
+});
+
+test('splitByNotes separates scope by saved notes, keeps order and counts per functionality', () => {
+  const scope = [{ id: 'F-1' }, { id: 'F-2' }, { id: 'F-3' }, { id: 'F-4' }];
+  const data = emptyNotebook();
+  data.notes = [newNote('F-3', 'a', 'now'), newNote('F-1', 'b', 'now'), newNote('F-3', 'c', 'now')];
+  const result = splitByNotes(scope, data);
+  assert.deepEqual(result.withoutNotes.map(item => item.id), ['F-2', 'F-4']);
+  assert.deepEqual(result.withNotes.map(item => item.id), ['F-1', 'F-3']);
+  assert.equal(result.noteCounts['F-3'], 2);
+  assert.equal(result.noteCounts['F-1'], 1);
+  assert.equal(result.noteCounts['F-2'], undefined);
+});
+
+test('splitByNotes handles all noted, none noted and notes outside the scope', () => {
+  const scope = [{ id: 'F-1' }, { id: 'F-2' }];
+  assert.deepEqual(splitByNotes(scope, emptyNotebook()), { withoutNotes: scope, withNotes: [], noteCounts: {} });
+  const all = { ...emptyNotebook(), notes: [newNote('F-2', 'a', 'now'), newNote('F-1', 'b', 'now')] };
+  const full = splitByNotes(scope, all);
+  assert.deepEqual(full.withoutNotes, []);
+  assert.deepEqual(full.withNotes.map(item => item.id), ['F-1', 'F-2']);
+  const outside = { ...emptyNotebook(), notes: [newNote('F-9', 'x', 'now')] };
+  const result = splitByNotes(scope, outside);
+  assert.deepEqual(result.withoutNotes.map(item => item.id), ['F-1', 'F-2']);
+  assert.deepEqual(result.withNotes, []);
+  assert.deepEqual(splitByNotes([], outside).withoutNotes, []);
 });
