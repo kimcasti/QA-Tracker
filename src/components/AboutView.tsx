@@ -1,5 +1,7 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
+import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
+import { baseParticipantsLabel } from './about/projectAccessText';
 import ProjectEditModal from './about/ProjectEditModal';
 import { ProjectAccountsPanel } from './about/ProjectAccountsPanel';
 import { useEnvironmentAccounts } from '../modules/projects/hooks/useEnvironmentAccounts';
@@ -1826,31 +1828,12 @@ export default function AboutView({ project }: AboutViewProps) {
                         icon={<TeamOutlined className="text-2xl" />}
                         accent={qaPalette.functionalityStatus.completed}
                       >
+                        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8">
                         <ProjectExternalContactsDisclosure key={project.documentId || project.id}
-                          title="Miembros con cuenta" count={projectAccessMembers.length}>
-                        <Text className="mb-3 block text-qa-secondary">
-                          {projectAccessMembers.length} miembros con acceso a este proyecto
-                        </Text>
-                        {projectAccessMembers.length > 0 ? (
-                          <div className="flex flex-wrap gap-3">
-                            {projectAccessMembers.map(member => (
-                              <Tag
-                                key={member.documentId}
-                                variant="filled"
-                                className="m-0 rounded-full px-4 py-2 text-qa-text"
-                                style={{ backgroundColor: softSurface(qaPalette.accent) }}
-                              >
-                                {member.name}
-                              </Tag>
-                            ))}
-                          </div>
-                        ) : (
-                          <Empty description="No hay miembros con acceso definidos para este proyecto." />
-                        )}
+                          title="Miembros con cuenta" count={projectAccessMembers.length}
+                          footer={baseParticipantsLabel(stats.participants)}>
+                          <ProjectAccessMemberList members={projectAccessMembers} />
                         </ProjectExternalContactsDisclosure>
-                        <Text className="mt-5 block text-qa-secondary">
-                          {stats.participants} participantes base asociados al proyecto
-                        </Text>
                         <ProjectExternalContacts
                           key={`${activeMembership?.organization?.documentId || ''}:${project.documentId || ''}`}
                           scope={{
@@ -1862,6 +1845,7 @@ export default function AboutView({ project }: AboutViewProps) {
                               ? 'active' : 'inactive',
                           }}
                         />
+                        </div>
                       </SurfaceCard>
                     </Col>
                   </Row>

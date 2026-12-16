@@ -137,18 +137,27 @@ try {
 
   const warning = page.getByText('No pudimos verificar los contactos externos de este proyecto.', { exact: true });
   await warning.waitFor();
-  const section = page.getByRole('region', { name: 'Participantes externos (sin cuenta)' });
+  const section = page.getByRole('region', { name: 'Participantes externos', exact: true });
   const memberToggle = page.getByRole('button', { name: /^Miembros con cuenta \(/ });
-  assert.equal(await memberToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await page.getByText('Miembro con cuenta de prueba', { exact: true }).isVisible(), false);
-  await memberToggle.click();
-  await page.getByText('Miembro con cuenta de prueba', { exact: true }).waitFor();
+  const memberText = page.getByText('Miembro con cuenta de prueba', { exact: true });
   assert.equal(await memberToggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(await memberText.isVisible(), true);
   await memberToggle.click();
-  const externalToggle = section.getByRole('button', { name: /^Participantes externos \(sin cuenta\) \(/ });
+  assert.equal(await memberToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await memberText.isVisible(), false);
+  await memberToggle.click();
+  await memberText.waitFor();
+  assert.equal(await memberToggle.getAttribute('aria-expanded'), 'true');
+  const externalToggle = section.getByRole('button', { name: /^Participantes externos \(/ });
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
+  await externalToggle.click();
   assert.equal(await externalToggle.getAttribute('aria-expanded'), 'false');
-  assert.equal(await section.getByText('Contacto externo existente', { exact: true }).isVisible(), false);
-  cases.push('Both participant lists default collapsed with accessible count toggles; add and errors stay visible');
+  assert.equal(await warning.isVisible(), true, 'Verification warning stays visible with the panel collapsed');
+  assert.equal(await section.getByRole('button', { name: 'Agregar externo', exact: true }).isVisible(), true,
+    'Add action stays visible with the panel collapsed');
+  await externalToggle.click();
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
+  cases.push('Both participant lists default expanded with accessible count toggles; they collapse and re-expand; add and errors stay visible when collapsed');
   const add = section.getByRole('button', { name: 'Agregar externo', exact: true });
   assert.equal(await add.count(), 1, 'Load failure must retain a discoverable add action inside the access card');
   assert.equal(await section.getByText('No hay contactos externos para este proyecto.', { exact: true }).count(), 0,
@@ -182,11 +191,14 @@ try {
   const beforeSave = { projectReads, contactReads };
   await dialog.getByRole('button', { name: 'Guardar contacto externo', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
+  await externalToggle.focus();
+  await page.keyboard.press('Enter');
   assert.equal(await externalToggle.getAttribute('aria-expanded'), 'false');
   await page.getByText('Acceso al proyecto', { exact: true }).locator('xpath=ancestor::div[contains(@class,"qa-surface-card")][1]')
     .screenshot({ path: path.join(output, 'collapsed-desktop.png'), animations: 'disabled' });
-  await externalToggle.focus();
   await page.keyboard.press('Enter');
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
   await section.getByText('Contacto sintético nuevo', { exact: true }).waitFor();
   assert.equal(writes.length, 1);
   assert.equal(writes[0].method, 'POST');
@@ -253,7 +265,7 @@ try {
   contactFailure = false;
   await page.getByRole('button', { name: 'Reintentar verificación', exact: true }).click();
   await warning.waitFor({ state: 'hidden' });
-  await externalToggle.click();
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
   await page.getByText('Contacto sintético nuevo', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Agregar externo', exact: true }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Editar contacto/ }).count(), 0);
@@ -262,7 +274,13 @@ try {
   assert.equal(await page.getByRole('button', { name: /^Eliminar contacto/ }).count(), 0);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(origin + '/__qa_local?view=about&tab=acceso', { waitUntil: 'networkidle' });
-  await externalToggle.click();
+  assert.equal(await externalToggle.getAttribute('aria-expanded'), 'true');
+  await section.getByText('Contacto externo existente', { exact: true }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.waitForTimeout(300);
+  await page.getByText('Acceso al proyecto', { exact: true }).locator('xpath=ancestor::div[contains(@class,"qa-surface-card")][1]')
+    .screenshot({ path: path.join(output, 'expanded-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1280, height: 1000 });
   const existingDelete = section.getByRole('button', { name: 'Eliminar contacto Contacto externo existente', exact: true });
   await existingDelete.click();
   const confirmation = page.getByRole('dialog', { name: 'Eliminar participante externo' });
@@ -365,6 +383,7 @@ try {
     unexpectedApi, blockedExternal, pageErrors, output, scope: 'Real AboutView, synthetic in-memory HTTP only; no database/auth/invitations' };
   fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result));
+  console.log('Screenshot output directory: ' + output);
 } catch (error) {
   if (page) await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true, animations: 'disabled' }).catch(() => {});
   fs.writeFileSync(path.join(output, 'failure.json'), JSON.stringify({ error: String(error), cases, unexpectedApi, blockedExternal, consoleErrors, pageErrors }, null, 2));

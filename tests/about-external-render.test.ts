@@ -13,8 +13,9 @@ test('external section labels non-login contacts, separates project/directory, a
       { documentId: 'shared', name: 'Contacto compartido', sourceProject: null }],
     onAdd() {}, onEdit() {}, onDelete() {} };
   const editable = renderToStaticMarkup(React.createElement(ProjectExternalContactsSection, props));
-  assert.match(editable, /Participantes externos \(sin cuenta\)/);
-  assert.match(editable, /No conceden acceso|No concede acceso/);
+  assert.match(editable, /aria-label="Participantes externos"/);
+  assert.match(editable, /no da acceso al proyecto/);
+  assert.match(editable, /Sin acceso/);
   assert.match(editable, /Del proyecto/);
   assert.match(editable, /Directorio de la organización/);
   assert.match(editable, /Agregar externo/);
@@ -24,10 +25,16 @@ test('external section labels non-login contacts, separates project/directory, a
   assert.match(readonly, /Cliente UAT/);
   assert.match(editable, /Eliminar contacto Cliente UAT/);
   assert.doesNotMatch(editable, /Eliminar contacto Contacto compartido/);
-  assert.match(editable, /aria-expanded="false"/);
+  // Starts expanded: the toggle exposes aria-expanded="true" and the panel is not hidden.
+  assert.match(editable, /aria-expanded="true"/);
+  assert.doesNotMatch(editable, /aria-expanded="false"/);
   assert.match(editable, /aria-controls="([^"]+)"/);
-  assert.match(editable, /<div id="[^"]+" hidden=""/);
-  assert.match(editable, /Participantes externos \(sin cuenta\) \(2\)/);
+  assert.match(editable, /<div id="[^"]+" class=/);
+  assert.doesNotMatch(editable, /<div id="[^"]+" hidden=/);
+  // Collapsing (hidden content, controls stay visible) is exercised in the browser script test-external-contact-recovery.
+  assert.match(editable, /Participantes externos<\/span>/);
+  assert.match(editable, /<span class="sr-only"> \(2\)<\/span>/);
+  assert.match(editable, /aria-hidden="true" class="[^"]*bg-qa-accent-soft[^"]*">2<\/span>/);
   assert.doesNotMatch(readonly, /aria-label="(?:Agregar externo|Editar contacto|Eliminar contacto)/);
   assert.equal((readonly.match(/<button/g) || []).length, 1, 'Viewer retains the accessible disclosure button only');
 });

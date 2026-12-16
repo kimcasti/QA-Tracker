@@ -158,8 +158,9 @@ try {
     fs.writeFileSync(path.join(process.env.QA_SECURITY_SCRATCH, 'browser-baseline-warnings.json'), JSON.stringify(baseline, null, 2));
     console.log(JSON.stringify(baseline));
   } else {
-  await page.getByRole('button', { name: /^Miembros con cuenta \(/ }).click();
-  await page.getByRole('button', { name: /^Participantes externos \(sin cuenta\) \(/ }).click();
+  // Both access panels start expanded; they must already be open (do not toggle them).
+  assert.equal(await page.getByRole('button', { name: /^Miembros con cuenta \(/ }).getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.getByRole('button', { name: /^Participantes externos \(/ }).getAttribute('aria-expanded'), 'true');
   await page.getByText('Miembro con cuenta de prueba', { exact: true }).waitFor();
   await page.getByText('Contacto externo existente', { exact: true }).waitFor({ timeout: 15000 });
   const addExternal = page.getByRole('button', { name: /(?:Agregar|Añadir|Nuevo|Nueva).*extern/i });
