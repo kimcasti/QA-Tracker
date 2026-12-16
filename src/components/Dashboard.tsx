@@ -1067,17 +1067,8 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         ) : null}
 
         <Row gutter={[20, 20]} className="mt-5">
-            <Col xs={24} lg={8}>
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <AutomationModuleCoverage
-                  functionalities={functionalities}
-                  testCases={testCases}
-                  scopeLabel="Todo el proyecto · Estado actual"
-                />
-              </div>
-            </Col>
-            <Col xs={24} lg={8}>
-              <div className="rounded-2xl border border-slate-200 p-4">
+            <Col xs={24} lg={12}>
+              <div className="h-full rounded-2xl border border-qa-border p-4">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
                   Funcionalidades con automatización
                 </div>
@@ -1113,7 +1104,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         </PieChart>
                         <AutomationPieLegend data={functionalityAutomationCoveragePieData} colors={automationPieColors} />
                       </div>
-                      <div className="mt-3 text-center text-sm text-slate-600">
+                      <div className="mt-3 text-center text-sm text-qa-secondary">
                         {functionalityAutomationCoverage.automated} de {functionalityAutomationCoverage.total} funcionalidades con al menos 1 caso automatizado
                       </div>
                     </>
@@ -1130,17 +1121,17 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               </div>
             </Col>
-            <Col xs={24} lg={8}>
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <h3 className="m-0 text-base font-semibold text-slate-800">Aprobación automática por herramienta</h3>
-                <p className="mt-2 text-xs text-slate-500">Todo el proyecto · Estado actual · Metadatos de casos</p>
-                <p className="text-sm text-slate-600">Último resultado automático por caso. Aprobados / (aprobados + fallidos); omite saltados y desconocidos. No representa ejecuciones finalizadas ni un sprint.</p>
+            <Col xs={24} lg={12}>
+              <div className="h-full rounded-2xl border border-qa-border p-4">
+                <h3 className="m-0 text-base font-semibold text-qa-text">Aprobación automática por herramienta</h3>
+                <p className="mt-2 text-xs text-qa-secondary">Todo el proyecto · Estado actual · Metadatos de casos</p>
+                <p className="text-sm text-qa-secondary">Último resultado automático por caso. Aprobados / (aprobados + fallidos); omite saltados y desconocidos. No representa ejecuciones finalizadas ni un sprint.</p>
                 <div className="mt-3 space-y-4">
                   {automationSuccessByTool.length > 0 ? automationSuccessByTool.map(item => (
                     <div key={item.tool} className="min-w-0">
                       <div className="flex flex-wrap justify-between gap-2 text-sm">
-                        <span className="break-words font-medium text-slate-800">{item.tool}</span>
-                        <span className="tabular-nums text-slate-600">{item.passed} de {item.total} · {item.successRate === null ? 'Sin resultados' : `${item.successRate}%`}</span>
+                        <span className="break-words font-medium text-qa-text">{item.tool}</span>
+                        <span className="tabular-nums text-qa-secondary">{item.passed} de {item.total} · {item.successRate === null ? 'Sin resultados' : `${item.successRate}%`}</span>
                       </div>
                       {item.successRate !== null ? (
                         <Progress percent={item.successRate} aria-label={`Aprobación automática de ${item.tool}`} showInfo={false} size="small" />
@@ -1153,6 +1144,13 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               </div>
             </Col>
           </Row>
+        <div className="mt-5 rounded-2xl border border-qa-border p-4">
+          <AutomationModuleCoverage
+            functionalities={functionalities}
+            testCases={testCases}
+            scopeLabel="Todo el proyecto · Estado actual"
+          />
+        </div>
       </Card>
 
       <div className="mt-8 space-y-4">
