@@ -782,14 +782,14 @@ export const buildTestRunPdf = async ({
       `Módulo: ${result.moduleName || functionality?.module || 'N/A'} | Funcionalidad: ${result.functionalityName || functionality?.name || 'N/A'}`,
       result.result,
     );
-    await layout.richSection('Precondiciones', pdfReportBlocks(testCase?.preconditions));
-    await layout.richSection('Pasos de prueba', pdfReportBlocks(testCase?.testSteps, true));
-    await layout.richSection('Resultado esperado', pdfReportBlocks(result.expectedResult || testCase?.expectedResult));
+    await layout.richSection('Precondiciones', pdfReportBlocks(testCase?.preconditions, false, { keepIcons: true }));
+    await layout.richSection('Pasos de prueba', pdfReportBlocks(testCase?.testSteps, true, { keepIcons: true }));
+    await layout.richSection('Resultado esperado', pdfReportBlocks(result.expectedResult || testCase?.expectedResult, false, { keepIcons: true }));
 
     const parsedNotes = parsePdfEvidenceNotesForExport(result.notes || '');
     if (parsedNotes.icon || parsedNotes.text) {
       const iconLabel = parsedNotes.icon === 'verified' ? 'Verificado' : parsedNotes.icon === 'warning' ? 'Advertencia' : 'Error';
-      layout.section(`Notas / evidencia registrada${parsedNotes.icon ? ` · ${iconLabel}` : ''}`, pdfReportParagraphs(result.notes));
+      layout.section(`Notas / evidencia registrada${parsedNotes.icon ? ` · ${iconLabel}` : ''}`, pdfReportParagraphs(result.notes, false, { keepIcons: true }));
     }
     if (result.evidenceImage) {
       try {

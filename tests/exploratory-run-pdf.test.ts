@@ -53,11 +53,22 @@ test('missing notebook behaves as an empty one', () => {
   assert.equal(model.groups.length, 3);
 });
 
-test('note title falls back to decoded text, truncated, or the evidence label', () => {
-  assert.equal(exploratoryNoteTitle({ title: '  Con título ', contentHtml: '<p>x</p>' }), 'Con título');
+test('note title falls back to the first paragraph, without emoji, complete up to 160 characters', () => {
+  assert.equal(exploratoryNoteTitle({ title: '  Con título largo y completo que no se recorta aunque pase de ochenta caracteres, porque es propio ', contentHtml: '<p>x</p>' }),
+    'Con título largo y completo que no se recorta aunque pase de ochenta caracteres, porque es propio');
   assert.equal(exploratoryNoteTitle({ title: '', contentHtml: '<p>Cámara &amp; sensor &lt;ok&gt; &#39;x&#39;</p>' }), "Cámara & sensor <ok> 'x'");
+  const ninety = `Permite registrar ${'una acción '.repeat(7)}completa`;
+  assert.ok(ninety.length > 80 && ninety.length <= 160);
+  assert.equal(exploratoryNoteTitle({ title: '', contentHtml: `<p>${ninety} ✅</p><p>Segundo párrafo distinto</p>` }), ninety, 'only the first paragraph, no emoji, nothing cut');
+  assert.equal(exploratoryNoteTitle({ title: '', contentHtml: '<p>⚠️ Alerta 👨‍💻 visible 🇨🇴</p>' }), 'Alerta visible');
   const long = exploratoryNoteTitle({ title: '', contentHtml: `<p>${'palabra '.repeat(40)}</p>` });
-  assert.ok(long.length <= 80 && long.endsWith('...'));
+  assert.ok(long.length <= 160 && long.endsWith('palabra\u2026'), long);
+  const unbroken = exploratoryNoteTitle({ title: '', contentHtml: `<p>${'x'.repeat(300)}</p>` });
+  assert.equal(unbroken.length, 160);
+  for (const html of ['<p>Uno</p><p>Dos</p>', 'Uno<br>Dos', '<div>Uno</div><div>Dos</div>', '<ul><li>Uno</li><li>Dos</li></ul>', '<ol><li><p>Uno</p></li><li>Dos</li></ol>', '<table><tr><td>Uno</td><td>Dos</td></tr></table>', '<p>Uno</p>\n<p>Dos</p>']) {
+    assert.equal(exploratoryNoteTitle({ title: '', contentHtml: html }), 'Uno', html);
+  }
+  assert.equal(exploratoryNoteTitle({ title: '', contentHtml: '<p>✅</p><p>Después</p>' }), 'Después');
   assert.equal(exploratoryNoteTitle({ title: '', contentHtml: '<img src="data:image/png;base64,AAAA">' }), 'Nota con evidencia');
 });
 

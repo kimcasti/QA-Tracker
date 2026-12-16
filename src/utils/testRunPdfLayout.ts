@@ -1,5 +1,8 @@
 import { jsPDF } from 'jspdf';
-import { normalizePdfEvidenceBody } from './pdfEvidenceText';
+import { normalizePdfEvidenceBody, PdfEvidenceTextOptions } from './pdfEvidenceText';
+import {
+  hasUnsupportedGraphemes, ICON_BASELINE_EM, ICON_HEIGHT_EM, iconFallbackText, isPdfSupportedGrapheme, PdfIcon, renderPdfIcon, splitGraphemes,
+} from './pdfInlineIcons';
 
 import { loadPdfInlineImage, validatePdfImageDimensions } from './pdfInlineImage';
 
@@ -7,12 +10,12 @@ export type PdfReportCell = { text: string; header: boolean };
 export type PdfReportBlock = { kind: 'text'; text: string } | { kind: 'image'; source: string; alt: string }
   | { kind: 'table'; rows: PdfReportCell[][] };
 
-const normalizeReportText = (text: string) => normalizePdfEvidenceBody(text
+const normalizeReportText = (text: string, options?: PdfEvidenceTextOptions) => normalizePdfEvidenceBody(text
   .replace(/\u2260/g, ' != ').replace(/\u2264/g, ' <= ').replace(/\u2265/g, ' >= ')
-  .replace(/[\u2192\u2794]/g, ' -> ').replace(/\u2190/g, ' <- '));
+  .replace(/[\u2192\u2794]/g, ' -> ').replace(/\u2190/g, ' <- '), options);
 
 /** Extract only inert text; preserve paragraph/line boundaries inside cells. */
-function tableCellText(cell: Element): string {
+function tableCellText(cell: Element, options?: PdfEvidenceTextOptions): string {
   const parts: string[] = [];
   const visit = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) { parts.push(node.textContent || ''); return; }
@@ -25,11 +28,11 @@ function tableCellText(cell: Element): string {
     if (block) parts.push('\n');
   };
   cell.childNodes.forEach(visit);
-  return parts.join('').split('\n').map(line => normalizeReportText(line.trim())).filter(Boolean).join('\n');
+  return parts.join('').split('\n').map(line => normalizeReportText(line.trim(), options)).filter(Boolean).join('\n');
 }
 
 /** Preserve editor image positions in the same flow as paragraphs and lists. */
-export function pdfReportBlocks(value?: string | null, numbered = false): PdfReportBlock[] {
+export function pdfReportBlocks(value?: string | null, numbered = false, options?: PdfEvidenceTextOptions): PdfReportBlock[] {
   const raw = String(value || '').trim();
   if (!raw) return [{ kind: 'text', text: 'Sin información registrada.' }];
   const blocks: PdfReportBlock[] = [];
@@ -68,8 +71,8 @@ export function pdfReportBlocks(value?: string | null, numbered = false): PdfRep
           return;
         }
         const rows = sourceRows.map(row => Array.from(row.children).filter(cell => ['TD', 'TH'].includes(cell.tagName))
-          .map(cell => ({ text: tableCellText(cell), header: cell.tagName === 'TH' })));
-        if (caption) blocks.push({ kind: 'text', text: tableCellText(caption) });
+          .map(cell => ({ text: tableCellText(cell, options), header: cell.tagName === 'TH' })));
+        if (caption) blocks.push({ kind: 'text', text: tableCellText(caption, options) });
         if (merged) {
           // Do not invent associations when a pasted grid merges cells. Retain
           // every cell in source-row order with an explicit searchable warning.
@@ -103,15 +106,21 @@ export function pdfReportBlocks(value?: string | null, numbered = false): PdfRep
     decoder.innerHTML = raw;
     blocks.push(...decoder.value.split(/\r?\n/).filter(line => line.trim()).map(text => ({ kind: 'text' as const, text })));
   }
-  return blocks.map(block => block.kind !== 'text' ? block : { kind: 'text' as const, text: normalizeReportText(block.text) })
+  return blocks.map(block => block.kind !== 'text' ? block : { kind: 'text' as const, text: normalizeReportText(block.text, options) })
     .filter(block => block.kind !== 'text' || Boolean(block.text));
 }
 
 /** Backward-compatible text-only API for other report consumers. */
-export function pdfReportParagraphs(value?: string | null, numbered = false): string[] {
-  return pdfReportBlocks(value, numbered).flatMap(block => block.kind === 'text' ? [block.text]
+export function pdfReportParagraphs(value?: string | null, numbered = false, options?: PdfEvidenceTextOptions): string[] {
+  return pdfReportBlocks(value, numbered, options).flatMap(block => block.kind === 'text' ? [block.text]
     : block.kind === 'table' ? block.rows.map(row => row.map(cell => cell.text).join(' | ')) : []);
 }
+
+type PdfLineSegment = { text: string } | { icon: PdfIcon };
+/** A plain string line takes the jsPDF path; icon lines are drawn segment by segment. */
+type PdfLine = string | PdfLineSegment[];
+type PdfAtom = { text: string; width: number } | { icon: PdfIcon; width: number };
+const BODY_COLOR: [number, number, number] = [39, 51, 68];
 
 /** All coordinates use the same explicit line height, including page checks. */
 export class TestRunPdfLayout {
@@ -120,6 +129,9 @@ export class TestRunPdfLayout {
   readonly bottom: number;
   y = 22;
   private caseTitle = '';
+  private color: [number, number, number] = BODY_COLOR;
+  /** Colour imposed on every style() call (page header and footer); null means body text. */
+  private tone: [number, number, number] | null = null;
   constructor(readonly pdf: jsPDF, private readonly reportTitle: string) {
     this.width = pdf.internal.pageSize.getWidth() - this.margin * 2;
     this.bottom = pdf.internal.pageSize.getHeight() - 20;
@@ -128,27 +140,112 @@ export class TestRunPdfLayout {
   private style(size = 10.5, bold = false) {
     this.pdf.setFont('helvetica', bold ? 'bold' : 'normal');
     this.pdf.setFontSize(size);
-    this.pdf.setTextColor(39, 51, 68);
+    this.color = this.tone ?? BODY_COLOR;
+    this.pdf.setTextColor(...this.color);
     this.pdf.setCharSpace(0);
+  }
+  /**
+   * Text as the layout will draw it. Characters the built-in font lacks are kept
+   * only when they can be drawn as icons; otherwise the plain-text fallback applies.
+   */
+  private prepare(value: string) {
+    const kept = normalizePdfEvidenceBody(value, { keepIcons: true });
+    return hasUnsupportedGraphemes(kept) && typeof document !== 'undefined' ? kept : normalizePdfEvidenceBody(value);
+  }
+  /** Wraps like splitTextToSize, counting the width of inline icons. Sets the style. */
+  private wrap(value: string, width: number, size: number, bold: boolean, normalize = true): PdfLine[] {
+    this.style(size, bold);
+    const text = this.prepare(value);
+    if (!hasUnsupportedGraphemes(text)) {
+      return this.pdf.splitTextToSize(normalize ? text : value, width) as string[];
+    }
+    const em = size * 0.352778;
+    const spaceWidth = this.pdf.getTextWidth(' ');
+    const lines: PdfLine[] = [];
+    for (const paragraph of text.split('\n')) {
+      let current: PdfAtom[] = [];
+      let currentWidth = 0;
+      const flush = () => {
+        const segments: PdfLineSegment[] = [];
+        for (const atom of current) {
+          const last = segments[segments.length - 1];
+          if ('icon' in atom) segments.push({ icon: atom.icon });
+          else if (last && 'text' in last) last.text += atom.text;
+          else segments.push({ text: atom.text });
+        }
+        lines.push(segments);
+        current = []; currentWidth = 0;
+      };
+      const toAtoms = (word: string): PdfAtom[] => {
+        const atoms: PdfAtom[] = [];
+        for (const grapheme of splitGraphemes(word)) {
+          if (isPdfSupportedGrapheme(grapheme)) {
+            const plain = grapheme.replace(/[\ufe0e\ufe0f]/g, '');
+            atoms.push({ text: plain, width: this.pdf.getTextWidth(plain) });
+            continue;
+          }
+          const icon = renderPdfIcon(grapheme, this.color);
+          if (icon) atoms.push({ icon, width: icon.advanceEm * em });
+          else { const fallback = iconFallbackText(grapheme); atoms.push({ text: fallback, width: this.pdf.getTextWidth(fallback) }); }
+        }
+        return atoms;
+      };
+      let first = true;
+      for (const word of paragraph.split(' ')) {
+        const atoms = toAtoms(word);
+        const wordWidth = atoms.reduce((sum, atom) => sum + atom.width, 0);
+        const gap = current.length ? spaceWidth : 0;
+        if (current.length && currentWidth + gap + wordWidth > width) flush();
+        if (wordWidth <= width) {
+          if (current.length) { current.push({ text: ' ', width: spaceWidth }); currentWidth += spaceWidth; }
+          current.push(...atoms); currentWidth += wordWidth;
+        } else {
+          // A single unbreakable word wider than the line breaks between graphemes.
+          for (const atom of atoms) {
+            if (current.length && currentWidth + atom.width > width) flush();
+            current.push(atom); currentWidth += atom.width;
+          }
+        }
+        first = false;
+      }
+      if (current.length || first) flush();
+    }
+    return lines;
+  }
+  /** Draws a wrapped line with its baseline at y, icons inline with the text. */
+  private drawLine(line: PdfLine, x: number, y: number, size: number, bold: boolean) {
+    if (typeof line === 'string') { this.pdf.text(line, x, y, { charSpace: 0 }); return; }
+    const em = size * 0.352778;
+    let cursor = x;
+    for (const segment of line) {
+      this.style(size, bold);
+      if ('text' in segment) {
+        this.pdf.text(segment.text, cursor, y, { charSpace: 0 });
+        cursor += this.pdf.getTextWidth(segment.text);
+        continue;
+      }
+      const { icon } = segment;
+      this.pdf.addImage(icon.data, 'PNG', cursor - icon.padEm * em, y - ICON_BASELINE_EM * em, icon.imageWidthEm * em, ICON_HEIGHT_EM * em, icon.alias);
+      cursor += icon.advanceEm * em;
+    }
   }
   ensure(height: number) {
     if (this.y + height <= this.bottom) return false;
     this.pdf.addPage();
     this.y = 25;
     if (this.caseTitle) {
-      this.style(9, true);
-      const lines = this.pdf.splitTextToSize(`${this.caseTitle} · continuación`, this.width);
+      const lines = this.wrap(`${this.caseTitle} · continuación`, this.width, 9, true);
       for (const line of lines) {
-        this.pdf.text(line, this.margin, this.y, { charSpace: 0 });
+        this.style(9, true);
+        this.drawLine(line, this.margin, this.y, 9, true);
         this.y += 4.5;
       }
       this.y += 4;
     }
     return true;
   }
-  text(value: string, size = 10.5, bold = false, indent = 0) {
-    this.style(size, bold);
-    const lines: string[] = this.pdf.splitTextToSize(normalizePdfEvidenceBody(value), this.width - indent);
+  text(value: string, size = 10.5, bold = false, indent = 0, rightInset = 0) {
+    const lines = this.wrap(value, this.width - indent - rightInset, size, bold);
     const lineHeight = size * 0.352778 * 1.35;
     // Keep ordinary steps and paragraphs together. Very long paragraphs
     // still flow across pages instead of overflowing or leaving a blank page.
@@ -156,23 +253,39 @@ export class TestRunPdfLayout {
     for (const line of lines) {
       this.ensure(lineHeight);
       this.style(size, bold);
-      this.pdf.text(line, this.margin + indent, this.y, { charSpace: 0 });
+      this.drawLine(line, this.margin + indent, this.y, size, bold);
       this.y += lineHeight;
     }
   }
   /** Stops the "· continuación" heading for sections that follow the last case. */
   endCase() { this.caseTitle = ''; }
   startCase(title: string, metadata: string, status: string, statusLabel = 'Resultado') {
-    this.style(12, true);
-    const height = this.pdf.splitTextToSize(normalizePdfEvidenceBody(title), this.width - 8).length * 5.72;
+    // The box insets the text by the same 4 mm on both sides; measuring and drawing share that width.
+    const inset = 4;
+    const lines = this.wrap(title, this.width - inset * 2, 12, true);
+    const lineHeight = 12 * 0.352778 * 1.35;
+    // Equal air above the capitals and below the descenders, whatever the number of lines.
+    const boxHeight = 9.5 + (lines.length - 1) * lineHeight;
     this.caseTitle = '';
     this.y += 6;
-    this.ensure(height + 32);
-    this.caseTitle = normalizePdfEvidenceBody(title);
-    this.pdf.setFillColor(239, 244, 250);
-    this.pdf.roundedRect(this.margin, this.y - 4.5, this.width, height + 6, 2, 2, 'F');
-    this.text(title, 12, true, 4);
-    this.y += 4;
+    if (boxHeight > this.bottom - 60) {
+      // Absurdly long titles flow across pages without a box.
+      this.ensure(32);
+      this.caseTitle = title;
+      this.text(title, 12, true);
+      this.y += 4;
+    } else {
+      this.ensure(boxHeight + 32);
+      this.caseTitle = title;
+      const top = this.y - 5.8;
+      this.pdf.setFillColor(239, 244, 250);
+      this.pdf.roundedRect(this.margin, top, this.width, boxHeight, 2, 2, 'F');
+      lines.forEach((line, index) => {
+        this.style(12, true);
+        this.drawLine(line, this.margin + inset, this.y + index * lineHeight, 12, true);
+      });
+      this.y = top + boxHeight + 6;
+    }
     this.text(metadata, 9);
     this.y += 1;
     this.text(`${statusLabel}: ${status}`, 10, true);
@@ -181,7 +294,7 @@ export class TestRunPdfLayout {
   section(label: string, paragraphs: string[]) {
     this.y += 3;
     this.style();
-    const firstLines = this.pdf.splitTextToSize(paragraphs[0] || '', this.width - 2).length;
+    const firstLines = this.wrap(paragraphs[0] || '', this.width - 2, 10.5, false, false).length;
     const firstHeight = firstLines * 5;
     this.ensure(7 + (firstHeight <= this.bottom - 65 ? firstHeight : 10));
     this.text(label, 10.5, true);
@@ -208,11 +321,10 @@ export class TestRunPdfLayout {
     const cellWidth = this.width / columns;
     const lineHeight = 4.2;
     const prepared = rows.map(row => ({ row, lines: Array.from({ length: columns }, (_, index) => {
-      this.style(9, row[index]?.header);
-      return this.pdf.splitTextToSize(row[index]?.text || '', cellWidth - 4) as string[];
+      return this.wrap(row[index]?.text || '', cellWidth - 4, 9, Boolean(row[index]?.header), false);
     }) }));
-    const count = (lines: string[][]) => Math.max(1, ...lines.map(cell => cell.length));
-    const draw = (row: PdfReportCell[], lines: string[][], offset: number, length: number) => {
+    const count = (lines: PdfLine[][]) => Math.max(1, ...lines.map(cell => cell.length));
+    const draw = (row: PdfReportCell[], lines: PdfLine[][], offset: number, length: number) => {
       const height = length * lineHeight + 4;
       for (let column = 0; column < columns; column++) {
         const x = this.margin + column * cellWidth;
@@ -221,7 +333,7 @@ export class TestRunPdfLayout {
         this.pdf.rect(x, this.y, cellWidth, height);
         this.style(9, row[column]?.header);
         lines[column].slice(offset, offset + length).forEach((line, index) =>
-          this.pdf.text(line, x + 2, this.y + 5.2 + index * lineHeight, { charSpace: 0 }));
+          this.drawLine(line, x + 2, this.y + 5.2 + index * lineHeight, 9, Boolean(row[column]?.header)));
       }
       this.y += height;
     };
@@ -265,7 +377,8 @@ export class TestRunPdfLayout {
         if (offset < total) nextPage(repeat);
       }
     }
-    this.y += 3;
+    // Leave room for the next line's ascenders so text never touches the grid.
+    this.y += 5;
   }
   /** Images remain atomic; scale to one content page, never into the footer. */
   async richSection(label: string, blocks: PdfReportBlock[]) {
@@ -312,12 +425,15 @@ export class TestRunPdfLayout {
     const count = this.pdf.getNumberOfPages();
     for (let page = 1; page <= count; page++) {
       this.pdf.setPage(page);
-      this.style(8);
-      this.pdf.setTextColor(100, 116, 139);
-      const title = normalizePdfEvidenceBody(this.reportTitle);
+      this.tone = [100, 116, 139];
       // Wrap before truncating so even long report names stay inside the margin.
-      const firstLine = this.pdf.splitTextToSize(title, this.width - 30)[0] || '';
-      this.pdf.text(firstLine, this.margin, 12, { charSpace: 0 });
+      const headerLines = this.wrap(this.reportTitle, this.width - 30, 8, false);
+      const firstLine = headerLines[0] ?? '';
+      const headerLine: PdfLine = headerLines.length > 1
+        ? typeof firstLine === 'string' ? `${firstLine.trimEnd()}\u2026` : [...firstLine, { text: '\u2026' }]
+        : firstLine;
+      this.style(8);
+      this.drawLine(headerLine, this.margin, 12, 8, false);
       this.pdf.setDrawColor(220, 227, 236);
       this.pdf.line(this.margin, 15, this.margin + this.width, 15);
       const footerY = this.pdf.internal.pageSize.getHeight() - 11;
@@ -325,5 +441,6 @@ export class TestRunPdfLayout {
       this.pdf.text(footerLabel, this.margin, footerY);
       this.pdf.text(`Página ${page} de ${count}`, this.margin + this.width, footerY, { align: 'right' });
     }
+    this.tone = null;
   }
 }

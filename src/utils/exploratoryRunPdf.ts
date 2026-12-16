@@ -5,7 +5,7 @@ import type { ExploratoryNote, ExploratoryNoteType } from '../modules/test-runs/
 import {
   emptyNotebook, NOTE_TYPES, notebookCounts, notebookSummary, safeReferenceUrl,
 } from '../modules/test-runs/components/exploratoryNotebookModel';
-import { hasMeaningfulEvidenceContent, stripHtmlToText } from './evidenceRichText';
+import { hasMeaningfulEvidenceContent } from './evidenceRichText';
 import { PdfReportBlock, pdfReportBlocks, TestRunPdfLayout } from './testRunPdfLayout';
 
 export interface ExploratoryRunPdfData {
@@ -19,7 +19,7 @@ const TYPE_LABELS: Record<ExploratoryNoteType, [string, string]> = {
   Mejora: ['Mejora', 'Mejoras'], Pregunta: ['Pregunta', 'Preguntas'],
 };
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const TITLE_LIMIT = 80;
+const TITLE_LIMIT = 160;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -32,12 +32,22 @@ function decodeEntities(value: string) {
   });
 }
 
+/** Block boundaries become line breaks so adjacent paragraphs, items and cells never merge. */
+const BLOCK_BOUNDARY = /<\/?(?:p|div|li|ul|ol|tr|td|th|table|thead|tbody|caption|h[1-6]|blockquote|pre|hr)\b[^>]*>|<br\s*\/?>/gi;
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u200d\ufe0e\ufe0f\u20e3]/gu;
+
+/** Own title in full; otherwise the first paragraph with text, without emoji, up to 160 characters. */
 export function exploratoryNoteTitle(note: Pick<ExploratoryNote, 'title' | 'contentHtml'>) {
   const title = (note.title || '').trim();
   if (title) return title;
-  const text = decodeEntities(stripHtmlToText(note.contentHtml)).replace(/\s+/g, ' ').trim();
+  const lines = decodeEntities((note.contentHtml || '').replace(BLOCK_BOUNDARY, '\n').replace(/<[^>]*>/g, ' '))
+    .replace(EMOJI, '').split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim());
+  const text = lines.find(line => /[\p{L}\p{N}]/u.test(line));
   if (!text) return 'Nota con evidencia';
-  return text.length > TITLE_LIMIT ? `${text.slice(0, TITLE_LIMIT - 3).trimEnd()}...` : text;
+  if (text.length <= TITLE_LIMIT) return text;
+  const cut = text.slice(0, TITLE_LIMIT - 1);
+  const atWord = cut.lastIndexOf(' ');
+  return `${(atWord > TITLE_LIMIT / 2 ? cut.slice(0, atWord) : cut).replace(/[\s,;:.\-]+$/, '')}\u2026`;
 }
 
 function noteDate(value: string) {
@@ -106,7 +116,7 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
     : [{ kind: 'text', text: 'Sin funcionalidades en el alcance.' }]);
 
   if (hasMeaningfulEvidenceContent(model.notebook.conclusionsHtml)) {
-    await layout.richSection('Conclusiones', pdfReportBlocks(model.notebook.conclusionsHtml));
+    await layout.richSection('Conclusiones', pdfReportBlocks(model.notebook.conclusionsHtml, false, { keepIcons: true }));
   } else layout.section('Conclusiones', ['Sin conclusiones registradas.']);
 
   if (!model.counts.notes) layout.section('Notas', ['Sin notas registradas.']);
@@ -126,7 +136,7 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
         'Tipo',
       );
       if (hasMeaningfulEvidenceContent(note.contentHtml)) {
-        const blocks: PdfReportBlock[] = pdfReportBlocks(note.contentHtml);
+        const blocks: PdfReportBlock[] = pdfReportBlocks(note.contentHtml, false, { keepIcons: true });
         await layout.richSection('Contenido', blocks);
       }
       if (note.jiraIssueKey) {
