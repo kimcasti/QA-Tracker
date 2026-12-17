@@ -159,12 +159,14 @@
   background: var(--qa-color-card, #ffffff);
 }
 
+/* Los campos en estado error o advertencia se excluyen (con :where, sin subir la
+   especificidad) para conservar el borde de color que les pone Ant Design. */
 .ant-card,
 .ant-modal-content,
-.ant-input,
-.ant-input-affix-wrapper,
+.ant-input:where(:not([class*='-status-error'], [class*='-status-warning'])),
+.ant-input-affix-wrapper:where(:not([class*='-status-error'], [class*='-status-warning'])),
 .ant-select-selector,
-.ant-picker,
+.ant-picker:where(:not([class*='-status-error'], [class*='-status-warning'])),
 .ant-btn-default,
 .ant-tabs-nav::before {
   border-color: var(--qa-color-border, #d9e5ef) !important;
