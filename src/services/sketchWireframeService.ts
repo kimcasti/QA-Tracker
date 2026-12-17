@@ -1,5 +1,8 @@
 import { Http, toApiError } from '../config/http';
 import { refreshAiUsage } from './geminiService';
+import { parseDesignSystem, type DesignSystem } from './designSystem';
+
+export type { DesignSystem } from './designSystem';
 
 export type SketchFieldKind = 'text' | 'textarea' | 'select' | 'date' | 'checkbox' | 'radio' | 'file';
 
@@ -32,7 +35,7 @@ export type SketchSpec = {
   pending?: string[];
 };
 
-export type SketchVersion = { id: string; createdAt: string; spec: SketchSpec };
+export type SketchVersion = { id: string; createdAt: string; spec: SketchSpec; /** Solo si la versión se generó con una librería de diseño. */ designSystem?: DesignSystem };
 
 export const SKETCH_LIMITS = {
   screens: 12,
@@ -196,9 +199,11 @@ export function parseSketchVersion(value: unknown): SketchVersion | null {
   const pending = Array.isArray(value.spec.pending)
     ? value.spec.pending.map(item => clean(item, SKETCH_LIMITS.pendingText)).filter(Boolean).slice(0, SKETCH_LIMITS.pending)
     : [];
+  const designSystem = parseDesignSystem(value.designSystem);
   return {
     id,
     createdAt,
+    ...(designSystem ? { designSystem } : {}),
     spec: { version: 1, frame: 'desktop', screens, ...(pending.length ? { pending } : {}) },
   };
 }
@@ -217,10 +222,10 @@ export async function loadSketches(projectId: string): Promise<SketchVersion[]> 
   }
 }
 
-export async function generateSketches(projectId: string, requestId: string): Promise<SketchVersion> {
+export async function generateSketches(projectId: string, requestId: string, designSystem?: DesignSystem | null): Promise<SketchVersion> {
   let data: unknown;
   try {
-    const response = await Http.post('/api/ai/project/wireframe-sketches', { data: { projectId, requestId } }, { timeout: SKETCH_GENERATION_TIMEOUT_MS });
+    const response = await Http.post('/api/ai/project/wireframe-sketches', { data: { projectId, requestId, ...(designSystem ? { designSystem } : {}) } }, { timeout: SKETCH_GENERATION_TIMEOUT_MS });
     data = response.data?.data;
   } catch (error) {
     // Se conserva la respuesta de axios para que la vista distinga «sin respuesta del servidor» (red/timeout).

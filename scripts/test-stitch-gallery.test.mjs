@@ -33,6 +33,7 @@ await page.route('**/*',async route=>{
     const payload=req.postDataJSON(); writes.push(payload);
     if(rejectWrite)return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{name:'ApplicationError',message:reconciliationError}})});
     const version={id:payload.data.requestId,status:'completed',createdAt:'2026-01-02T12:00:00Z',stitchUrl:'https://stitch.withgoogle.com/projects/124',flowSummary:'Elegir préstamo → Revisar solicitud → Confirmación',screens:[{id:'screen-login',title:'Acceso ficticio',imageDataUrl:image},{id:'screen-menu',title:'Menú ficticio',imageDataUrl:image},{id:'screen-2',title:'Elegir préstamo',imageDataUrl:image},{id:'screen-3',title:'Revisar solicitud',imageDataUrl:image},{id:'screen-4',title:'Confirmación',imageDataUrl:image}]};
+    if(payload.data.designSystem)version.designSystem=payload.data.designSystem;
     if(ackMode==='different-id')version.id='unrelated-accepted-version';
     const acknowledgement=asyncMode ? {...version,status:'generating',screens:[],flowSummary:undefined,stitchUrl:undefined} : version;
     if(!inPlace) versions=[asyncMode==='pending' ? acknowledgement : version,...versions];
@@ -326,6 +327,52 @@ try {
  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();await page.setViewportSize({width:1280,height:900});await generate.click();await expect(page.getByRole('dialog')).toBeVisible();
  const desktopBox=await page.locator('.ant-modal-container').boundingBox();assert.ok(desktopBox&&desktopBox.x>=0&&desktopBox.x+desktopBox.width<=1280&&desktopBox.y+desktopBox.height<=900);
  await page.screenshot({path:join(scratch,'stitch-revision-modal-desktop.png'),fullPage:true,animations:'disabled'});await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ // Sistema de diseño opcional: campos dentro del modal, validación, envío y etiqueta.
+ {
+  const chooseLibrary=async name=>{await page.getByRole('combobox',{name:'Librería de diseño'}).click();await page.locator('.ant-select-item-option-content').filter({hasText:new RegExp('^'+name+'$')}).click();};
+  const openDesignSystem=async()=>{const dialog=page.getByRole('dialog');await expect(dialog.getByText('Sistema de diseño',{exact:true})).toBeVisible();await expect(dialog.getByText('Opcional',{exact:true})).toBeVisible();await dialog.getByText('Sistema de diseño',{exact:true}).click();await expect(dialog.getByText('La librería seleccionada servirá como referencia para generar wireframes alineados con sus componentes y patrones de diseño.',{exact:true})).toBeVisible();return dialog;};
+  // 1) Sin tocar: la petición es idéntica a la actual (sin clave designSystem).
+  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await generate.click();await expect(page.getByRole('dialog').getByText('Sin librería',{exact:true})).toBeVisible();
+  await expect(page.getByRole('combobox',{name:'Librería de diseño'})).toHaveCount(0);
+  previous=writes.length;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal('designSystem' in writes.at(-1).data,false,'Sin librería la clave se omite');
+  // 2) Elegir librería y versión, enviar y ver la etiqueta.
+  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await generate.click();let dialog=await openDesignSystem();
+  await chooseLibrary('Ant Design');
+  await dialog.getByLabel('Versión').fill('5.x');
+  await expect(dialog.getByText('Ant Design 5.x',{exact:true})).toBeVisible();
+  previous=writes.length;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);
+  assert.deepEqual(writes.at(-1).data.designSystem,{library:'antd',version:'5.x',customLibrary:null});
+  await expect(latestProposal.getByText('Ant Design 5.x',{exact:true})).toBeVisible();
+  // 3) «Otra» sin nombre: no se envía nada, el modal sigue abierto y el error se ve y está vinculado.
+  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await generate.click();dialog=await openDesignSystem();await chooseLibrary('Otra');
+  previous=writes.length;await submit.click();
+  await expect(dialog).toBeVisible();await expect(dialog.getByText('Escribe el nombre de la librería.',{exact:true})).toBeVisible();
+  const customInput=dialog.getByLabel('Nombre de la librería');await expect(customInput).toHaveAttribute('aria-invalid','true');
+  await customInput.fill('Mi librería');await dialog.getByLabel('Versión').fill('2.0');
+  await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.deepEqual(writes.at(-1).data.designSystem,{library:'custom',version:'2.0',customLibrary:'Mi librería'});
+  await expect(latestProposal.getByText('Mi librería 2.0',{exact:true})).toBeVisible();
+  // 4) Revisión: se hereda la de la versión más reciente y «Sin librería» envía null.
+  versions=[{...fixture,designSystem:{library:'antd',version:'5.x',customLibrary:null}}];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await generate.click();dialog=await openDesignSystem();await expect(dialog.getByText('Ant Design 5.x',{exact:true}).first()).toBeVisible();
+  await chooseLibrary('Sin librería');
+  previous=writes.length;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal(writes.at(-1).data.designSystem,null);assert.ok('designSystem' in writes.at(-1).data);
+  // 5) Cancelar descarta el borrador y no envía nada.
+  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await generate.click();dialog=await openDesignSystem();await chooseLibrary('Chakra UI');
+  previous=writes.length;await page.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();assert.equal(writes.length,previous);
+  await generate.click();await expect(page.getByRole('dialog').getByText('Sin librería',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+  // 6) En móvil no hay desbordamiento con el desplegable abierto.
+  await page.setViewportSize({width:390,height:844});await generate.click();await openDesignSystem();await chooseLibrary('Otra');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Design system fields must not overflow mobile');
+  await page.getByRole('button',{name:'Cancelar',exact:true}).click();await page.setViewportSize({width:1280,height:900});
+ }
  assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
  const evidence={passed:true,cases:['latest proposal occupies full gallery width','history collapsed by default with correct count','history keyboard toggle preserves original versions with zero writes','viewer can browse history without mutation controls','new latest version collapses history without remount','latest and history fit 390px','friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','mixed previews group additional titles once as neutral Stitch information','all-preview versions omit the additional-screens section','missing or unsafe project link never invites unavailable navigation','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
  await writeFile(join(scratch,'stitch-gallery-results.json'),JSON.stringify(evidence,null,2));

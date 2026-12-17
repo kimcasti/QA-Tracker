@@ -1,4 +1,7 @@
 import { Http, toApiError } from '../config/http';
+import { parseDesignSystem, type DesignSystem } from './designSystem';
+
+export type { DesignSystem } from './designSystem';
 
 export type WireframeVersion = {
   id: string;
@@ -7,6 +10,8 @@ export type WireframeVersion = {
   stitchUrl?: string;
   message?: string;
   flowSummary?: string;
+  /** Solo si la versión se generó con una librería de diseño. */
+  designSystem?: DesignSystem;
   screens: Array<{ id: string; title: string; imageDataUrl?: string }>;
 };
 export type WireframeGallery = { configured: boolean; versions: WireframeVersion[] };
@@ -35,9 +40,11 @@ function parseVersion(value: unknown): WireframeVersion {
     const imageDataUrl = safeWireframeImage(typeof item.imageDataUrl === 'string' ? item.imageDataUrl : undefined);
     return { id: item.id, title: item.title.slice(0, 300), ...(imageDataUrl ? { imageDataUrl } : {}) };
   });
+  const designSystem = parseDesignSystem(row.designSystem);
   const stitchUrl = safeStitchUrl(typeof row.stitchUrl === 'string' ? row.stitchUrl : undefined);
   return { id: row.id, status: row.status as WireframeVersion['status'], createdAt: row.createdAt, screens,
     ...(typeof row.flowSummary === 'string' ? { flowSummary: row.flowSummary.slice(0, 4000) } : {}),
+    ...(designSystem ? { designSystem } : {}),
     ...(stitchUrl ? { stitchUrl } : {}), ...(typeof row.message === 'string' ? { message: row.message.slice(0, 1000) } : {}) };
 }
 export async function loadWireframes(projectId: string): Promise<WireframeGallery> {
@@ -54,11 +61,15 @@ export async function deleteWireframeVersion(projectId: string, versionId: strin
     throw new Error(toApiError(error).message);
   }
 }
-export async function updateWireframe(projectId: string, sourceVersionId: string, requestId: string): Promise<WireframeVersion> {
-  const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true, operation: 'revision', sourceVersionId } });
+/**
+ * `designSystem`: objeto con librería; `null` solo en revisiones, para quitar la de la fuente
+ * (al omitirla el servidor la hereda). Sin librería la clave se omite.
+ */
+export async function updateWireframe(projectId: string, sourceVersionId: string, requestId: string, designSystem?: DesignSystem | null): Promise<WireframeVersion> {
+  const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true, operation: 'revision', sourceVersionId, ...(designSystem !== undefined ? { designSystem } : {}) } });
   return parseVersion(response.data?.data);
 }
-export async function generateWireframe(projectId: string, requestId: string): Promise<WireframeVersion> {
-  const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true } });
+export async function generateWireframe(projectId: string, requestId: string, designSystem?: DesignSystem | null): Promise<WireframeVersion> {
+  const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true, ...(designSystem ? { designSystem } : {}) } });
   return parseVersion(response.data?.data);
 }

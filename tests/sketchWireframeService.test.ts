@@ -120,3 +120,31 @@ test('generateSketches: respuesta 200 inválida lleva hasServerResponse y un fal
   const created = await service.generateSketches('p1', 'req-5');
   assert.equal(created.id, 'v1');
 });
+
+test('generateSketches envía designSystem solo con librería; sin ella la petición es idéntica a la actual', async () => {
+  const sent: any[] = [];
+  service.Http.defaults.adapter = async (config: any) => {
+    sent.push(JSON.parse(config.data));
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version({ screens: [screen()] }) } };
+  };
+  const custom = { library: 'custom', version: null, customLibrary: 'Mi librería' };
+  await service.generateSketches('p1', 'r1');
+  await service.generateSketches('p1', 'r2', null);
+  await service.generateSketches('p1', 'r3', custom);
+  assert.deepEqual(sent[0], { data: { projectId: 'p1', requestId: 'r1' } });
+  assert.deepEqual(sent[1], { data: { projectId: 'p1', requestId: 'r2' } });
+  assert.deepEqual(sent[2], { data: { projectId: 'p1', requestId: 'r3', designSystem: custom } });
+});
+
+test('parseSketchVersion conserva designSystem válido, lo omite si falta y uno corrupto no invalida la versión', () => {
+  const spec = { screens: [screen()] };
+  const ds = { library: 'antd', version: '5.x', customLibrary: null };
+  const parsed = service.parseSketchVersion({ ...version(spec), designSystem: { ...ds, evil: 1 } });
+  assert.deepEqual(parsed.designSystem, ds);
+  assert.deepEqual(Object.keys(parsed).sort(), ['createdAt', 'designSystem', 'id', 'spec']);
+  for (const value of [undefined, null, 'x', { library: 'bootstrap' }, { library: 'antd', version: '<b>' }]) {
+    const other = service.parseSketchVersion({ ...version(spec), designSystem: value });
+    assert.ok(other, 'la versión sigue siendo válida');
+    assert.equal('designSystem' in other, false);
+  }
+});
