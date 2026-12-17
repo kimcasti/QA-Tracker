@@ -1,4 +1,4 @@
-import { Http } from '../config/http';
+import { Http, toApiError } from '../config/http';
 
 export type WireframeVersion = {
   id: string;
@@ -45,6 +45,14 @@ export async function loadWireframes(projectId: string): Promise<WireframeGaller
   const data = response.data?.data;
   if (typeof data?.configured !== 'boolean' || !Array.isArray(data.versions)) throw new Error('Respuesta de wireframes inválida.');
   return { configured: data.configured, versions: data.versions.map(parseVersion) };
+}
+/** Elimina una versión de Stitch (204). El servidor responde 409 si aún se genera o quedó sin confirmar. */
+export async function deleteWireframeVersion(projectId: string, versionId: string): Promise<void> {
+  try {
+    await Http.delete(`/api/ai/project/wireframes/${encodeURIComponent(versionId)}`, { params: { projectId } });
+  } catch (error) {
+    throw new Error(toApiError(error).message);
+  }
 }
 export async function updateWireframe(projectId: string, sourceVersionId: string, requestId: string): Promise<WireframeVersion> {
   const response = await Http.post('/api/ai/project/wireframes', { data: { projectId, requestId, confirmedExternalSend: true, operation: 'revision', sourceVersionId } });

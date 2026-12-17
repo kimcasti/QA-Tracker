@@ -235,6 +235,9 @@ export interface Project {
   currency?: string;
   paymentTermsDays?: number;
   proposalOwner?: string;
+  /** Fecha ISO en que se archivó; `null` si está activo (o la API es anterior al archivado). */
+  archivedAt?: string | null;
+  archivedByName?: string | null;
   storyMapData?: import('./modules/storymap/types').StoryMapSnapshot;
 }
 

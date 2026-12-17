@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
-import { generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
+import { deleteWireframeVersion, generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
+import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { formatVersionDate, getStitchDeleteState, removeVersionById } from './aiOutputDeletion';
 
 import { SectionToggleButton } from './SectionToggleButton';
 import { compactFlowSummary, formatWireframeScreenTitle } from './wireframePresentation';
@@ -8,11 +10,14 @@ import { compactFlowSummary, formatWireframeScreenTitle } from './wireframePrese
 const statusLabels = { generating: 'Generando', completed: 'Completado', partial: 'Resultado parcial', error: 'Error', uncertain: null };
 type Props = {
   projectId: string; hasBrief: boolean; canGenerate: boolean;
+  /** Permiso para eliminar versiones: el de generar, sin exigir que el plan tenga IA. */
+  canDelete?: boolean;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
 
-function WireframeVersionCard({ version, versionNumber, latest = false }: { version: WireframeGallery['versions'][number]; versionNumber: number; latest?: boolean }) {
+function WireframeVersionCard({ version, versionNumber, latest = false, onDelete }: { version: WireframeGallery['versions'][number]; versionNumber: number; latest?: boolean; onDelete?: (version: WireframeGallery['versions'][number]) => Promise<void> }) {
+  const deleteState = getStitchDeleteState(version.status);
   const screens = version.screens.map((screen, step) => ({ ...screen, step, preview: safeWireframeImage(screen.imageDataUrl) }));
   const previews = screens.filter(screen => screen.preview);
   const moreScreens = screens.filter(screen => !screen.preview);
@@ -38,6 +43,17 @@ function WireframeVersionCard({ version, versionNumber, latest = false }: { vers
       {stitchUrl && <a href={stitchUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 12 }}>Abrir proyecto en Stitch</a>}
     </section>}
     {stitchUrl && moreScreens.length === 0 && <><Typography.Paragraph type="secondary">Abre tu proyecto en Stitch para consultar el resultado disponible y continuar editándolo.</Typography.Paragraph><a href={stitchUrl} target="_blank" rel="noopener noreferrer">Abrir proyecto en Stitch</a></>}
+    {onDelete && <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-qa-border pt-3">
+      <ConfirmDeleteButton variant="text" label="Eliminar versión" disabled={!deleteState.allowed}
+        title="¿Eliminar esta versión?"
+        content={<>
+          <p className="m-0">Versión {versionNumber}, del {formatVersionDate(version.createdAt)}.</p>
+          <p className="m-0 mt-2">No se puede deshacer y no devuelve la consulta de IA usada. El proyecto seguirá existiendo en Stitch.</p>
+        </>}
+        successMessage="Versión eliminada." errorMessage="No pudimos eliminar la versión."
+        onConfirm={() => onDelete(version)} />
+      {!deleteState.allowed && <span role="note" className="text-sm text-qa-secondary">{deleteState.reason}</span>}
+    </div>}
   </Card>;
 }
 
@@ -45,7 +61,7 @@ export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectWireframesContent({ projectId, hasBrief, canGenerate, collapsible }: Props) {
+function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [gallery, setGallery] = useState<WireframeGallery | null>(null);
@@ -171,6 +187,14 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, collapsibl
       }
     } finally { gate.current = false; if (alive.current) setBusy(false); }
   };
+  // Tras borrar, la versión más reciente que queda pasa a ser la principal (o aparece el estado vacío).
+  const removeVersion = async (version: WireframeGallery['versions'][number]) => {
+    await deleteWireframeVersion(projectId, version.id);
+    if (!alive.current) return;
+    setGallery(current => current ? { ...current, versions: removeVersionById(current.versions, version.id) } : current);
+    setError(''); setFeedback('');
+  };
+  const deleteVersion = canDelete && !busy ? removeVersion : undefined;
   const summary = collapsible && !open && gallery?.versions.length ? `Versión ${gallery.versions.length}` : null;
   return <section aria-label="Wireframes lo-fi" style={collapsible ? undefined : { marginTop: 24 }}>
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" style={{ marginBottom: open ? 12 : 0 }}>
@@ -199,7 +223,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, collapsibl
     </>} /> :
       <>
         <section aria-label="Último diseño propuesto">
-          <WireframeVersionCard version={gallery.versions[0]} versionNumber={gallery.versions.length} latest />
+          <WireframeVersionCard version={gallery.versions[0]} versionNumber={gallery.versions.length} latest onDelete={deleteVersion} />
         </section>
         {gallery.versions.length > 1 && <section aria-label="Historial de diseños" style={{ marginTop: 16 }}>
           <Button type="text" aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen(value => !value)} style={{ paddingInline: 0 }}>
@@ -208,7 +232,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, collapsibl
           </Button>
           <div id={historyId} hidden={!historyOpen}>
             {historyOpen && <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
-              {gallery.versions.slice(1).map((version, index) => <WireframeVersionCard key={version.id} version={version} versionNumber={gallery.versions.length - index - 1} />)}
+              {gallery.versions.slice(1).map((version, index) => <WireframeVersionCard key={version.id} version={version} versionNumber={gallery.versions.length - index - 1} onDelete={deleteVersion} />)}
             </div>}
           </div>
         </section>}

@@ -3,6 +3,7 @@ import { isApplicationType } from '../../../components/about/projectAiContext';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi } from '../../shared/services/enumMappers';
+import { readArchiveFields } from '../../projects/utils/projectArchive';
 import { parseProjectEnvironments } from '../../projects/utils/projectEnvironments';
 import type { ProjectContextsDto, WorkspaceDto } from '../types/api';
 import type {
@@ -73,6 +74,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     paymentTermsDays:
       typeof document.paymentTermsDays === 'number' ? document.paymentTermsDays : undefined,
     proposalOwner: document.proposalOwner || '',
+    ...readArchiveFields(document),
   };
 }
 
@@ -114,6 +116,7 @@ function buildProjectContextMap(
   projects: Array<{
     documentId: string;
     key: string;
+    archivedAt?: string | null;
     organization?: {
       documentId: string;
       name: string;
@@ -125,6 +128,7 @@ function buildProjectContextMap(
       project.key,
       {
         documentId: project.documentId,
+        archivedAt: readArchiveFields(project).archivedAt,
         organizationDocumentId: project.organization?.documentId,
         organizationName: project.organization?.name,
       } satisfies ProjectContext,

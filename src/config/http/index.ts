@@ -11,6 +11,7 @@ import { apiIdentifier, apiPassword, apiUrl, useServiceAuth } from '..';
 import { reportAppError } from '../../utils/errorMonitoring';
 import {
   ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE,
+  API_ERROR_CODES,
   INACTIVE_MEMBERSHIP_MESSAGE,
   INACTIVE_ORGANIZATION_MESSAGE,
   classifyAccessRestriction,
@@ -29,6 +30,7 @@ import {
 
 const JWT_STORAGE_KEY = 'qa_tracker_api_jwt';
 const AUTH_CLEARED_EVENT = 'qa-tracker-auth-cleared';
+const PROJECT_ARCHIVED_EVENT = 'qa-tracker-project-archived';
 export { ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE, INACTIVE_MEMBERSHIP_MESSAGE, INACTIVE_ORGANIZATION_MESSAGE };
 
 export interface ApiError {
@@ -200,6 +202,27 @@ export function getAuthClearedEventName() {
   return AUTH_CLEARED_EVENT;
 }
 
+export interface ProjectArchivedDetail {
+  message: string;
+}
+
+/** Evento que se emite cuando la API rechaza una escritura porque el proyecto se archivó. */
+export function getProjectArchivedEventName() {
+  return PROJECT_ARCHIVED_EVENT;
+}
+
+function announceProjectArchived(error: AxiosResponseError) {
+  if (typeof window === 'undefined') return;
+  const info = readAxiosErrorInfo(error);
+  if (info?.status !== HttpStatusCode.Conflict || info.code !== API_ERROR_CODES.PROJECT_ARCHIVED) return;
+
+  window.dispatchEvent(
+    new CustomEvent<ProjectArchivedDetail>(PROJECT_ARCHIVED_EVENT, {
+      detail: { message: translateApiErrorMessage(info) },
+    }),
+  );
+}
+
 async function withAuthHeader(config: InternalAxiosRequestConfig) {
   const token = await ensureAuthToken();
   if (token) {
@@ -219,6 +242,8 @@ Http.interceptors.response.use(
       clearStoredToken('expired');
     } else if (accessRestrictionReason) {
       clearStoredToken(accessRestrictionReason);
+    } else {
+      announceProjectArchived(error);
     }
 
     if (isAxiosError(error)) {

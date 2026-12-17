@@ -18,6 +18,8 @@ export const API_ERROR_CODES = {
   AI_LIMIT_REACHED: 'AI_LIMIT_REACHED',
   EXPORT_LIMIT_REACHED: 'EXPORT_LIMIT_REACHED',
   INVITATION_EMAIL_FAILED: 'INVITATION_EMAIL_FAILED',
+  PROJECT_ARCHIVED: 'PROJECT_ARCHIVED',
+  PROJECT_HAS_RUNNING_JOB: 'PROJECT_HAS_RUNNING_JOB',
 } as const;
 
 export const ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE =
@@ -28,6 +30,8 @@ export const INACTIVE_ORGANIZATION_MESSAGE = 'Your organization is inactive.';
 export const ROLE_NOT_ALLOWED_TEXT = 'Tu rol no tiene permiso para realizar esta acción.';
 export const PROJECT_NOT_ASSIGNED_TEXT = 'Este proyecto no está asignado a tu usuario.';
 export const GENERIC_FORBIDDEN_TEXT = 'No tienes permiso para realizar esta acción.';
+export const PROJECT_ARCHIVED_TEXT =
+  'Este proyecto está archivado y solo se puede consultar. Recupéralo para volver a editarlo.';
 export const SERVER_FAILURE_TEXT = 'Algo falló en el servidor. Inténtalo de nuevo en unos minutos.';
 
 export type AccessRestrictionReason = 'inactive_organization' | 'inactive_membership';
@@ -39,6 +43,8 @@ const PASS_THROUGH_CODES = new Set<string>([
   API_ERROR_CODES.AI_LIMIT_REACHED,
   API_ERROR_CODES.EXPORT_LIMIT_REACHED,
   API_ERROR_CODES.INVITATION_EMAIL_FAILED,
+  API_ERROR_CODES.PROJECT_ARCHIVED,
+  API_ERROR_CODES.PROJECT_HAS_RUNNING_JOB,
 ]);
 
 /** Texto crudo de axios cuando la respuesta no trae cuerpo útil. */
@@ -115,6 +121,13 @@ export function translateApiErrorMessage({ status, code, message }: ApiErrorInfo
 
   if (code === API_ERROR_CODES.ROLE_NOT_ALLOWED) return ROLE_NOT_ALLOWED_TEXT;
   if (code === API_ERROR_CODES.PROJECT_NOT_ASSIGNED) return PROJECT_NOT_ASSIGNED_TEXT;
+
+  if (
+    code === API_ERROR_CODES.PROJECT_ARCHIVED &&
+    (!text.trim() || isRawAxiosStatusMessage(text, status ?? 0))
+  ) {
+    return PROJECT_ARCHIVED_TEXT;
+  }
 
   if (code && PASS_THROUGH_CODES.has(code) && text.trim()) return text;
 

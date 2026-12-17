@@ -64,6 +64,9 @@ export interface WorkspaceProjectDto {
   currency?: string | null;
   paymentTermsDays?: number | null;
   proposalOwner?: string | null;
+  /** Ausentes en APIs anteriores al archivado: se leen como «no archivado». */
+  archivedAt?: string | null;
+  archivedByName?: string | null;
   organization?: {
     documentId: string;
     name: string;
@@ -164,6 +167,7 @@ export interface ProjectContextsDto {
   projects: Array<{
     documentId: string;
     key: string;
+    archivedAt?: string | null;
     organization?: {
       documentId: string;
       name: string;

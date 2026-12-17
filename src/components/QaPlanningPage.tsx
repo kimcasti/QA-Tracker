@@ -835,8 +835,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const { t } = useTranslation();
   const screens = useBreakpoint();
   const isMdUp = useMediaQuery('(min-width: 768px)');
-  const { isViewer, activeRoleCode, canExport, canUseAiByRole } = useWorkspaceAccess();
-  const canCompareReferences = ['owner', 'qa-lead', 'qa-engineer'].includes(activeRoleCode);
+  const { isViewer, activeRoleCode, canExport, canUseAiByRole, isArchivedProject } = useWorkspaceAccess();
+  const canCompareReferences =
+    !isArchivedProject && ['owner', 'qa-lead', 'qa-engineer'].includes(activeRoleCode);
   const { data: projectComments = [] } = useProjectComments(projectId);
   const {
     data: functionalitiesData,

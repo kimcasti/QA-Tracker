@@ -44,7 +44,7 @@ export default function CanvasWorkspace({ projectId }: { projectId: string }) {
   const assertWriteActive = useMemo(() => () => gate.assertActive(), [gate]);
   useEffect(() => { gate.active = true; return () => gate.dispose(); }, [gate]);
   useEffect(() => { if (query.isError) gate.blocked = true; }, [query.isError, gate]);
-  const canEdit = !access.isError && canManageCanvas(data?.context.organizationDocumentId, access.data?.memberships);
+  const canEdit = !access.isError && !access.isArchivedProject && canManageCanvas(data?.context.organizationDocumentId, access.data?.memberships);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

@@ -39,6 +39,7 @@ import { invalidateWorkspaceCache } from '../../workspace/services/workspaceServ
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { qaPalette, softSurface } from '../../../theme/palette';
 import type { Project } from '../../../types';
+import { isProjectArchived } from '../../projects/utils/projectArchive';
 import { useOrganizationTeam } from '../hooks/useOrganizationTeam';
 import type {
   InvitationStatus,
@@ -231,12 +232,26 @@ export function OrganizationTeamModal({
     availableRoles.find(role => role.documentId === selectedRoleDocumentId) || null;
   const requiresProjectAssignment =
     selectedRole?.code === 'manager' || selectedRole?.code === 'viewer';
-  const projectOptions = projects
-    .filter(project => project.documentId)
-    .map(project => ({
-      label: project.version?.trim() ? `${project.name} - ${project.version}` : project.name,
+  const buildProjectOption = (project: Project) => {
+    const label = project.version?.trim() ? `${project.name} - ${project.version}` : project.name;
+    return {
+      label: isProjectArchived(project) ? `${label} (archivado)` : label,
       value: String(project.documentId),
-    }));
+    };
+  };
+  // Acceso nuevo (invitaciones): los proyectos archivados no se ofrecen.
+  const projectOptions = projects
+    .filter(project => project.documentId && !isProjectArchived(project))
+    .map(buildProjectOption);
+  // Al editar a un miembro se conservan los archivados que ya tenía asignados, para no perderlos al guardar.
+  const assignedProjectIds = new Set(editingProjectsMember?.workspaceProjectDocumentIds || []);
+  const editProjectOptions = projects
+    .filter(
+      project =>
+        project.documentId &&
+        (!isProjectArchived(project) || assignedProjectIds.has(String(project.documentId))),
+    )
+    .map(buildProjectOption);
 
   useEffect(() => {
     if (!open || !primaryInviteRole) return;
@@ -899,12 +914,12 @@ export function OrganizationTeamModal({
               mode="multiple"
               size="large"
               placeholder="Selecciona uno o varios proyectos"
-              options={projectOptions}
-              disabled={projectOptions.length === 0}
+              options={editProjectOptions}
+              disabled={editProjectOptions.length === 0}
             />
           </Form.Item>
 
-          {!projectOptions.length ? (
+          {!editProjectOptions.length ? (
             <Alert
               type="warning"
               showIcon

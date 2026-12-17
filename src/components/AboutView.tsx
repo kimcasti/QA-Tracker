@@ -11,6 +11,9 @@ import { ProjectHeaderMetrics } from './about/ProjectHeaderMetrics';
 import { ProjectProgressHealth } from './about/ProjectProgressHealth';
 import { MeetingNotesDrawer, type MeetingPanelTab } from './about/MeetingNotesDrawer';
 import { MeetingNotesList } from './about/MeetingNotesList';
+import { MeetingNoteDeleteButton } from './about/MeetingNoteDeleteButton';
+import { ConfirmDeleteButton } from './about/ConfirmDeleteButton';
+import { buildClearedAiOutput, type AiOutputKind } from './about/aiOutputDeletion';
 import {
   getInitials,
   normalizeProjectServiceBillingPhases,
@@ -661,6 +664,7 @@ export default function AboutView({ project }: AboutViewProps) {
     data: meetingNotes = [],
     isLoading: isLoadingNotes,
     save: saveMeetingNote,
+    delete: deleteMeetingNote,
   } = useMeetingNotes(project.id);
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(true);
@@ -681,6 +685,8 @@ export default function AboutView({ project }: AboutViewProps) {
   const [meetingFilterDate, setMeetingFilterDate] = useState<string | null>(null);
   const [activeAiAction, setActiveAiAction] = useState<'analysis' | 'brief' | null>(null);
   const [openAiDetail, setOpenAiDetail] = useState<'analysis' | 'brief' | null>(null);
+  // Eliminar salidas de IA exige poder editar el proyecto y el rol de IA, pero no que el plan incluya IA.
+  const canManageAiOutputs = canEditProject && canUseAiByRole;
   const [meetingNoteForm] = Form.useForm();
   const watchedMeetingParticipants = Form.useWatch('participants', meetingNoteForm) as
     | string[]
@@ -938,6 +944,12 @@ export default function AboutView({ project }: AboutViewProps) {
     setMeetingPanelTab('listado');
   };
 
+  // Si se elimina la minuta que está abierta en el formulario, se cierra el formulario.
+  const handleDeleteMeetingNote = async (note: MeetingNote) => {
+    await deleteMeetingNote(note.id);
+    if (editingMeetingNote?.id === note.id) closeMeetingForm();
+  };
+
   const ensureAiProvider = async () => {
     if (!canUseAi) {
       setIsUpgradeModalOpen(true);
@@ -1046,6 +1058,12 @@ export default function AboutView({ project }: AboutViewProps) {
     } finally {
       setActiveAiAction(null);
     }
+  };
+
+  // Vacía el análisis o el brief del proyecto; generar otro consumirá una nueva consulta de IA.
+  const handleClearAiOutput = async (kind: AiOutputKind) => {
+    await saveProject({ ...project, ...buildClearedAiOutput(kind) });
+    if (openAiDetail === kind) setOpenAiDetail(null);
   };
 
   const activeAiDetailTitle =
@@ -1647,7 +1665,22 @@ export default function AboutView({ project }: AboutViewProps) {
                                     </p>
                                   </div>
                                 </div>
-                                <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
+                                  {canManageAiOutputs ? (
+                                    <ConfirmDeleteButton
+                                      variant="text"
+                                      label="Eliminar análisis"
+                                      compactFromSm
+                                      title="¿Eliminar el análisis del proyecto?"
+                                      content="Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer."
+                                      successMessage="Análisis eliminado."
+                                      errorMessage="No pudimos eliminar el análisis."
+                                      disabled={activeAiAction !== null}
+                                      onConfirm={() => handleClearAiOutput('analysis')}
+                                    />
+                                  ) : null}
+                                </div>
                               </div>
                             ) : (
                               <BugitoEmpty
@@ -1724,9 +1757,29 @@ export default function AboutView({ project }: AboutViewProps) {
                                     </div>
                                   </div>
                                 ) : null}
-                                <Button onClick={() => setOpenAiDetail('brief')}>
-                                  Ver detalle completo
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <Button onClick={() => setOpenAiDetail('brief')}>
+                                    Ver detalle completo
+                                  </Button>
+                                  {canManageAiOutputs ? (
+                                    <ConfirmDeleteButton
+                                      variant="text"
+                                      label="Eliminar brief"
+                                      compactFromSm
+                                      title="¿Eliminar el brief de wireframe?"
+                                      content={
+                                        <>
+                                          <p className="m-0">Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer.</p>
+                                          <p className="m-0 mt-2">Los bocetos y versiones de Stitch ya generados se conservan.</p>
+                                        </>
+                                      }
+                                      successMessage="Brief eliminado."
+                                      errorMessage="No pudimos eliminar el brief."
+                                      disabled={activeAiAction !== null}
+                                      onConfirm={() => handleClearAiOutput('brief')}
+                                    />
+                                  ) : null}
+                                </div>
                               </div>
                             ) : (
                               <Empty
@@ -1750,6 +1803,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           projectName={project.name}
                           hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                           canGenerate={canUseAi}
+                          canDelete={canManageAiOutputs}
                           collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
                       </Suspense>
                     </Card>
@@ -1763,6 +1817,7 @@ export default function AboutView({ project }: AboutViewProps) {
                         projectId={project.documentId || project.id}
                         hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                         canGenerate={canUseAi}
+                        canDelete={canManageAiOutputs}
                         collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
                     </Card>
                   </div>
@@ -1884,6 +1939,9 @@ export default function AboutView({ project }: AboutViewProps) {
               }}
               canEdit={canEditMeetingNotes}
               onEdit={startMeetingForm}
+              renderDeleteAction={note => (
+                <MeetingNoteDeleteButton note={note} onDelete={handleDeleteMeetingNote} />
+              )}
             />
           }
           formContent={
@@ -2022,6 +2080,15 @@ export default function AboutView({ project }: AboutViewProps) {
               ) : null}
 
               <div className="mt-2 flex flex-wrap justify-end gap-3 border-t border-qa-border pt-4">
+                {editingMeetingNote && canEditMeetingNotes ? (
+                  <div className="mr-auto">
+                    <MeetingNoteDeleteButton
+                      variant="text"
+                      note={editingMeetingNote}
+                      onDelete={handleDeleteMeetingNote}
+                    />
+                  </div>
+                ) : null}
                 <Button
                   onClick={closeMeetingForm}
                   className="!h-11 rounded-2xl px-5 font-semibold"
@@ -2068,6 +2135,27 @@ export default function AboutView({ project }: AboutViewProps) {
         centered
         destroyOnHidden
         footer={[
+          ...(canManageAiOutputs && openAiDetail ? [
+            <ConfirmDeleteButton
+              key="delete"
+              variant="text"
+              label="Eliminar"
+              compactFromSm
+              title={openAiDetail === 'analysis' ? '¿Eliminar el análisis del proyecto?' : '¿Eliminar el brief de wireframe?'}
+              content={
+                <>
+                  <p className="m-0">Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer.</p>
+                  {openAiDetail === 'brief' ? (
+                    <p className="m-0 mt-2">Los bocetos y versiones de Stitch ya generados se conservan.</p>
+                  ) : null}
+                </>
+              }
+              successMessage={openAiDetail === 'analysis' ? 'Análisis eliminado.' : 'Brief eliminado.'}
+              errorMessage={openAiDetail === 'analysis' ? 'No pudimos eliminar el análisis.' : 'No pudimos eliminar el brief.'}
+              disabled={activeAiAction !== null}
+              onConfirm={() => handleClearAiOutput(openAiDetail)}
+            />,
+          ] : []),
           <Button key="copy" icon={<CopyOutlined />} onClick={() => void handleCopyAiDetail()}>
             Copiar
           </Button>,

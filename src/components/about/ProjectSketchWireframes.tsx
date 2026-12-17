@@ -4,7 +4,9 @@ import { BugitoEmpty } from '../bugito/BugitoEmpty';
 import { Alert, Button, Card, Collapse, Modal, Popconfirm, Skeleton, Typography } from 'antd';
 import { CopyOutlined, DownloadOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
-import { generateSketches, hadServerResponse, loadSketches, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
+import { deleteSketchVersion, generateSketches, hadServerResponse, loadSketches, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
+import { ConfirmDeleteButton } from './ConfirmDeleteButton';
+import { removeVersionById } from './aiOutputDeletion';
 import { copySvgText } from './sketch/copySvg';
 import { SketchSvgView } from './sketch/SketchSvgView';
 import { SectionToggleButton } from './SectionToggleButton';
@@ -12,6 +14,8 @@ import { buildBoardSvg, buildScreenSvg, serializeSvg, type SvgNode } from './ske
 
 type Props = {
   projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean;
+  /** Permiso para eliminar versiones: el de generar, sin exigir que el plan tenga IA. */
+  canDelete?: boolean;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
@@ -45,14 +49,24 @@ function useVersionActions(screens: SketchScreen[], projectName: string) {
   return { buttons, feedback };
 }
 
-function VersionGallery({ version, projectName, onOpen, showActions = false }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean }) {
+function VersionGallery({ version, projectName, onOpen, showActions = false, onDelete }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean; onDelete?: (version: SketchVersion) => Promise<void> }) {
   const { screens, pending } = version.spec;
   const nodes = useMemo(() => screens.map((screen: SketchScreen, index) => buildScreenSvg(screen, index)), [screens]);
   const actions = useVersionActions(screens, projectName);
   return <div>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <Typography.Text className="text-qa-secondary">{screens.length} {screens.length === 1 ? 'pantalla' : 'pantallas'} · {formatDate(version.createdAt)}</Typography.Text>
-      {showActions && <div className="flex flex-wrap items-center gap-3">{actions.buttons}</div>}
+      {(showActions || onDelete) && <div className="flex flex-wrap items-center gap-3">
+        {showActions && actions.buttons}
+        {onDelete && <ConfirmDeleteButton variant="text" label="Eliminar versión"
+          title="¿Eliminar esta versión?"
+          content={<>
+            <p className="m-0">Versión del {formatDate(version.createdAt)}.</p>
+            <p className="m-0 mt-2">No se puede deshacer y no devuelve la consulta de IA usada.</p>
+          </>}
+          successMessage="Versión eliminada." errorMessage="No pudimos eliminar la versión."
+          onConfirm={() => onDelete(version)} />}
+      </div>}
     </div>
     {showActions && actions.feedback}
     {pending && pending.length > 0 && <Typography.Paragraph className="text-qa-secondary">Módulos sin boceto en esta versión: {pending.join(', ')}</Typography.Paragraph>}
@@ -75,7 +89,7 @@ export function ProjectSketchWireframes(props: Props) {
   return <ProjectSketchWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, collapsible }: Props) {
+function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, canDelete = false, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [versions, setVersions] = useState<SketchVersion[] | null>(null);
@@ -137,6 +151,13 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
     }
   };
 
+  // Al borrar se retira de la lista local: la más reciente que queda pasa a ser la versión principal.
+  const removeVersion = async (version: SketchVersion) => {
+    await deleteSketchVersion(projectId, version.id);
+    if (alive.current) setVersions(current => removeVersionById(current ?? [], version.id));
+  };
+  const deleteVersion = canDelete && !busy ? removeVersion : undefined;
+
   const latest = versions?.[0];
   const older = versions?.slice(1) ?? [];
   const noBrief = !hasBrief && !latest;
@@ -175,14 +196,14 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
     {!versions ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null)
       : !latest ? <BugitoEmpty pose="pensando" description="Aún no has generado bocetos de pantallas." />
       : <>
-        <VersionGallery key={latest.id} version={latest} projectName={projectName} onOpen={(node, title) => setPreview({ node, title })} />
+        <VersionGallery key={latest.id} version={latest} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />
         {older.length > 0 && <Collapse className="mt-4" items={[{
           key: 'history',
           label: `Versiones anteriores (${older.length})`,
           children: <Collapse accordion items={older.map(version => ({
             key: version.id,
             label: formatDate(version.createdAt),
-            children: <VersionGallery showActions version={version} projectName={projectName} onOpen={(node, title) => setPreview({ node, title })} />,
+            children: <VersionGallery showActions version={version} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />,
           }))} />,
         }]} />}
       </>}

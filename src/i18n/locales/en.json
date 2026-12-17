@@ -36,6 +36,11 @@
   "app.close_menu": "Close navigation menu",
   "app.nav_menu": "Navigation menu",
 
+  "project.archived.banner": "This project has been archived since {{date}}. It is read-only.",
+  "project.archived.banner_no_date": "This project is archived. It is read-only.",
+  "project.archived.restore": "Restore project",
+  "project.archived.go_to_projects": "Go to projects",
+
   "user_menu.aria": "User menu for {{name}}",
   "user_menu.integrations": "My integrations",
   "user_menu.automation": "Automation connections",

@@ -36,6 +36,11 @@
   "app.close_menu": "Cerrar menú de navegación",
   "app.nav_menu": "Menú de navegación",
 
+  "project.archived.banner": "Este proyecto está archivado desde el {{date}}. Solo se puede consultar.",
+  "project.archived.banner_no_date": "Este proyecto está archivado. Solo se puede consultar.",
+  "project.archived.restore": "Recuperar proyecto",
+  "project.archived.go_to_projects": "Ir a proyectos",
+
   "user_menu.aria": "Menú de usuario de {{name}}",
   "user_menu.integrations": "Mis integraciones",
   "user_menu.automation": "Conexiones de automatización",

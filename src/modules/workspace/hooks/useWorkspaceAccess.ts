@@ -1,9 +1,14 @@
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { isProjectArchived } from '../../projects/utils/projectArchive';
 import { getAccessPermissions } from '../utils/accessPermissions';
+import { applyArchivedProjectAccess, getRoutedProjectKey } from '../utils/archivedProjectAccess';
 import { useWorkspace } from './useWorkspace';
 
 export function useWorkspaceAccess() {
   const workspaceQuery = useWorkspace();
+  // El proyecto abierto sale de la ruta `/projects/:clave/...`; en la lista de proyectos no hay ninguno.
+  const routedProjectKey = getRoutedProjectKey(useLocation().pathname);
 
   return useMemo(() => {
     const activeMembership = workspaceQuery.data?.memberships?.[0];
@@ -22,11 +27,11 @@ export function useWorkspaceAccess() {
     const isOwner = activeRoleCode === 'owner';
     const isQaLead = activeRoleCode === 'qa-lead';
     const isManager = activeRoleCode === 'manager';
-    const isViewer = activeRoleCode === 'viewer';
+    const isRoleViewer = activeRoleCode === 'viewer';
     const canManageOrganization = isOwner;
     const canManageCycleConfig = isOwner || isQaLead;
     const canAccessSettings = canManageCycleConfig;
-    const canMutateWorkspace = Boolean(activeRoleCode) && !isViewer;
+    const canMutateWorkspace = Boolean(activeRoleCode) && !isRoleViewer;
     const canCreateProjectsByRole = projectQuota?.allowedByRole ?? canManageCycleConfig;
     const hasReachedProjectLimit = projectQuota?.limitReached ?? false;
     const canCreateProjects = projectQuota?.canCreate ?? canCreateProjectsByRole;
@@ -40,6 +45,22 @@ export function useWorkspaceAccess() {
     const canUseAdvancedReports =
       Boolean(projectQuota?.reports?.qaProgress) || Boolean(projectQuota?.reports?.executiveProjectStatus);
 
+    // Un proyecto archivado es de solo lectura para todos: dentro de él los permisos del proyecto
+    // se calculan como los de un Viewer (ver `applyArchivedProjectAccess`). Fuera de él, nada cambia.
+    const openedProject = routedProjectKey
+      ? workspaceQuery.data?.projects?.find(project => project.id === routedProjectKey)
+      : undefined;
+    const isArchivedProject = isProjectArchived(openedProject);
+    const baseAccess = {
+      isViewer: isRoleViewer,
+      canManageCycleConfig,
+      canAccessSettings,
+      canMutateWorkspace,
+      canUseAi,
+      ...permissions,
+    };
+    const projectAccess = isArchivedProject ? applyArchivedProjectAccess(baseAccess) : baseAccess;
+
     return {
       ...workspaceQuery,
       activeMembership,
@@ -50,21 +71,17 @@ export function useWorkspaceAccess() {
       isOwner,
       isQaLead,
       isManager,
-      isViewer,
       canManageOrganization,
-      canManageCycleConfig,
-      canAccessSettings,
-      canMutateWorkspace,
       canAccessSuperAdmin: isSuperAdmin,
       canCreateProjectsByRole,
       hasReachedProjectLimit,
       canCreateProjects,
-      ...permissions,
+      ...projectAccess,
+      isArchivedProject,
       canUseAiByPlan,
       canUseExportsByPlan,
-      canUseAi,
       canUseExports,
       canUseAdvancedReports,
     };
-  }, [workspaceQuery]);
+  }, [workspaceQuery, routedProjectKey]);
 }

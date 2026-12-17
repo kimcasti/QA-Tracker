@@ -1,8 +1,9 @@
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
+import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi, projectStatusToApi } from '../../shared/services/enumMappers';
-import { deleteDocument, nullifyUndefined, upsertDocument } from '../../shared/services/strapi';
+import { nullifyUndefined, upsertDocument } from '../../shared/services/strapi';
 import {
   findProjectContext,
   getActiveOrganizationDocumentId,
@@ -10,6 +11,7 @@ import {
   invalidateWorkspaceCache,
 } from '../../workspace/services/workspaceService';
 import type { WorkspaceDto } from '../../workspace/types/api';
+import { readArchiveFields } from '../utils/projectArchive';
 import { parseProjectEnvironments } from '../utils/projectEnvironments';
 import type { ProjectDto } from '../types/api';
 
@@ -68,6 +70,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     paymentTermsDays:
       typeof document.paymentTermsDays === 'number' ? document.paymentTermsDays : undefined,
     proposalOwner: document.proposalOwner || '',
+    ...readArchiveFields(document),
   };
 }
 
@@ -130,10 +133,29 @@ export async function saveProject(project: Project) {
   return mapProject(saved);
 }
 
-export async function removeProject(projectId: string) {
+async function changeArchiveState(projectId: string, action: 'archive' | 'unarchive') {
   const documentId = await findProjectDocumentId(projectId);
-  if (!documentId) return;
+  if (!documentId) {
+    throw new Error('No se encontró el proyecto.');
+  }
 
-  await deleteDocument('/api/projects', documentId);
-  invalidateWorkspaceCache();
+  try {
+    const response = await Http.post<{ data: ProjectDto }>(
+      `/api/projects/${encodeURIComponent(documentId)}/${action}`,
+    );
+    return mapProject(response.data.data);
+  } finally {
+    // Archivar o recuperar cambia el cupo del plan y la lista: nunca se reutiliza la caché.
+    invalidateWorkspaceCache();
+  }
+}
+
+/** Saca el proyecto de la lista y lo deja en solo lectura (libera un cupo del plan). */
+export function archiveProject(projectId: string) {
+  return changeArchiveState(projectId, 'archive');
+}
+
+/** Lo devuelve a la lista. La API exige que haya cupo en el plan. */
+export function unarchiveProject(projectId: string) {
+  return changeArchiveState(projectId, 'unarchive');
 }

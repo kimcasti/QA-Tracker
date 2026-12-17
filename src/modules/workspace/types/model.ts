@@ -130,4 +130,5 @@ export interface ProjectContext {
   documentId: string;
   organizationDocumentId?: string;
   organizationName?: string;
+  archivedAt?: string | null;
 }

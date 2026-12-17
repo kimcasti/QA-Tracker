@@ -3,6 +3,7 @@ import { BugitoEmpty } from '../../../components/bugito/BugitoEmpty';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Checkbox, Form, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
 import { useProjects } from '../../projects/hooks/useProjects';
+import { getActiveProjects } from '../../projects/utils/projectArchive';
 import { AccessDeniedState } from '../../../components/system/AccessDeniedState';
 import { toApiError } from '../../../config/http';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
@@ -37,7 +38,7 @@ export default function AutomationConnectionsPage() {
           }}>
             <Form.Item name="code" label="Código mostrado en tu terminal" rules={[{ required: true }, { pattern: /^[a-fA-F0-9]{16}$/, message: 'Introduce los 16 caracteres del código.' }]}><Input maxLength={16} autoComplete="off" /></Form.Item>
             <Form.Item name="projectKey" label="Proyecto que recibirá los resultados" rules={[{ required: true, message: 'Selecciona un proyecto.' }]}>
-              <Select loading={projects.isLoading} showSearch optionFilterProp="label" placeholder="Selecciona el proyecto" options={(projects.data || []).map(project => ({ value: project.id, label: `${project.name} · ${project.id}` }))} />
+              <Select loading={projects.isLoading} showSearch optionFilterProp="label" placeholder="Selecciona el proyecto" options={getActiveProjects(projects.data || []).map(project => ({ value: project.id, label: `${project.name} · ${project.id}` }))} />
             </Form.Item>
             {projects.isError && <Alert type="error" title="No se pudieron cargar los proyectos" action={<Button onClick={() => projects.refetch()}>Reintentar</Button>} />}
             <Typography.Paragraph type="secondary">Permiso: crear ejecuciones y publicar resultados y evidencias en este proyecto durante 90 días. Podrás revocar la conexión en cualquier momento.</Typography.Paragraph>

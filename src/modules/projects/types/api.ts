@@ -30,6 +30,8 @@ export interface ProjectDto {
   currency?: string | null;
   paymentTermsDays?: number | null;
   proposalOwner?: string | null;
+  archivedAt?: string | null;
+  archivedByName?: string | null;
   organization?: {
     documentId: string;
     name: string;

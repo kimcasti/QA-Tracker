@@ -16,8 +16,8 @@ const MANAGE_ROLES = ['owner', 'qa-lead', 'qa-engineer', 'manager'];
 export interface AccessPermissions {
   /** PUT /projects/:documentId (api/src/api/project/routes/project.ts, ADMIN_ROLES). */
   canEditProject: boolean;
-  /** DELETE /projects/:documentId (project.ts, ADMIN_ROLES). */
-  canDeleteProject: boolean;
+  /** POST /projects/:documentId/archive y /unarchive (project.ts, ADMIN_ROLES). Los proyectos no se borran. */
+  canArchiveProject: boolean;
   /** POST/PUT/DELETE /project-proposals (project-proposal.ts, ADMIN_ROLES). */
   canManageProposals: boolean;
   /** PUT /projects/:documentId/environment-accounts (project-environment-account.ts, ADMIN_ROLES). */
@@ -61,7 +61,7 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
 
   return {
     canEditProject: isAdmin,
-    canDeleteProject: isAdmin,
+    canArchiveProject: isAdmin,
     canManageProposals: isAdmin,
     canManageEnvironmentAccounts: isAdmin,
     canRevealEnvironmentAccounts: isManage,

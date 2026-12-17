@@ -1,9 +1,11 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
+  App as AntdApp,
   Avatar,
   Button,
   Card,
   Dropdown,
+  Empty,
   Form,
   Input,
   Modal,
@@ -11,6 +13,7 @@ import {
   Skeleton,
   Space,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -21,12 +24,14 @@ import {
   CheckCircleFilled,
   EditOutlined,
   FolderOpenOutlined,
+  InboxOutlined,
   MoreOutlined,
   PauseCircleFilled,
   PlusOutlined,
   SearchOutlined,
   TeamOutlined,
   TrophyFilled,
+  UndoOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { appBranding } from '../assets/branding';
@@ -38,6 +43,18 @@ import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgradeBox';
 import { useProjects } from '../modules/projects/hooks/useProjects';
+import { useUnarchiveProject } from '../modules/projects/hooks/useUnarchiveProject';
+import {
+  ALL_PROJECTS_FILTER,
+  ARCHIVED_PROJECTS_FILTER,
+  ARCHIVE_COPY,
+  filterProjectList,
+  formatArchivedDate,
+  getActiveProjects,
+  getPortfolioMetrics,
+  isProjectArchived,
+  type ProjectListFilter,
+} from '../modules/projects/utils/projectArchive';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import {
   PROJECT_CREATION_ROLE_MESSAGE,
@@ -50,6 +67,7 @@ import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { OrganizationTeamModal } from '../modules/organization-team/components/OrganizationTeamModal';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { useOrganizationUsage } from '../modules/workspace/hooks/useOrganizationUsage';
+import { toApiError } from '../config/http';
 import { renameActiveOrganization } from '../modules/workspace/services/workspaceService';
 import { Project, ProjectStatus } from '../types';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
@@ -63,10 +81,9 @@ interface ProjectManagementProps {
   onOpenCreateModal: () => void;
 }
 
-const ALL_PROJECTS_FILTER = 'ALL';
 const SELECTED_PROJECT_STORAGE_KEY = 'qa_tracker_selected_project_id';
 
-type ProjectFilter = ProjectStatus | typeof ALL_PROJECTS_FILTER;
+type ProjectFilter = ProjectListFilter;
 
 const PROJECT_STATUS_META: Record<
   ProjectStatus,
@@ -114,12 +131,16 @@ export default function ProjectManagement({
   onViewDetails,
   onOpenCreateModal,
 }: ProjectManagementProps) {
-  const { data: projects = [], isLoading: isProjectsLoading } = useProjects();
+  const { data: allProjects = [], isLoading: isProjectsLoading, archive } = useProjects();
+  // Los archivados no cuentan para el cupo, ni para los contadores, ni salen salvo en su filtro.
+  const projects = useMemo(() => getActiveProjects(allProjects), [allProjects]);
+  const { modal } = AntdApp.useApp();
   const {
     activeMembership,
     isViewer,
     activeRoleCode,
     canEditProject,
+    canArchiveProject,
     canManageCycleConfig,
     canCreateProjectsByRole,
     projectQuota,
@@ -259,6 +280,32 @@ export default function ProjectManagement({
     });
   };
 
+  const { restore: restoreProject } = useUnarchiveProject({
+    quotaLooksFull: projectLimitReached,
+    onViewPlans: () => setIsUpgradeModalOpen(true),
+  });
+
+  const confirmArchiveProject = (project: Project) => {
+    modal.confirm({
+      title: ARCHIVE_COPY.archiveConfirmTitle(project.name),
+      content: ARCHIVE_COPY.archiveConfirmBody,
+      okText: ARCHIVE_COPY.archiveOk,
+      cancelText: 'Cancelar',
+      onOk: async () => {
+        try {
+          await archive(project.id);
+          message.success(ARCHIVE_COPY.archivedSuccess);
+        } catch (error) {
+          const apiError = toApiError(error);
+          // Si ya estaba archivado, el aviso común del cliente ya lo explica y refresca la lista.
+          if (apiError.code !== 'PROJECT_ARCHIVED') {
+            message.error(apiError.message || 'No se pudo archivar el proyecto.');
+          }
+        }
+      },
+    });
+  };
+
   const renameOrganizationMutation = useMutation({
     mutationFn: renameActiveOrganization,
     onSuccess: () => {
@@ -280,7 +327,7 @@ export default function ProjectManagement({
       member => member.status === 'active',
     ) || [];
 
-    for (const project of projects) {
+    for (const project of allProjects) {
       if (!project.documentId) {
         continue;
       }
@@ -303,20 +350,10 @@ export default function ProjectManagement({
     }
 
     return counts;
-  }, [organizationTeamQuery.data?.members, projects]);
+  }, [organizationTeamQuery.data?.members, allProjects]);
 
-  const projectMetrics = useMemo(() => {
-    const activeProjects = projects.filter(
-      project => project.status === ProjectStatus.ACTIVE,
-    ).length;
-    const distinctMembers = new Set(projects.flatMap(project => project.teamMembers || [])).size;
-
-    return {
-      totalProjects: projects.length,
-      activeProjects,
-      distinctMembers,
-    };
-  }, [projects]);
+  // Los contadores de la cabecera no incluyen los archivados.
+  const projectMetrics = useMemo(() => getPortfolioMetrics(allProjects), [allProjects]);
 
   const planUsageMetrics = useMemo(() => {
     const usageSnapshot =
@@ -377,24 +414,15 @@ export default function ProjectManagement({
     organizationTeamQuery.isLoading ||
     organizationUsageQuery.isLoading;
 
-  const filteredProjects = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase();
-
-    return projects.filter(project => {
-      const matchesSearch =
-        normalizedSearch.length === 0 ||
-        project.name.toLowerCase().includes(normalizedSearch) ||
-        project.description.toLowerCase().includes(normalizedSearch) ||
-        project.version.toLowerCase().includes(normalizedSearch);
-
-      const matchesStatus = statusFilter === ALL_PROJECTS_FILTER || project.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [projects, searchTerm, statusFilter]);
+  const filteredProjects = useMemo(
+    () => filterProjectList(allProjects, { search: searchTerm, filter: statusFilter }),
+    [allProjects, searchTerm, statusFilter],
+  );
 
   const visibleProjectsCount = filteredProjects.length;
 
+  const isArchivedFilter = statusFilter === ARCHIVED_PROJECTS_FILTER;
+  const archivedProjectsCount = allProjects.length - projects.length;
   const isPortfolioFiltered = Boolean(searchTerm) || statusFilter !== ALL_PROJECTS_FILTER;
   const summaryNumber = (value: number) => (
     <span className="font-semibold text-qa-text">{value}</span>
@@ -418,6 +446,7 @@ export default function ProjectManagement({
     { label: 'Activos', value: ProjectStatus.ACTIVE },
     { label: 'Pausados', value: ProjectStatus.PAUSED },
     { label: 'Completados', value: ProjectStatus.COMPLETED },
+    { label: ARCHIVE_COPY.filterLabel, value: ARCHIVED_PROJECTS_FILTER },
   ];
 
   const upgradeCurrentCount = Math.max(
@@ -666,7 +695,13 @@ export default function ProjectManagement({
                     />
                   </div>
                   <p className="m-0 text-sm text-qa-secondary">
-                    {isPortfolioFiltered ? (
+                    {isArchivedFilter ? (
+                      <>
+                        Mostrando {summaryNumber(visibleProjectsCount)} de{' '}
+                        {summaryNumber(archivedProjectsCount)}{' '}
+                        {archivedProjectsCount === 1 ? 'proyecto archivado' : 'proyectos archivados'}
+                      </>
+                    ) : isPortfolioFiltered ? (
                       <>
                         Mostrando {summaryNumber(visibleProjectsCount)} de{' '}
                         {summaryNumber(projectMetrics.totalProjects)}{' '}
@@ -681,9 +716,13 @@ export default function ProjectManagement({
                         {projectMetrics.activeProjects === 1 ? 'activo' : 'activos'}
                       </>
                     )}
-                    {' · '}
-                    {summaryNumber(projectMetrics.distinctMembers)}{' '}
-                    {projectMetrics.distinctMembers === 1 ? 'colaborador' : 'colaboradores'}
+                    {isArchivedFilter ? null : (
+                      <>
+                        {' · '}
+                        {summaryNumber(projectMetrics.distinctMembers)}{' '}
+                        {projectMetrics.distinctMembers === 1 ? 'colaborador' : 'colaboradores'}
+                      </>
+                    )}
                   </p>
                 </div>
 
@@ -797,19 +836,36 @@ export default function ProjectManagement({
               const projectAccessMemberCount = project.documentId
                 ? projectAccessCounts.get(project.documentId) || 0
                 : 0;
+              const isArchived = isProjectArchived(project);
+              const archivedDate = formatArchivedDate(project.archivedAt);
               const menuItems: MenuProps['items'] = [
                 {
                   key: 'open',
                   label: 'Abrir proyecto',
                   icon: <FolderOpenOutlined />,
                 },
-                ...(canEditProject
+                ...(canEditProject && !isArchived
                   ? [
                       {
                         key: 'edit',
                         label: 'Editar proyecto',
                         icon: <EditOutlined />,
                       },
+                    ]
+                  : []),
+                ...(canArchiveProject
+                  ? [
+                      isArchived
+                        ? {
+                            key: 'unarchive',
+                            label: ARCHIVE_COPY.unarchiveAction,
+                            icon: <UndoOutlined />,
+                          }
+                        : {
+                            key: 'archive',
+                            label: ARCHIVE_COPY.archiveAction,
+                            icon: <InboxOutlined />,
+                          },
                     ]
                   : []),
               ];
@@ -867,7 +923,7 @@ export default function ProjectManagement({
                             >
                               {project.name}
                             </Paragraph>
-                            {project.version || project.status !== ProjectStatus.ACTIVE ? (
+                            {project.version || project.status !== ProjectStatus.ACTIVE || isArchived ? (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {project.version ? (
                                   <Tag
@@ -891,6 +947,24 @@ export default function ProjectManagement({
                                     {statusMeta.label}
                                   </Tag>
                                 ) : null}
+                                {isArchived ? (
+                                  <Tooltip
+                                    title={ARCHIVE_COPY.tagTooltip(archivedDate, project.archivedByName)}
+                                  >
+                                    <Tag
+                                      variant="filled"
+                                      className="m-0 w-fit rounded-full px-3 py-0.5 font-semibold"
+                                      style={{
+                                        color: qaPalette.secondary,
+                                        backgroundColor: softSurface(qaPalette.secondary),
+                                      }}
+                                    >
+                                      <InboxOutlined className="mr-2" />
+                                      {ARCHIVE_COPY.tag}
+                                      {archivedDate ? ` · ${archivedDate}` : ''}
+                                    </Tag>
+                                  </Tooltip>
+                                ) : null}
                               </div>
                             ) : null}
                           </div>
@@ -903,8 +977,16 @@ export default function ProjectManagement({
                             items: menuItems,
                             onClick: info => {
                               info.domEvent.stopPropagation();
-                              if (info.key === 'edit' && canEditProject) {
+                              if (info.key === 'edit' && canEditProject && !isArchived) {
                                 setEditingProjectId(project.id);
+                                return;
+                              }
+                              if (info.key === 'archive' && canArchiveProject && !isArchived) {
+                                confirmArchiveProject(project);
+                                return;
+                              }
+                              if (info.key === 'unarchive' && canArchiveProject && isArchived) {
+                                void restoreProject(project);
                                 return;
                               }
                               onViewDetails(project);
@@ -964,6 +1046,15 @@ export default function ProjectManagement({
           >
             {isProjectsLoading ? (
               <Skeleton active title paragraph={{ rows: 3 }} />
+            ) : isArchivedFilter ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  archivedProjectsCount === 0
+                    ? ARCHIVE_COPY.emptyArchived
+                    : 'No se encontraron proyectos archivados con la búsqueda actual.'
+                }
+              />
             ) : projects.length === 0 ? (
               <BugitoEmpty
                 pose="bienvenida"
@@ -1068,7 +1159,7 @@ export default function ProjectManagement({
       <OrganizationTeamModal
         open={isTeamModalOpen}
         onCancel={() => setIsTeamModalOpen(false)}
-        projects={projects}
+        projects={allProjects}
       />
 
       <Modal

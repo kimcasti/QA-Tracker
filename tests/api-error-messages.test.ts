@@ -107,3 +107,22 @@ test('isBlockedAccountError reconoce el bloqueo sin distinguir mayúsculas ni pu
   assert.equal(isBlockedAccountError({ status: 400, message: 'Invalid identifier or password' }), false);
   assert.equal(isBlockedAccountError({ status: 400 }), false);
 });
+
+test('PROJECT_ARCHIVED y PROJECT_HAS_RUNNING_JOB muestran el mensaje en español del servidor', () => {
+  assert.equal(
+    translateApiErrorMessage({ status: 409, code: 'PROJECT_ARCHIVED', message: 'El proyecto está archivado.' }),
+    'El proyecto está archivado.',
+  );
+  assert.equal(
+    translateApiErrorMessage({ status: 409, code: 'PROJECT_HAS_RUNNING_JOB', message: 'Hay una ejecución en curso.' }),
+    'Hay una ejecución en curso.',
+  );
+});
+
+test('PROJECT_ARCHIVED sin mensaje usa un texto propio en español', () => {
+  assert.match(
+    translateApiErrorMessage({ status: 409, code: 'PROJECT_ARCHIVED', message: 'Request failed with status code 409' }),
+    /archivado/,
+  );
+  assert.match(translateApiErrorMessage({ status: 409, code: 'PROJECT_ARCHIVED', message: '' }), /archivado/);
+});

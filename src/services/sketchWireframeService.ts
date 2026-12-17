@@ -240,6 +240,15 @@ export async function generateSketches(projectId: string, requestId: string): Pr
   return version;
 }
 
+/** Elimina una versión de bocetos. El servidor responde 204. */
+export async function deleteSketchVersion(projectId: string, versionId: string): Promise<void> {
+  try {
+    await Http.delete(`/api/ai/project/wireframe-sketches/${encodeURIComponent(versionId)}`, { params: { projectId } });
+  } catch (error) {
+    throw new Error(toApiError(error).message);
+  }
+}
+
 export function hadServerResponse(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && (error as { hasServerResponse?: unknown }).hasServerResponse === true);
 }

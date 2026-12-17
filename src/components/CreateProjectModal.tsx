@@ -17,6 +17,7 @@ import {
   hasReachedProjectLimit,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { getActiveProjects } from '../modules/projects/utils/projectArchive';
 import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
@@ -74,7 +75,9 @@ function buildProjectKey(name: string, existingKeys: string[]) {
 }
 
 export default function CreateProjectModal({ open, onCancel }: CreateProjectModalProps) {
-  const { data: projects = [], save: saveProject, isSaving } = useProjects();
+  const { data: allProjects = [], save: saveProject, isSaving } = useProjects();
+  // Los archivados liberan su cupo: no cuentan para el límite del plan (su clave, en cambio, sigue ocupada).
+  const projects = useMemo(() => getActiveProjects(allProjects), [allProjects]);
   const queryClient = useQueryClient();
   const {
     activeMembership,
@@ -210,7 +213,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
       .filter(Boolean);
     const projectKey = buildProjectKey(
       normalizedName,
-      projects.map(project => project.id),
+      allProjects.map(project => project.id),
     );
 
     const newProject: Project = {

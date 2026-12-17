@@ -155,6 +155,8 @@ type MeetingNotesListProps = {
   onClearFilters: () => void;
   canEdit: boolean;
   onEdit: (note: MeetingNote) => void;
+  /** Si se pasa (y `canEdit`), pinta junto a «Editar» la acción de eliminar de cada minuta. */
+  renderDeleteAction?: (note: MeetingNote) => React.ReactNode;
 };
 
 export function MeetingNotesList({
@@ -169,6 +171,7 @@ export function MeetingNotesList({
   onClearFilters,
   canEdit,
   onEdit,
+  renderDeleteAction,
 }: MeetingNotesListProps) {
   const [page, setPage] = useState(1);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
@@ -262,13 +265,16 @@ export function MeetingNotesList({
                       </span>
                     </div>
                     {canEdit ? (
-                      <Button
-                        type="text"
-                        icon={<EditOutlined />}
-                        aria-label="Editar minuta"
-                        onClick={() => onEdit(note)}
-                        className="!h-11 !w-11 shrink-0 rounded-xl !p-0 text-qa-secondary"
-                      />
+                      <div className="flex shrink-0 items-center">
+                        <Button
+                          type="text"
+                          icon={<EditOutlined />}
+                          aria-label="Editar minuta"
+                          onClick={() => onEdit(note)}
+                          className="!h-11 !w-11 shrink-0 rounded-xl !p-0 text-qa-secondary"
+                        />
+                        {renderDeleteAction?.(note)}
+                      </div>
                     ) : null}
                   </div>
 

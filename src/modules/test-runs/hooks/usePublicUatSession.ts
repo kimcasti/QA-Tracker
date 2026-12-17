@@ -17,7 +17,7 @@ import type {
 } from '../types/model';
 
 export function usePublicUatManagementAccess(projectId?: string) {
-  const { data: workspace } = useWorkspaceAccess();
+  const { data: workspace, isArchivedProject } = useWorkspaceAccess();
   const context = useQuery({
     queryKey: ['public-uat-session', 'management-context', projectId],
     queryFn: async () => {
@@ -27,7 +27,8 @@ export function usePublicUatManagementAccess(projectId?: string) {
     enabled: Boolean(projectId),
     retry: false,
   });
-  return Boolean(context.data?.organization?.documentId && workspace?.memberships.some(membership =>
+  // Los enlaces de UAT de un proyecto archivado dejan de recibir datos: no se ofrece gestionarlos.
+  return Boolean(!isArchivedProject && context.data?.organization?.documentId && workspace?.memberships.some(membership =>
     membership.organization?.documentId === context.data?.organization?.documentId &&
     ['owner', 'qa-lead'].includes(membership.role?.code || '')));
 }

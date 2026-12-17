@@ -18,7 +18,7 @@ import {
   SafetyCertificateOutlined,
   CalendarOutlined,
 } from '@ant-design/icons';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ClipboardList, ListTree } from 'lucide-react';
@@ -26,7 +26,10 @@ import { useAuthSession } from './modules/auth/context/AuthSessionProvider';
 import { UserMenu } from './components/UserMenu';
 import { useExploratoryNavigationGuard } from './modules/test-runs/components/ExploratoryNavigationGuard';
 import { WhatsAppSupportButton } from './components/WhatsAppSupportButton';
+import { ArchivedProjectBanner } from './modules/projects/components/ArchivedProjectBanner';
+import { useProjectArchivedRefresh } from './modules/projects/hooks/useProjectArchivedRefresh';
 import { useProjects } from './modules/projects/hooks/useProjects';
+import { useUnarchiveProject } from './modules/projects/hooks/useUnarchiveProject';
 import { useWorkspaceAccess } from './modules/workspace/hooks/useWorkspaceAccess';
 import { useRegressionCycleSummaries } from './modules/test-cycles/hooks/useRegressionCycleSummaries';
 import { useSmokeCycleSummaries } from './modules/test-cycles/hooks/useSmokeCycleSummaries';
@@ -436,9 +439,20 @@ function WorkspaceApp({
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
   const { guardAction } = useExploratoryNavigationGuard();
-  const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings } = useWorkspaceAccess();
+  const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings, canArchiveProject } = useWorkspaceAccess();
   const navigate = useNavigate();
   const location = useLocation();
+  // Otra persona archivó el proyecto mientras se editaba: aviso del servidor y espacio de trabajo al día.
+  const notifyProjectArchived = useCallback(
+    (text: string) => message.warning({ key: 'project-archived', content: text }),
+    [message],
+  );
+  useProjectArchivedRefresh(notifyProjectArchived);
+  const { restore: restoreProject, isRestoring } = useUnarchiveProject({
+    // Sin cupo, el flujo de ampliar el plan vive en la lista de proyectos (igual que al crear uno).
+    onViewPlans: () => navigate('/'),
+    viewPlansLabel: t('project.archived.go_to_projects'),
+  });
   const { data: projects = [], isLoading: isProjectsLoading } = useProjects();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(getPersistedProjectId);
   const [collapsed, setCollapsed] = useState(false);
@@ -979,6 +993,14 @@ function WorkspaceApp({
             <Content
               className={`qa-workspace-content ${isStoryMapView ? 'p-2 sm:p-4' : 'p-4 sm:p-6 lg:p-8'} overflow-auto`}
             >
+              {routedProject.archivedAt ? (
+                <ArchivedProjectBanner
+                  archivedAt={routedProject.archivedAt}
+                  canRestore={canArchiveProject}
+                  restoring={isRestoring}
+                  onRestore={() => void restoreProject(routedProject)}
+                />
+              ) : null}
               <div className="qa-workspace-canvas w-full">
                 <Suspense fallback={<PageLoader />}>
                   {renderWorkspaceContent(workspaceView, routedProject)}

@@ -30,11 +30,12 @@ function formatDate(value: string) {
 export default function ProjectCommentsDrawer({ projectId, open, onClose }: ProjectCommentsDrawerProps) {
   const { message } = AntdApp.useApp();
   const { user } = useAuthSession();
-  const { isViewer, isOwner, isQaLead } = useWorkspaceAccess();
+  const { isViewer, isOwner, isQaLead, isArchivedProject } = useWorkspaceAccess();
   const { data: comments = [], isLoading, error, create, update, remove, isSaving } = useProjectComments(projectId);
   const [draft, setDraft] = useState('');
   const [editingComment, setEditingComment] = useState<ProjectComment | null>(null);
-  const canModerate = isOwner || isQaLead;
+  // En un proyecto archivado nadie escribe, tampoco quien moderaba o escribió el comentario.
+  const canModerate = (isOwner || isQaLead) && !isArchivedProject;
 
   useEffect(() => {
     if (open) return;
@@ -124,7 +125,7 @@ export default function ProjectCommentsDrawer({ projectId, open, onClose }: Proj
 
       <div className="space-y-3" aria-label="Comentarios del proyecto">
         {sortedComments.map(comment => {
-          const isAuthor = comment.author?.id === user?.id;
+          const isAuthor = !isArchivedProject && comment.author?.id === user?.id;
           const canDelete = isAuthor || canModerate;
           return (
             <article key={comment.documentId} className={`rounded-2xl border bg-white p-4 shadow-sm ${comment.isPinned ? 'border-sky-200 ring-1 ring-sky-100' : 'border-slate-200'}`}>

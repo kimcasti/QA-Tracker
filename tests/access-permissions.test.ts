@@ -6,7 +6,7 @@ import { getAccessPermissions, type AccessPermissions } from '../src/modules/wor
 // Espejo de api/src/utils/access.ts: ADMIN = owner, qa-lead; ENGINEERING = + qa-engineer; MANAGE = + manager.
 const ALL_FALSE: AccessPermissions = {
   canEditProject: false,
-  canDeleteProject: false,
+  canArchiveProject: false,
   canManageProposals: false,
   canManageEnvironmentAccounts: false,
   canRevealEnvironmentAccounts: false,
@@ -21,7 +21,7 @@ const ALL_FALSE: AccessPermissions = {
 
 const admin = {
   canEditProject: true,
-  canDeleteProject: true,
+  canArchiveProject: true,
   canManageProposals: true,
   canManageEnvironmentAccounts: true,
   canDeleteTestRuns: true,
