@@ -7,6 +7,6 @@ export default function PersonalIntegrationsPage() {
     <Link to="/">← Volver a proyectos</Link>
     <Typography.Title level={2}>Mis integraciones</Typography.Title>
     <JiraAccountSettings />
-    <Typography.Paragraph type="secondary">El destino de los reportes se selecciona en Configuración → Integraciones de cada proyecto por una persona con permisos de administración.</Typography.Paragraph>
+    <Typography.Paragraph type="secondary" className="!mt-6">El proyecto de Jira donde se crean los tickets se elige en Configuración → Integraciones de cada proyecto. Lo hace un Owner o QA Lead.</Typography.Paragraph>
   </div></main>;
 }

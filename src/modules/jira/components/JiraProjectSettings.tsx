@@ -23,7 +23,7 @@ export function JiraProjectSettings({ projectKey }: { projectKey: string }) {
     <Space orientation="vertical" className="w-full" size="middle">
       {status.isLoading && <Typography.Text>Cargando conexión…</Typography.Text>}
       {error && <Alert type="error" title={toApiError(error).message} action={<Button onClick={() => { void status.refetch(); if (showProjects) void projects.refetch(); if (projectId && showProjects) void types.refetch(); }}>Reintentar</Button>} />}
-      {status.data && !status.data.configured && <Alert type="info" title="Conecta tu cuenta de Jira" description="Ve a Mi cuenta de Jira y pulsa Conectar con Jira para autorizar tu cuenta en Atlassian." />}
+      {status.data && !status.data.configured && <Alert type="info" title="Conecta tu cuenta de Jira" description="Ve a Mi cuenta de Jira y conecta tu cuenta para autorizarla en Atlassian." />}
       {status.data?.configured && <>
         <Typography.Text>{status.data.site}</Typography.Text>
         {status.data.destination && <Typography.Text strong>Destino guardado: {status.data.destination.projectKey} · {status.data.destination.issueTypeName}</Typography.Text>}

@@ -41,7 +41,7 @@ export function JiraAccountNotice({ issue, destination, accountSite, isFetching,
     </div>} />;
   if (issue === 'other-site') return <Alert type="warning" showIcon title="Tu cuenta de Jira está en otro sitio"
     description={<div style={{ overflowWrap: 'anywhere' }}>
-      <div>{`Este proyecto envía los reportes a ${siteHost(destination.site)} y tu cuenta está conectada a ${siteHost(accountSite ?? '')}. Reconéctala con el sitio del proyecto en Mis integraciones.`}</div>
+      <div>{`Este proyecto envía los reportes a ${siteHost(destination.site)} y tu cuenta está conectada a ${siteHost(accountSite ?? '')}. Cambia de cuenta o de sitio en Mis integraciones.`}</div>
       <div style={{ marginTop: 8 }}>{actions}</div>
     </div>} />;
   return null;

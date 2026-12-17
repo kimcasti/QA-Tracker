@@ -82,6 +82,7 @@ try {
     }
     // Plan/export endpoints used by runTrackedExport, answered in the browser (no network).
     if(url.origin==='https://exploratory-planning.invalid'){
+      if(url.pathname==='/api/pricing'&&request.method()==='GET')return route.fulfill({json:{data:{growth:{priceMonthlyUsd:6,exchangeRate:4150,exchangeRateDate:'2026-12-01'}}}});
       if(url.pathname==='/api/me/project-contexts')return route.fulfill({json:{projects:[{documentId:'proj-doc',key:'FILTERS'}]}});
       if(url.pathname==='/api/plan-access/export'&&request.method()==='POST')return quotaError
         ?route.fulfill({status:403,json:{error:{message:'Has alcanzado el límite de exportaciones de tu plan'}}})

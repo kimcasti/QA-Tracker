@@ -111,6 +111,7 @@ try {
         exportAuth += 1; return reply(200, { data: { allowed: true, plan: 'enterprise', feature: 'exports' } });
       }
       if (url.pathname === '/api/plan-access/export/consume' && method === 'POST') { exportConsume += 1; return reply(200, { data: { usedThisMonth: exportConsume, resetAt: null } }); }
+      if (url.pathname === '/api/pricing' && method === 'GET') return reply(200, { data: { growth: { priceMonthlyUsd: 6, exchangeRate: 4150, exchangeRateDate: '2026-12-01' } } });
       if (url.pathname === '/api/jira-integration/FILTERS' && method === 'GET') return reply(200, { data: jiraStatus });
       const issue = /^\/api\/jira-integration\/FILTERS\/issues\/([A-Z0-9-]+)$/.exec(url.pathname);
       if (issue && method === 'GET') {
