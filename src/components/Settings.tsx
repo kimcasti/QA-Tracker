@@ -37,6 +37,10 @@ import { useDeliveryActivityTemplates } from '../modules/delivery-activity-templ
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
 import { ProjectProposalManager } from '../modules/project-proposals/components/ProjectProposalManager';
 import { useProjectProposals } from '../modules/project-proposals/hooks/useProjectProposals';
+import {
+  formatAmountWithCurrencyCode,
+  resolveDeliveryUnitCurrency,
+} from '../modules/project-proposals/utils/currency';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useModules } from '../modules/settings/hooks/useModules';
 import { useRoles } from '../modules/settings/hooks/useRoles';
@@ -168,6 +172,13 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   const [deliveryActivityCategoryFilter, setDeliveryActivityCategoryFilter] = useState<string>();
   const [form] = Form.useForm();
   const [deliveryUnitForm] = Form.useForm();
+  const watchedProposalDocumentId = Form.useWatch('proposalDocumentId', deliveryUnitForm) as
+    | string
+    | undefined;
+  const deliveryUnitFormCurrency = resolveDeliveryUnitCurrency(
+    watchedProposalDocumentId,
+    projectProposals,
+  );
   const [deliveryActivityForm] = Form.useForm();
 
   const closeModal = () => {
@@ -618,8 +629,17 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       title: 'MONTO',
       dataIndex: 'amount',
       key: 'amount',
-      render: (value?: number) =>
-        typeof value === 'number' ? <Text strong>US$ {value.toLocaleString()}</Text> : <Text type="secondary">-</Text>,
+      render: (value: number | undefined, record: DeliveryUnit) =>
+        typeof value === 'number' ? (
+          <Text strong>
+            {formatAmountWithCurrencyCode(
+              value,
+              resolveDeliveryUnitCurrency(record.proposalDocumentId, projectProposals),
+            )}
+          </Text>
+        ) : (
+          <Text type="secondary">-</Text>
+        ),
     },
     {
       title: 'ESTADO',
@@ -1163,7 +1183,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                     className="!w-full rounded-xl"
                     min={0}
                     controls={false}
-                    addonBefore="US$"
+                    addonBefore={deliveryUnitFormCurrency}
                   />
                 </Form.Item>
               </div>

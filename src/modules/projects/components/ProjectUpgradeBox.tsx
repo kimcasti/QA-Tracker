@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Typography } from 'antd';
 import { qaPalette } from '../../../theme/palette';
+import { useGrowthPricing } from '../../plans/hooks/useGrowthPricing';
 import { buildProjectUpgradeUrl } from '../utils/projectUpgrade';
 
 const { Text, Title } = Typography;
@@ -15,7 +16,6 @@ type ProjectUpgradeBoxProps = {
   organizationName?: string;
   currentCount: number;
   limit: number;
-  upgradePriceMonthlyUsd: number;
   onUpgradeClick?: () => void | Promise<void>;
   onViewPlans?: () => void | Promise<void>;
   className?: string;
@@ -45,11 +45,11 @@ export function ProjectUpgradeBox({
   organizationName,
   currentCount,
   limit,
-  upgradePriceMonthlyUsd,
   onUpgradeClick,
   onViewPlans,
   className = '',
 }: ProjectUpgradeBoxProps) {
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const upgradeUrl = buildProjectUpgradeUrl({
     organizationName,
     currentCount,

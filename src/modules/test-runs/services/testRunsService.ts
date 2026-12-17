@@ -97,6 +97,8 @@ function mapTestRunResult(document: TestRunResultDto): TestRunResult {
     bugLink: document.bugLink,
     severity: severityFromApi(document.severity),
     linkedBugId: document.linkedBugId,
+    executedAt: document.executedAt || null,
+    executedByName: document.executedByName || null,
   };
 }
 

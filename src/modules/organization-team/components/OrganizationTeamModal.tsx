@@ -31,10 +31,10 @@ import { toApiError } from '../../../config/http';
 import { UpgradeModal } from '../../plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../../plans/services/billingService';
 import {
-  DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD,
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../../projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../../plans/hooks/useGrowthPricing';
 import { invalidateWorkspaceCache } from '../../workspace/services/workspaceService';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { qaPalette, softSurface } from '../../../theme/palette';
@@ -190,8 +190,7 @@ export function OrganizationTeamModal({
       }),
     [data?.invitations, data?.members, effectivePlan, projectQuota?.limits?.users],
   );
-  const upgradePriceMonthlyUsd =
-    projectQuota?.upgradePriceMonthlyUsd ?? DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const buildContactUrl = (requestedPlan: 'growth' | 'enterprise') =>
     buildProjectUpgradeWhatsAppUrl({
       organizationName: activeOrganization?.name,
@@ -210,7 +209,6 @@ export function OrganizationTeamModal({
         source: `organization-team-users-${requestedPlan}`,
         currentCount: teamCapacity.occupied,
         limitValue: teamCapacity.limit,
-        priceMonthlyUsd: requestedPlan === 'growth' ? upgradePriceMonthlyUsd : null,
         contactUrl: buildContactUrl(requestedPlan),
       });
     } catch (upgradeError) {

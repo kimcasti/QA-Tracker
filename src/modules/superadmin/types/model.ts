@@ -136,6 +136,8 @@ export interface SuperadminBillingRequest {
   handledAt?: string | null;
   currentCount?: number | null;
   limitValue?: number | null;
+  /** `null` en solicitudes antiguas, que solo guardaron dólares. */
+  priceMonthlyCop?: number | null;
   priceMonthlyUsd?: number | null;
   notes?: string | null;
   statusNotes?: string | null;

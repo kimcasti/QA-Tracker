@@ -45,11 +45,12 @@ type PlanCenterSectionProps = {
     nearLimit?: boolean;
     reachedLimit?: boolean;
   };
-  upgradePriceMonthlyUsd?: number;
   onViewPlans?: () => void;
   onUpgradeAi?: () => void | Promise<void>;
   onUpgradeExport?: () => void | Promise<void>;
   onRenewPlan?: () => void | Promise<void>;
+  /** `false` cuando la pantalla pinta el aviso de plan por su cuenta, en otra posición. */
+  showBillingBanner?: boolean;
 };
 
 export function PlanCenterSection({
@@ -65,11 +66,11 @@ export function PlanCenterSection({
   billing,
   aiUsage,
   exportUsage,
-  upgradePriceMonthlyUsd = 5,
   onViewPlans,
   onUpgradeAi,
   onUpgradeExport,
   onRenewPlan,
+  showBillingBanner = true,
 }: PlanCenterSectionProps) {
   const hideViewPlansButton = billing?.planStatus === 'past_due' && Boolean(billing?.inGracePeriod);
 
@@ -113,14 +114,15 @@ export function PlanCenterSection({
           ) : null}
         </div>
 
-        <PlanBillingBanner
-          organizationName={organizationName}
-          contractedPlan={contractedPlan}
-          effectivePlan={effectivePlan}
-          billing={billing}
-          upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
-          onRenewClick={onRenewPlan}
-        />
+        {showBillingBanner ? (
+          <PlanBillingBanner
+            organizationName={organizationName}
+            contractedPlan={contractedPlan}
+            effectivePlan={effectivePlan}
+            billing={billing}
+            onRenewClick={onRenewPlan}
+          />
+        ) : null}
 
         <PlanUsageStrip
           metrics={metrics}
@@ -142,7 +144,6 @@ export function PlanCenterSection({
                 contractedPlan={contractedPlan}
                 effectivePlan={effectivePlan}
                 aiUsage={aiUsage}
-                upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
                 onUpgradeClick={onUpgradeAi}
                 onViewPlansClick={onViewPlans}
               />
@@ -154,7 +155,6 @@ export function PlanCenterSection({
                 contractedPlan={contractedPlan}
                 effectivePlan={effectivePlan}
                 exportUsage={exportUsage}
-                upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
                 onUpgradeClick={onUpgradeExport}
                 onViewPlansClick={onViewPlans}
               />
@@ -185,14 +185,15 @@ export function PlanCenterSection({
         ) : null}
       </div>
 
-      <PlanBillingBanner
-        organizationName={organizationName}
-        contractedPlan={contractedPlan}
-        effectivePlan={effectivePlan}
-        billing={billing}
-        upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
-        onRenewClick={onRenewPlan}
-      />
+      {showBillingBanner ? (
+        <PlanBillingBanner
+          organizationName={organizationName}
+          contractedPlan={contractedPlan}
+          effectivePlan={effectivePlan}
+          billing={billing}
+          onRenewClick={onRenewPlan}
+        />
+      ) : null}
 
       {metrics && planLabel ? (
         <PlanUsageCard planLabel={planLabel} metrics={metrics} loading={metricsLoading} />
@@ -204,7 +205,6 @@ export function PlanCenterSection({
           contractedPlan={contractedPlan}
           effectivePlan={effectivePlan}
           aiUsage={aiUsage}
-          upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
           onUpgradeClick={onUpgradeAi}
           onViewPlansClick={onViewPlans}
         />
@@ -214,7 +214,6 @@ export function PlanCenterSection({
           contractedPlan={contractedPlan}
           effectivePlan={effectivePlan}
           exportUsage={exportUsage}
-          upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
           onUpgradeClick={onUpgradeExport}
           onViewPlansClick={onViewPlans}
         />

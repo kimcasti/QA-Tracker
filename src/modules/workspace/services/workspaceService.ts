@@ -99,6 +99,7 @@ function mapProjectQuota(projectQuota?: WorkspaceDto['projectQuota']): Workspace
     allowedByRole: projectQuota.allowedByRole,
     canCreate: projectQuota.canCreate,
     limitReached: projectQuota.limitReached,
+    upgradePriceMonthlyCop: projectQuota.upgradePriceMonthlyCop,
     upgradePriceMonthlyUsd: projectQuota.upgradePriceMonthlyUsd,
     features: projectQuota.features,
     billing: projectQuota.billing,

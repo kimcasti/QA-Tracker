@@ -338,6 +338,18 @@ export default function App() {
     );
   }
 
+  // Las páginas legales se ven igual con y sin sesión: sin cerrar sesión y sin pasar por el
+  // espacio de trabajo (que redirigiría a `/`). El proyecto elegido sigue guardado en localStorage.
+  if (isAuthenticated && user && (publicView === 'terms' || publicView === 'privacy' || publicView === 'ai-policy')) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        {publicView === 'terms' ? <TermsPage /> : null}
+        {publicView === 'privacy' ? <PrivacyPage /> : null}
+        {publicView === 'ai-policy' ? <AIPolicyPage /> : null}
+      </Suspense>
+    );
+  }
+
   if (!isAuthenticated || !user || (publicView === 'auth' && (hasInvitationFlow || hasPasswordRecoveryFlow))) {
     return (
       <>

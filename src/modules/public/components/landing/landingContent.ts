@@ -1,3 +1,5 @@
+import { GROWTH_PRICE_COP, formatCop } from '../../../plans/utils/growthPrice';
+
 export const navItems = [
   { label: 'Cómo funciona', href: '#como-funciona' },
   { label: 'IA', href: '#ia' },
@@ -107,8 +109,6 @@ export const aiContent = {
   coverageValue: 55,
 } as const;
 
-export const GROWTH_PRICE = '$24.900';
-
 export type PricingPlan = {
   id: 'starter' | 'growth' | 'enterprise';
   name: string;
@@ -136,7 +136,7 @@ export const pricingContent = {
     {
       id: 'growth',
       name: 'Growth',
-      price: GROWTH_PRICE,
+      price: formatCop(GROWTH_PRICE_COP),
       priceNote: 'COP / mes',
       features: [
         'Hasta 15 proyectos y 25 usuarios',

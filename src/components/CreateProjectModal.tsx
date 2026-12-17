@@ -10,7 +10,6 @@ import { startUpgradeRequestFlow } from '../modules/plans/services/billingServic
 import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgradeBox';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import {
-  DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD,
   PROJECT_CREATION_ROLE_MESSAGE,
   buildProjectUpgradeWhatsAppUrl,
   getEffectiveProjectCount,
@@ -18,6 +17,7 @@ import {
   hasReachedProjectLimit,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
@@ -96,8 +96,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
   );
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? null;
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
-  const upgradePriceMonthlyUsd =
-    projectQuota?.upgradePriceMonthlyUsd ?? DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const effectiveProjectCount = useMemo(
     () =>
       getEffectiveProjectCount({
@@ -118,8 +117,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
   const showUpgradeBox =
     canCreateProjectsByRole &&
     limitReached &&
-    projectLimit !== null &&
-    upgradePriceMonthlyUsd > 0;
+    projectLimit !== null;
   const wasDowngradedToStarter = Boolean(projectQuota?.billing?.downgradedToStarter);
   const projectUpgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeOrganizationName,
@@ -166,7 +164,6 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
         source: 'create-project-modal-limit',
         currentCount: upgradeCurrentCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: projectUpgradeUrl,
       });
     } catch (error) {
@@ -183,7 +180,6 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
         source: 'create-project-modal-enterprise',
         currentCount: upgradeCurrentCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: null,
         contactUrl: projectUpgradeUrl,
       });
     } catch (error) {
@@ -302,7 +298,6 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
               organizationName={activeOrganizationName}
               currentCount={upgradeCurrentCount}
               limit={projectLimit}
-              upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
               onUpgradeClick={handleUpgradeClick}
               onViewPlans={() => setIsUpgradeModalOpen(true)}
             />

@@ -87,6 +87,9 @@ import {
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
+import { DEFAULT_CURRENCY, normalizeCurrencyCode } from '../modules/project-proposals/utils/currency';
+import { formatCurrency as formatMoney } from '../modules/project-proposals/utils/billingPhases';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
@@ -133,16 +136,6 @@ const BILLING_MODE_OPTIONS: Array<{ label: string; value: ProjectServiceBillingM
   { label: 'Total fase', value: 'phase_total' },
   { label: 'Pago unico', value: 'one_time' },
 ];
-
-function formatCurrency(value?: number) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '$0';
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
 
 function getBillingModeLabel(value: ProjectServiceBillingMode) {
   return BILLING_MODE_OPTIONS.find(option => option.value === value)?.label || 'Mensual';
@@ -709,6 +702,8 @@ export default function AboutView({ project }: AboutViewProps) {
     () => normalizeProjectServiceBillingPhases(project.serviceBillingPhases),
     [project.serviceBillingPhases],
   );
+  const billingCurrency = normalizeCurrencyCode(project.currency) ?? DEFAULT_CURRENCY;
+  const formatCurrency = (value?: number) => formatMoney(value, billingCurrency);
   const serviceBillingSummary = useMemo(() => {
     const phaseCount = serviceBillingPhases.length;
     const serviceCount = serviceBillingPhases.reduce(
@@ -802,7 +797,7 @@ export default function AboutView({ project }: AboutViewProps) {
   });
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
-  const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const aiUpgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeOrganizationName,
     currentCount: projectUsageCount,
@@ -969,7 +964,6 @@ export default function AboutView({ project }: AboutViewProps) {
         source,
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {
@@ -987,7 +981,6 @@ export default function AboutView({ project }: AboutViewProps) {
         source: 'about-view-upgrade-modal-enterprise',
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: null,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {

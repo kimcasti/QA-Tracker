@@ -464,6 +464,9 @@ export interface TestRunResult {
   bugLink?: string;
   severity?: Severity;
   linkedBugId?: string;
+  /** Solo lectura: los pone el servidor al registrar el resultado. Nunca se envían al guardar. */
+  executedAt?: string | null;
+  executedByName?: string | null;
 }
 
 export type PublicUatSessionStatus =

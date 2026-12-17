@@ -53,6 +53,7 @@ import {
 } from 'recharts';
 import dayjs from 'dayjs';
 import { useBugs } from '../modules/bugs/hooks/useBugs';
+import { getReportFormatsLabel } from '../utils/reportFormats';
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
 import { useProjectProposals } from '../modules/project-proposals/hooks/useProjectProposals';
 import {
@@ -71,6 +72,7 @@ import {
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { useTestRunSummaries } from '../modules/test-runs/hooks/useTestRunSummaries';
@@ -2935,7 +2937,7 @@ export default function Reports({ projectId }: { projectId: string }) {
   const activeOrganizationName = activeMembership?.organization?.name;
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
-  const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const upgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeOrganizationName,
     currentCount: projectUsageCount,
@@ -3071,7 +3073,6 @@ export default function Reports({ projectId }: { projectId: string }) {
         source,
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: upgradeUrl,
       });
     } catch (error) {
@@ -3088,7 +3089,6 @@ export default function Reports({ projectId }: { projectId: string }) {
         source: 'reports-upgrade-modal-enterprise',
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: null,
         contactUrl: upgradeUrl,
       });
     } catch (error) {
@@ -3182,7 +3182,6 @@ export default function Reports({ projectId }: { projectId: string }) {
         billing={activeBillingState}
         aiUsage={projectQuota?.aiUsage}
         exportUsage={projectQuota?.exportUsage}
-        upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
         onViewPlans={() => setIsUpgradeModalOpen(true)}
         onUpgradeAi={() => handleUpgradeClick('reports-ai-usage')}
         onUpgradeExport={() => handleUpgradeClick('reports-export-usage')}
@@ -3194,7 +3193,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="QA_STATUS_SUMMARY"
           title="Resumen de Estado QA"
           description="Visión detallada de una ejecución específica, métricas de aprobación y fallos."
-          format={canExport ? "PDF / EXCEL / WORD" : undefined}
+          format={canExport ? getReportFormatsLabel('QA_STATUS_SUMMARY') : undefined}
           icon={<FileTextOutlined />}
           selected={selectedVariant === 'QA_STATUS_SUMMARY'}
           onSelect={setSelectedVariant}
@@ -3204,7 +3203,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="QA_PROGRESS_REPORT"
           title="Reporte de Progreso QA"
           description="Tendencias de calidad funcional por ejecuciones y evolución de la ejecución."
-          format={canExport ? "PDF / EXCEL" : undefined}
+          format={canExport ? getReportFormatsLabel('QA_PROGRESS_REPORT') : undefined}
           icon={<LineChartOutlined />}
           selected={selectedVariant === 'QA_PROGRESS_REPORT'}
           onSelect={setSelectedVariant}
@@ -3214,7 +3213,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="PROJECT_STATUS_REPORT"
           title="Estado del Proyecto"
           description="Resumen ejecutivo del avance funcional, cobertura por casos y riesgos."
-          format={canExport ? "PDF / WORD" : undefined}
+          format={canExport ? getReportFormatsLabel('PROJECT_STATUS_REPORT') : undefined}
           icon={<ProjectOutlined />}
           selected={selectedVariant === 'PROJECT_STATUS_REPORT'}
           onSelect={setSelectedVariant}
@@ -3224,7 +3223,7 @@ export default function Reports({ projectId }: { projectId: string }) {
           type="DELIVERY_UNIT_PROGRESS_REPORT"
           title="Progreso por Unidad"
           description="Avance premium por fase, servicio, mantenimiento o hito configurado."
-          format={canExport ? "PDF / WORD" : undefined}
+          format={canExport ? getReportFormatsLabel('DELIVERY_UNIT_PROGRESS_REPORT') : undefined}
           icon={<FolderOpenOutlined />}
           selected={selectedVariant === 'DELIVERY_UNIT_PROGRESS_REPORT'}
           onSelect={setSelectedVariant}

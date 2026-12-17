@@ -38,6 +38,7 @@ import {
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { useRegressionCycleSummaries } from '../modules/test-cycles/hooks/useRegressionCycleSummaries';
@@ -316,7 +317,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
   };
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
-  const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const upgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeMembership?.organization?.name,
     currentCount: projectUsageCount,
@@ -331,7 +332,6 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         source: 'dashboard-billing-banner',
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: upgradeUrl,
       });
     } catch (error) {
@@ -896,7 +896,6 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         contractedPlan={activeOrganizationPlan}
         effectivePlan={effectiveOrganizationPlan}
         billing={activeBillingState}
-        upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
         onRenewClick={handleUpgradeClick}
       />
 

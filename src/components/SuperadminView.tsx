@@ -51,6 +51,13 @@ import {
   planSatisfiesRequest,
   type OrganizationFormOverrides,
 } from '../modules/superadmin/utils/organizationForm';
+import { formatBillingRequestPrice } from '../modules/plans/utils/growthPrice';
+import {
+  formatPlanExpiryDate,
+  formatPlanExpiryTag,
+  getPlanExpiryDaysLeft,
+  resolvePlanExpiryNotice,
+} from '../modules/plans/utils/planExpiry';
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -78,6 +85,30 @@ function getPlanStatusTagColor(planStatus?: string) {
   if (planStatus === 'past_due') return 'gold';
   if (planStatus === 'canceled') return 'red';
   return 'green';
+}
+
+type ExpiryFilter = 'all' | 'expiring' | 'expired';
+
+/** Aviso de vencimiento de una organización con la misma regla que ve el Owner. */
+function getOrganizationExpiry(organization: SuperadminOrganizationSummary) {
+  const notice = resolvePlanExpiryNotice({
+    plan: organization.plan,
+    planStatus: organization.planStatus,
+    planExpiresAt: organization.planExpiresAt,
+  });
+  const daysLeft = getPlanExpiryDaysLeft(organization.planExpiresAt);
+  return { notice, daysLeft };
+}
+
+function PlanExpiryTag({ organization }: { organization: SuperadminOrganizationSummary }) {
+  const { notice, daysLeft } = getOrganizationExpiry(organization);
+  if (notice === 'none' || daysLeft === null) return null;
+
+  return (
+    <Tag color={notice === 'expired' ? 'red' : 'gold'} className="m-0">
+      {formatPlanExpiryTag(daysLeft, formatPlanExpiryDate(organization.planExpiresAt))}
+    </Tag>
+  );
 }
 
 function formatBillingRequestStatusLabel(status?: string) {
@@ -377,6 +408,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
     statusNotes: string;
   }>();
   const [searchTerm, setSearchTerm] = useState('');
+  const [expiryFilter, setExpiryFilter] = useState<ExpiryFilter>('all');
   const [selectedOrganization, setSelectedOrganization] = useState<SuperadminOrganizationSummary | null>(
     null,
   );
@@ -427,16 +459,25 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const filteredOrganizations = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return organizations;
-
-    return organizations.filter((organization) =>
+    const matchesTerm = (organization: SuperadminOrganizationSummary) =>
+      !term ||
       [organization.name, organization.slug].some((value) =>
         String(value || '')
           .toLowerCase()
           .includes(term),
-      ),
-    );
-  }, [organizations, searchTerm]);
+      );
+
+    if (expiryFilter === 'all') return organizations.filter(matchesTerm);
+
+    // Con el filtro de vencimiento activo, las más urgentes (o más atrasadas) van primero.
+    return organizations
+      .filter(matchesTerm)
+      .filter((organization) => getOrganizationExpiry(organization).notice === expiryFilter)
+      .sort(
+        (a, b) =>
+          (getOrganizationExpiry(a).daysLeft ?? 0) - (getOrganizationExpiry(b).daysLeft ?? 0),
+      );
+  }, [expiryFilter, organizations, searchTerm]);
 
   const openOrganizationEditor = (
     organization: SuperadminOrganizationSummary,
@@ -514,10 +555,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       title: 'Estado del plan',
       dataIndex: 'planStatus',
       key: 'planStatus',
-      render: (value: string | undefined) => (
-        <Tag color={getPlanStatusTagColor(value)}>
-          {formatPlanStatusLabel(value)}
-        </Tag>
+      render: (value: string | undefined, record: SuperadminOrganizationSummary) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <Tag color={getPlanStatusTagColor(value)} className="m-0">
+            {formatPlanStatusLabel(value)}
+          </Tag>
+          <PlanExpiryTag organization={record} />
+        </div>
       ),
     },
     {
@@ -948,6 +992,17 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             onChange={(event) => setSearchTerm(event.target.value)}
             className="w-full md:max-w-md"
           />
+          <Select<ExpiryFilter>
+            aria-label="Filtrar por vencimiento del plan"
+            value={expiryFilter}
+            onChange={setExpiryFilter}
+            className="w-full md:w-60"
+            options={[
+              { label: 'Todos los vencimientos', value: 'all' },
+              { label: 'Por vencer (7 días)', value: 'expiring' },
+              { label: 'Vencidos', value: 'expired' },
+            ]}
+          />
           {isFetching ? <Spin size="small" /> : null}
         </div>
 
@@ -1017,7 +1072,10 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 </div>
                 <div>
                   <Text type="secondary">Vence el plan</Text>
-                  <div className="font-semibold">{formatDate(selectedOrganization.planExpiresAt || undefined)}</div>
+                  <div className="flex flex-wrap items-center gap-2 font-semibold">
+                    {formatDate(selectedOrganization.planExpiresAt || undefined)}
+                    <PlanExpiryTag organization={selectedOrganization} />
+                  </div>
                 </div>
                 <div>
                   <Text type="secondary">Fin de gracia</Text>
@@ -1342,9 +1400,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               <div>
                 <Text type="secondary">Precio estimado</Text>
                 <div className="font-semibold">
-                  {typeof selectedBillingRequest.priceMonthlyUsd === 'number'
-                    ? `$${selectedBillingRequest.priceMonthlyUsd}/mes`
-                    : '-'}
+                  {formatBillingRequestPrice(selectedBillingRequest)}
                 </div>
               </div>
               <div className="md:col-span-2">
@@ -1587,7 +1643,11 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               ]}
             />
           </Form.Item>
-          <Form.Item label="Vencimiento del plan" name="planExpiresAt">
+          <Form.Item
+            label="Vencimiento del plan"
+            name="planExpiresAt"
+            extra="Al vencer, el plan no cambia solo: se avisa al Owner y tú decides."
+          >
             <DatePicker showTime className="w-full" format="DD/MM/YYYY HH:mm" />
           </Form.Item>
           <Form.Item label="Fin de período de gracia" name="gracePeriodEndsAt">

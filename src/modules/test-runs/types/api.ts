@@ -8,6 +8,8 @@ export interface TestRunResultDto {
   bugLink?: string;
   severity?: string;
   linkedBugId?: string;
+  executedAt?: string | null;
+  executedByName?: string | null;
   testRun?: {
     documentId: string;
   };

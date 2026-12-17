@@ -521,16 +521,24 @@ function FunctionalityEditorForm({
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
-          <Form.Item label={<span className="font-semibold text-slate-600">Riesgo calculado</span>}>
-            <div className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-600">
-              {labelRisk(
-                calculateRiskLevel(
-                  form.getFieldValue('impactLevel') || ImpactLevel.MEDIUM,
-                  form.getFieldValue('probabilityLevel') || ProbabilityLevel.MEDIUM,
-                ),
-                t,
-              )}
-            </div>
+          <Form.Item
+            label={<span className="font-semibold text-slate-600">Riesgo calculado</span>}
+            dependencies={['impactLevel', 'probabilityLevel']}
+          >
+            {({ getFieldValue }) => (
+              <div
+                aria-live="polite"
+                className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-600"
+              >
+                {labelRisk(
+                  calculateRiskLevel(
+                    getFieldValue('impactLevel') || ImpactLevel.MEDIUM,
+                    getFieldValue('probabilityLevel') || ProbabilityLevel.MEDIUM,
+                  ),
+                  t,
+                )}
+              </div>
+            )}
           </Form.Item>
         </Col>
       </Row>

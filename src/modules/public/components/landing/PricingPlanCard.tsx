@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useSpring } from 'motion/react';
 import { PRICING_BUGS } from '../../bugHunt/bugHuntConfig';
 import { HuntBug } from '../../bugHunt/HuntBug';
 import { useBugHunt } from '../../bugHunt/useBugHunt';
+import { GrowthUsdApprox } from '../../../plans/components/GrowthUsdApprox';
 import { getPublicContactUrl } from '../../utils/publicSiteLinks';
 import { OnDarkButton } from './OnDarkButton';
 import { pricingBackContent, pricingContent, type PricingPlan } from './landingContent';
@@ -112,6 +113,7 @@ export function PricingPlanCard({ plan, onSignup }: { plan: PricingPlan; onSignu
               <span className="qa-display text-[2.5rem]">{plan.price}</span>
               {plan.priceNote ? <span className="text-base text-white/80">{plan.priceNote}</span> : null}
             </p>
+            {plan.id === 'growth' ? <GrowthUsdApprox reserveSpace className="mt-1 text-white/80" /> : null}
             <ul className="m-0 mt-6 grid list-none gap-3 p-0">
               {plan.features.map(feature => (
                 <li key={feature} className="flex items-start gap-3 text-base">

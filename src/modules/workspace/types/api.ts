@@ -94,7 +94,9 @@ export interface WorkspaceProjectQuotaDto {
   allowedByRole: boolean;
   canCreate: boolean;
   limitReached: boolean;
-  upgradePriceMonthlyUsd: number;
+  upgradePriceMonthlyCop?: number;
+  /** Aproximado con la tasa del día; `null` si no hay dato (o ausente en APIs antiguas). */
+  upgradePriceMonthlyUsd?: number | null;
   features?: {
     ai: boolean;
     templates: boolean;

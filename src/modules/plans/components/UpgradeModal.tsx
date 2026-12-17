@@ -10,6 +10,8 @@ import {
 import { Button, Modal, Tag, Typography } from 'antd';
 import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { qaPalette, softSurface } from '../../../theme/palette';
+import { formatGrowthPriceLabel } from '../utils/growthPrice';
+import { GrowthUsdApprox } from './GrowthUsdApprox';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -20,7 +22,6 @@ type UpgradeModalProps = {
   currentPlan: 'starter' | 'growth' | 'enterprise';
   title?: string;
   description?: string;
-  growthPriceLabel?: string;
   onUpgradeGrowth?: () => void | Promise<void>;
   onContactEnterprise?: () => void | Promise<void>;
   /** Oculta el cuadro «Siguiente paso recomendado» (empuja a Growth) cuando ya no aplica. */
@@ -76,7 +77,6 @@ export function UpgradeModal({
   currentPlan,
   title = 'Elige cómo quieres seguir creciendo',
   description = 'Compara planes, revisa qué desbloqueas y continúa por WhatsApp cuando quieras activar Growth o hablar sobre Enterprise.',
-  growthPriceLabel = '24.900 COP / mes',
   onUpgradeGrowth,
   onContactEnterprise,
   hideGrowthRecommendation = false,
@@ -174,9 +174,10 @@ export function UpgradeModal({
                       {plan.key === 'starter'
                         ? 'Gratis'
                         : isGrowth
-                          ? growthPriceLabel
+                          ? formatGrowthPriceLabel()
                           : 'A medida'}
                     </Text>
+                    {isGrowth ? <GrowthUsdApprox className="text-qa-secondary" /> : null}
                   </div>
 
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50">

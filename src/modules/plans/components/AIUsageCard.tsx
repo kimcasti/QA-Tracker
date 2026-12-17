@@ -1,5 +1,6 @@
 import { Card, Progress, Tag, Typography } from 'antd';
 import { buildProjectUpgradeWhatsAppUrl } from '../../projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../hooks/useGrowthPricing';
 import { qaPalette, softBorder, softSurface } from '../../../theme/palette';
 
 const { Text, Title } = Typography;
@@ -17,7 +18,6 @@ type AIUsageCardProps = {
     nearLimit?: boolean;
     reachedLimit?: boolean;
   };
-  upgradePriceMonthlyUsd?: number;
   onUpgradeClick?: () => void | Promise<void>;
   onViewPlansClick?: () => void | Promise<void>;
 };
@@ -35,10 +35,10 @@ export function AIUsageCard({
   contractedPlan,
   effectivePlan,
   aiUsage,
-  upgradePriceMonthlyUsd = 5,
   onUpgradeClick,
   onViewPlansClick,
 }: AIUsageCardProps) {
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const used = Math.max(0, aiUsage?.usedThisMonth ?? 0);
   const limit = aiUsage?.limit ?? null;
   const remaining = aiUsage?.remaining ?? null;

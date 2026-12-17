@@ -6,6 +6,8 @@ import type {
   ProjectServiceBillingSupportReport,
 } from '../../../types';
 
+import { DEFAULT_CURRENCY, normalizeCurrencyCode } from './currency';
+
 export const BILLING_MODE_OPTIONS: Array<{ label: string; value: ProjectServiceBillingMode }> = [
   { label: 'Mensual', value: 'monthly' },
   { label: 'Total fase', value: 'phase_total' },
@@ -112,10 +114,16 @@ export function summarizeServiceBillingPhases(phases?: ProjectServiceBillingPhas
 export function formatCurrency(value?: number, currency = 'USD') {
   if (typeof value !== 'number' || Number.isNaN(value)) return '$0';
 
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: currency || 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(value);
+  const code = normalizeCurrencyCode(currency) || DEFAULT_CURRENCY;
+
+  try {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: code,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return `${code} ${value.toLocaleString('es-CO')}`;
+  }
 }

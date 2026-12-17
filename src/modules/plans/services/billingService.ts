@@ -5,7 +5,6 @@ type UpgradeRequestInput = {
   source: string;
   currentCount?: number | null;
   limitValue?: number | null;
-  priceMonthlyUsd?: number | null;
   notes?: string | null;
 };
 
@@ -44,7 +43,6 @@ export async function requestUpgrade(input: UpgradeRequestInput) {
         source: input.source,
         currentCount: input.currentCount ?? null,
         limitValue: input.limitValue ?? null,
-        priceMonthlyUsd: input.priceMonthlyUsd ?? null,
         notes: input.notes ?? null,
       },
     });

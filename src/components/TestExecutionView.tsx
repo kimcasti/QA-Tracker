@@ -88,6 +88,9 @@ import { PublicUatLifecycleDialog, type PublicUatLifecycleTarget } from "../modu
 import { getPublicUatSessionStatus } from '../modules/test-runs/services/publicUatSessionsService';
 import { buildTestRunDeletionDetail } from '../modules/test-runs/utils/testRunDeletion';
 import { resolveImportedExecutionResult } from '../modules/test-runs/utils/automationImportResult';
+import { findRepeatedReportReferences } from '../modules/test-runs/utils/repeatedReportReferences';
+import { resolveExecutionRecordedCell } from '../modules/test-runs/utils/executionRecordedCell';
+import { computeEditExcludedTestCaseIds } from '../modules/test-runs/utils/testRunEditScope';
 import {
   filterIncludableCandidates,
   groupListedFunctionalities,
@@ -160,6 +163,7 @@ import {
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 
 const { Text, Title } = Typography;
 const EvidenceRichEditor = lazy(() => import('./EvidenceRichEditor'));
@@ -748,7 +752,6 @@ function normalizeAutomationMatchValue(value?: string | null) {
 }
 
 type IndexedAutomationImportResults = {
-  duplicateReportReferences: string[];
   reportResultByReference: Map<string, AutomationImportResult>;
   reportResultByTitle: Map<string, AutomationImportResult>;
 };
@@ -756,7 +759,6 @@ type IndexedAutomationImportResults = {
 function indexAutomationImportResults(
   reportResults: AutomationImportResult[],
 ): IndexedAutomationImportResults {
-  const referenceCount = new Map<string, number>();
   const reportResultByReference = new Map<string, AutomationImportResult>();
   const reportResultByTitle = new Map<string, AutomationImportResult>();
 
@@ -770,7 +772,6 @@ function indexAutomationImportResults(
     );
 
     uniqueCandidates.forEach(candidate => {
-      referenceCount.set(candidate, (referenceCount.get(candidate) || 0) + 1);
       if (!reportResultByReference.has(candidate)) {
         reportResultByReference.set(candidate, reportResult);
       }
@@ -783,9 +784,6 @@ function indexAutomationImportResults(
   });
 
   return {
-    duplicateReportReferences: Array.from(referenceCount.entries())
-      .filter(([, count]) => count > 1)
-      .map(([reference]) => reference),
     reportResultByReference,
     reportResultByTitle,
   };
@@ -918,8 +916,8 @@ function buildAutomationImportSummaryMetrics(
           toneClassName: 'text-violet-600',
           text: pluralizeAutomationSummaryLabel(
             record.duplicateReferenceCount,
-            'duplicada',
-            'duplicadas',
+            'repetida',
+            'repetidas',
           ),
         }
       : null,
@@ -1482,7 +1480,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   };
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
-  const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const aiUpgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeMembership?.organization?.name,
     currentCount: projectUsageCount,
@@ -1497,7 +1495,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         source,
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {
@@ -1513,7 +1510,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         source: 'test-execution-upgrade-modal-enterprise',
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: null,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {
@@ -2181,6 +2177,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     [excludedTestCaseIds, filteredTestCasesByFunctionality, selectedFuncIds, selectedTestType],
   );
 
+  // En edición los casos son los que ya tiene la ejecución; al crear, los marcados en el alcance.
+  const displayedTestCaseCount = isEditingRunInfo ? executionResults.length : selectedTestCaseCount;
+
+  const lastSyncedResultByKey = useMemo(
+    () => new Map(lastSyncedExecutionResults.map(result => [buildExecutionResultSyncKey(result), result])),
+    [lastSyncedExecutionResults],
+  );
+
   const availableExecutableFunctionalities = useMemo(() => {
     return listedFunctionalities.filter(func => executableFunctionalityIds.has(func.id));
   }, [listedFunctionalities, executableFunctionalityIds]);
@@ -2608,7 +2612,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     setSelectedModules(activeTestRun.selectedModules || []);
     setSelectedFuncIds(activeTestRun.selectedFunctionalities || []);
     setAddedBySuggestionIds([]);
-    setExcludedTestCaseIds([]);
+    setExcludedTestCaseIds(
+      computeEditExcludedTestCaseIds(
+        testCases,
+        activeTestRun.selectedFunctionalities || [],
+        executionResults,
+      ),
+    );
     setPlanningStep(0);
     setIsModalOpen(true);
   };
@@ -2994,7 +3004,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         return;
       }
 
-      const { duplicateReportReferences, reportResultByReference, reportResultByTitle } =
+      const { reportResultByReference, reportResultByTitle } =
         indexAutomationImportResults(reportResults);
 
       const now = new Date().toISOString();
@@ -3106,8 +3116,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         return;
       }
 
-      const { duplicateReportReferences, reportResultByReference } =
-        indexAutomationImportResults(reportResults);
+      const { reportResultByReference } = indexAutomationImportResults(reportResults);
       const now = new Date().toISOString();
       const matchedReferences = new Set<string>();
       const metadataUpdatesById = new Map<string, TestCase>();
@@ -3175,6 +3184,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         })
         .map(reportResult => reportResult.referenceCandidates[0] || reportResult.title)
         .filter(Boolean);
+
+      // Solo avisan las referencias repetidas que usa algún caso automatizado de esta ejecución.
+      const duplicateReportReferences = findRepeatedReportReferences(
+        reportResults,
+        executionResults.map(result => {
+          const testCase = testCaseById.get(result.testCaseId);
+          return testCase && deriveAutomationStatus(testCase) === AutomationStatus.AUTOMATED
+            ? testCase.automationReference
+            : undefined;
+        }),
+      );
 
       setPlaywrightImportSummary({
         matchedExecutionCases,
@@ -3697,7 +3717,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
                 Casos incluidos
               </div>
-              <div className="mt-1 text-2xl font-bold text-qa-text">{selectedTestCaseCount}</div>
+              <div className="mt-1 text-2xl font-bold text-qa-text">{displayedTestCaseCount}</div>
             </div>)}
           </div>
 
@@ -3846,7 +3866,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {selectedTestType === TestType.EXPLORATORY ? (
                 <div className="mb-4 rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900">El alcance se documenta por funcionalidades en una bitácora, sin incluir casos manuales ni automatizados.</div>
               ) : <div className="mb-4 flex flex-wrap gap-2">
-                <Tag color="blue">Casos incluidos: {selectedTestCaseCount}</Tag>
+                <Tag color="blue">Casos incluidos: {displayedTestCaseCount}</Tag>
                 <Tag color="green">
                   Funcionalidades ejecutables: {availableExecutableFunctionalities.length}
                 </Tag>
@@ -4232,7 +4252,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   ['Sprint', values.sprint], ['Prioridad', values.priority ? labelPriority(values.priority, t) : undefined],
                   ['Tester', values.tester], ['Descripción / objetivo', values.description],
                   ['Módulos', modules], ['Funcionalidades', functionalityIds.length],
-                  ...(selectedTestType === TestType.EXPLORATORY ? [] : [['Casos incluidos', isEditingRunInfo ? executionResults.length : selectedTestCaseCount]]),
+                  ...(selectedTestType === TestType.EXPLORATORY ? [] : [['Casos incluidos', displayedTestCaseCount]]),
                   ['Environment', values.environment], ['Build version', values.buildVersion],
                   ['Navegador', values.browser], ['Tipo de dispositivo', values.deviceType],
                   ['Sistema operativo', values.operatingSystem], ['Versión del navegador', values.browserVersion],
@@ -5225,17 +5245,40 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    FECHA
+                    REGISTRADO
                   </span>
                 ),
                 key: 'date',
                 width: '10%',
-                render: () => (
-                  <div className="flex flex-col text-[11px] text-qa-secondary leading-tight">
-                    <span>{dayjs().format('DD MMM,')}</span>
-                    <span>{dayjs().format('YYYY')}</span>
-                  </div>
-                ),
+                render: (_, record) => {
+                  const cell = resolveExecutionRecordedCell(
+                    record,
+                    lastSyncedResultByKey.get(buildExecutionResultSyncKey(record)),
+                  );
+                  if (cell.kind === 'none') {
+                    return <span className="text-[11px] text-qa-secondary">—</span>;
+                  }
+                  if (cell.kind === 'unsaved') {
+                    return <span className="text-[11px] text-qa-secondary">Sin guardar</span>;
+                  }
+                  if (cell.kind === 'legacy') {
+                    return <span className="text-[11px] text-qa-secondary">Sin registro</span>;
+                  }
+                  const executedAt = dayjs(cell.executedAt);
+                  return (
+                    <Tooltip
+                      title={`${executedAt.format('DD/MM/YYYY HH:mm')}${cell.executedByName ? ` · ${cell.executedByName}` : ''}`}
+                    >
+                      <div className="flex min-w-0 flex-col text-[11px] text-qa-secondary leading-tight">
+                        <span>{executedAt.format('DD MMM,')}</span>
+                        <span>{executedAt.format('YYYY')}</span>
+                        {cell.executedByName ? (
+                          <span className="mt-0.5 truncate">{cell.executedByName}</span>
+                        ) : null}
+                      </div>
+                    </Tooltip>
+                  );
+                },
               },
               {
                 title: (
@@ -5843,7 +5886,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
                 <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
-                    Duplicadas
+                    Repetidas
                   </div>
                   <div className="mt-1 text-2xl font-bold text-violet-800">
                     {playwrightImportSummary.duplicateReportReferences.length}
@@ -5936,7 +5979,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.duplicateReportReferences.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Referencias duplicadas dentro del JSON
+                    Referencias repetidas en el reporte
+                  </div>
+                  <div className="mb-2 text-xs text-qa-secondary">
+                    Estas referencias aparecen en más de un resultado. Para cada caso se usó el primero.
                   </div>
                   <List
                     size="small"
@@ -5960,7 +6006,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         contractedPlan={activeOrganizationPlan}
         effectivePlan={effectiveOrganizationPlan}
         billing={activeBillingState}
-        upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
         onRenewClick={() => handleUpgradeClick('test-execution-billing-banner')}
       />
 

@@ -74,6 +74,7 @@ import {
   buildProjectUpgradeWhatsAppUrl,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 
 const { Text } = Typography;
 const EvidenceRichEditor = lazy(() => import('./EvidenceRichEditor'));
@@ -480,7 +481,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   };
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const projectLimit = projectQuota?.limits?.projects ?? projectQuota?.limit ?? 3;
-  const upgradePriceMonthlyUsd = projectQuota?.upgradePriceMonthlyUsd ?? 5;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const aiUpgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeMembership?.organization?.name,
     currentCount: projectUsageCount,
@@ -495,7 +496,6 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         source,
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: upgradePriceMonthlyUsd,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {
@@ -511,7 +511,6 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         source: 'test-case-upgrade-modal-enterprise',
         currentCount: projectUsageCount,
         limitValue: projectLimit,
-        priceMonthlyUsd: null,
         contactUrl: aiUpgradeUrl,
       });
     } catch (error) {
@@ -1184,11 +1183,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         />
       ) : null}
       <PlanBillingBanner
+        className="mb-4"
         organizationName={activeMembership?.organization?.name}
         contractedPlan={activeOrganizationPlan}
         effectivePlan={effectiveOrganizationPlan}
         billing={activeBillingState}
-        upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
         onRenewClick={() => handleUpgradeClick('test-case-billing-banner')}
       />
 

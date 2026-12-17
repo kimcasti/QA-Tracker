@@ -1,7 +1,15 @@
 import { CalendarOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Button, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { buildProjectUpgradeWhatsAppUrl } from '../../projects/utils/projectUpgrade';
+import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
+import { useGrowthPricing } from '../hooks/useGrowthPricing';
+import {
+  describePlanExpiryWhen,
+  formatPlanExpiryDate,
+  getPlanExpiryDaysLeft,
+  resolvePlanExpiryNotice,
+} from '../utils/planExpiry';
 import { qaPalette, softSurface } from '../../../theme/palette';
 
 const { Paragraph, Text, Title } = Typography;
@@ -17,8 +25,9 @@ type PlanBillingBannerProps = {
     inGracePeriod?: boolean;
     downgradedToStarter?: boolean;
   };
-  upgradePriceMonthlyUsd?: number;
   onRenewClick?: () => void | Promise<void>;
+  /** Para pantallas sin contenedor con separación; solo se aplica cuando hay aviso. */
+  className?: string;
 };
 
 function formatDate(value?: string | null) {
@@ -39,9 +48,12 @@ export function PlanBillingBanner({
   contractedPlan,
   effectivePlan,
   billing,
-  upgradePriceMonthlyUsd = 5,
   onRenewClick,
+  className,
 }: PlanBillingBannerProps) {
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
+  const { isOwner } = useWorkspaceAccess();
+
   if (!billing) return null;
 
   const graceEndsAtLabel = formatDate(billing.gracePeriodEndsAt);
@@ -53,12 +65,36 @@ export function PlanBillingBanner({
     currentCount: 0,
     limit: 0,
     upgradePriceMonthlyUsd,
+    messageVariant: 'renewal',
+    currentPlan: contractedPlan,
   });
+  const expiryNotice = isOwner
+    ? resolvePlanExpiryNotice({
+        plan: contractedPlan,
+        planStatus: billing.planStatus,
+        planExpiresAt: billing.planExpiresAt,
+      })
+    : 'none';
+
+  const handleRenewalNoticeClick = async () => {
+    try {
+      const { startUpgradeRequestFlow } = await import('../services/billingService');
+      await startUpgradeRequestFlow({
+        requestedPlan: contractedPlan === 'enterprise' ? 'enterprise' : 'growth',
+        source: 'plan-expiry-notice',
+        contactUrl,
+      });
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de renovación.',
+      );
+    }
+  };
 
   if (billing.planStatus === 'past_due' && hasGracePeriod) {
     return (
       <div
-        className="overflow-hidden rounded-[28px] border p-5 sm:p-6"
+        className={`overflow-hidden rounded-[28px] border p-5 sm:p-6 ${className ?? ''}`}
         style={{
           borderColor: '#F7C66A',
           background: `
@@ -123,52 +159,94 @@ export function PlanBillingBanner({
 
   if (wasDowngradedToStarter) {
     return (
-      <Alert
-        showIcon
-        type="error"
-        className="rounded-[24px]"
-        title="Tu plan volvio a Starter."
-        description={
-          <div className="flex flex-col gap-3">
-            <Text className="text-sm text-slate-600">
-              Tus datos siguen seguros, pero algunas funciones avanzadas quedaron pausadas
-              {planExpiresAtLabel ? ` desde ${planExpiresAtLabel}` : ''}.
-            </Text>
-            <Text className="text-sm text-slate-600">
-              Plan contratado: {formatPlanLabel(contractedPlan)}. Plan aplicado:{" "}
-              {formatPlanLabel(effectivePlan)}.
-            </Text>
-            <Text className="text-sm text-slate-600">
-              Puedes seguir consultando tu informacion actual, pero algunas creaciones, la IA y los
-              reportes avanzados dependen de reactivar el plan.
-            </Text>
-            <div>
+      <div className={className}>
+        <Alert
+          showIcon
+          type="error"
+          className="rounded-[24px]"
+          title="Tu plan volvio a Starter."
+          description={
+            <div className="flex flex-col gap-3">
+              <Text className="text-sm text-slate-600">
+                Tus datos siguen seguros, pero algunas funciones avanzadas quedaron pausadas
+                {planExpiresAtLabel ? ` desde ${planExpiresAtLabel}` : ''}.
+              </Text>
+              <Text className="text-sm text-slate-600">
+                Plan contratado: {formatPlanLabel(contractedPlan)}. Plan aplicado:{" "}
+                {formatPlanLabel(effectivePlan)}.
+              </Text>
+              <Text className="text-sm text-slate-600">
+                Puedes seguir consultando tu informacion actual, pero algunas creaciones, la IA y los
+                reportes avanzados dependen de reactivar el plan.
+              </Text>
+              <div>
+                <Button
+                  type="primary"
+                  href={onRenewClick ? undefined : contactUrl}
+                  target={onRenewClick ? undefined : '_blank'}
+                  rel={onRenewClick ? undefined : 'noreferrer'}
+                  onClick={onRenewClick}
+                  className="rounded-full"
+                >
+                  Reactivar Growth
+                </Button>
+              </div>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (expiryNotice !== 'none') {
+    const planLabel = formatPlanLabel(contractedPlan);
+    const dateLabel = formatPlanExpiryDate(billing.planExpiresAt);
+    const daysLeft = getPlanExpiryDaysLeft(billing.planExpiresAt) ?? 0;
+    const isExpired = expiryNotice === 'expired';
+
+    return (
+      <div className={className}>
+        <Alert
+          showIcon
+          type={isExpired ? 'error' : 'warning'}
+          className="rounded-[24px]"
+          title={
+            isExpired
+              ? `Tu plan ${planLabel} venció el ${dateLabel}`
+              : `Tu plan ${planLabel} ${describePlanExpiryWhen(daysLeft, dateLabel)}`
+          }
+          description={
+            <div className="flex flex-col items-start gap-3">
+              <Text className="text-sm text-qa-secondary">
+                {isExpired
+                  ? 'Sigue activo por ahora. Escríbenos para renovarlo.'
+                  : 'Renuévalo para que tu equipo siga sin interrupciones.'}
+              </Text>
               <Button
                 type="primary"
-                href={onRenewClick ? undefined : contactUrl}
-                target={onRenewClick ? undefined : '_blank'}
-                rel={onRenewClick ? undefined : 'noreferrer'}
-                onClick={onRenewClick}
-                className="rounded-full"
+                onClick={handleRenewalNoticeClick}
+                className="min-h-11 rounded-full sm:min-h-0"
               >
-                Reactivar Growth
+                Renovar plan
               </Button>
             </div>
-          </div>
-        }
-      />
+          }
+        />
+      </div>
     );
   }
 
   if (billing.planStatus === 'canceled' && effectivePlan === 'starter') {
     return (
-      <Alert
-        showIcon
-        type="info"
-        className="rounded-[24px]"
-        title="Esta organizacion usa actualmente el plan Starter."
-        description="Si deseas recuperar funciones avanzadas, puedes reactivar un plan de pago cuando lo necesites. Tus datos actuales se mantienen seguros."
-      />
+      <div className={className}>
+        <Alert
+          showIcon
+          type="info"
+          className="rounded-[24px]"
+          title="Esta organizacion usa actualmente el plan Starter."
+          description="Si deseas recuperar funciones avanzadas, puedes reactivar un plan de pago cuando lo necesites. Tus datos actuales se mantienen seguros."
+        />
+      </div>
     );
   }
 

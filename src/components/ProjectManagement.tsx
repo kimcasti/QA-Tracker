@@ -32,6 +32,7 @@ import dayjs from 'dayjs';
 import { appBranding } from '../assets/branding';
 import { getOrganizationTeam } from '../modules/organization-team/services/organizationTeamService';
 import { LimitGuardNotice } from '../modules/plans/components/LimitGuardNotice';
+import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner';
 import { PlanCenterSection } from '../modules/plans/components/PlanCenterSection';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
@@ -39,13 +40,13 @@ import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgrade
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import {
-  DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD,
   PROJECT_CREATION_ROLE_MESSAGE,
   buildProjectUpgradeWhatsAppUrl,
   getEffectiveProjectCount,
   hasReachedProjectLimit,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { OrganizationTeamModal } from '../modules/organization-team/components/OrganizationTeamModal';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { useOrganizationUsage } from '../modules/workspace/hooks/useOrganizationUsage';
@@ -193,8 +194,7 @@ export default function ProjectManagement({
   const organizationUsageQuery = useOrganizationUsage(hasActiveOrganization);
   const projectLimitValue = projectQuota?.limits?.projects ?? projectQuota?.limit ?? null;
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
-  const upgradePriceMonthlyUsd =
-    projectQuota?.upgradePriceMonthlyUsd ?? DEFAULT_PRO_PLAN_PRICE_MONTHLY_USD;
+  const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const effectiveProjectCount = useMemo(
     () =>
       getEffectiveProjectCount({
@@ -215,8 +215,7 @@ export default function ProjectManagement({
   const showProjectUpgradeBox =
     canCreateProjectsByRole &&
     projectLimitReached &&
-    projectLimitValue !== null &&
-    upgradePriceMonthlyUsd > 0;
+    projectLimitValue !== null;
   const projectUsagePercent =
     projectLimitValue && projectLimitValue > 0
       ? Math.min((effectiveProjectCount / projectLimitValue) * 100, 100)
@@ -242,7 +241,6 @@ export default function ProjectManagement({
       source,
       currentCount: Math.max(effectiveProjectCount, projectLimitValue),
       limitValue: projectLimitValue,
-      priceMonthlyUsd: upgradePriceMonthlyUsd,
       contactUrl: projectUpgradeUrl,
     });
   };
@@ -257,7 +255,6 @@ export default function ProjectManagement({
       source: 'project-management-upgrade-modal-enterprise',
       currentCount: effectiveProjectCount,
       limitValue: projectLimitValue,
-      priceMonthlyUsd: null,
       contactUrl: projectUpgradeUrl,
     });
   };
@@ -783,6 +780,14 @@ export default function ProjectManagement({
           </div>
         </Card>
 
+        <PlanBillingBanner
+          organizationName={activeOrganization?.name}
+          contractedPlan={activeOrganizationPlan}
+          effectivePlan={effectiveOrganizationPlan}
+          billing={activeBillingState}
+          onRenewClick={() => void handleUpgradeClick('project-management-billing-banner')}
+        />
+
         {filteredProjects.length > 0 ? (
           <div className="mt-3 grid gap-4 sm:mt-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         {filteredProjects.map(project => {
@@ -1019,9 +1024,9 @@ export default function ProjectManagement({
           contractedPlan={activeOrganizationPlan}
           effectivePlan={effectiveOrganizationPlan}
           billing={activeBillingState}
+          showBillingBanner={false}
           aiUsage={projectQuota?.aiUsage}
           exportUsage={projectQuota?.exportUsage}
-          upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
           onViewPlans={() => setIsUpgradeModalOpen(true)}
           onUpgradeAi={() => void handleUpgradeClick('project-management-ai-card')}
           onUpgradeExport={() => void handleUpgradeClick('project-management-export-card')}
@@ -1033,7 +1038,6 @@ export default function ProjectManagement({
             organizationName={activeOrganization?.name}
             currentCount={upgradeCurrentCount}
             limit={projectLimitValue}
-            upgradePriceMonthlyUsd={upgradePriceMonthlyUsd}
             onUpgradeClick={() => void handleUpgradeClick('project-management-upgrade-box')}
             onViewPlans={() => setIsUpgradeModalOpen(true)}
           />
