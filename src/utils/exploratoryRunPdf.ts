@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import dayjs from 'dayjs';
-import { ExecutionStatus, Functionality, TestRun } from '../types';
+import { ExecutionStatus, Functionality, TestRun, TestType } from '../types';
 import type { ExploratoryNote, ExploratoryNoteType } from '../modules/test-runs/types/exploratory';
 import {
   emptyNotebook, NOTE_TYPES, notebookCounts, notebookSummary, safeReferenceUrl,
@@ -150,8 +150,25 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
   return pdf;
 };
 
+/** Same name for the download and for the copy attached elsewhere. */
+export const exploratoryRunPdfFileName = (testRun: Pick<TestRun, 'title'>) => {
+  const safeName = (testRun.title || 'Reporte_Exploracion').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  return `${safeName || 'Reporte_Exploracion'}_${dayjs().format('YYYYMMDD')}.pdf`;
+};
+
+/**
+ * Explorations live in the notebook. Legacy ones with only case results (no notes or
+ * conclusions) keep the per-case report. One decision shared by download and attachment.
+ */
+export function shouldUseExploratoryReport(run: Pick<TestRun, 'testType' | 'exploratoryNotebook' | 'results'>) {
+  const notebook = run.exploratoryNotebook;
+  const hasNotebookContent = Boolean(
+    notebook && (notebook.notes.length > 0 || hasMeaningfulEvidenceContent(notebook.conclusionsHtml)),
+  );
+  return run.testType === TestType.EXPLORATORY && (hasNotebookContent || run.results.length === 0);
+}
+
 export const exportExploratoryRunToPdf = async (data: ExploratoryRunPdfData) => {
   const pdf = await buildExploratoryRunPdf(data);
-  const safeName = (data.testRun.title || 'Reporte_Exploracion').replace(/[\\/:*?"<>|]+/g, '_').trim();
-  pdf.save(`${safeName || 'Reporte_Exploracion'}_${dayjs().format('YYYYMMDD')}.pdf`);
+  pdf.save(exploratoryRunPdfFileName(data.testRun));
 };

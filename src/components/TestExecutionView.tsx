@@ -1,5 +1,6 @@
 import VoiceTextArea from './VoiceTextArea';
 import { JiraIssueButton } from '../modules/jira/components/JiraIssueButton';
+import { ExploratoryJiraSendModal } from '../modules/jira/components/ExploratoryJiraSendModal';
 import {
   Button,
   Card,
@@ -42,6 +43,7 @@ import {
   ArrowLeftOutlined,
   SaveOutlined,
   ExportOutlined,
+  SendOutlined,
   SearchOutlined,
   BarChartOutlined,
   ArrowDownOutlined,
@@ -151,7 +153,7 @@ import {
   stripHtmlToText,
 } from '../utils/evidenceRichText';
 import { exportTestRunToPdf } from '../utils/reportUtils';
-import { exportExploratoryRunToPdf } from '../utils/exploratoryRunPdf';
+import { exportExploratoryRunToPdf, shouldUseExploratoryReport } from '../utils/exploratoryRunPdf';
 import type { ExecutionRecommendationCandidate } from '../services/geminiService';
 import { PlanUpgradeCard } from '../modules/plans/components/PlanUpgradeCard';
 import {
@@ -1547,6 +1549,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
   const [hasExploratoryDrafts, setHasExploratoryDrafts] = useState(false);
   const [isExportingExploratoryPdf, setIsExportingExploratoryPdf] = useState(false);
+  const [jiraSendRun, setJiraSendRun] = useState<TestRun | null>(null);
   const { setDirty: setWorkspaceExploratoryDrafts } = useExploratoryNavigationGuard();
   const reportExploratoryDrafts = useCallback((dirty: boolean) => {
     setHasExploratoryDrafts(dirty);
@@ -3296,14 +3299,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         return;
       }
 
-      // Explorations live in the notebook. Legacy ones with only case results
-      // (no notes or conclusions) keep the per-case report.
-      const notebook = fullRun.exploratoryNotebook;
-      const hasNotebookContent = Boolean(
-        notebook && (notebook.notes.length > 0 || hasMeaningfulEvidenceContent(notebook.conclusionsHtml)),
-      );
-      const useExploratoryReport =
-        fullRun.testType === TestType.EXPLORATORY && (hasNotebookContent || fullRun.results.length === 0);
+      // Explorations live in the notebook; legacy ones keep the per-case report (shared with Jira).
+      const useExploratoryReport = shouldUseExploratoryReport(fullRun);
 
       await runTrackedExport({
         projectId: projectIdForExport,
@@ -4494,6 +4491,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             onClick: () => void handleExportPdfForRun(record),
           });
         }
+        if (canRunTests && record.testType === TestType.EXPLORATORY) {
+          extraActions.push({
+            key: 'send-jira',
+            icon: <SendOutlined aria-hidden="true" />,
+            label: compactMenuLabel('Enviar a Jira'),
+            onClick: () => setJiraSendRun(record),
+          });
+        }
 
         if (canDeleteTestRuns) {
           extraActions.push({
@@ -4505,7 +4510,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           });
         }
 
-        const shouldCollapseActions = extraActions.length > 1;
+        // Two exploratory actions (PDF and Jira) stay as buttons; delete makes it three.
+        const shouldCollapseActions = extraActions.length > (record.testType === TestType.EXPLORATORY ? 2 : 1);
         const executedResults =
           record.executedResults ??
           record.results.filter(result => result.result !== TestResult.NOT_EXECUTED).length;
@@ -4595,6 +4601,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       aria-label="Descargar PDF"
                       size="small"
                       onClick={() => void handleExportPdfForRun(record)}
+                    />
+                  </Tooltip>
+                ) : null}
+                {canRunTests && record.testType === TestType.EXPLORATORY ? (
+                  <Tooltip title="Enviar a Jira">
+                    <Button
+                      icon={<SendOutlined aria-hidden="true" />}
+                      aria-label="Enviar a Jira"
+                      size="small"
+                      onClick={() => setJiraSendRun(record)}
                     />
                   </Tooltip>
                 ) : null}
@@ -4703,6 +4719,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     Modal.confirm({ title: '¿Salir sin guardar los borradores?', content: 'Las notas guardadas se conservan. Los borradores sin guardar se perderán al salir de la bitácora.', okText: 'Salir sin guardar', okButtonProps: { className: 'en-confirm-primary' }, cancelText: 'Seguir escribiendo', onOk: next });
   };
 
+  const jiraSendModal = jiraSendRun ? <ExploratoryJiraSendModal
+    run={jiraSendRun}
+    projectKey={jiraSendRun.projectId || projectId || ''}
+    functionalities={functionalities}
+    testCases={testCases}
+    canExport={canExport}
+    hasDrafts={hasExploratoryDrafts}
+    onClose={() => setJiraSendRun(null)}
+  /> : null;
+
   if (activeTestRun?.testType === TestType.EXPLORATORY && !showLegacyExploratoryResults) {
     const runId = activeTestRun.id;
     const refreshNotebook = async () => {
@@ -4732,11 +4758,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         >
           Descargar PDF
         </Button>}
+        {canRunTests && <Button icon={<SendOutlined aria-hidden="true" />} onClick={() => setJiraSendRun(activeTestRun)}>Enviar a Jira</Button>}
         {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}
       </Space></div>
       {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
       <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
+      {jiraSendModal}
     </div>;
   }
 
@@ -6393,6 +6421,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           {testRunPlanningFormContent}
         </div>
       </Modal>
+      {jiraSendModal}
       <BugitoCompletionModal
         summary={completionSummary}
         onClose={() => setCompletionSummary(null)}

@@ -814,11 +814,14 @@ export const buildTestRunPdf = async ({
   return pdf;
 };
 
+export const testRunPdfFileName = (testRun: Pick<TestRunPdfExportData['testRun'], 'title'>) => {
+  const safeName = (testRun.title || 'Reporte_UAT').replace(/[\\/:*?"<>|]+/g, '_').trim();
+  return `${safeName || 'Reporte_UAT'}_${dayjs().format('YYYYMMDD')}.pdf`;
+};
+
 export const exportTestRunToPdf = async (data: TestRunPdfExportData) => {
   const pdf = await buildTestRunPdf(data);
-  const { testRun } = data;
-  const safeName = (testRun.title || 'Reporte_UAT').replace(/[\\/:*?"<>|]+/g, '_').trim();
-  pdf.save(`${safeName || 'Reporte_UAT'}_${dayjs().format('YYYYMMDD')}.pdf`);
+  pdf.save(testRunPdfFileName(data.testRun));
 };
 
 export const exportQaStrategyCandidatesToPdf = async ({
