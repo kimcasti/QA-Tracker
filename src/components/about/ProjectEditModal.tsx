@@ -9,6 +9,7 @@ import {
   Form,
   Input,
   Modal,
+  Popconfirm,
   Row,
   Select,
   Spin,
@@ -192,7 +193,7 @@ export default function ProjectEditModal({
   const { save: saveProject, isSaving } = useProjects();
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
     useParticipantDirectoryMembers(true);
-  const { logoPreview, setLogoPreview, isSavingLogo, handleLogoUpload } =
+  const { logoPreview, setLogoPreview, isSavingLogo, handleLogoUpload, handleLogoRemove } =
     useProjectLogoUpload(project);
   const [projectForm] = Form.useForm();
 
@@ -420,15 +421,30 @@ export default function ProjectEditModal({
             </Text>
           </div>
           {!isViewer ? (
-            <Upload
-              showUploadList={false}
-              beforeUpload={handleLogoUpload}
-              accept=".png,.jpg,.jpeg,.webp,.svg"
-            >
-              <Button icon={<UploadOutlined />} className="rounded-2xl" loading={isSavingLogo}>
-                Subir avatar
-              </Button>
-            </Upload>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Upload
+                showUploadList={false}
+                beforeUpload={handleLogoUpload}
+                accept=".png,.jpg,.jpeg,.webp,.svg"
+              >
+                <Button icon={<UploadOutlined />} className="rounded-2xl" loading={isSavingLogo}>
+                  Subir avatar
+                </Button>
+              </Upload>
+              {logoPreview ? (
+                <Popconfirm
+                  title="¿Quitar el avatar?"
+                  description="Se volverán a mostrar las iniciales del proyecto."
+                  okText="Quitar"
+                  cancelText="Cancelar"
+                  onConfirm={() => handleLogoRemove()}
+                >
+                  <Button danger icon={<DeleteOutlined />} className="rounded-2xl" disabled={isSavingLogo}>
+                    Quitar avatar
+                  </Button>
+                </Popconfirm>
+              ) : null}
+            </div>
           ) : null}
         </div>
 

@@ -1,4 +1,4 @@
-import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin } from 'antd';
+import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin, Tooltip } from 'antd';
 import {
   CheckCircleOutlined,
   SettingOutlined,
@@ -17,6 +17,7 @@ import {
   CommentOutlined,
   SafetyCertificateOutlined,
   CalendarOutlined,
+  EllipsisOutlined,
 } from '@ant-design/icons';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -565,34 +566,37 @@ function WorkspaceApp({
         { key: 'reports', icon: <BarChartOutlined />, label: t('nav.reports') },
         {
           key: 'more',
+          icon: <EllipsisOutlined />,
           label: 'Más',
           children: [
             { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
             hasRegressionLegacy
               ? {
                   key: 'regression_cycles',
+                  className: 'legacy-menu-item',
                   icon: <HistoryOutlined />,
                   label: (
-                    <div className="flex items-center justify-between gap-2">
+                    <span className="flex flex-col items-start gap-0.5">
                       <span>{t('nav.regression')}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-slate-500">
                         Legacy
                       </span>
-                    </div>
+                    </span>
                   ),
                 }
               : null,
             hasSmokeLegacy
               ? {
                   key: 'smoke_cycles',
+                  className: 'legacy-menu-item',
                   icon: <ThunderboltOutlined />,
                   label: (
-                    <div className="flex items-center justify-between gap-2">
+                    <span className="flex flex-col items-start gap-0.5">
                       <span>{t('nav.smoke')}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-slate-500">
                         Legacy
                       </span>
-                    </div>
+                    </span>
                   ),
                 }
               : null,
@@ -897,7 +901,20 @@ function WorkspaceApp({
             className="bg-transparent border-none executive-menu"
           />
 
-          {!isCollapsed && (
+          {isCollapsed ? (
+            <div className="mx-2 flex justify-center border-t border-slate-100 py-6">
+              <Tooltip title={t('app.exit_project')} placement="right">
+                <Button
+                  type="text"
+                  danger
+                  icon={<LogoutOutlined />}
+                  aria-label={t('app.exit_project')}
+                  onClick={handleBackToProjects}
+                  className="!h-11 !w-11 flex items-center justify-center rounded-xl hover:bg-red-50"
+                />
+              </Tooltip>
+            </div>
+          ) : (
             <div className="px-4 py-6 border-t border-slate-100 mx-2 space-y-4">
               <Button
                 type="text"

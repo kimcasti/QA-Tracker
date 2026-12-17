@@ -12,6 +12,7 @@ function mapProjectComment(comment: ProjectCommentDto): ProjectComment {
     isPinned: Boolean(comment.isPinned),
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
+    editedAt: comment.editedAt ?? null,
     projectDocumentId: comment.project?.documentId || '',
     author: comment.author
       ? {

@@ -1,3 +1,5 @@
+import ResultIndicatorBadge from './ResultIndicatorBadge';
+import { getCycleStatusPresentation } from '../utils/cycleStatus';
 import VoiceTextArea from './VoiceTextArea';
 import {
   Alert,
@@ -68,8 +70,6 @@ import {
   DeviceType,
   RegressionCycle,
   TestResult,
-  TestStatus,
-  TestType,
   RegressionExecution,
   Severity,
   Environment,
@@ -122,13 +122,6 @@ const CYCLE_EXIT_CRITERIA_OPTIONS = [
   { label: 'Todos los bugs corregidos', value: 'all-bugs-fixed' },
   { label: 'Aprobacion del Product Owner', value: 'po-approval' },
 ];
-const REGRESSION_CYCLE_DEFAULTS = {
-  environment: Environment.TEST,
-  identifiedRisks: ['high-regression-risk', 'api-changes', 'database-changes'],
-  exitCriteria: ['all-executed', 'no-critical-bugs', 'pass-rate-90'],
-  helperText:
-    'Enfocada en estabilidad transversal y riesgo acumulado antes de un despliegue o cierre de sprint.',
-};
 
 function EvidenceRichEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
   return (
@@ -254,13 +247,6 @@ function getExecutionModeLabel(mode?: ExecutionMode) {
   return mode || ExecutionMode.MANUAL;
 }
 
-function hasFunctionalTestCases(
-  functionalityId: string,
-  functionalityIdsWithTestCases: Set<string>,
-) {
-  return functionalityIdsWithTestCases.has(functionalityId);
-}
-
 export default function RegressionCycles({ projectId }: { projectId?: string }) {
   type NativeCycleTableFilterState = {
     cycleId: React.Key[] | null;
@@ -291,16 +277,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
   const [editingCycle, setEditingCycle] = useState<RegressionCycle | null>(null);
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(null);
   const [completionSummary, setCompletionSummary] = useState<CompletionInput | null>(null);
-  const [selectedFunctionalityIds, setSelectedFunctionalityIds] = useState<string[]>([]);
   const [assignmentSelections, setAssignmentSelections] = useState<
     Record<string, string | undefined>
   >({});
   const [moduleAssignmentSelections, setModuleAssignmentSelections] = useState<
     Record<string, string | undefined>
   >({});
-  const [suggestionModuleFilter, setSuggestionModuleFilter] = useState<string | undefined>(
-    undefined,
-  );
   const [executionDrafts, setExecutionDrafts] = useState<
     Record<string, Partial<RegressionExecution>>
   >({});
@@ -324,7 +306,6 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
   });
   const [detailSearch, setDetailSearch] = useState('');
   const [detailFilter, setDetailFilter] = useState<'ALL' | 'FAILED' | 'PENDING'>('ALL');
-  const [showCompletedOnlyNotice, setShowCompletedOnlyNotice] = useState(false);
 
   // Evidence Modal State
   const [evidenceModalOpen, setEvidenceModalOpen] = useState(false);
@@ -427,75 +408,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       .catch(() => undefined);
   }, [currentExecution, evidenceForm, selectedCycle]);
 
-  useEffect(() => {
-    if (!isModalOpen) {
-      setShowCompletedOnlyNotice(false);
-      return;
-    }
-
-    setShowCompletedOnlyNotice(true);
-    const timeoutId = window.setTimeout(() => {
-      setShowCompletedOnlyNotice(false);
-    }, 5000);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [isModalOpen]);
-
-  // Filter regression functionalities for new cycles
-  const regressionFuncs = Array.isArray(functionalities)
-    ? functionalities.filter(
-        f =>
-          f?.status === TestStatus.COMPLETED &&
-          (f?.isRegression || f?.testTypes?.includes(TestType.REGRESSION)),
-      )
-    : [];
-
-  const regressionMandatoryFuncs = regressionFuncs.filter(
-    functionality =>
-      functionality.isCore ||
-      functionality.priority === Priority.CRITICAL ||
-      functionality.priority === Priority.HIGH ||
-      functionality.riskLevel === RiskLevel.HIGH,
-  );
-
-  const regressionRecommendedFuncs = regressionFuncs.filter(
-    functionality =>
-      !regressionMandatoryFuncs.some(item => item.id === functionality.id) &&
-      isRecentlyChanged(functionality),
-  );
-
-  const getSuggestedFunctionalityIds = () =>
-    Array.from(
-      new Set([
-        ...regressionMandatoryFuncs.map(item => item.id),
-        ...regressionRecommendedFuncs.map(item => item.id),
-      ]),
-    );
-
-  const regressionOptionalFuncs = regressionFuncs.filter(
-    functionality =>
-      !regressionMandatoryFuncs.some(item => item.id === functionality.id) &&
-      !regressionRecommendedFuncs.some(item => item.id === functionality.id),
-  );
-
-  const functionalityIdsWithTestCases = new Set(
-    testCases.map(item => item.functionalityId).filter(Boolean),
-  );
-
-  const regressionModuleOptions = Array.from(
-    new Set(regressionFuncs.map(item => item.module).filter(Boolean)),
-  )
-    .sort((a, b) => a.localeCompare(b))
-    .map(module => ({ label: module, value: module }));
-
-  const planningScopeItems = editingCycle
-    ? (selectedCycle?.executions || []).map(execution => ({
-        id: execution.functionalityId,
-        module: execution.module,
-      }))
-    : regressionFuncs
-        .filter(item => selectedFunctionalityIds.includes(item.id))
-        .map(item => ({ id: item.id, module: item.module }));
+  const planningScopeItems = (selectedCycle?.executions || []).map(execution => ({
+    id: execution.functionalityId,
+    module: execution.module,
+  }));
   const selectedTestCaseCount = useMemo(
     () =>
       testCases.filter(item =>
@@ -520,7 +436,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       { key: 'environment', label: 'Ambiente', complete: Boolean(watchedEnvironment) },
       { key: 'risks', label: 'Riesgos', complete: watchedIdentifiedRisks.length > 0 },
       { key: 'criteria', label: 'Criterios', complete: watchedExitCriteria.length > 0 },
-      { key: 'create', label: editingCycle ? 'Guardar' : 'Crear', complete: false },
+      { key: 'create', label: 'Guardar', complete: false },
     ];
     const currentIndex = sections.findIndex(section => !section.complete);
     return {
@@ -539,16 +455,11 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     watchedSprint,
   ]);
 
-  const filterByModule = (items: Functionality[]) =>
-    suggestionModuleFilter ? items.filter(item => item.module === suggestionModuleFilter) : items;
-
   const resetCycleModal = () => {
     setIsModalOpen(false);
     setEditingCycle(null);
-    setSelectedFunctionalityIds([]);
     setAssignmentSelections({});
     setModuleAssignmentSelections({});
-    setSuggestionModuleFilter(undefined);
     form.resetFields();
   };
 
@@ -557,50 +468,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     navigate(`/projects/${encodeURIComponent(projectId)}/testing`);
   };
 
-  const handleOpenModal = () => {
-    resetCycleModal();
-    const nextNumber =
-      cycles.length > 0
-        ? Math.max(
-            ...cycles.map(c => {
-              const match = c.cycleId?.match(/\d+/);
-              return match ? parseInt(match[0], 10) : 0;
-            }),
-          ) + 1
-        : 1;
-
-    setSelectedFunctionalityIds(getSuggestedFunctionalityIds());
-    setAssignmentSelections({});
-    setModuleAssignmentSelections({});
-    form.setFieldsValue({
-      cycleId: `C-${nextNumber.toString().padStart(2, '0')}`,
-      sprint: undefined,
-      status: 'EN_PROGRESO',
-      date: dayjs(),
-      note: '',
-      tester: [],
-      environment: REGRESSION_CYCLE_DEFAULTS.environment,
-      buildVersion: '',
-      browser: undefined,
-      deviceType: undefined,
-      operatingSystem: undefined,
-      browserVersion: '',
-      osVersion: '',
-      resolution: '',
-      identifiedRisks: REGRESSION_CYCLE_DEFAULTS.identifiedRisks,
-      exitCriteria: REGRESSION_CYCLE_DEFAULTS.exitCriteria,
-    });
-    setIsModalOpen(true);
-  };
-
   const handleEdit = (cycle: RegressionCycle) => {
     const assignmentState = buildModuleAssignmentState(cycle.executions);
     setEditingCycle(cycle);
     setSelectedCycleId(cycle.id); // Show the detail view in the background
-    setSelectedFunctionalityIds([]);
     setAssignmentSelections(assignmentState.itemSelections);
     setModuleAssignmentSelections(assignmentState.moduleSelections);
-    setSuggestionModuleFilter(undefined);
     form.setFieldsValue({
       cycleId: cycle.cycleId,
       status: cycle.status,
@@ -647,164 +520,6 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     );
   };
 
-  const renderSuggestionSection = (
-    title: string,
-    subtitle: string,
-    colorClassName: string,
-    items: Functionality[],
-  ) => (
-    <div className="rounded-xl border border-qa-border overflow-hidden">
-      <div className={`px-4 py-3 border-b border-qa-border ${colorClassName}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-qa-text mb-1">{title}</p>
-            <p className="text-xs text-qa-secondary mb-0">{subtitle}</p>
-          </div>
-          <Space size={8} wrap>
-            {items.filter(item => !hasFunctionalTestCases(item.id, functionalityIdsWithTestCases))
-              .length > 0 && (
-              <Tag color="orange" className="m-0">
-                Sin casos:{' '}
-                {
-                  items.filter(
-                    item => !hasFunctionalTestCases(item.id, functionalityIdsWithTestCases),
-                  ).length
-                }
-              </Tag>
-            )}
-            <Tag className="m-0">{items.length}</Tag>
-          </Space>
-        </div>
-      </div>
-
-      {items.length > 0 ? (
-        <div className="divide-y divide-qa-border">
-          {groupItemsByModule(items).map(group => {
-            const selectedItemsInModule = group.items.filter(item =>
-              selectedFunctionalityIds.includes(item.id),
-            );
-            const moduleSelection = moduleAssignmentSelections[group.module];
-
-            return (
-              <div key={`${title}-${group.module}`} className="px-4 py-4">
-                <div className="flex flex-col gap-3 rounded-xl border border-qa-border bg-qa-bg/70 p-3">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Tag color="geekblue" className="m-0">
-                          {group.module}
-                        </Tag>
-                        <span className="text-xs text-qa-secondary">
-                          {selectedItemsInModule.length}/{group.items.length} funcionalidades
-                          seleccionadas
-                        </span>
-                      </div>
-                      <p className="text-xs text-qa-secondary mb-0 mt-2">
-                        Asigna una QA al módulo y las funcionalidades heredarán ese valor.
-                      </p>
-                    </div>
-                    <Select
-                      placeholder="Asignar tester al módulo"
-                      className="w-full sm:w-auto sm:min-w-[240px]"
-                      value={moduleSelection}
-                      options={availableTesterOptions}
-                      disabled={
-                        availableTesterOptions.length === 0 || selectedItemsInModule.length === 0
-                      }
-                      allowClear
-                      onChange={value => handleModuleAssignmentChange(group.module, value)}
-                    />
-                  </div>
-
-                  <div className="divide-y divide-qa-border rounded-lg border border-qa-border bg-white">
-                    {group.items.map(item => {
-                      const isSelected = selectedFunctionalityIds.includes(item.id);
-                      const effectiveSelection = getEffectiveAssignmentSelection(
-                        item.id,
-                        group.module,
-                      );
-                      const hasIndividualOverride = Boolean(assignmentSelections[item.id]);
-
-                      return (
-                        <label
-                          key={item.id}
-                          className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-qa-bg transition-colors"
-                        >
-                          <Checkbox
-                            className="mt-1"
-                            checked={isSelected}
-                            onChange={event => {
-                              setSelectedFunctionalityIds(current =>
-                                event.target.checked
-                                  ? Array.from(new Set([...current, item.id]))
-                                  : current.filter(id => id !== item.id),
-                              );
-                            }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-sm font-semibold text-qa-text">
-                                    {item.name}
-                                  </span>
-                                  {!hasFunctionalTestCases(
-                                    item.id,
-                                    functionalityIdsWithTestCases,
-                                  ) && (
-                                    <Tag color="orange" className="m-0">
-                                      Sin casos de prueba
-                                    </Tag>
-                                  )}
-                                </div>
-                                <div className="mt-2">{renderReasonTags(item)}</div>
-                              </div>
-                              <div className="w-full sm:w-auto sm:min-w-[240px]">
-                                <Select
-                                  placeholder={
-                                    moduleSelection
-                                      ? 'Hereda del módulo'
-                                      : 'Asignar tester a la funcionalidad'
-                                  }
-                                  className="w-full"
-                                  value={effectiveSelection}
-                                  options={availableTesterOptions}
-                                  disabled={!isSelected || availableTesterOptions.length === 0}
-                                  allowClear
-                                  onClick={event => event.stopPropagation()}
-                                  onChange={value =>
-                                    handleItemAssignmentChange(item.id, group.module, value)
-                                  }
-                                />
-                                {isSelected && (
-                                  <div className="mt-2 text-[11px] text-qa-secondary">
-                                    {hasIndividualOverride
-                                      ? 'Override individual para esta funcionalidad.'
-                                      : moduleSelection
-                                        ? 'Heredando asignación del módulo.'
-                                        : 'Sin tester asignado todavia.'}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="px-4 py-5 text-sm text-qa-secondary">
-          No hay funcionalidades en esta categoría.
-        </div>
-      )}
-    </div>
-  );
-
   const nativeSprintFilters = Array.from(
     new Set(
       [...sprintsData.map(sprint => sprint.name), ...cycles.map(cycle => cycle.sprint)].filter(
@@ -830,6 +545,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       ),
       dataIndex: 'cycleId',
       key: 'cycleId',
+      filterDropdownProps: { placement: 'bottomLeft' },
       filteredValue: tableFilters.cycleId,
       filterDropdown: (props: FilterDropdownProps) => (
         <div className="w-[min(16rem,calc(100vw-3rem))] p-3" onKeyDown={event => event.stopPropagation()}>
@@ -1131,77 +847,6 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         const savedCycle = await save(updatedCycle);
         setSelectedCycleId(savedCycle.id);
         message.success('Ciclo actualizado correctamente');
-      } else {
-        const selectedFunctionalities = regressionFuncs.filter(f =>
-          selectedFunctionalityIds.includes(f.id),
-        );
-
-        if (selectedFunctionalities.length === 0) {
-          message.error('Selecciona al menos una funcionalidad para el ciclo de regresión.');
-          return;
-        }
-
-        const initialExecutions: RegressionExecution[] = selectedFunctionalities.map(
-          functionality => {
-            const selectedAssignment = resolveSelectedTesterAssignment(
-              testerAssignments,
-              getEffectiveAssignmentSelection(functionality.id, functionality.module),
-            );
-
-            if (!selectedAssignment) {
-              throw new Error(
-                `Asigna manualmente un tester para "${functionality.name}" antes de crear el ciclo.`,
-              );
-            }
-
-            return {
-              id: Math.random().toString(36).substr(2, 9),
-              functionalityId: functionality.id,
-              module: functionality.module,
-              functionalityName: functionality.name,
-              executionMode: ExecutionMode.MANUAL,
-              executed: false,
-              result: TestResult.NOT_EXECUTED,
-              date: undefined,
-              assignedTesterName: selectedAssignment.name,
-              assignedTesterEmail: selectedAssignment.email,
-            };
-          },
-        );
-
-        const newCycle: RegressionCycle = {
-          id: Date.now().toString(),
-          projectId: projectId || '',
-          type: 'REGRESSION',
-          ...values,
-          sprint: normalizeSprintName(values.sprint),
-          tester: serializeTesterValue(values.tester),
-          date: values.date.format('YYYY-MM-DD'),
-          totalTests: initialExecutions.length,
-          passed: 0,
-          failed: 0,
-          blocked: 0,
-          pending: initialExecutions.length,
-          passRate: 0,
-          status: values.status || 'EN_PROGRESO',
-          executions: initialExecutions,
-        };
-
-        const savePromise = save(newCycle);
-        resetCycleModal();
-        message.loading({
-          key: 'regression-cycle-create',
-          content: 'Creando ciclo y sincronizando pruebas...',
-          duration: 0,
-        });
-
-        const savedCycle = await savePromise;
-        setSelectedCycleId(savedCycle.id);
-        message.success({
-          key: 'regression-cycle-create',
-          content: 'Ciclo creado correctamente',
-        });
-        return;
       }
 
       resetCycleModal();
@@ -1974,23 +1619,19 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                     const rowReadOnly = !canEditExecutionRecord(record);
 
                     return (
-                      <div
-                        className={`w-6 h-6 rounded-full flex items-center justify-center ${!rowReadOnly ? 'cursor-pointer' : 'cursor-not-allowed'} transition-colors ${draftRecord.executed ? 'bg-emerald-100 text-emerald-600' : 'bg-qa-bg text-qa-muted'}`}
-                        onClick={
-                          !rowReadOnly
-                            ? () =>
-                                stageExecutionDraft(record.id, {
-                                  executed: !draftRecord.executed,
-                                  result: !draftRecord.executed
-                                    ? TestResult.PASSED
-                                    : TestResult.NOT_EXECUTED,
-                                  date: !draftRecord.executed ? dayjs().format('YYYY-MM-DD') : '',
-                                })
-                            : undefined
+                      <ResultIndicatorBadge
+                        result={draftRecord.result}
+                        readOnly={rowReadOnly}
+                        onClick={() =>
+                          stageExecutionDraft(record.id, {
+                            executed: !draftRecord.executed,
+                            result: !draftRecord.executed
+                              ? TestResult.PASSED
+                              : TestResult.NOT_EXECUTED,
+                            date: !draftRecord.executed ? dayjs().format('YYYY-MM-DD') : '',
+                          })
                         }
-                      >
-                        <CheckCircleOutlined />
-                      </div>
+                      />
                     );
                   },
                 },
@@ -2051,7 +1692,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                               );
                             }
                           }}
-                          className="w-32"
+                          className="w-40"
                           variant="borderless"
                           disabled={rowReadOnly}
                           styles={{ popup: { root: { borderRadius: '12px' } } }}
@@ -2300,10 +1941,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 </div>
                 <span className="font-bold text-qa-text text-lg">Última Regresión</span>
                 <Tag
-                  color="blue"
-                  className="rounded-full px-3 font-bold border-qa-accent/30 bg-qa-accent-soft text-qa-primary"
+                  color={getCycleStatusPresentation(latestCycle.status).color}
+                  className="rounded-full px-3 font-bold border-0"
                 >
-                  {latestCycle.cycleId} (FINALIZADA)
+                  {latestCycle.cycleId} ({getCycleStatusPresentation(latestCycle.status).label})
                 </Tag>
               </div>
 
@@ -2496,7 +2137,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       <Modal
         title={
           <span className="text-lg font-bold text-qa-text">
-            {editingCycle ? 'Editar Ciclo de Regresión' : 'Registrar Nuevo Ciclo de Regresión'}
+            Editar Ciclo de Regresión
           </span>
         }
         open={isModalOpen}
@@ -2508,7 +2149,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         width={800}
         centered
         confirmLoading={isSaving}
-        okText={editingCycle ? 'Guardar Cambios' : 'Crear Ciclo y Comenzar'}
+        okText="Guardar Cambios"
         cancelText="Cancelar"
         className="executive-modal"
         okButtonProps={{
@@ -2525,16 +2166,6 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           className="mt-4"
           initialValues={{ date: dayjs(), status: 'EN_PROGRESO' }}
         >
-          {showCompletedOnlyNotice ? (
-            <Alert
-              className="mb-4 rounded-2xl"
-              type="info"
-              showIcon
-              title="Solo se muestran funcionalidades completadas"
-              description="Las sugerencias y la selección del ciclo consideran únicamente funcionalidades en estado Completed."
-            />
-          ) : null}
-
           <div className="mb-6 grid gap-3 md:grid-cols-6">
             {regressionPlanningSteps.sections.map((section, index) => {
               const isCurrent = regressionPlanningSteps.currentIndex === index;
@@ -2584,7 +2215,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="cycleId"
                     label={<span className="font-semibold text-qa-secondary">ID del Ciclo</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Ingresa el ID del ciclo.' }]}
                   >
                     <Input placeholder="Ej: C-49" className="h-10 rounded-lg" />
                   </Form.Item>
@@ -2593,7 +2224,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="status"
                     label={<span className="font-semibold text-qa-secondary">Estado</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Selecciona el estado.' }]}
                   >
                     <Select className="h-10 rounded-lg">
                       <Select.Option value="EN_PROGRESO">EN PROGRESO</Select.Option>
@@ -2604,7 +2235,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="date"
                     label={<span className="font-semibold text-qa-secondary">Fecha de Inicio</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Ingresa la fecha de inicio.' }]}
                   >
                     <DatePicker className="w-full h-10 rounded-lg" />
                   </Form.Item>
@@ -2616,7 +2247,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="sprint"
                     label={<span className="font-semibold text-qa-secondary">Sprint</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Selecciona el sprint.' }]}
                   >
                     <Select
                       placeholder="Selecciona Sprint"
@@ -2635,9 +2266,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   >
                     <div className="bg-qa-bg p-3 rounded-lg border border-qa-border">
                       <span className="text-qa-primary font-bold">
-                        {editingCycle
-                          ? selectedCycle?.executions?.length || 0
-                          : selectedFunctionalityIds.length}
+                        {selectedCycle?.executions?.length || 0}
                       </span>{' '}
                       funcionalidades sugeridas/seleccionadas para
                       <Tag color="blue" className="m-0 ml-1">
@@ -2654,7 +2283,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="tester"
                     label={<span className="font-semibold text-qa-secondary">Tester</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Selecciona al menos un tester.' }]}
                   >
                     <ParticipantSelect
                       members={participantDirectoryMembers}
@@ -2670,7 +2299,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="environment"
                     label={<span className="font-semibold text-qa-secondary">Environment</span>}
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, message: 'Selecciona el environment.' }]}
                   >
                     <Select
                       placeholder="Selecciona Environment"
@@ -2824,163 +2453,103 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 </Col>
               </Row>
 
-              {!editingCycle ? (
-                <div className="mt-4">
-                  <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <span className="text-[11px] font-bold text-qa-secondary uppercase block min-w-0">
-                      Sugerencia Automatica de Funcionalidades
-                    </span>
-                    <Space size={8} wrap>
-                      <Button
-                        size="small"
-                        onClick={() =>
-                          setSelectedFunctionalityIds(
-                            Array.from(
-                              new Set([
-                                ...regressionMandatoryFuncs.map(item => item.id),
-                                ...regressionRecommendedFuncs.map(item => item.id),
-                              ]),
-                            ),
-                          )
-                        }
-                      >
-                        Aplicar sugeridas
-                      </Button>
-                      <Button size="small" onClick={() => setSelectedFunctionalityIds([])}>
-                        Limpiar
-                      </Button>
-                      <Select
-                        allowClear
-                        size="small"
-                        placeholder="Filtrar por módulo"
-                        className="min-w-0 sm:min-w-[180px]"
-                        value={suggestionModuleFilter}
-                        onChange={value => setSuggestionModuleFilter(value)}
-                        options={regressionModuleOptions}
-                      />
-                    </Space>
-                  </div>
-
-                  <Space orientation="vertical" size={12} className="w-full">
-                    {renderSuggestionSection(
-                      'Obligatorias',
-                      'Core de regresión con prioridad o riesgo elevado.',
-                      'bg-qa-accent-soft',
-                      filterByModule(regressionMandatoryFuncs),
-                    )}
-                    {renderSuggestionSection(
-                      'Recomendadas',
-                      'Funcionalidades con cambio reciente para revisar en el ciclo.',
-                      'bg-amber-50',
-                      filterByModule(regressionRecommendedFuncs),
-                    )}
-                    {renderSuggestionSection(
-                      'Opcionales',
-                      'Cobertura adicional para ampliar el alcance del ciclo.',
-                      'bg-qa-bg',
-                      filterByModule(regressionOptionalFuncs),
-                    )}
-                  </Space>
-                </div>
-              ) : (
-                <div className="mt-4">
-                  <span className="text-[11px] font-bold text-qa-secondary uppercase block mb-3">
-                    Vista Previa de Funcionalidades
-                  </span>
-                  <Space orientation="vertical" size={12} className="w-full mb-3">
-                    {editingExecutionGroups.map(group => (
-                      <div
-                        key={`edit-module-${group.module}`}
-                        className="flex flex-col gap-3 rounded-xl border border-qa-border bg-qa-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <Tag color="geekblue" className="m-0">
-                              {group.module}
-                            </Tag>
-                            <span className="text-xs text-qa-secondary">
-                              {group.items.length} funcionalidades
-                            </span>
-                          </div>
-                          <div className="mt-1 text-[11px] text-qa-secondary">
-                            La asignación del módulo se puede sobrescribir por funcionalidad en la
-                            tabla.
-                          </div>
+              <div className="mt-4">
+                <span className="text-[11px] font-bold text-qa-secondary uppercase block mb-3">
+                  Vista Previa de Funcionalidades
+                </span>
+                <Space orientation="vertical" size={12} className="w-full mb-3">
+                  {editingExecutionGroups.map(group => (
+                    <div
+                      key={`edit-module-${group.module}`}
+                      className="flex flex-col gap-3 rounded-xl border border-qa-border bg-qa-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Tag color="geekblue" className="m-0">
+                            {group.module}
+                          </Tag>
+                          <span className="text-xs text-qa-secondary">
+                            {group.items.length} funcionalidades
+                          </span>
                         </div>
-                        <Select
-                          placeholder="Asignar tester al módulo"
-                          className="w-full sm:w-auto sm:min-w-[240px]"
-                          value={moduleAssignmentSelections[group.module]}
-                          options={availableTesterOptions}
-                          allowClear
-                          onChange={value => handleModuleAssignmentChange(group.module, value)}
-                        />
+                        <div className="mt-1 text-[11px] text-qa-secondary">
+                          La asignación del módulo se puede sobrescribir por funcionalidad en la
+                          tabla.
+                        </div>
                       </div>
-                    ))}
-                  </Space>
-                  <div className="max-h-[200px] overflow-y-auto rounded-lg border border-qa-border">
-                    <Table
-                      dataSource={(selectedCycle?.executions || []).map(execution => ({
-                        id: execution.id,
-                        module: execution.module,
-                        name: execution.functionalityName,
-                        assignedTesterName: execution.assignedTesterName,
-                        assignedTesterEmail: execution.assignedTesterEmail,
-                      }))}
-                      rowKey="id"
-                      pagination={false}
-                      scroll={{ x: 'max-content' }}
-                      size="small"
-                      columns={[
-                        {
-                          title: 'Módulo',
-                          dataIndex: 'module',
-                          key: 'module',
-                          render: m => <span className="text-xs font-medium">{m}</span>,
-                        },
-                        {
-                          title: 'Funcionalidad',
-                          dataIndex: 'name',
-                          key: 'name',
-                          render: n => <span className="text-xs text-qa-secondary">{n}</span>,
-                        },
-                        {
-                          title: 'Tester asignado',
-                          key: 'assignedTester',
-                          render: (
-                            _,
-                            row: {
-                              id: string;
-                              module: string;
-                              assignedTesterName?: string;
-                              assignedTesterEmail?: string;
-                            },
-                          ) => (
-                            <Select
-                              placeholder={
-                                moduleAssignmentSelections[row.module]
-                                  ? 'Hereda del módulo'
-                                  : 'Asignar tester'
-                              }
-                              className="min-w-[220px]"
-                              value={getEffectiveAssignmentSelection(
-                                row.id,
-                                row.module,
-                                row.assignedTesterEmail || row.assignedTesterName,
-                              )}
-                              options={availableTesterOptions}
-                              allowClear
-                              onChange={value =>
-                                handleItemAssignmentChange(row.id, row.module, value)
-                              }
-                            />
-                          ),
-                        },
-                      ]}
-                    />
-                  </div>
+                      <Select
+                        placeholder="Asignar tester al módulo"
+                        className="w-full sm:w-auto sm:min-w-[240px]"
+                        value={moduleAssignmentSelections[group.module]}
+                        options={availableTesterOptions}
+                        allowClear
+                        onChange={value => handleModuleAssignmentChange(group.module, value)}
+                      />
+                    </div>
+                  ))}
+                </Space>
+                <div className="max-h-[200px] overflow-y-auto rounded-lg border border-qa-border">
+                  <Table
+                    dataSource={(selectedCycle?.executions || []).map(execution => ({
+                      id: execution.id,
+                      module: execution.module,
+                      name: execution.functionalityName,
+                      assignedTesterName: execution.assignedTesterName,
+                      assignedTesterEmail: execution.assignedTesterEmail,
+                    }))}
+                    rowKey="id"
+                    pagination={false}
+                    scroll={{ x: 'max-content' }}
+                    size="small"
+                    columns={[
+                      {
+                        title: 'Módulo',
+                        dataIndex: 'module',
+                        key: 'module',
+                        render: m => <span className="text-xs font-medium">{m}</span>,
+                      },
+                      {
+                        title: 'Funcionalidad',
+                        dataIndex: 'name',
+                        key: 'name',
+                        render: n => <span className="text-xs text-qa-secondary">{n}</span>,
+                      },
+                      {
+                        title: 'Tester asignado',
+                        key: 'assignedTester',
+                        render: (
+                          _,
+                          row: {
+                            id: string;
+                            module: string;
+                            assignedTesterName?: string;
+                            assignedTesterEmail?: string;
+                          },
+                        ) => (
+                          <Select
+                            placeholder={
+                              moduleAssignmentSelections[row.module]
+                                ? 'Hereda del módulo'
+                                : 'Asignar tester'
+                            }
+                            className="min-w-[220px]"
+                            value={getEffectiveAssignmentSelection(
+                              row.id,
+                              row.module,
+                              row.assignedTesterEmail || row.assignedTesterName,
+                            )}
+                            options={availableTesterOptions}
+                            allowClear
+                            onChange={value =>
+                              handleItemAssignmentChange(row.id, row.module, value)
+                            }
+                          />
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
-              )}
+              </div>
             </PlanningSectionCard>
 
             <PlanningSectionCard

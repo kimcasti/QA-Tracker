@@ -34,6 +34,7 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
   MenuOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,6 +74,16 @@ import {
 } from '../i18n/labels';
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
 import {
+  moveFunctionalityToTarget,
+  planFunctionalityOrder,
+  type FunctionalityOrderChange,
+} from '../utils/functionalityOrder';
+import {
+  countSelectedOutsideFilter,
+  formatSelectionSummary,
+  pruneSelectedKeys,
+} from '../utils/selectionScope';
+import {
   collectImportedValueSubstitutions,
   normalizeImportedImpactLevel,
   normalizeImportedPriority,
@@ -106,6 +117,7 @@ type SummaryMetricCardProps = {
 type FunctionalityTableTitleProps = {
   planningMode: boolean;
   selectedCount: number;
+  selectedOutsideFilterCount: number;
 };
 
 type FunctionalityTableToolbarProps = {
@@ -137,6 +149,8 @@ type FunctionalityColumnsConfig = {
   nativeStatusFilters: FunctionalityColumnFilters;
   orderedVisibleFunctionalities: Functionality[];
   onView: (record: Functionality) => void;
+  onViewCases: (record: Functionality) => void;
+  t: (key: string, options?: Record<string, unknown>) => string;
   onDelete: (id: string) => void;
   onMove: (id: string, direction: 'up' | 'down') => void;
 };
@@ -323,7 +337,7 @@ function FunctionalityEditorForm({
           <Form.Item
             name="id"
             label={<span className="font-semibold text-slate-600">ID de Funcionalidad</span>}
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Ingresa el ID de la funcionalidad.' }]}
           >
             <Input placeholder="Ej: AUTH-01" disabled className="h-10 rounded-lg" />
           </Form.Item>
@@ -332,7 +346,7 @@ function FunctionalityEditorForm({
           <Form.Item
             name="module"
             label={<span className="font-semibold text-slate-600">Módulo</span>}
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona el módulo.' }]}
           >
             <Select
               placeholder="Selecciona un módulo"
@@ -346,7 +360,7 @@ function FunctionalityEditorForm({
       <Form.Item
         name="name"
         label={<span className="font-semibold text-slate-600">Nombre de la Funcionalidad</span>}
-        rules={[{ required: true }]}
+        rules={[{ required: true, message: 'Ingresa el nombre de la funcionalidad.' }]}
       >
         <Input placeholder="Ej: Inicio de sesión con Google" className="h-10 rounded-lg" />
       </Form.Item>
@@ -484,7 +498,7 @@ function FunctionalityEditorForm({
                 help="Indica qué tan urgente es atender y probar esta funcionalidad. Una prioridad alta ayuda al equipo a enfocarse en ella primero."
               />
             }
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona la prioridad.' }]}
           >
             <Select className="h-10 rounded-lg" options={priorityOptions} />
           </Form.Item>
@@ -498,7 +512,7 @@ function FunctionalityEditorForm({
                 help="Indica qué tan graves serían las consecuencias si esta funcionalidad falla. Elige alto si afecta procesos clave o a muchos usuarios."
               />
             }
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona el impacto.' }]}
           >
             <Select className="h-10 rounded-lg" options={impactOptions} />
           </Form.Item>
@@ -515,7 +529,7 @@ function FunctionalityEditorForm({
                 help="Estima qué tan probable es que esta funcionalidad falle. Considera cambios recientes, su complejidad y errores anteriores."
               />
             }
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona la probabilidad.' }]}
           >
             <Select className="h-10 rounded-lg" options={probabilityOptions} />
           </Form.Item>
@@ -548,7 +562,7 @@ function FunctionalityEditorForm({
           <Form.Item
             name="sprint"
             label={<span className="font-semibold text-slate-600">Sprint</span>}
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona el sprint.' }]}
           >
             <Select
               placeholder="Selecciona un sprint"
@@ -577,7 +591,7 @@ function FunctionalityEditorForm({
           <Form.Item
             name="status"
             label={<span className="font-semibold text-slate-600">Estado Actual</span>}
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Selecciona el estado actual.' }]}
           >
             <Select className="h-10 rounded-lg" options={statusOptions} />
           </Form.Item>
@@ -586,7 +600,7 @@ function FunctionalityEditorForm({
           <Form.Item
             name="deliveryDate"
             label={<span className="font-semibold text-slate-600">Fecha de Entrega</span>}
-            rules={[{ required: true }]}
+            rules={[{ required: true, message: 'Ingresa la fecha de entrega.' }]}
           >
             <Input type="date" className="h-10 rounded-lg" />
           </Form.Item>
@@ -596,7 +610,12 @@ function FunctionalityEditorForm({
   );
 }
 
-function FunctionalityTableTitle({ planningMode, selectedCount }: FunctionalityTableTitleProps) {
+function FunctionalityTableTitle({
+  planningMode,
+  selectedCount,
+  selectedOutsideFilterCount,
+}: FunctionalityTableTitleProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-col gap-1">
@@ -609,7 +628,11 @@ function FunctionalityTableTitle({ planningMode, selectedCount }: FunctionalityT
               color="blue"
               className="rounded-full px-3 m-0 border-none bg-blue-50 text-blue-600 font-bold"
             >
-              {selectedCount} seleccionadas
+              {formatSelectionSummary(
+                `${selectedCount} seleccionadas`,
+                selectedOutsideFilterCount,
+                t('functionalities.selection.outsideFilter', { count: selectedOutsideFilterCount }),
+              )}
             </Tag>
           )}
         </div>
@@ -735,6 +758,7 @@ type QaPlanningFilterBarProps = {
 
 type QaPlanningBulkActionsProps = {
   selectedCount: number;
+  selectedOutsideFilterCount: number;
   onMarkRecentChange: () => void;
   onMarkSmoke: () => void;
   onMarkRegression: () => void;
@@ -826,6 +850,7 @@ function QaPlanningFilterBar({
 
 function QaPlanningBulkActions({
   selectedCount,
+  selectedOutsideFilterCount,
   onMarkRecentChange,
   onMarkSmoke,
   onMarkRegression,
@@ -850,7 +875,10 @@ function QaPlanningBulkActions({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="text-sm font-semibold text-slate-800">
-            {selectedCount} funcionalidades seleccionadas
+            {formatSelectionSummary(
+              `${selectedCount} funcionalidades seleccionadas`,
+              selectedOutsideFilterCount,
+            )}
           </div>
           <div className="text-sm text-slate-500">
             Aplica clasificación inmediata sin abrir el modal completo.
@@ -922,35 +950,6 @@ function getStableFunctionalitySortOrder(
   return typeof functionality.sortOrder === 'number' && Number.isFinite(functionality.sortOrder)
     ? functionality.sortOrder
     : fallback;
-}
-
-function normalizeFunctionalityOrder(functionalities: Functionality[]) {
-  return functionalities.map((functionality, index) => ({
-    ...functionality,
-    sortOrder: index,
-  }));
-}
-
-function moveFunctionality(functionalities: Functionality[], fromIndex: number, toIndex: number) {
-  if (
-    fromIndex < 0 ||
-    toIndex < 0 ||
-    fromIndex >= functionalities.length ||
-    toIndex >= functionalities.length ||
-    fromIndex === toIndex
-  ) {
-    return functionalities;
-  }
-
-  const reordered = [...functionalities];
-  const [movedFunctionality] = reordered.splice(fromIndex, 1);
-
-  if (!movedFunctionality) {
-    return functionalities;
-  }
-
-  reordered.splice(toIndex, 0, movedFunctionality);
-  return normalizeFunctionalityOrder(reordered);
 }
 
 function formatRecentChangeBadge(value?: string) {
@@ -1333,6 +1332,8 @@ function createFunctionalityColumns({
   nativeStatusFilters,
   orderedVisibleFunctionalities,
   onView,
+  onViewCases,
+  t,
   onDelete,
   onMove,
 }: FunctionalityColumnsConfig): ColumnsType<Functionality> {
@@ -1419,7 +1420,7 @@ function createFunctionalityColumns({
         </span>
       ),
       key: 'actions',
-      width: isViewer ? 112 : 168,
+      width: isViewer ? 112 : 208,
       render: (_: unknown, record: Functionality) => (
         <Space size={6} wrap>
           <Tooltip title="Ver detalle">
@@ -1427,6 +1428,15 @@ function createFunctionalityColumns({
               icon={<EyeOutlined />}
               onClick={() => onView(record)}
               size="small"
+              className="rounded-full text-slate-700 border-slate-200 hover:bg-slate-50"
+            />
+          </Tooltip>
+          <Tooltip title={t('functionalities.viewCases')}>
+            <Button
+              icon={<FileTextOutlined />}
+              onClick={() => onViewCases(record)}
+              size="small"
+              aria-label={t('functionalities.viewCasesOf', { name: record.name })}
               className="rounded-full text-slate-700 border-slate-200 hover:bg-slate-50"
             />
           </Tooltip>
@@ -1495,7 +1505,6 @@ export default function FunctionalityList({
     bulkUpdate,
     bulkAdd,
     reorder,
-    saveManyWithSingleRefresh,
     refetch: refetchFunctionalities,
   } = useFunctionalities(projectId);
   const { data: modulesData = [] } = useModules(projectId);
@@ -1676,6 +1685,20 @@ export default function FunctionalityList({
   const [singleDelete, setSingleDelete] = useState(false);
   const [protectedTargets, setProtectedTargets] = useState<Array<{ target: Functionality; count?: number }>>([]);
   const [caseView, setCaseView] = useState<Functionality | null>(null);
+
+  // Al cambiar de proyecto la selección no se arrastra.
+  React.useEffect(() => {
+    setSelectedRowKeys([]);
+  }, [projectId]);
+
+  // Las filas que ya no existen (borradas) salen de la selección.
+  React.useEffect(() => {
+    setSelectedRowKeys(current => {
+      if (current.length === 0) return current;
+      const next = pruneSelectedKeys(current, allFunctionalities.map(item => item.id));
+      return next.length === current.length ? current : next;
+    });
+  }, [allFunctionalities]);
 
   const preflightDeletion = async (targets: Functionality[]) => {
     if (!projectId) throw new Error('Missing project scope.');
@@ -1933,29 +1956,14 @@ export default function FunctionalityList({
     if (target) void openDelete([target], true);
   };
 
-  const handlePersistReorder = async (
-    reorderedFunctionalities: Functionality[],
-    changedFunctionalities?: Functionality[],
-  ) => {
+  const handlePersistReorder = async (changes: FunctionalityOrderChange[]) => {
+    const reorderItems = changes
+      .filter((item): item is FunctionalityOrderChange & { documentId: string } => Boolean(item.documentId))
+      .map(item => ({ documentId: item.documentId, sortOrder: item.sortOrder }));
+    if (reorderItems.length === 0) return;
     setIsReordering(true);
     try {
-      if (changedFunctionalities?.length) {
-        await reorder(
-          changedFunctionalities
-            .filter(
-              (item): item is Functionality & { documentId: string } =>
-                Boolean(item.documentId) &&
-                typeof item.sortOrder === 'number' &&
-                Number.isFinite(item.sortOrder),
-            )
-            .map(item => ({
-              documentId: item.documentId,
-              sortOrder: item.sortOrder,
-            })),
-        );
-      } else {
-        await saveManyWithSingleRefresh(reorderedFunctionalities);
-      }
+      await reorder(reorderItems);
       message.success('Orden de funcionalidades actualizado');
     } catch (error) {
       message.error(
@@ -1996,37 +2004,16 @@ export default function FunctionalityList({
       return;
     }
 
-    const sourceSortOrder = getStableFunctionalitySortOrder(sourceFunctionality, currentIndex);
-    const targetSortOrder = getStableFunctionalitySortOrder(targetFunctionality, targetIndex);
-
-    const mergedFunctionalities = orderedFunctionalities.map(item => {
-      if (item.id === sourceFunctionality.id) {
-        return {
-          ...item,
-          sortOrder: targetSortOrder,
-        };
-      }
-
-      if (item.id === targetFunctionality.id) {
-        return {
-          ...item,
-          sortOrder: sourceSortOrder,
-        };
-      }
-
-      return item;
-    });
-
-    await handlePersistReorder(mergedFunctionalities, [
-      {
-        ...sourceFunctionality,
-        sortOrder: targetSortOrder,
-      },
-      {
-        ...targetFunctionality,
-        sortOrder: sourceSortOrder,
-      },
-    ]);
+    // El cálculo se hace sobre el módulo completo, aunque la vecina visible dependa del filtro.
+    const moduleFunctionalities = orderedFunctionalities.filter(
+      item => item.module === sourceFunctionality.module,
+    );
+    const moved = moveFunctionalityToTarget(
+      moduleFunctionalities,
+      sourceFunctionality.id,
+      targetFunctionality.id,
+    );
+    await handlePersistReorder(planFunctionalityOrder(moved));
   };
 
   const openReorderModal = () => {
@@ -2053,26 +2040,12 @@ export default function FunctionalityList({
   };
 
   const handleSaveFunctionalityOrder = async () => {
-    const reorderedFunctionalities = normalizeFunctionalityOrder(reorderDraft);
-    const originalById = new Map(
-      selectedModuleFunctionalities.map(functionality => [functionality.id, functionality]),
-    );
-    const changedFunctionalities = reorderedFunctionalities.filter(
-      functionality =>
-        originalById.get(functionality.id)?.sortOrder !== functionality.sortOrder,
-    );
+    const reorderItems = planFunctionalityOrder(reorderDraft)
+      .filter((item): item is FunctionalityOrderChange & { documentId: string } => Boolean(item.documentId))
+      .map(item => ({ documentId: item.documentId, sortOrder: item.sortOrder }));
 
     setIsReordering(true);
     try {
-      const reorderItems = changedFunctionalities
-        .filter(
-          (item): item is Functionality & { documentId: string; sortOrder: number } =>
-            Boolean(item.documentId) &&
-            typeof item.sortOrder === 'number' &&
-            Number.isFinite(item.sortOrder),
-        )
-        .map(item => ({ documentId: item.documentId, sortOrder: item.sortOrder }));
-
       if (reorderItems.length > 0) {
         await reorder(reorderItems);
       }
@@ -2210,9 +2183,22 @@ export default function FunctionalityList({
     setSelectedRowKeys(newSelectedRowKeys);
   };
 
+  // La selección sobrevive a la búsqueda y a los filtros, así que puede haber filas ocultas.
+  const selectedOutsideFilterCount = countSelectedOutsideFilter(
+    selectedRowKeys,
+    filteredFunctionalities.map(item => item.id),
+  );
+  const bulkDeleteOutsideFilterCount = singleDelete
+    ? 0
+    : countSelectedOutsideFilter(
+        bulkDeleteTargets.map(item => item.id),
+        filteredFunctionalities.map(item => item.id),
+      );
+
   const rowSelection = {
     selectedRowKeys,
     onChange: onSelectChange,
+    preserveSelectedRowKeys: true,
   };
 
   const handleNativeTableChange = (filters: Record<string, FilterValue | null>) => {
@@ -2236,6 +2222,8 @@ export default function FunctionalityList({
         nativeStatusFilters,
         orderedVisibleFunctionalities: filteredFunctionalities,
         onView: handleView,
+        onViewCases: setCaseView,
+        t,
         onDelete: handleDelete,
         onMove: handleMoveFunctionality,
       }),
@@ -2685,6 +2673,7 @@ export default function FunctionalityList({
       {isQaPlanningMode && !isViewer ? (
         <QaPlanningBulkActions
           selectedCount={selectedRowKeys.length}
+          selectedOutsideFilterCount={selectedOutsideFilterCount}
           onMarkRecentChange={() => void handleBulkMarkRecentChange()}
           onMarkSmoke={() =>
             applyQuickBulkUpdate({ isSmoke: true }, 'Funcionalidades marcadas para Smoke.')
@@ -2715,6 +2704,7 @@ export default function FunctionalityList({
           <FunctionalityTableTitle
             planningMode={isQaPlanningMode}
             selectedCount={selectedRowKeys.length}
+            selectedOutsideFilterCount={selectedOutsideFilterCount}
           />
         }
         extra={
@@ -2802,6 +2792,9 @@ export default function FunctionalityList({
         centered
       >
         <p>{singleDelete ? t('functionalities.deleteGuard.consequence') : t('functionalities.bulkDelete.consequence')}</p>
+        {bulkDeleteOutsideFilterCount > 0 ? (
+          <p className="font-medium">{t('functionalities.bulkDelete.outsideFilter', { count: bulkDeleteOutsideFilterCount })}</p>
+        ) : null}
       </Modal>
 
       <Modal

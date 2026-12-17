@@ -60,5 +60,21 @@ export function useProjectLogoUpload(project: Project) {
     return false;
   };
 
-  return { logoPreview, setLogoPreview, isSavingLogo, handleLogoUpload };
+  // Quita el avatar: se guarda `logo` vacío (la API recibe `logoDataUrl: null`) y vuelven las iniciales.
+  const handleLogoRemove = async () => {
+    const previousLogo = project.logo;
+    setLogoPreview(undefined);
+
+    const persisted = await persistProjectLogo(undefined);
+    if (!persisted) {
+      setLogoPreview(previousLogo);
+      message.error('No pudimos quitar el avatar del proyecto.');
+      return false;
+    }
+
+    message.success('Avatar del proyecto eliminado.');
+    return true;
+  };
+
+  return { logoPreview, setLogoPreview, isSavingLogo, handleLogoUpload, handleLogoRemove };
 }

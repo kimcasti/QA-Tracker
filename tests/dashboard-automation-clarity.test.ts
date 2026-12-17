@@ -85,6 +85,9 @@ test('module bars expose all denominators and readonly module-specific case dril
   assert.match(dialog, /automated/);
   assert.match(dialog, /manual/);
   assert.match(dialog, /Solo lectura/);
+  assert.match(dialog, /<th[^>]*>Funcionalidad<\/th>/);
+  assert.doesNotMatch(dialog, /<th[^>]*>ID<\/th>/);
+  assert.match(dialog, /title="f0"/);
   assert.match(dialog, /Automatizada/);
   assert.match(dialog, /1 de 2/);
   assert.doesNotMatch(dialog, /foreign|orphan|candidate|obsolete|<input|<select|contenteditable/);

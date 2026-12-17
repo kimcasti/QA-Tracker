@@ -14,7 +14,11 @@ import type {
   WorkspaceProjectQuota,
 } from '../types/model';
 
+// Tiempo que se reutiliza el workspace en memoria; el `staleTime` de `useWorkspace` usa el mismo valor.
+export const WORKSPACE_CACHE_TTL_MS = 60_000;
+
 let workspaceCache: Workspace | null = null;
+let workspaceCacheFilledAt = 0;
 let workspacePromise: Promise<Workspace> | null = null;
 let projectContextsPromise: Promise<Record<string, ProjectContext>> | null = null;
 let projectContextCache: Record<string, ProjectContext> = {};
@@ -136,8 +140,12 @@ function buildProjectContextMap(
   );
 }
 
+export function isWorkspaceCacheFresh(filledAt: number, now = Date.now(), ttlMs = WORKSPACE_CACHE_TTL_MS) {
+  return now - filledAt >= 0 && now - filledAt < ttlMs;
+}
+
 export async function getWorkspace() {
-  if (workspaceCache) {
+  if (workspaceCache && isWorkspaceCacheFresh(workspaceCacheFilledAt)) {
     return workspaceCache;
   }
 
@@ -154,6 +162,7 @@ export async function getWorkspace() {
         };
 
         workspaceCache = workspace;
+        workspaceCacheFilledAt = Date.now();
         return workspace;
       })
       .finally(() => {
@@ -166,6 +175,7 @@ export async function getWorkspace() {
 
 export function invalidateWorkspaceCache() {
   workspaceCache = null;
+  workspaceCacheFilledAt = 0;
   workspacePromise = null;
   projectContextsPromise = null;
   projectContextCache = {};

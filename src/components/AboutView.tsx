@@ -12,6 +12,8 @@ import { ProjectProgressHealth } from './about/ProjectProgressHealth';
 import { MeetingNotesDrawer, type MeetingPanelTab } from './about/MeetingNotesDrawer';
 import { MeetingNotesList } from './about/MeetingNotesList';
 import { MeetingNoteDeleteButton } from './about/MeetingNoteDeleteButton';
+import { parseAiDetailBlocks, renderAiInlineContent, stripAiInlineMarkdown } from './about/aiMarkdown';
+import { getDefaultMeetingNoteTitle, getMeetingNoteDisplayTitle } from './about/meetingNoteHelpers';
 import { ConfirmDeleteButton } from './about/ConfirmDeleteButton';
 import { buildClearedAiOutput, type AiOutputKind } from './about/aiOutputDeletion';
 import {
@@ -151,11 +153,6 @@ function splitAiBullets(value?: string) {
     .filter(Boolean);
 }
 
-type AiDetailBlock =
-  | { type: 'heading'; level: number; content: string }
-  | { type: 'paragraph'; content: string }
-  | { type: 'list'; items: string[] };
-
 type AiPreviewData = {
   heading?: string;
   summary?: string;
@@ -171,118 +168,6 @@ const AI_HEADING_NORMALIZATION: Record<string, string> = {
   'sugerencias qa': 'Sugerencias QA',
   'preguntas para validar con el cliente': 'Preguntas para validar con el cliente',
 };
-
-const AI_HEADING_NORMALIZATION_SAFE: Record<string, string> = {
-  'resumen ejecutivo': 'Resumen ejecutivo',
-  'desafios probables': 'Desaf\u00edos probables',
-  'riesgos y dependencias': 'Riesgos y dependencias',
-  'vacios de definicion': 'Vac\u00edos de definici\u00f3n',
-  'recomendaciones de gestion': 'Recomendaciones de gesti\u00f3n',
-  'sugerencias qa': 'Sugerencias QA',
-  'preguntas para validar con el cliente': 'Preguntas para validar con el cliente',
-};
-
-function normalizeAiDetailText(value?: string) {
-  return String(value || '')
-    .replace(/\r/g, '')
-    .trim();
-}
-
-function normalizeAiHeading(value: string) {
-  const normalizedKey = value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-
-  return AI_HEADING_NORMALIZATION_SAFE[normalizedKey] || value.trim();
-}
-
-function parseAiDetailBlocks(value?: string): AiDetailBlock[] {
-  const normalized = normalizeAiDetailText(value);
-  if (!normalized) return [];
-
-  const lines = normalized.split('\n');
-  const blocks: AiDetailBlock[] = [];
-  let paragraphLines: string[] = [];
-  let listItems: string[] = [];
-
-  const flushParagraph = () => {
-    if (!paragraphLines.length) return;
-    blocks.push({
-      type: 'paragraph',
-      content: paragraphLines.join(' ').replace(/\s+/g, ' ').trim(),
-    });
-    paragraphLines = [];
-  };
-
-  const flushList = () => {
-    if (!listItems.length) return;
-    blocks.push({ type: 'list', items: [...listItems] });
-    listItems = [];
-  };
-
-  lines.forEach(line => {
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      flushParagraph();
-      flushList();
-      return;
-    }
-
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if (headingMatch) {
-      flushParagraph();
-      flushList();
-      blocks.push({
-        type: 'heading',
-        level: headingMatch[1].length,
-        content: normalizeAiHeading(headingMatch[2]),
-      });
-      return;
-    }
-
-    const bulletMatch = trimmed.match(/^(?:[-*\u2022]|\d+\.)\s+(.+)$/);
-    if (bulletMatch) {
-      flushParagraph();
-      listItems.push(bulletMatch[1].trim());
-      return;
-    }
-
-    flushList();
-    paragraphLines.push(trimmed);
-  });
-
-  flushParagraph();
-  flushList();
-
-  return blocks;
-}
-
-function renderAiInlineContent(value: string, keyPrefix: string) {
-  const segments = value.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
-
-  return segments.map((segment, index) => {
-    const boldMatch = segment.match(/^\*\*([^*]+)\*\*$/);
-    if (boldMatch) {
-      return (
-        <strong key={`${keyPrefix}-bold-${index}`} className="font-semibold text-slate-800">
-          {boldMatch[1]}
-        </strong>
-      );
-    }
-
-    return <React.Fragment key={`${keyPrefix}-text-${index}`}>{segment}</React.Fragment>;
-  });
-}
-
-function stripAiInlineMarkdown(value: string) {
-  return value
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-}
 
 function getAiPreviewData(value?: string, maxHighlights = 3): AiPreviewData {
   const blocks = parseAiDetailBlocks(value);
@@ -321,7 +206,7 @@ function renderAiDetailContent(value?: string) {
               className={`${index === 0 ? '' : 'mt-8'} border-b border-slate-200 pb-3`}
             >
               <h3 className="m-0 text-[22px] font-semibold leading-7 tracking-[-0.01em] text-slate-900">
-                {block.content}
+                {stripAiInlineMarkdown(block.content)}
               </h3>
             </div>
           );
@@ -910,7 +795,7 @@ export default function AboutView({ project }: AboutViewProps) {
     // Limpia errores y estado de validación de una apertura anterior.
     meetingNoteForm.resetFields();
     meetingNoteForm.setFieldsValue({
-      title: note?.title || '',
+      title: note?.title ? getMeetingNoteDisplayTitle(note) : '',
       date: note?.date || dayjs().format('YYYY-MM-DD'),
       time: note?.time || dayjs().format('HH:mm'),
       participants,
@@ -1198,7 +1083,7 @@ export default function AboutView({ project }: AboutViewProps) {
       await saveMeetingNote({
         id: editingMeetingNote?.id || `note-${Date.now()}`,
         projectId: project.id,
-        title: String(values.title || '').trim() || `Minuta del ${values.date}`,
+        title: String(values.title || '').trim() || getDefaultMeetingNoteTitle(values.date),
         date: values.date,
         time: String(values.time || '').trim(),
         participants: uniqueParticipants.join(', '),

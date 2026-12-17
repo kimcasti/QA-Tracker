@@ -13,6 +13,7 @@ export function useProjects() {
   const query = useQuery({
     queryKey: ['projects'],
     queryFn: getProjects,
+    refetchOnWindowFocus: true,
   });
 
   // Guardar, archivar y recuperar cambian la lista y el cupo del plan (viene en el workspace).

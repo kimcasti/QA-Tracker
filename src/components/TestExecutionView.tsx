@@ -1,7 +1,9 @@
+import ResultIndicatorBadge from './ResultIndicatorBadge';
 import VoiceTextArea from './VoiceTextArea';
 import { JiraIssueButton } from '../modules/jira/components/JiraIssueButton';
 import { ExploratoryJiraSendModal } from '../modules/jira/components/ExploratoryJiraSendModal';
 import {
+  Alert,
   Button,
   Card,
   Dropdown,
@@ -1618,6 +1620,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     useState<AutomationImportTool>('playwright');
   const [playwrightImportSummary, setPlaywrightImportSummary] =
     useState<AutomationImportSummary | null>(null);
+  // La ventana de importación solo existe dentro de una ejecución abierta.
+  useEffect(() => {
+    if (!activeTestRun) {
+      setIsPlaywrightImportModalOpen(false);
+      setPlaywrightImportSummary(null);
+    }
+  }, [activeTestRun]);
   const [dismissedReferenceAlertRunIds, setDismissedReferenceAlertRunIds] = useState<string[]>([]);
 
   const [isEvidenceModalOpen, setIsEvidenceModalOpen] = useState(false);
@@ -2469,8 +2478,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const handleSubmitPublicUatActivation = async () => {
     if (!selectedPublicUatRun) return;
 
+    let values: Awaited<ReturnType<typeof publicUatForm.validateFields>>;
     try {
-      const values = await publicUatForm.validateFields();
+      values = await publicUatForm.validateFields();
+    } catch {
+      // Cada campo ya explica su error; no hace falta un aviso general.
+      return;
+    }
+
+    try {
       const session = await activatePublicUatSession({
         testRunDocumentId: selectedPublicUatRun.id,
         input: {
@@ -2484,8 +2500,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       closePublicUatActivationModal();
 
       if (session?.publicUrl) {
-        await navigator.clipboard.writeText(session.publicUrl);
-        message.success('Sesión UAT pública activada y enlace copiado.');
+        try {
+          await navigator.clipboard.writeText(session.publicUrl);
+          message.success('Sesión UAT pública activada y enlace copiado.');
+        } catch (clipboardError) {
+          console.error('Could not copy public UAT link:', clipboardError);
+          message.warning(
+            'La sesión UAT pública se activó, pero no pudimos copiar el enlace. Cópialo a mano desde la lista de ejecuciones.',
+          );
+        }
       } else {
         message.success('Sesión UAT pública activada correctamente.');
       }
@@ -2785,12 +2808,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
     try {
       setIsSubmittingTestRun(true);
+      // La validación del formulario ya explica cada campo: no hay aviso general.
+      const values = await form.validateFields();
       message.loading({
         key: loadingMessageKey,
         content: 'Se estan guardando los cambios de la ejecucion, por favor espere.',
         duration: 0,
       });
-      const values = await form.validateFields();
       const updatedRun: TestRun = {
         ...activeTestRun,
         title: values.title,
@@ -2832,11 +2856,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         content: 'Información de la ejecución actualizada',
       });
     } catch (error) {
+      if (error && typeof error === 'object' && 'errorFields' in error) {
+        message.destroy(loadingMessageKey);
+        return;
+      }
       console.error('Update failed:', error);
       if (await handlePublicUatLockError(error)) {
         message.destroy(loadingMessageKey);
         return;
       }
+      // Misma key: el error sustituye al "cargando" y no se borra después.
       message.error({
         key: loadingMessageKey,
         content:
@@ -2845,7 +2874,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             : 'No fue posible actualizar la información de la ejecución.',
       });
     } finally {
-      message.destroy(loadingMessageKey);
       setIsSubmittingTestRun(false);
     }
   };
@@ -2967,118 +2995,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     }
 
     return false;
-  };
-
-  const handleApplyPlaywrightImport = async () => {
-    if (!activeTestRun) {
-      message.warning('Primero abre una ejecución activa.');
-      return;
-    }
-
-    try {
-      setIsImportingPlaywright(true);
-      const trimmedJson = playwrightImportJson.trim();
-      if (!trimmedJson) {
-        message.warning(
-          `Pega o carga primero un JSON de ${labelAutomationImportToolPlural(automationImportTool)}.`,
-        );
-        return;
-      }
-
-      let reportResults: AutomationImportResult[] = [];
-      try {
-        reportResults = extractAutomationImportResults(automationImportTool, trimmedJson);
-      } catch (parseError) {
-        console.error(
-          `Invalid ${labelAutomationImportToolPlural(automationImportTool)} JSON:`,
-          parseError,
-        );
-        message.error('El archivo no es un JSON válido.');
-        return;
-      }
-
-      if (reportResults.length === 0) {
-        message.warning(
-          `No encontramos resultados válidos en el JSON de ${labelAutomationImportToolPlural(automationImportTool)}.`,
-        );
-        return;
-      }
-
-      const { reportResultByReference, reportResultByTitle } =
-        indexAutomationImportResults(reportResults);
-
-      const now = new Date().toISOString();
-      const matchedCaseIds = new Set<string>();
-      const metadataUpdatesById = new Map<string, TestCase>();
-
-      const nextResults = executionResults.map(result => {
-        const testCase = testCaseById.get(result.testCaseId);
-        if (!testCase) return result;
-
-        const normalizedReference = normalizeAutomationMatchValue(testCase.automationReference);
-        const normalizedTitle = normalizeAutomationMatchValue(testCase.title);
-        const matchedReport =
-          (normalizedReference ? reportResultByReference.get(normalizedReference) : undefined) ||
-          (normalizedTitle ? reportResultByTitle.get(normalizedTitle) : undefined);
-
-        if (!matchedReport) return result;
-
-        matchedCaseIds.add(testCase.id);
-        metadataUpdatesById.set(testCase.id, {
-          ...testCase,
-          automationTool:
-            testCase.automationTool ||
-            mapAutomationImportToolToAutomationTool(automationImportTool),
-          lastAutomationStatus: matchedReport.status,
-          lastAutomationRunAt: now,
-        });
-
-        return {
-          ...result,
-          result: resolveImportedExecutionResult(matchedReport.status, result.result),
-        };
-      });
-
-      if (matchedCaseIds.size === 0) {
-        message.warning(
-          `No hubo coincidencias entre el reporte de ${labelAutomationImportToolPlural(automationImportTool)} y los casos de esta ejecución.`,
-        );
-        return;
-      }
-
-      const savedRun = await saveTestRun({
-        testRun: {
-          ...activeTestRun,
-          results: nextResults,
-        },
-        options: {
-          resultsToSync: getDirtyExecutionResults(nextResults, lastSyncedExecutionResults),
-          removeMissingResults: false,
-        },
-      });
-
-      if (metadataUpdatesById.size > 0) {
-        await saveManyWithSingleRefresh(Array.from(metadataUpdatesById.values()));
-      }
-
-      setActiveTestRun(savedRun);
-      setExecutionResults(savedRun.results);
-      setLastSyncedExecutionResults(savedRun.results);
-      setIsPlaywrightImportModalOpen(false);
-      setPlaywrightImportJson('');
-      message.success(`Importación completada. ${matchedCaseIds.size} caso(s) actualizados.`);
-    } catch (importError) {
-      console.error(
-        `Error importing ${labelAutomationImportToolPlural(automationImportTool)} results into execution:`,
-        importError,
-      );
-      if (await handlePublicUatLockError(importError)) return;
-      message.error(
-        `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}.`,
-      );
-    } finally {
-      setIsImportingPlaywright(false);
-    }
   };
 
   const handleApplyPlaywrightImportStrict = async () => {
@@ -3204,12 +3120,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         missingReferenceCases,
       });
 
-      if (matchedExecutionCases.length === 0) {
-        message.warning(
-          `No hubo coincidencias por Referencia entre ${labelAutomationImportToolPlural(automationImportTool)} y esta ejecución.`,
-        );
-        return;
-      }
+      // Sin coincidencias el resumen avisa por sí mismo y la ventana de importación sigue abierta.
+      if (matchedExecutionCases.length === 0) return;
 
       const savedRun = await saveTestRun({
         testRun: {
@@ -5219,26 +5131,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   const executed = record.result !== TestResult.NOT_EXECUTED;
 
                   return (
-                    <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                        !isReadOnly ? 'cursor-pointer' : 'cursor-not-allowed'
-                      } transition-colors ${
-                        executed ? 'bg-emerald-100 text-emerald-600' : 'bg-qa-bg text-qa-muted'
-                      }`}
-                      onClick={
-                        !isReadOnly
-                          ? () => {
-                              updateResult(
-                                record.testCaseId,
-                                'result',
-                                executed ? TestResult.NOT_EXECUTED : TestResult.PASSED,
-                              );
-                            }
-                          : undefined
-                      }
-                    >
-                      {executed ? <CheckCircleOutlined /> : <ClockCircleOutlined />}
-                    </div>
+                    <ResultIndicatorBadge
+                      result={record.result}
+                      readOnly={isReadOnly}
+                      onClick={() => {
+                        updateResult(
+                          record.testCaseId,
+                          'result',
+                          executed ? TestResult.NOT_EXECUTED : TestResult.PASSED,
+                        );
+                      }}
+                    />
                   );
                 },
               },
@@ -5637,14 +5540,27 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           {currentEvidenceRecord && (
             <div key={currentEvidenceRecord.testCaseId} className="space-y-5 py-2">
               <div className="bg-qa-bg p-3 rounded-xl border border-qa-border">
+                {activeEvidenceFunctionality && (
+                  <>
+                    <Text
+                      type="secondary"
+                      className="text-[11px] font-bold uppercase tracking-widest block mb-1"
+                    >
+                      Funcionalidad
+                    </Text>
+                    <Text strong className="text-qa-text block mb-2">
+                      {activeEvidenceFunctionality.id} - {activeEvidenceFunctionality.name}
+                    </Text>
+                  </>
+                )}
                 <Text
                   type="secondary"
                   className="text-[11px] font-bold uppercase tracking-widest block mb-1"
                 >
-                  Funcionalidad
+                  Caso
                 </Text>
                 <Text strong className="text-qa-text">
-                  {activeEvidenceTestCase?.id} - {activeEvidenceTestCase?.title}
+                  {activeEvidenceTestCase?.title}
                 </Text>
               </div>
 
@@ -5838,7 +5754,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         </Modal>
 
         <Modal
-          title={`Resumen de importación ${labelAutomationImportTool(automationImportTool)}`}
+          title={
+            playwrightImportSummary && playwrightImportSummary.matchedExecutionCases.length === 0
+              ? 'Importación sin coincidencias'
+              : `Resumen de importación ${labelAutomationImportTool(automationImportTool)}`
+          }
           open={Boolean(playwrightImportSummary)}
           onCancel={() => setPlaywrightImportSummary(null)}
           footer={[
@@ -5851,6 +5771,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         >
           {playwrightImportSummary && (
             <div className="space-y-4">
+              {playwrightImportSummary.matchedExecutionCases.length === 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="Ninguna referencia del reporte coincide con los casos de esta ejecución. No se actualizó ningún resultado."
+                />
+              )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
                 <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
@@ -6315,46 +6242,6 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             />
           </Form.Item>
         </Form>
-      </Modal>
-
-      <Modal
-        title={`Importar resultados de ${labelAutomationImportTool(automationImportTool)}`}
-        open={isPlaywrightImportModalOpen}
-        onCancel={() => {
-          if (isImportingPlaywright) return;
-          setIsPlaywrightImportModalOpen(false);
-        }}
-        onOk={() => void handleApplyPlaywrightImportStrict()}
-        okText="Aplicar resultados"
-        cancelText="Cancelar"
-        confirmLoading={isImportingPlaywright}
-        destroyOnHidden
-      >
-        <div className="space-y-4">
-          <div>
-            <Text type="secondary" className="mb-2 block text-xs uppercase tracking-wide">
-              Herramienta
-            </Text>
-            <Select
-              className="w-full"
-              value={automationImportTool}
-              options={automationImportToolOptions}
-              onChange={value => setAutomationImportTool(value)}
-            />
-          </div>
-          <div className="rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
-            QA Tracker hará match solo por `automationReference` para evitar falsos positivos.
-          </div>
-          <Upload accept=".json" beforeUpload={handleImportPlaywrightFile} showUploadList={false}>
-            <Button icon={<UploadOutlined />}>Cargar JSON</Button>
-          </Upload>
-          <Input.TextArea
-            rows={10}
-            value={playwrightImportJson}
-            onChange={event => setPlaywrightImportJson(event.target.value)}
-            placeholder={getAutomationImportGuide(automationImportTool).placeholder}
-          />
-        </div>
       </Modal>
 
       <Modal

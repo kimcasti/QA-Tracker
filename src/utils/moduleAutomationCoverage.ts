@@ -27,5 +27,7 @@ export function buildModuleAutomationCoverage(functionalities: Functionality[], 
       cases: casesByModule.get(name) || [],
     };
   });
-  return { portfolio, modules };
+  /** Funcionalidad de un caso (por id o documentId), para mostrar su código legible. */
+  const functionalityOf = (item: TestCase) => identities.get(item.functionalityId);
+  return { portfolio, modules, functionalityOf };
 }

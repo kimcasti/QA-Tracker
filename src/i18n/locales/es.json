@@ -16,6 +16,10 @@
   "functionalities.bulkDelete.title_one": "¿Eliminar {{count}} funcionalidad seleccionada?",
   "functionalities.bulkDelete.title_other": "¿Eliminar {{count}} funcionalidades seleccionadas?",
   "functionalities.bulkDelete.consequence": "Se eliminarán las funcionalidades seleccionadas sin casos de prueba asociados. Esta acción no se puede deshacer.",
+  "functionalities.selection.outsideFilter": "{{count}} fuera del filtro actual",
+  "functionalities.bulkDelete.outsideFilter": "{{count}} de las seleccionadas no se ven con el filtro actual y también se incluirán.",
+  "functionalities.viewCases": "Ver casos",
+  "functionalities.viewCasesOf": "Ver casos de {{name}}",
   "language.es": "Español",
   "language.en": "Inglés",
 

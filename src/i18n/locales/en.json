@@ -16,6 +16,10 @@
   "functionalities.bulkDelete.title_one": "Delete {{count}} selected functionality?",
   "functionalities.bulkDelete.title_other": "Delete {{count}} functionalities selected?",
   "functionalities.bulkDelete.consequence": "The selected functionalities with no associated test cases will be deleted. This action cannot be undone.",
+  "functionalities.selection.outsideFilter": "{{count}} outside the current filter",
+  "functionalities.bulkDelete.outsideFilter": "{{count}} of the selected items are hidden by the current filter and will also be included.",
+  "functionalities.viewCases": "View cases",
+  "functionalities.viewCasesOf": "View cases of {{name}}",
   "language.es": "Spanish",
   "language.en": "English",
 

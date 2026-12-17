@@ -1,3 +1,4 @@
+import { message } from 'antd';
 import { Http, toApiError } from '../../../config/http';
 
 type UpgradeRequestInput = {
@@ -7,6 +8,22 @@ type UpgradeRequestInput = {
   limitValue?: number | null;
   notes?: string | null;
 };
+
+export const UPGRADE_NOTICE_DURATION_SECONDS = 8;
+const UPGRADE_NOTICE_KEY = 'upgrade-request-sent';
+const RENEWAL_SOURCE = 'plan-expiry-notice';
+
+// Aviso de éxito de la solicitud: la persona vuelve desde la pestaña de WhatsApp y debe verlo.
+export function getUpgradeRequestNotice(source: string) {
+  return {
+    key: UPGRADE_NOTICE_KEY,
+    duration: UPGRADE_NOTICE_DURATION_SECONDS,
+    content:
+      source === RENEWAL_SOURCE
+        ? 'Solicitud de renovación enviada. Te contactaremos para renovar el plan.'
+        : 'Solicitud enviada. Te contactaremos para activar el plan.',
+  };
+}
 
 function openUrl(url: string) {
   const popup = window.open(url, '_blank', 'noopener,noreferrer');
@@ -58,6 +75,7 @@ export async function startUpgradeRequestFlow(input: UpgradeRequestInput & { con
 
   try {
     await requestUpgrade(input);
+    message.success(getUpgradeRequestNotice(input.source));
 
     if (pendingTab) {
       pendingTab.location.replace(input.contactUrl);

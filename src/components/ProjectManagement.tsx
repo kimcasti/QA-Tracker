@@ -211,6 +211,7 @@ export default function ProjectManagement({
     queryFn: getOrganizationTeam,
     enabled: hasActiveOrganization,
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
   });
   const organizationUsageQuery = useOrganizationUsage(hasActiveOrganization);
   const projectLimitValue = projectQuota?.limits?.projects ?? projectQuota?.limit ?? null;
@@ -252,32 +253,48 @@ export default function ProjectManagement({
           upgradePriceMonthlyUsd,
         })
       : undefined;
+  const reportUpgradeError = (error: unknown) => {
+    message.error(
+      error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+    );
+  };
+
   const handleUpgradeClick = async (source: string) => {
     if (!projectUpgradeUrl || projectLimitValue === null) {
+      message.error('No pudimos preparar la solicitud de upgrade. Recarga la página e inténtalo de nuevo.');
       return;
     }
 
-    await startUpgradeRequestFlow({
-      requestedPlan: 'growth',
-      source,
-      currentCount: Math.max(effectiveProjectCount, projectLimitValue),
-      limitValue: projectLimitValue,
-      contactUrl: projectUpgradeUrl,
-    });
+    try {
+      await startUpgradeRequestFlow({
+        requestedPlan: 'growth',
+        source,
+        currentCount: Math.max(effectiveProjectCount, projectLimitValue),
+        limitValue: projectLimitValue,
+        contactUrl: projectUpgradeUrl,
+      });
+    } catch (error) {
+      reportUpgradeError(error);
+    }
   };
 
   const handleEnterpriseClick = async () => {
     if (!projectUpgradeUrl) {
+      message.error('No pudimos preparar la solicitud de upgrade. Recarga la página e inténtalo de nuevo.');
       return;
     }
 
-    await startUpgradeRequestFlow({
-      requestedPlan: 'enterprise',
-      source: 'project-management-upgrade-modal-enterprise',
-      currentCount: effectiveProjectCount,
-      limitValue: projectLimitValue,
-      contactUrl: projectUpgradeUrl,
-    });
+    try {
+      await startUpgradeRequestFlow({
+        requestedPlan: 'enterprise',
+        source: 'project-management-upgrade-modal-enterprise',
+        currentCount: effectiveProjectCount,
+        limitValue: projectLimitValue,
+        contactUrl: projectUpgradeUrl,
+      });
+    } catch (error) {
+      reportUpgradeError(error);
+    }
   };
 
   const { restore: restoreProject } = useUnarchiveProject({
@@ -732,16 +749,7 @@ export default function ProjectManagement({
                     icon={<PlusOutlined />}
                     onClick={onOpenCreateModal}
                     disabled={!canCreateProjectsInUi}
-                    className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto [&.ant-btn-disabled]:!opacity-100"
-                    style={
-                      !canCreateProjectsInUi
-                        ? {
-                            background: '#94a3b8',
-                            borderColor: '#94a3b8',
-                            color: '#ffffff',
-                          }
-                        : undefined
-                    }
+                    className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                   >
                     Nuevo proyecto
                   </Button>
@@ -1078,7 +1086,7 @@ export default function ProjectManagement({
                   icon={<PlusOutlined />}
                   onClick={onOpenCreateModal}
                   disabled={!canCreateProjectsInUi}
-                  className="rounded-2xl px-5 font-semibold [&.ant-btn-disabled]:!border-qa-accent/30 [&.ant-btn-disabled]:!bg-qa-accent-soft/90 [&.ant-btn-disabled]:!text-qa-secondary [&.ant-btn-disabled]:!opacity-100"
+                  className="rounded-2xl px-5 font-semibold"
                 >
                   Crear proyecto
                 </Button>
@@ -1095,7 +1103,7 @@ export default function ProjectManagement({
                   icon={<PlusOutlined />}
                   onClick={onOpenCreateModal}
                   disabled={!canCreateProjectsInUi}
-                  className="rounded-2xl px-5 font-semibold [&.ant-btn-disabled]:!border-qa-accent/30 [&.ant-btn-disabled]:!bg-qa-accent-soft/90 [&.ant-btn-disabled]:!text-qa-secondary [&.ant-btn-disabled]:!opacity-100"
+                  className="rounded-2xl px-5 font-semibold"
                 >
                   Crear proyecto
                 </Button>

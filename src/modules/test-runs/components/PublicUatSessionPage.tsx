@@ -23,6 +23,7 @@ import { derivePublicUatEvidencePayload } from '../services/publicUatSessionsSer
 import PublicUatCaseNavigator from './PublicUatCaseNavigator';
 import PublicUatCompletionSummary from './PublicUatCompletionSummary';
 import type { PublicUatSessionDetail } from '../types/model';
+import { formatPublicDate, labelPublicUatSessionStatus } from '../utils/publicUatDisplay';
 
 const { Title, Text, Paragraph } = Typography;
 const EvidenceRichEditor = lazy(() => import('../../../components/EvidenceRichEditor'));
@@ -58,20 +59,6 @@ function resultOptions() {
     label: value,
     value,
   }));
-}
-
-function formatPublicDate(value?: string | null, fallback = 'No disponible') {
-  if (!value) return fallback;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return fallback;
-  }
-
-  return new Intl.DateTimeFormat('es-CO', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date);
 }
 
 export default function PublicUatSessionPage() {
@@ -280,9 +267,9 @@ export default function PublicUatSessionPage() {
                 {data.testRun?.description || 'Validación externa compartida con cliente.'}
               </Paragraph>
               <Space size={[8, 8]} wrap className="mb-2">
-                <Tag>{data.session.status}</Tag>
+                <Tag>{labelPublicUatSessionStatus(data.session.status)}</Tag>
                 {data.testRun?.executionDate ? (
-                  <Tag>{formatPublicDate(data.testRun.executionDate)}</Tag>
+                  <Tag>Fecha de ejecución: {formatPublicDate(data.testRun.executionDate)}</Tag>
                 ) : null}
                 {data.testRun?.sprint ? <Tag>{data.testRun.sprint}</Tag> : null}
                 {data.testRun?.buildVersion ? <Tag>Build {data.testRun.buildVersion}</Tag> : null}

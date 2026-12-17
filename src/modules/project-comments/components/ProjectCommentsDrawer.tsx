@@ -15,6 +15,7 @@ import { useAuthSession } from '../../auth/context/AuthSessionProvider';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { useProjectComments } from '../hooks/useProjectComments';
 import type { ProjectComment } from '../types/model';
+import { isCommentEdited } from '../utils/isCommentEdited';
 
 type ProjectCommentsDrawerProps = {
   projectId?: string;
@@ -132,7 +133,7 @@ export default function ProjectCommentsDrawer({ projectId, open, onClose }: Proj
               <div className="mb-2 flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-slate-800">{comment.author?.username || 'Usuario'}</span>{comment.isPinned ? <Tag color="blue" className="m-0 rounded-full text-[11px]"><PushpinFilled /> Fijado</Tag> : null}</div>
-                  <div className="mt-0.5 text-xs text-slate-400">{formatDate(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? ' · editado' : ''}</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{formatDate(comment.createdAt)}{isCommentEdited(comment) ? ' · editado' : ''}</div>
                 </div>
                 <div className="flex items-center gap-1">
                   {canModerate ? <Tooltip title={comment.isPinned ? 'Quitar de fijados' : 'Fijar comentario'}><Button type="text" size="small" icon={comment.isPinned ? <PushpinFilled /> : <PushpinOutlined />} onClick={() => void update({ documentId: comment.documentId, update: { isPinned: !comment.isPinned } })} aria-label={comment.isPinned ? 'Quitar comentario de fijados' : 'Fijar comentario'} /></Tooltip> : null}

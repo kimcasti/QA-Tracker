@@ -164,10 +164,10 @@ export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Pro
             title="Este ejecutor no tiene disponible el ambiente seleccionado. Actualiza el ejecutor, configura la URL del ambiente en su .env y reinicia npm run qa:runner." />}
         </Space>
         {data && connections.some(item => !item.online) && <Typography.Paragraph type="secondary">
-          Si tu conexión aparece con el ejecutor desconectado, inicia npm run qa:runner en la carpeta qa-automation de tu equipo.
+          Si tu conexión aparece con el ejecutor desconectado, inicia npm run qa:runner en tu carpeta de pruebas.
         </Typography.Paragraph>}
         {data && !data.runners.some(item => item.online) && <Alert type="info"
-          title="No hay ejecutores conectados. Inicia npm run qa:runner en la carpeta qa-automation de tu equipo." />}
+          title="No hay ejecutores conectados. Inicia npm run qa:runner en tu carpeta de pruebas." />}
         <Card className="rounded-2xl shadow-sm border-slate-100"
           title={<div className="flex flex-col gap-1 py-2">
             <span className="text-slate-800 font-bold">Casos automatizados</span>
