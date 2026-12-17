@@ -294,8 +294,9 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     savePastedCases,
     delete: deleteTestCase,
   } = useTestCases(projectId, functionalityId, functionalityDocumentId, assertWriteActive);
-  const { data: templates = [] } = useTestCaseTemplates(projectId, moduleName);
-  const { isViewer: workspaceIsViewer, activeMembership, projectQuota, data: workspaceData, isError: workspaceIsError, canUseAi, canUseAiByRole } = useWorkspaceAccess();
+  const { isViewer: workspaceIsViewer, isCollaborator, activeMembership, projectQuota, data: workspaceData, isError: workspaceIsError, canUseAi, canUseAiByRole } = useWorkspaceAccess();
+  // Developer y Designer (solo lectura, desde el Canvas) no consultan plantillas: su API responde 403.
+  const { data: templates = [] } = useTestCaseTemplates(isCollaborator ? undefined : projectId, moduleName);
   const isViewer = readOnly === true || (organizationDocumentId !== undefined
     ? workspaceIsError || !canManageCanvas(organizationDocumentId, workspaceData?.memberships)
     : workspaceIsViewer);
@@ -1098,13 +1099,14 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 </Button>
               </>
             ) : null}
-            {!isCaseFormVisible && (isViewer || visibleTestCases.length <= 5) && (
+            {/* Developer y Designer no exportan: la API lo niega. */}
+            {!isCaseFormVisible && !isCollaborator && (isViewer || visibleTestCases.length <= 5) && (
               <Tooltip title="Exportar casos en texto plano">
                 <Button icon={<DownloadOutlined />} aria-label="Exportar casos en texto plano"
                   disabled={isLoading || isError || !visibleTestCases.length} onClick={exportCasesText} />
               </Tooltip>
             )}
-            {!isCaseFormVisible && (
+            {!isCaseFormVisible && !isCollaborator && (
               <ExportAutomationReferencesButton
                 projectId={projectId}
                 cases={visibleTestCases}
@@ -1204,16 +1206,18 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         />
       ) : null}
 
-      <div className="mb-4">
-        <Alert
-          className="rounded-2xl border-sky-100 bg-sky-50/70 shadow-none"
-          type="info"
-          showIcon
-          closable
-          title="Utiliza plantillas para estandarizar tus casos de prueba."
-          description="Las plantillas se configuran por módulo y permiten acelerar la creación de casos manteniendo consistencia entre funcionalidades."
-        />
-      </div>
+      {!isCollaborator && (
+        <div className="mb-4">
+          <Alert
+            className="rounded-2xl border-sky-100 bg-sky-50/70 shadow-none"
+            type="info"
+            showIcon
+            closable
+            title="Utiliza plantillas para estandarizar tus casos de prueba."
+            description="Las plantillas se configuran por módulo y permiten acelerar la creación de casos manteniendo consistencia entre funcionalidades."
+          />
+        </div>
+      )}
 
       <Tabs
         className="mt-1"

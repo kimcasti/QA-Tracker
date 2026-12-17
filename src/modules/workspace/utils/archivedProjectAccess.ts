@@ -25,9 +25,9 @@ export function getRoutedProjectKey(pathname: string): string | null {
 }
 
 /**
- * Los permisos dentro de un proyecto archivado: los de un Viewer, salvo dos que siguen según
- * el rol real. Exportar/imprimir es consultar, y archivar/recuperar es la acción que levanta
- * la restricción. `isOwner`, el nombre del rol, la gestión de la organización y los avisos del
+ * Los permisos dentro de un proyecto archivado: los de un Viewer, salvo tres que siguen según
+ * el rol real. Exportar/imprimir es consultar, archivar/recuperar es la acción que levanta
+ * la restricción, y `isCollaborator` solo decide la navegación (sin crear eventos ni wireframes). `isOwner`, el nombre del rol, la gestión de la organización y los avisos del
  * plan no entran aquí: no son del proyecto y el hook los deja como están.
  */
 export function applyArchivedProjectAccess<T extends ProjectScopedAccess>(access: T): T {
@@ -36,6 +36,8 @@ export function applyArchivedProjectAccess<T extends ProjectScopedAccess>(access
     ...getAccessPermissions('viewer'),
     canExport: access.canExport,
     canArchiveProject: access.canArchiveProject,
+    // La navegación acotada depende del rol real, también en un archivado.
+    isCollaborator: access.isCollaborator,
     isViewer: true,
     canManageCycleConfig: false,
     // Configuración se trata como a un Viewer: no se ofrece y la ruta redirige al panel.

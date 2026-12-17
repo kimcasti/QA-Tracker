@@ -18,7 +18,7 @@ import {
   SafetyCertificateOutlined,
   CalendarOutlined,
 } from '@ant-design/icons';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ClipboardList, ListTree } from 'lucide-react';
@@ -31,6 +31,11 @@ import { useProjectArchivedRefresh } from './modules/projects/hooks/useProjectAr
 import { useProjects } from './modules/projects/hooks/useProjects';
 import { useUnarchiveProject } from './modules/projects/hooks/useUnarchiveProject';
 import { useWorkspaceAccess } from './modules/workspace/hooks/useWorkspaceAccess';
+import {
+  getEntryWorkspaceView,
+  resolveWorkspaceView,
+  type WorkspaceViewKey,
+} from './modules/workspace/utils/workspaceViews';
 import { useRegressionCycleSummaries } from './modules/test-cycles/hooks/useRegressionCycleSummaries';
 import { useSmokeCycleSummaries } from './modules/test-cycles/hooks/useSmokeCycleSummaries';
 import type { Project } from './types';
@@ -86,21 +91,6 @@ const JiraOAuthCallback = lazy(() => import('./modules/jira/components/JiraOAuth
 const { Header, Content, Sider } = Layout;
 const { Text } = Typography;
 
-type WorkspaceViewKey =
-  | 'dashboard'
-  | 'functionalities'
-  | 'qa_planning'
-  | 'storymap'
-  | 'canvas'
-  | 'observations'
-  | 'testing'
-  | 'plans'
-  | 'regression_cycles'
-  | 'smoke_cycles'
-  | 'reports'
-  | 'config'
-  | 'about';
-
 type ParsedRoute =
   | { type: 'projects' }
   | { type: 'superadmin' }
@@ -152,6 +142,13 @@ const SCENE_TO_WORKSPACE_VIEW: Record<string, WorkspaceViewKey> = {
   config: 'config',
   about: 'about',
 };
+
+/** Vista de una escena de la URL; `undefined` si no existe (sin tomar claves heredadas del objeto). */
+function sceneToWorkspaceView(scene: string): WorkspaceViewKey | undefined {
+  return Object.prototype.hasOwnProperty.call(SCENE_TO_WORKSPACE_VIEW, scene)
+    ? SCENE_TO_WORKSPACE_VIEW[scene]
+    : undefined;
+}
 
 function routeForProjectWorkspace(projectId: string, view: WorkspaceViewKey) {
   return `/projects/${encodeURIComponent(projectId)}/${WORKSPACE_VIEW_TO_PATH[view]}`;
@@ -257,6 +254,14 @@ function getPersistedProjectId() {
 
 function normalizePublicPathname(pathname: string) {
   return pathname.endsWith('/') && pathname !== '/' ? pathname.slice(0, -1) : pathname;
+}
+
+/** Jira y automatización quedan fuera de Developer y Designer: sin rol conocido se espera, y luego se redirige. */
+function HiddenFromCollaborators({ children }: { children: ReactNode }) {
+  const { isCollaborator, isLoading, activeRoleCode } = useWorkspaceAccess();
+  if (isLoading && !activeRoleCode) return <PageLoader />;
+  if (isCollaborator) return <Navigate to="/" replace />;
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
 }
 
 export default function App() {
@@ -377,7 +382,7 @@ export default function App() {
 
   return (
     <>
-      {location.pathname === '/settings/integrations/jira/callback' ? <Suspense fallback={<PageLoader />}><JiraOAuthCallback /></Suspense> : location.pathname === '/settings/integrations' ? <Suspense fallback={<PageLoader />}><PersonalIntegrationsPage /></Suspense> : location.pathname === '/automation/connect' ? <Suspense fallback={<PageLoader />}><AutomationConnectionsPage /></Suspense> : <WorkspaceApp currentUser={user} onLogout={logout} />}
+      {location.pathname === '/settings/integrations/jira/callback' ? <HiddenFromCollaborators><JiraOAuthCallback /></HiddenFromCollaborators> : location.pathname === '/settings/integrations' ? <HiddenFromCollaborators><PersonalIntegrationsPage /></HiddenFromCollaborators> : location.pathname === '/automation/connect' ? <HiddenFromCollaborators><AutomationConnectionsPage /></HiddenFromCollaborators> : <WorkspaceApp currentUser={user} onLogout={logout} />}
       {hideWhatsAppSupportButton ? null : <WhatsAppSupportButton />}
       {observacionesConfig.enabled ? <ObservationsWidgetMount user={user} /> : null}
     </>
@@ -439,7 +444,18 @@ function WorkspaceApp({
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
   const { guardAction } = useExploratoryNavigationGuard();
-  const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings, canArchiveProject } = useWorkspaceAccess();
+  const {
+    isViewer,
+    isCollaborator,
+    activeRoleCode,
+    activeRoleName,
+    isSuperAdmin,
+    canAccessSettings,
+    canArchiveProject,
+    isLoading: isWorkspaceLoading,
+  } = useWorkspaceAccess();
+  // Mientras no se sabe el rol no se monta ninguna vista ni se lanzan sus consultas.
+  const isRoleUnknown = isWorkspaceLoading && !activeRoleCode;
   const navigate = useNavigate();
   const location = useLocation();
   // Otra persona archivó el proyecto mientras se editaba: aviso del servidor y espacio de trabajo al día.
@@ -468,8 +484,10 @@ function WorkspaceApp({
     () => projects.find(project => project.id === selectedProjectId) || null,
     [projects, selectedProjectId],
   );
-  const { data: regressionCycleSummaries = [] } = useRegressionCycleSummaries(currentProject?.id);
-  const { data: smokeCycleSummaries = [] } = useSmokeCycleSummaries(currentProject?.id);
+  // Developer y Designer no consultan ciclos (403): sin rol conocido tampoco se lanzan.
+  const cycleSummariesProjectId = isRoleUnknown || isCollaborator ? undefined : currentProject?.id;
+  const { data: regressionCycleSummaries = [] } = useRegressionCycleSummaries(cycleSummariesProjectId);
+  const { data: smokeCycleSummaries = [] } = useSmokeCycleSummaries(cycleSummariesProjectId);
   const hasRegressionLegacy = regressionCycleSummaries.length > 0;
   const hasSmokeLegacy = smokeCycleSummaries.length > 0;
 
@@ -608,6 +626,17 @@ function WorkspaceApp({
     [canAccessSettings, hasRegressionLegacy, hasSmokeLegacy, t],
   );
 
+  // Developer y Designer: solo Acerca de, Calendario y Canvas, a la vista (sin «Más»).
+  const collaboratorMenuItems = useMemo(
+    () => [
+      { key: 'about', icon: <InfoCircleOutlined />, label: t('nav.about') },
+      { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
+      { key: 'canvas', icon: <LayoutOutlined />, label: 'Canvas' },
+    ],
+    [t],
+  );
+  const navigationItems = isCollaborator ? collaboratorMenuItems : workspaceMenuItems;
+
   const handleViewProject = (project: Project) => {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, project.id);
@@ -615,7 +644,7 @@ function WorkspaceApp({
     flushSync(() => {
       setSelectedProjectId(project.id);
     });
-    navigate(routeForProjectWorkspace(project.id, 'dashboard'));
+    navigate(routeForProjectWorkspace(project.id, getEntryWorkspaceView(activeRoleCode)));
   };
 
   const handleBackToProjects = () => guardAction(() => {
@@ -686,7 +715,7 @@ function WorkspaceApp({
             roleLabel={tenantRoleLabel}
             onLogout={handleLogout}
             onOpenNotes={handleOpenNotes}
-            isViewer={isViewer}
+            isViewer={isViewer} isCollaborator={isCollaborator}
           />
         </div>
       </Header>
@@ -739,7 +768,7 @@ function WorkspaceApp({
               roleLabel={tenantRoleLabel}
               onLogout={handleLogout}
               onOpenNotes={handleOpenNotes}
-              isViewer={isViewer}
+              isViewer={isViewer} isCollaborator={isCollaborator}
             />
           </div>
         </Header>
@@ -760,6 +789,9 @@ function WorkspaceApp({
   }
 
   if (parsedRoute.type === 'notes') {
+    // Las notas personales están fuera del alcance de Developer y Designer.
+    if (isRoleUnknown) return <PageLoader />;
+    if (isCollaborator) return <Navigate to="/" replace />;
     return (
       <Layout className="qa-workspace-shell min-h-screen">
         <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
@@ -795,7 +827,7 @@ function WorkspaceApp({
               onLogout={handleLogout}
               onOpenNotes={() => message.info('Ya estás en la vista de notas.')}
               notesActive
-              isViewer={isViewer}
+              isViewer={isViewer} isCollaborator={isCollaborator}
             />
           </div>
         </Header>
@@ -811,18 +843,22 @@ function WorkspaceApp({
   }
 
   if (parsedRoute.type === 'legacy_workspace') {
-    const workspaceView = SCENE_TO_WORKSPACE_VIEW[parsedRoute.scene];
-    if (!workspaceView) return <Navigate to="/" replace />;
+    // Sin rol conocido no se decide a dónde ir (un colaborador no puede abrir casi ninguna vista).
+    if (isRoleUnknown) return <PageLoader />;
+    const resolution = resolveWorkspaceView(activeRoleCode, sceneToWorkspaceView(parsedRoute.scene));
+    if (resolution.kind === 'unknown') return <Navigate to="/" replace />;
     if (!currentProject && isProjectsLoading) return null;
     if (!currentProject) return <Navigate to="/" replace />;
-    return <Navigate to={routeForProjectWorkspace(currentProject.id, workspaceView)} replace />;
+    return <Navigate to={routeForProjectWorkspace(currentProject.id, resolution.view)} replace />;
   }
 
   if (parsedRoute.type === 'workspace') {
-    const workspaceView = SCENE_TO_WORKSPACE_VIEW[parsedRoute.scene];
+    // No se monta ninguna vista hasta conocer el rol: evita consultas prohibidas un instante.
+    if (isRoleUnknown) return <PageLoader />;
+    const resolution = resolveWorkspaceView(activeRoleCode, sceneToWorkspaceView(parsedRoute.scene));
     const routedProject = projects.find(project => project.id === parsedRoute.projectId) || null;
 
-    if (!workspaceView) {
+    if (resolution.kind === 'unknown') {
       return (
         <Navigate
           to={routedProject ? routeForProjectWorkspace(routedProject.id, 'dashboard') : '/'}
@@ -833,6 +869,11 @@ function WorkspaceApp({
 
     if (!routedProject && isProjectsLoading) return null;
     if (!routedProject) return <Navigate to="/" replace />;
+    // Vista prohibida para el rol (colaborador): redirige sin montarla.
+    if (resolution.kind === 'redirect') {
+      return <Navigate to={routeForProjectWorkspace(routedProject.id, resolution.view)} replace />;
+    }
+    const workspaceView = resolution.view;
     if (workspaceView === 'config' && !canAccessSettings) {
       return <Navigate to={routeForProjectWorkspace(routedProject.id, 'dashboard')} replace />;
     }
@@ -888,7 +929,7 @@ function WorkspaceApp({
           <Menu
             mode="inline"
             selectedKeys={[workspaceView]}
-            items={workspaceMenuItems}
+            items={navigationItems}
             onClick={({ key }) => {
               const view = key as WorkspaceViewKey;
               navigate(routeForProjectWorkspace(routedProject.id, view));
@@ -971,7 +1012,7 @@ function WorkspaceApp({
                 roleLabel={tenantRoleLabel}
                 onLogout={handleLogout}
                 onOpenNotes={handleOpenNotes}
-                isViewer={isViewer}
+                isViewer={isViewer} isCollaborator={isCollaborator}
               />
             </div>
           </Header>

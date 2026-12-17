@@ -50,6 +50,12 @@ import type {
   OrganizationTeamRoleCode,
 } from '../types/model';
 import { computeTeamCapacity } from '../utils/teamCapacity';
+import {
+  ALL_PROJECTS_ACCESS_NOTE,
+  ASSIGNED_PROJECTS_NOTE,
+  getRoleDescription,
+  roleRequiresProjectAssignment,
+} from '../utils/teamRoles';
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -71,6 +77,8 @@ const ROLE_META: Record<OrganizationTeamRoleCode, { label: string; color: string
   'qa-engineer': { label: 'QA Engineer', color: qaPalette.functionalityStatus.completed },
   viewer: { label: 'Viewer', color: qaPalette.secondary },
   manager: { label: 'Manager', color: qaPalette.textMuted },
+  developer: { label: 'Developer', color: qaPalette.functionalityStatus.postMvp },
+  designer: { label: 'Designer', color: qaPalette.functionalityStatus.backlog },
 };
 
 const MEMBER_STATUS_META: Record<MemberStatus, { label: string; color: string }> = {
@@ -230,8 +238,9 @@ export function OrganizationTeamModal({
     availableRoles[0]?.documentId;
   const selectedRole =
     availableRoles.find(role => role.documentId === selectedRoleDocumentId) || null;
-  const requiresProjectAssignment =
-    selectedRole?.code === 'manager' || selectedRole?.code === 'viewer';
+  const requiresProjectAssignment = roleRequiresProjectAssignment(selectedRole?.code);
+  // Developer y Designer explican qué pueden hacer al elegirlos (no piden proyectos).
+  const selectedRoleDescription = getRoleDescription(selectedRole?.code);
   const buildProjectOption = (project: Project) => {
     const label = project.version?.trim() ? `${project.name} - ${project.version}` : project.name;
     return {
@@ -412,18 +421,38 @@ export function OrganizationTeamModal({
         member.status === 'active' &&
         member.role?.code !== 'manager' &&
         member.role?.code !== 'viewer' ? (
-          <Select
-            value={member.role?.documentId}
-            options={availableRoles
-              .filter(role => role.code !== 'manager' && role.code !== 'viewer')
-              .map(role => ({
-              label: role.name,
-              value: role.documentId,
-            }))}
-            onChange={value => handleRoleChange(member, value)}
-            disabled={isUpdatingRole}
-            className="min-w-[180px]"
-          />
+          <div className="flex min-w-[180px] max-w-[280px] flex-col gap-1">
+            <Select
+              value={member.role?.documentId}
+              options={availableRoles
+                .filter(role => role.code !== 'manager' && role.code !== 'viewer')
+                .map(role => ({
+                label: role.name,
+                value: role.documentId,
+                code: role.code,
+              }))}
+              // Al elegir Developer o Designer, la lista explica qué puede hacer cada uno.
+              optionRender={option => {
+                const description = getRoleDescription((option.data as { code?: string }).code);
+                return description ? (
+                  <div className="whitespace-normal py-1">
+                    <div className="font-medium">{option.label}</div>
+                    <div className="text-xs leading-4 text-qa-secondary">{description}</div>
+                  </div>
+                ) : option.label;
+              }}
+              popupMatchSelectWidth={false}
+              styles={{ popup: { root: { maxWidth: 'min(360px, 90vw)' } } }}
+              onChange={value => handleRoleChange(member, value)}
+              disabled={isUpdatingRole}
+              className="min-w-[180px]"
+            />
+            {getRoleDescription(member.role?.code) ? (
+              <Text type="secondary" className="text-xs leading-4">
+                {getRoleDescription(member.role?.code)}
+              </Text>
+            ) : null}
+          </div>
         ) : (
           <RoleTag role={member.role} />
         ),
@@ -701,11 +730,8 @@ export function OrganizationTeamModal({
                 className="mb-4"
                 type={requiresProjectAssignment ? 'warning' : 'info'}
                 showIcon
-                title={
-                  requiresProjectAssignment
-                    ? 'Manager y Viewer requieren al menos un proyecto asignado desde la invitacion.'
-                    : 'Owner, QA Lead y QA Engineer mantienen acceso según su rol organizacional.'
-                }
+                title={requiresProjectAssignment ? ASSIGNED_PROJECTS_NOTE : ALL_PROJECTS_ACCESS_NOTE}
+                description={selectedRoleDescription ?? undefined}
               />
 
               <Form

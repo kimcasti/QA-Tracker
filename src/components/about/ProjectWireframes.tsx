@@ -12,6 +12,13 @@ type Props = {
   projectId: string; hasBrief: boolean; canGenerate: boolean;
   /** Permiso para eliminar versiones: el de generar, sin exigir que el plan tenga IA. */
   canDelete?: boolean;
+  /**
+   * Permiso para revisar (`updateWireframe`) el diseño existente. Sin él nunca se llama a esa operación:
+   * con historial se genera una versión nueva con `generateWireframe`. Por defecto, el de generar.
+   */
+  canUpdate?: boolean;
+  /** Texto que sustituye al aviso de «falta el brief» (p. ej. para quien no puede generarlo). */
+  briefHint?: string;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
@@ -61,7 +68,7 @@ export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, collapsible }: Props) {
+function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, canUpdate = canGenerate, briefHint, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [gallery, setGallery] = useState<WireframeGallery | null>(null);
@@ -78,14 +85,19 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
   const alive = useRef(true);
   const allowed = useRef(canGenerate);
   allowed.current = canGenerate;
+  const allowedUpdate = useRef(canUpdate);
+  allowedUpdate.current = canUpdate;
   const intent = useRef<{ requestId: string; source: string | null; sourceVersionId?: string } | null>(null);
   const inFlight = gallery?.versions.some(v => v.status === 'generating') ?? false;
   const hasHistory = Boolean(gallery?.versions.length);
-  const disabled = !gallery?.configured || (!hasHistory && !hasBrief) || loading || busy || locked || outcomeLocked || inFlight;
+  // Revisar el diseño existente exige poder actualizar; sin ello, con historial se genera una versión nueva (requiere brief).
+  const revising = hasHistory && canUpdate;
+  const needsBrief = !revising;
+  const disabled = !gallery?.configured || (needsBrief && !hasBrief) || loading || busy || locked || outcomeLocked || inFlight;
   const openConfirmation = () => {
     if (disabled || gate.current || !allowed.current || !alive.current) return;
     const source = gallery?.versions[0];
-    intent.current = { requestId: crypto.randomUUID(), source: source ? JSON.stringify(source) : null, sourceVersionId: source?.id };
+    intent.current = { requestId: crypto.randomUUID(), source: source ? JSON.stringify(source) : null, sourceVersionId: canUpdate ? source?.id : undefined };
     setFeedback(''); setConfirm(true);
   };
   const refresh = async (explicit = false) => {
@@ -141,7 +153,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       }
       if (!alive.current || !allowed.current) return;
       posted = true;
-      const result = snapshot.sourceVersionId
+      const result = snapshot.sourceVersionId && allowedUpdate.current
         ? await updateWireframe(projectId, snapshot.sourceVersionId, snapshot.requestId)
         : await generateWireframe(projectId, snapshot.requestId);
       acknowledged = true;
@@ -205,8 +217,8 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Wireframes lo-fi" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
       {open && <div className={`flex flex-wrap items-center gap-2 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
         <Button className="!min-h-11" type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
-        {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
-        {canGenerate && !hasHistory && !hasBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
+        {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{revising ? 'Actualizar diseño' : hasHistory ? 'Generar nueva versión' : 'Generar flujo lo-fi'}</Button>}
+        {canGenerate && needsBrief && !hasBrief && <span className="text-sm text-qa-secondary">{briefHint ?? 'Genera el brief del proyecto para habilitar esta acción.'}</span>}
       </div>}
     </div>
     <div id={bodyId} hidden={!open}>
@@ -239,7 +251,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       </>}
     <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
     </div>
-    <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
+    <Modal styles={{ header: { paddingRight: 32 } }} title={revising ? '¿Estás segura de querer actualizar el diseño?' : hasHistory ? 'Generar una nueva versión del diseño' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={revising ? 'Sí, actualizar diseño' : hasHistory ? 'Sí, generar nueva versión' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
       {hasHistory ? <>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión de cinco pantallas, conservando la anterior. Se enviarán cinco solicitudes de generación a Stitch; cada una puede consumir cuota.</Typography.Text>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>Al confirmar, autorizas enviar los requisitos actuales a Stitch (Google). No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>

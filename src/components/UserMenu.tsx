@@ -24,6 +24,8 @@ type UserMenuProps = {
   onOpenNotes: () => void;
   notesActive?: boolean;
   isViewer?: boolean;
+  /** Developer o Designer: sin Jira, automatización ni notas (su API responde 403). */
+  isCollaborator?: boolean;
 };
 
 export function UserMenu({
@@ -36,12 +38,13 @@ export function UserMenu({
   onOpenNotes,
   notesActive = false,
   isViewer = false,
+  isCollaborator = false,
 }: UserMenuProps) {
   const { t } = useTranslation();
   const { language, setLanguage } = useAppLanguage();
   const navigate = useNavigate();
 
-  const items: MenuProps['items'] = [
+  const workspaceTools: MenuProps['items'] = [
     {
       key: 'integrations',
       icon: <ApiOutlined />,
@@ -64,6 +67,10 @@ export function UserMenu({
     {
       type: 'divider',
     },
+  ];
+
+  const items: MenuProps['items'] = [
+    ...(isCollaborator ? [] : workspaceTools),
     {
       key: 'language',
       icon: <GlobalOutlined />,

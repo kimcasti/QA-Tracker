@@ -23,6 +23,8 @@ export function useWorkspaceAccess() {
         'qa-engineer': 'QA Engineer',
         viewer: 'Viewer',
         manager: 'Manager',
+        developer: 'Developer',
+        designer: 'Designer',
       }[activeRoleCode] ?? '');
     const isOwner = activeRoleCode === 'owner';
     const isQaLead = activeRoleCode === 'qa-lead';
@@ -31,11 +33,13 @@ export function useWorkspaceAccess() {
     const canManageOrganization = isOwner;
     const canManageCycleConfig = isOwner || isQaLead;
     const canAccessSettings = canManageCycleConfig;
-    const canMutateWorkspace = Boolean(activeRoleCode) && !isRoleViewer;
+    const permissions = getAccessPermissions(activeRoleCode);
+    // Developer y Designer se tratan como solo lectura: todo `!isViewer` existente los excluye.
+    const isReadOnlyRole = isRoleViewer || permissions.isCollaborator;
+    const canMutateWorkspace = Boolean(activeRoleCode) && !isReadOnlyRole;
     const canCreateProjectsByRole = projectQuota?.allowedByRole ?? canManageCycleConfig;
     const hasReachedProjectLimit = projectQuota?.limitReached ?? false;
     const canCreateProjects = projectQuota?.canCreate ?? canCreateProjectsByRole;
-    const permissions = getAccessPermissions(activeRoleCode);
     // Lo que el plan permite, sin mirar el rol: sirve para decidir si se ofrece «mejorar el plan».
     const canUseAiByPlan = projectQuota?.aiUsage?.canUse ?? Boolean(projectQuota?.features?.ai);
     const canUseExportsByPlan = projectQuota?.exportUsage?.canUse ?? Boolean(projectQuota?.features?.exports);
@@ -52,7 +56,7 @@ export function useWorkspaceAccess() {
       : undefined;
     const isArchivedProject = isProjectArchived(openedProject);
     const baseAccess = {
-      isViewer: isRoleViewer,
+      isViewer: isReadOnlyRole,
       canManageCycleConfig,
       canAccessSettings,
       canMutateWorkspace,

@@ -10,9 +10,10 @@ import {
 
 // Lo que el hook calcula hoy para un rol, antes de mirar si el proyecto abierto está archivado.
 function accessFor(role: string): ProjectScopedAccess {
-  const isViewer = role === 'viewer';
-  const isAdmin = role === 'owner' || role === 'qa-lead';
   const permissions = getAccessPermissions(role);
+  // Developer y Designer cuentan como solo lectura (igual que en useWorkspaceAccess).
+  const isViewer = role === 'viewer' || permissions.isCollaborator;
+  const isAdmin = role === 'owner' || role === 'qa-lead';
   return {
     ...permissions,
     isViewer,
@@ -38,9 +39,14 @@ const WRITE_KEYS = [
   'canManageCycleConfig',
   'canAccessSettings',
   'canMutateWorkspace',
+  'canGenerateWireframes',
+  'canUpdateWireframes',
+  'canCreateEvents',
+  'canEditEvents',
+  'canCreateEventsFromGlobalCalendar',
 ] as const;
 
-for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager', 'viewer']) {
+for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager', 'viewer', 'developer', 'designer']) {
   test(`proyecto archivado: el rol ${role} queda en solo lectura`, () => {
     const real = accessFor(role);
     const archived = applyArchivedProjectAccess(real);
@@ -56,8 +62,22 @@ for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager', 'viewer']) {
 test('en un proyecto archivado Owner y QA Lead siguen pudiendo recuperarlo; el resto no', () => {
   assert.equal(applyArchivedProjectAccess(accessFor('owner')).canArchiveProject, true);
   assert.equal(applyArchivedProjectAccess(accessFor('qa-lead')).canArchiveProject, true);
-  for (const role of ['qa-engineer', 'manager', 'viewer']) {
+  for (const role of ['qa-engineer', 'manager', 'viewer', 'developer', 'designer']) {
     assert.equal(applyArchivedProjectAccess(accessFor(role)).canArchiveProject, false, role);
+  }
+});
+
+test('en un proyecto archivado nadie crea eventos ni wireframes, pero la navegación acotada sigue por el rol real', () => {
+  for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager', 'viewer', 'developer', 'designer']) {
+    const archived = applyArchivedProjectAccess(accessFor(role));
+    assert.equal(archived.canCreateEvents, false, `${role} eventos`);
+    assert.equal(archived.canGenerateWireframes, false, `${role} wireframes`);
+  }
+  assert.equal(applyArchivedProjectAccess(accessFor('developer')).isCollaborator, true);
+  assert.equal(applyArchivedProjectAccess(accessFor('designer')).isCollaborator, true);
+  // Un Viewer o un Owner archivados no pasan a ser colaboradores.
+  for (const role of ['viewer', 'owner', 'qa-lead', 'qa-engineer', 'manager']) {
+    assert.equal(applyArchivedProjectAccess(accessFor(role)).isCollaborator, false, role);
   }
 });
 

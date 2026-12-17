@@ -64,6 +64,8 @@ import {
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
 import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
+import { getRoleLimitNote } from '../modules/projects/utils/roleLimitNote';
+import { memberHasProjectAccess } from '../modules/organization-team/utils/teamRoles';
 import { OrganizationTeamModal } from '../modules/organization-team/components/OrganizationTeamModal';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { useOrganizationUsage } from '../modules/workspace/hooks/useOrganizationUsage';
@@ -138,7 +140,9 @@ export default function ProjectManagement({
   const {
     activeMembership,
     isViewer,
+    isCollaborator,
     activeRoleCode,
+    activeRoleName,
     canEditProject,
     canArchiveProject,
     canManageCycleConfig,
@@ -160,14 +164,13 @@ export default function ProjectManagement({
   );
   // Quien puede abrir proyectos pero no editarlos (Viewer, Manager, QA Engineer) ve una nota
   // con lo que sí puede hacer. Mientras el rol carga no se muestra nada.
-  const roleLimitNote = isViewer
-    ? { tag: 'Solo lectura', text: 'Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni editar.' }
-    : activeRoleCode && !canEditProject
-      ? {
-          tag: 'Edición limitada',
-          text: 'Tu rol puede abrir los proyectos y trabajar en ellos, pero la configuración del proyecto la edita el Owner o el QA Lead.',
-        }
-      : null;
+  const roleLimitNote = getRoleLimitNote({
+    isCollaborator,
+    isViewer,
+    activeRoleCode,
+    activeRoleName,
+    canEditProject,
+  });
 
   const activeOrganization = activeMembership?.organization;
   const canEditOrganization = canManageCycleConfig;
@@ -209,10 +212,11 @@ export default function ProjectManagement({
   const organizationTeamQuery = useQuery({
     queryKey: ['organization-team', 'plan-usage'],
     queryFn: getOrganizationTeam,
-    enabled: hasActiveOrganization,
+    // Developer y Designer no consultan equipo ni uso de la organización (403).
+    enabled: hasActiveOrganization && !isCollaborator,
     staleTime: 60_000,
   });
-  const organizationUsageQuery = useOrganizationUsage(hasActiveOrganization);
+  const organizationUsageQuery = useOrganizationUsage(hasActiveOrganization && !isCollaborator);
   const projectLimitValue = projectQuota?.limits?.projects ?? projectQuota?.limit ?? null;
   const projectUsageCount = projectQuota?.usage?.projects ?? projectQuota?.currentCount ?? 0;
   const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
@@ -332,19 +336,9 @@ export default function ProjectManagement({
         continue;
       }
 
-      const activeMemberCount = activeMembers.filter(member => {
-        const roleCode = member.role?.code;
-
-        if (roleCode === 'owner' || roleCode === 'qa-lead' || roleCode === 'qa-engineer') {
-          return true;
-        }
-
-        if (roleCode === 'manager' || roleCode === 'viewer') {
-          return member.workspaceProjectDocumentIds?.includes(project.documentId) || false;
-        }
-
-        return false;
-      }).length;
+      const activeMemberCount = activeMembers.filter(member =>
+        memberHasProjectAccess(member, project.documentId as string),
+      ).length;
 
       counts.set(project.documentId, activeMemberCount);
     }
@@ -685,14 +679,16 @@ export default function ProjectManagement({
                     <Title level={3} className="!mb-0 !text-qa-text">
                       {activeOrganization?.name || 'Organización actual'}
                     </Title>
-                    <Button
-                      type="text"
-                      icon={<EditOutlined />}
-                      onClick={() => setIsEditOrganizationModalOpen(true)}
-                      disabled={!canEditOrganization}
-                      className="flex !h-11 !w-11 shrink-0 items-center justify-center rounded-xl text-qa-secondary sm:!h-9 sm:!w-9"
-                      aria-label="Editar organización"
-                    />
+                    {!isCollaborator ? (
+                      <Button
+                        type="text"
+                        icon={<EditOutlined />}
+                        onClick={() => setIsEditOrganizationModalOpen(true)}
+                        disabled={!canEditOrganization}
+                        className="flex !h-11 !w-11 shrink-0 items-center justify-center rounded-xl text-qa-secondary sm:!h-9 sm:!w-9"
+                        aria-label="Editar organización"
+                      />
+                    ) : null}
                   </div>
                   <p className="m-0 text-sm text-qa-secondary">
                     {isArchivedFilter ? (
@@ -727,24 +723,26 @@ export default function ProjectManagement({
                 </div>
 
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-end">
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={onOpenCreateModal}
-                    disabled={!canCreateProjectsInUi}
-                    className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto [&.ant-btn-disabled]:!opacity-100"
-                    style={
-                      !canCreateProjectsInUi
-                        ? {
-                            background: '#94a3b8',
-                            borderColor: '#94a3b8',
-                            color: '#ffffff',
-                          }
-                        : undefined
-                    }
-                  >
-                    Nuevo proyecto
-                  </Button>
+                  {!isCollaborator ? (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={onOpenCreateModal}
+                      disabled={!canCreateProjectsInUi}
+                      className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto [&.ant-btn-disabled]:!opacity-100"
+                      style={
+                        !canCreateProjectsInUi
+                          ? {
+                              background: '#94a3b8',
+                              borderColor: '#94a3b8',
+                              color: '#ffffff',
+                            }
+                          : undefined
+                      }
+                    >
+                      Nuevo proyecto
+                    </Button>
+                  ) : null}
                   {!isViewer ? (
                     <Button
                       icon={<TeamOutlined />}
@@ -790,11 +788,12 @@ export default function ProjectManagement({
               </div>
             ) : null}
 
-            {!canCreateProjectsByRole ? (
+            {!canCreateProjectsByRole && !isCollaborator ? (
               <Text className="block text-sm text-qa-secondary">{PROJECT_CREATION_ROLE_MESSAGE}</Text>
             ) : null}
 
-            {canCreateProjectsByRole &&
+            {!isCollaborator &&
+            canCreateProjectsByRole &&
             projectLimitReached &&
             projectLimitValue !== null &&
             !showProjectUpgradeBox ? (
@@ -806,7 +805,8 @@ export default function ProjectManagement({
               />
             ) : null}
 
-            {canCreateProjectsByRole &&
+            {!isCollaborator &&
+            canCreateProjectsByRole &&
             !projectLimitReached &&
             isNearProjectLimit &&
             projectLimitValue !== null ? (
@@ -819,13 +819,15 @@ export default function ProjectManagement({
           </div>
         </Card>
 
-        <PlanBillingBanner
-          organizationName={activeOrganization?.name}
-          contractedPlan={activeOrganizationPlan}
-          effectivePlan={effectiveOrganizationPlan}
-          billing={activeBillingState}
-          onRenewClick={() => void handleUpgradeClick('project-management-billing-banner')}
-        />
+        {!isCollaborator ? (
+          <PlanBillingBanner
+            organizationName={activeOrganization?.name}
+            contractedPlan={activeOrganizationPlan}
+            effectivePlan={effectiveOrganizationPlan}
+            billing={activeBillingState}
+            onRenewClick={() => void handleUpgradeClick('project-management-billing-banner')}
+          />
+        ) : null}
 
         {filteredProjects.length > 0 ? (
           <div className="mt-3 grid gap-4 sm:mt-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
@@ -1024,13 +1026,16 @@ export default function ProjectManagement({
                             <span>{cardDate.label}</span>
                           </span>
                         ) : null}
-                        <span className="inline-flex items-center gap-1.5">
-                          <TeamOutlined className="text-qa-muted" />
-                          <span>
-                            {projectAccessMemberCount}{' '}
-                            {projectAccessMemberCount === 1 ? 'miembro' : 'miembros'}
+                        {/* El conteo sale del equipo de la organización, que Developer y Designer no consultan. */}
+                        {!isCollaborator ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <TeamOutlined className="text-qa-muted" />
+                            <span>
+                              {projectAccessMemberCount}{' '}
+                              {projectAccessMemberCount === 1 ? 'miembro' : 'miembros'}
+                            </span>
                           </span>
-                        </span>
+                        ) : null}
                       </div>
                     </Card>
                   </div>
@@ -1105,26 +1110,28 @@ export default function ProjectManagement({
           </Card>
         )}
 
-        <PlanCenterSection
-          variant="compact"
-          title="Uso del plan"
-          planLabel={formatPlanLabel(activeOrganizationPlan)}
-          metrics={planUsageMetrics}
-          metricsLoading={isPlanUsageLoading}
-          organizationName={activeOrganization?.name}
-          contractedPlan={activeOrganizationPlan}
-          effectivePlan={effectiveOrganizationPlan}
-          billing={activeBillingState}
-          showBillingBanner={false}
-          aiUsage={projectQuota?.aiUsage}
-          exportUsage={projectQuota?.exportUsage}
-          onViewPlans={() => setIsUpgradeModalOpen(true)}
-          onUpgradeAi={() => void handleUpgradeClick('project-management-ai-card')}
-          onUpgradeExport={() => void handleUpgradeClick('project-management-export-card')}
-          onRenewPlan={() => void handleUpgradeClick('project-management-billing-banner')}
-        />
+        {!isCollaborator ? (
+          <PlanCenterSection
+            variant="compact"
+            title="Uso del plan"
+            planLabel={formatPlanLabel(activeOrganizationPlan)}
+            metrics={planUsageMetrics}
+            metricsLoading={isPlanUsageLoading}
+            organizationName={activeOrganization?.name}
+            contractedPlan={activeOrganizationPlan}
+            effectivePlan={effectiveOrganizationPlan}
+            billing={activeBillingState}
+            showBillingBanner={false}
+            aiUsage={projectQuota?.aiUsage}
+            exportUsage={projectQuota?.exportUsage}
+            onViewPlans={() => setIsUpgradeModalOpen(true)}
+            onUpgradeAi={() => void handleUpgradeClick('project-management-ai-card')}
+            onUpgradeExport={() => void handleUpgradeClick('project-management-export-card')}
+            onRenewPlan={() => void handleUpgradeClick('project-management-billing-banner')}
+          />
+        ) : null}
 
-        {showProjectUpgradeBox ? (
+        {showProjectUpgradeBox && !isCollaborator ? (
           <ProjectUpgradeBox
             organizationName={activeOrganization?.name}
             currentCount={upgradeCurrentCount}
@@ -1134,16 +1141,18 @@ export default function ProjectManagement({
           />
         ) : null}
 
-        <UpgradeModal
-          open={isUpgradeModalOpen}
-          onClose={() => setIsUpgradeModalOpen(false)}
-          organizationName={activeOrganization?.name}
-          currentPlan={effectiveOrganizationPlan}
-          title="Compara planes antes de seguir creciendo"
-          description="Revisa qué desbloquea cada plan y elige la ruta que mejor acompaña el momento actual de tu equipo QA."
-          onUpgradeGrowth={() => void handleUpgradeClick('project-management-upgrade-modal-growth')}
-          onContactEnterprise={() => void handleEnterpriseClick()}
-        />
+        {!isCollaborator ? (
+          <UpgradeModal
+            open={isUpgradeModalOpen}
+            onClose={() => setIsUpgradeModalOpen(false)}
+            organizationName={activeOrganization?.name}
+            currentPlan={effectiveOrganizationPlan}
+            title="Compara planes antes de seguir creciendo"
+            description="Revisa qué desbloquea cada plan y elige la ruta que mejor acompaña el momento actual de tu equipo QA."
+            onUpgradeGrowth={() => void handleUpgradeClick('project-management-upgrade-modal-growth')}
+            onContactEnterprise={() => void handleEnterpriseClick()}
+          />
+        ) : null}
       </div>
 
       {editingProject ? (
@@ -1156,11 +1165,13 @@ export default function ProjectManagement({
         </Suspense>
       ) : null}
 
-      <OrganizationTeamModal
-        open={isTeamModalOpen}
-        onCancel={() => setIsTeamModalOpen(false)}
-        projects={allProjects}
-      />
+      {!isCollaborator ? (
+        <OrganizationTeamModal
+          open={isTeamModalOpen}
+          onCancel={() => setIsTeamModalOpen(false)}
+          projects={allProjects}
+        />
+      ) : null}
 
       <Modal
         open={isEditOrganizationModalOpen}

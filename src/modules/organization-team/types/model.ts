@@ -3,7 +3,9 @@ export type OrganizationTeamRoleCode =
   | 'qa-lead'
   | 'qa-engineer'
   | 'viewer'
-  | 'manager';
+  | 'manager'
+  | 'developer'
+  | 'designer';
 
 export type InvitationStatus = 'pending' | 'accepted' | 'expired' | 'cancelled';
 export type MemberStatus = 'active' | 'inactive';

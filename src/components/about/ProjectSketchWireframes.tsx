@@ -16,6 +16,8 @@ type Props = {
   projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean;
   /** Permiso para eliminar versiones: el de generar, sin exigir que el plan tenga IA. */
   canDelete?: boolean;
+  /** Texto que sustituye al aviso de «falta el brief» (p. ej. para quien no puede generarlo). */
+  briefHint?: string;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
@@ -89,7 +91,7 @@ export function ProjectSketchWireframes(props: Props) {
   return <ProjectSketchWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, canDelete = false, collapsible }: Props) {
+function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, canDelete = false, briefHint, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [versions, setVersions] = useState<SketchVersion[] | null>(null);
@@ -179,7 +181,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Bocetos de pantallas" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
       {open && (canGenerate || latest) && <div className={`flex flex-wrap items-center gap-3 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
         {canGenerate && (latest ? <Popconfirm title="Se creará una versión nueva y contará como un uso de IA." okText="Regenerar" cancelText="Cancelar" onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
-        {canGenerate && noBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
+        {canGenerate && noBrief && <span className="text-sm text-qa-secondary">{briefHint ?? 'Genera el brief del proyecto para habilitar esta acción.'}</span>}
         {latest && latestActions.buttons}
       </div>}
     </div>

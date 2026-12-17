@@ -5,6 +5,8 @@
  *   ENGINEERING_ROLES = owner, qa-lead, qa-engineer
  *   MANAGE_ROLES      = owner, qa-lead, qa-engineer, manager
  *   READ_ROLES        = todos (incluye viewer)
+ *   COLLABORATOR_ROLES = developer, designer (acceso acotado a todos los proyectos de la organización:
+ *                        contexto, wireframes, canvas y calendario; el resto responde 403)
  *
  * La API es la que decide de verdad; esto solo evita ofrecer acciones que devolverían 403.
  * Sin rol (espacio de trabajo cargando o sin membresía) o con un rol desconocido, todo es false.
@@ -12,6 +14,7 @@
 const ADMIN_ROLES = ['owner', 'qa-lead'];
 const ENGINEERING_ROLES = ['owner', 'qa-lead', 'qa-engineer'];
 const MANAGE_ROLES = ['owner', 'qa-lead', 'qa-engineer', 'manager'];
+export const COLLABORATOR_ROLES = ['developer', 'designer'];
 
 export interface AccessPermissions {
   /** PUT /projects/:documentId (api/src/api/project/routes/project.ts, ADMIN_ROLES). */
@@ -51,6 +54,18 @@ export interface AccessPermissions {
    * MANAGE_ROLES y responde 403 ROLE_NOT_ALLOWED al Viewer.
    */
   canUseAiByRole: boolean;
+  /** Rol de colaborador (developer o designer): navegación acotada y solo lectura salvo lo de abajo. */
+  isCollaborator: boolean;
+  /** POST de un wireframe nuevo y de bocetos: MANAGE_ROLES o designer. */
+  canGenerateWireframes: boolean;
+  /** POST de una revisión (`operation: 'revision'`) de un wireframe existente: MANAGE_ROLES. */
+  canUpdateWireframes: boolean;
+  /** Crear eventos del calendario del proyecto: MANAGE_ROLES, developer y designer. */
+  canCreateEvents: boolean;
+  /** PUT/DELETE de eventos: MANAGE_ROLES. */
+  canEditEvents: boolean;
+  /** Crear eventos desde el calendario global (varios proyectos): MANAGE_ROLES. */
+  canCreateEventsFromGlobalCalendar: boolean;
 }
 
 export function getAccessPermissions(roleCode?: string | null): AccessPermissions {
@@ -58,6 +73,7 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
   const isAdmin = ADMIN_ROLES.includes(role);
   const isEngineering = ENGINEERING_ROLES.includes(role);
   const isManage = MANAGE_ROLES.includes(role);
+  const isCollaborator = COLLABORATOR_ROLES.includes(role);
 
   return {
     canEditProject: isAdmin,
@@ -72,5 +88,11 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
     canEditMeetingNotes: isManage,
     canExport: isManage,
     canUseAiByRole: isManage,
+    isCollaborator,
+    canGenerateWireframes: isManage || role === 'designer',
+    canUpdateWireframes: isManage,
+    canCreateEvents: isManage || isCollaborator,
+    canEditEvents: isManage,
+    canCreateEventsFromGlobalCalendar: isManage,
   };
 }

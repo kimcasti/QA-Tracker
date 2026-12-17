@@ -35,6 +35,7 @@ import { useParticipantDirectoryMembers } from '../modules/participant-directory
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestPlans } from '../modules/test-plans/hooks/useTestPlans';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
+import { getCalendarAccessNote, isEventModalReadOnly } from '../modules/workspace/utils/calendarAccess';
 import {
   CalendarEventType,
   FunctionalityScope,
@@ -210,7 +211,7 @@ function AgendaPanel({
 
 export default function TestPlanView({ projectId }: { projectId?: string }) {
   const { t } = useTranslation();
-  const { isViewer } = useWorkspaceAccess();
+  const { isViewer, canCreateEvents, canEditEvents } = useWorkspaceAccess();
   const { data: plansData, save: savePlan, delete: deletePlan } = useTestPlans(projectId);
   const { data: modulesData = [] } = useModules(projectId);
   const { data: sprintsData = [] } = useSprints(projectId);
@@ -225,6 +226,10 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
   const isMdUp = useMediaQuery('(min-width: 768px)');
   const dayPanelRef = useRef<HTMLDivElement>(null);
   const [planForm] = Form.useForm();
+  // Crear y editar son permisos distintos (Developer/Designer crean, pero no editan ni eliminan).
+  // Un evento existente se abre en solo lectura sin permiso de edición; uno nuevo, sin permiso de crear.
+  const isModalReadOnly = isEventModalReadOnly({ editing: Boolean(editingPlan), canCreateEvents, canEditEvents });
+  const calendarAccessNote = getCalendarAccessNote({ isViewer, canCreateEvents, canEditEvents });
   const { data: participantDirectoryMembers = [] } = useParticipantDirectoryMembers(isEventModalOpen);
   const selectedEventType =
     Form.useWatch('eventType', planForm) || editingPlan?.eventType || CalendarEventType.TEST;
@@ -303,7 +308,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
   };
 
   const handleDeleteEvent = async () => {
-    if (!editingPlan) return;
+    if (!editingPlan || !canEditEvents) return;
 
     Modal.confirm({
       title: '¿Eliminar evento?',
@@ -326,7 +331,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
   };
 
   const handleSaveEvent = async () => {
-    if (isSaving) return;
+    if (isSaving || isModalReadOnly) return;
 
     let values;
     try {
@@ -530,7 +535,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
             Organiza pruebas, reuniones con cliente, demos, inducciones y recordatorios del
             proyecto en una sola agenda.
           </Text>
-          {isViewer && (
+          {calendarAccessNote === 'viewer' && (
             <Space size={[8, 8]} wrap>
               <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
                 Solo lectura
@@ -540,8 +545,18 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
               </Text>
             </Space>
           )}
+          {calendarAccessNote === 'create-only' && (
+            <Space size={[8, 8]} wrap>
+              <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
+                Solo crear
+              </Tag>
+              <Text type="secondary">
+                Puedes programar eventos nuevos, pero no modificar ni eliminar los existentes.
+              </Text>
+            </Space>
+          )}
         </div>
-        {!isViewer && (
+        {canCreateEvents && (
           <Button
             type="primary"
             icon={<PlusOutlined />}
@@ -633,7 +648,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
               showDate={isYearMode}
               emptyText={isYearMode ? 'Sin eventos este mes.' : 'Sin eventos este día.'}
               onOpenEvent={openEditEventModal}
-              onAdd={!isViewer && !isYearMode ? () => openNewEventModal(selectedDate) : undefined}
+              onAdd={canCreateEvents && !isYearMode ? () => openNewEventModal(selectedDate) : undefined}
             />
             {!isMdUp && !isYearMode && (
               <AgendaPanel
@@ -651,7 +666,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
       <Modal
         title={
           <span className="text-xl font-bold text-slate-800">
-            {editingPlan ? 'Editar evento' : 'Crear nuevo evento'}
+            {isModalReadOnly ? 'Detalle del evento' : editingPlan ? 'Editar evento' : 'Crear nuevo evento'}
           </span>
         }
         open={isEventModalOpen}
@@ -659,7 +674,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
         width={760}
         centered
         footer={
-          isViewer
+          isModalReadOnly
             ? [
                 <Button key="close" onClick={closeEventModal}>
                   Cerrar
@@ -680,7 +695,7 @@ export default function TestPlanView({ projectId }: { projectId?: string }) {
               ]
         }
       >
-        <Form form={planForm} layout="vertical" className="mt-4" disabled={isViewer}>
+        <Form form={planForm} layout="vertical" className="mt-4" disabled={isModalReadOnly}>
           <Row gutter={16}>
             <Col xs={24} sm={14}>
               <Form.Item name="title" label="Título" rules={[{ required: true }]}>
