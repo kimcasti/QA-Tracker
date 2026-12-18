@@ -208,6 +208,8 @@ export interface Project {
   id: string;
   name: string;
   organizationName?: string;
+  /** Organización a la que pertenece; la API de workspace mezcla las de todas las membresías. */
+  organizationDocumentId?: string;
   description: string;
   version: string;
   status: ProjectStatus;
@@ -417,8 +419,12 @@ export interface TestPlan {
   description: string;
   date: string;
   time?: string;
+  endTime?: string;
+  timezone?: string;
   attendees?: string;
   owner?: string;
+  ownerId?: string | null;
+  attendeeIds?: string[] | null;
 }
 
 export interface TestExecution {

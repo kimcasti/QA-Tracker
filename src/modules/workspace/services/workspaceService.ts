@@ -46,6 +46,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     id: document.key,
     name: document.name,
     organizationName: document.organization?.name,
+    organizationDocumentId: document.organization?.documentId,
     description: document.description || '',
     version: document.version || '',
     status: projectStatusFromApi(document.status),

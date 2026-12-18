@@ -10,6 +10,10 @@ export interface TestPlanDto {
   jiraId?: string | null;
   description?: string | null;
   time?: string | null;
+  endTime?: string | null;
+  timezone?: string | null;
+  ownerId?: string | null;
+  attendeeIds?: string[] | null;
   attendees?: string | null;
   owner?: string | null;
   project?: {

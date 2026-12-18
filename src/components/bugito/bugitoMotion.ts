@@ -231,6 +231,15 @@ const SPECS: Record<BugitoPose, MotionSpec> = {
       [75, 100, 101.5],
     ],
   },
+  // Saludo amable: balanceo suave de lado a lado.
+  owner: {
+    op: 120,
+    rot: [
+      [30, -2],
+      [60, 0],
+      [90, 2],
+    ],
+  },
 };
 
 const EASE_IN_OUT = { o: { x: [0.42], y: [0] }, i: { x: [0.58], y: [1] } };

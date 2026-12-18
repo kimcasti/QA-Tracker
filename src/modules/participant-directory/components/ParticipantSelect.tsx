@@ -26,6 +26,8 @@ export interface ParticipantSelectProps
     label: string;
     value: string;
   }>;
+  /** Texto opcional bajo cada opción de la lista (p. ej. "No disponible 10:30–11:30"). */
+  getOptionNote?: (option: ParticipantOption) => string | undefined;
 }
 
 type ParticipantTagProps = Parameters<
@@ -47,6 +49,7 @@ export function ParticipantSelect({
   multiple = true,
   allowCustomOptions = false,
   extraOptions = [],
+  getOptionNote,
   ...props
 }: ParticipantSelectProps) {
   const options = useMemo<ParticipantDirectoryOption[]>(
@@ -146,6 +149,7 @@ export function ParticipantSelect({
           typedOption.member?.isExternal || typedOption.isManual || !typedOption.member;
         const sourceLabel = isExternalOption ? 'Externo' : 'Miembro';
         const sourceColor = isExternalOption ? 'gold' : 'blue';
+        const note = getOptionNote?.(typedOption);
 
         return (
           <div className="flex items-center gap-3 py-1">
@@ -166,6 +170,7 @@ export function ParticipantSelect({
                     ? `@${typedOption.member.username}`
                     : typedOption.member?.title || ''}
               </div>
+              {note && <div className="break-words text-xs font-semibold text-qa-text">{note}</div>}
             </div>
           </div>
         );

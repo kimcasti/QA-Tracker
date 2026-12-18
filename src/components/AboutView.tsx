@@ -1047,7 +1047,7 @@ export default function AboutView({ project }: AboutViewProps) {
       try {
         freshDirectoryMembers = await queryClient.fetchQuery({
           queryKey: ['participant-directory-members'],
-          queryFn: getParticipantDirectoryMembers,
+          queryFn: () => getParticipantDirectoryMembers(),
           staleTime: 0,
         });
       } catch (directoryError) {

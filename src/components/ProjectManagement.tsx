@@ -34,6 +34,7 @@ import {
   UndoOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import { appBranding } from '../assets/branding';
 import { getOrganizationTeam } from '../modules/organization-team/services/organizationTeamService';
 import { LimitGuardNotice } from '../modules/plans/components/LimitGuardNotice';
@@ -146,6 +147,7 @@ export default function ProjectManagement({
     projectQuota,
   } = useWorkspaceAccess();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<ProjectFilter>(ALL_PROJECTS_FILTER);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
@@ -752,6 +754,13 @@ export default function ProjectManagement({
                     className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                   >
                     Nuevo proyecto
+                  </Button>
+                  <Button
+                    icon={<CalendarOutlined />}
+                    onClick={() => navigate('/calendar')}
+                    className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
+                  >
+                    Calendario global
                   </Button>
                   {!isViewer ? (
                     <Button

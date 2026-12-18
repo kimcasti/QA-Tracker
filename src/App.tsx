@@ -73,6 +73,9 @@ const CanvasWorkspace = lazy(() => import('./modules/canvas/CanvasWorkspace'));
 const PersonalNotesPage = lazy(
   () => import('./modules/personal-notes/components/PersonalNotesPage'),
 );
+const WorkspaceCalendarPage = lazy(
+  () => import('./modules/calendar/components/WorkspaceCalendarPage'),
+);
 const ObservationsPage = lazy(
   () => import('./modules/observations/components/ObservationsPage'),
 );
@@ -106,6 +109,7 @@ type ParsedRoute =
   | { type: 'projects' }
   | { type: 'superadmin' }
   | { type: 'notes' }
+  | { type: 'calendar' }
   | { type: 'legacy_edit'; projectId: string }
   | { type: 'workspace'; projectId: string; scene: string }
   | { type: 'legacy_workspace'; scene: string }
@@ -179,6 +183,10 @@ function parseRoute(pathname: string): ParsedRoute {
 
   if (normalized === '/notes') {
     return { type: 'notes' };
+  }
+
+  if (normalized === '/calendar') {
+    return { type: 'calendar' };
   }
 
   if (normalized === '/superadmin') {
@@ -440,7 +448,7 @@ function WorkspaceApp({
   const { t } = useTranslation();
   const { message } = AntdApp.useApp();
   const { guardAction } = useExploratoryNavigationGuard();
-  const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings, canArchiveProject } = useWorkspaceAccess();
+  const { isViewer, activeRoleName, isSuperAdmin, canAccessSettings, canArchiveProject, activeMembership } = useWorkspaceAccess();
   const navigate = useNavigate();
   const location = useLocation();
   // Otra persona archivó el proyecto mientras se editaba: aviso del servidor y espacio de trabajo al día.
@@ -763,15 +771,16 @@ function WorkspaceApp({
     return <Navigate to={routeForProjectWorkspace(parsedRoute.projectId, 'about')} replace />;
   }
 
-  if (parsedRoute.type === 'notes') {
+  if (parsedRoute.type === 'notes' || parsedRoute.type === 'calendar') {
+    const isCalendarRoute = parsedRoute.type === 'calendar';
     return (
       <Layout className="qa-workspace-shell min-h-screen">
         <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Button
               icon={<ArrowLeftOutlined />}
-              onClick={handleReturnFromNotes}
-              aria-label={t('common.back')}
+              onClick={isCalendarRoute ? () => navigate('/') : handleReturnFromNotes}
+              aria-label={isCalendarRoute ? 'Volver a la lista de proyectos' : t('common.back')}
               className="shrink-0 border-none hover:bg-gray-100 rounded-lg"
             />
             <div className="mx-2 hidden h-6 w-[1px] bg-gray-200 sm:block" />
@@ -782,9 +791,13 @@ function WorkspaceApp({
                 className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
               />
               <div className="flex min-w-0 flex-col leading-none">
-                <span className="truncate font-bold text-slate-800">Notas</span>
+                <span className="truncate font-bold text-slate-800">
+                  {isCalendarRoute ? 'Calendario global' : 'Notas'}
+                </span>
                 <span className="truncate text-[11px] text-slate-500">
-                  Registro personal por organización
+                  {isCalendarRoute
+                    ? activeMembership?.organization?.name || 'Organización actual'
+                    : 'Registro personal por organización'}
                 </span>
               </div>
             </div>
@@ -797,8 +810,8 @@ function WorkspaceApp({
               globalRoleLabel={globalRoleLabel}
               roleLabel={tenantRoleLabel}
               onLogout={handleLogout}
-              onOpenNotes={() => message.info('Ya estás en la vista de notas.')}
-              notesActive
+              onOpenNotes={isCalendarRoute ? handleOpenNotes : () => message.info('Ya estás en la vista de notas.')}
+              notesActive={!isCalendarRoute}
               isViewer={isViewer}
             />
           </div>
@@ -806,7 +819,7 @@ function WorkspaceApp({
         <Content className="qa-workspace-content min-h-[calc(100dvh-64px)] overflow-auto p-4 sm:p-6 lg:p-8">
           <div className="qa-workspace-canvas w-full">
             <Suspense fallback={<PageLoader />}>
-              <PersonalNotesPage />
+              {isCalendarRoute ? <WorkspaceCalendarPage /> : <PersonalNotesPage />}
             </Suspense>
           </div>
         </Content>

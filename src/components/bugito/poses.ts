@@ -12,6 +12,7 @@ import despliegue from '../../assets/bugito/bugito-despliegue.webp';
 import cafe from '../../assets/bugito/bugito-cafe.webp';
 import mantenimiento from '../../assets/bugito/bugito-mantenimiento.webp';
 import ninja from '../../assets/bugito/bugito-ninja.webp';
+import owner from '../../assets/bugito/bugito-owner.webp';
 
 export type BugitoPose =
   | 'explorando'
@@ -27,7 +28,8 @@ export type BugitoPose =
   | 'despliegue'
   | 'cafe'
   | 'mantenimiento'
-  | 'ninja';
+  | 'ninja'
+  | 'owner';
 
 export const BUGITO_POSES: Record<BugitoPose, { src: string; width: number; height: number }> = {
   explorando: { src: explorando, width: 263, height: 320 },
@@ -44,4 +46,5 @@ export const BUGITO_POSES: Record<BugitoPose, { src: string; width: number; heig
   cafe: { src: cafe, width: 167, height: 320 },
   mantenimiento: { src: mantenimiento, width: 197, height: 320 },
   ninja: { src: ninja, width: 238, height: 320 },
+  owner: { src: owner, width: 240, height: 320 },
 };

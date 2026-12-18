@@ -24,6 +24,7 @@ import { getSprints } from '../../settings/services/settingsService';
 import { findProjectContext } from '../../workspace/services/workspaceService';
 import type { TestPlan } from '../types/model';
 import type { TestPlanDto } from '../types/api';
+import { buildWorkspacePlanQueries } from '../utils/workspacePlanQuery';
 
 function eventTypeFromApi(type?: TestPlanDto['eventType']) {
   return (
@@ -67,6 +68,10 @@ function mapTestPlan(document: TestPlanDto): TestPlan {
     description: document.description || '',
     date: document.date,
     time: document.time || undefined,
+    endTime: document.endTime || undefined,
+    timezone: document.timezone || undefined,
+    ownerId: document.ownerId || undefined,
+    attendeeIds: Array.isArray(document.attendeeIds) ? document.attendeeIds : undefined,
     attendees: document.attendees || undefined,
     owner: document.owner || undefined,
   };
@@ -81,6 +86,21 @@ export async function getTestPlans(projectId?: string) {
   });
 
   return documents.map(mapTestPlan);
+}
+
+/** Eventos de varios proyectos del workspace para el año visible. Sin proyectos no hay petición. */
+export async function getWorkspaceTestPlans(projectDocumentIds: string[], year: number) {
+  const queries = buildWorkspacePlanQueries(projectDocumentIds, year);
+  const batches = await Promise.all(
+    queries.map(query =>
+      listDocuments<TestPlanDto>('/api/test-plans', {
+        ...populateParams(['project', 'sprint']),
+        sort: 'date:asc',
+        ...query,
+      }),
+    ),
+  );
+  return batches.flat().map(mapTestPlan);
 }
 
 export async function saveTestPlan(plan: TestPlan) {
@@ -102,6 +122,8 @@ export async function saveTestPlan(plan: TestPlan) {
       impactModules: isTestEvent ? plan.impactModules || [] : [],
       date: plan.date,
       time: plan.time || null,
+      endTime: plan.endTime || null,
+      timezone: plan.timezone || null,
       attendees: plan.attendees || null,
       owner: plan.owner || null,
       testType: isTestEvent ? testTypeToApi(plan.testType || TestType.REGRESSION) : null,
@@ -109,6 +131,9 @@ export async function saveTestPlan(plan: TestPlan) {
       jiraId: isTestEvent ? plan.jiraId || null : null,
       description: plan.description || '',
     }),
+    // undefined = clave ausente (la API no toca los ids); null o valor se envían tal cual.
+    ...(plan.ownerId !== undefined ? { ownerId: plan.ownerId } : {}),
+    ...(plan.attendeeIds !== undefined ? { attendeeIds: plan.attendeeIds } : {}),
     organization: relation(context.organizationDocumentId),
     project: relation(context.documentId),
     sprint: isTestEvent ? relation(sprint?.id) : null,
