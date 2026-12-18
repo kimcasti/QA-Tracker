@@ -1,0 +1,2799 @@
+{
+  "kind": "qa-tracker/figma-wireframes",
+  "version": 1,
+  "project": "Proyecto de ejemplo",
+  "screens": [
+    {
+      "type": "frame",
+      "name": "Pantalla: Acceso",
+      "direction": "column",
+      "width": 1280,
+      "height": "hug",
+      "gap": 8,
+      "children": [
+        {
+          "type": "text",
+          "name": "Título de la pantalla",
+          "text": "ACCESO",
+          "size": 34,
+          "color": "#1F1F1F",
+          "width": "fill"
+        },
+        {
+          "type": "text",
+          "name": "Módulo y propósito",
+          "text": "Autenticación · Entrar con correo y contraseña",
+          "size": 16,
+          "color": "#5B5B5B",
+          "width": "fill"
+        },
+        {
+          "type": "frame",
+          "name": "Ventana",
+          "direction": "column",
+          "width": "fill",
+          "height": "hug",
+          "minHeight": 800,
+          "radius": 14,
+          "fill": "#FFFFFF",
+          "stroke": {
+            "color": "#1F1F1F",
+            "width": 2.2
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Barra del navegador",
+              "direction": "row",
+              "width": "fill",
+              "height": 56,
+              "padding": [
+                0,
+                40,
+                0,
+                23
+              ],
+              "gap": 37,
+              "align": "center",
+              "stroke": {
+                "color": "#1F1F1F",
+                "width": 2.2,
+                "sides": [
+                  "bottom"
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Controles",
+                  "direction": "row",
+                  "width": "hug",
+                  "height": "hug",
+                  "gap": 14,
+                  "align": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Controles: cerrar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: minimizar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: ampliar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Barra de direcciones",
+                  "direction": "row",
+                  "width": "fill",
+                  "height": 32,
+                  "radius": 16,
+                  "stroke": {
+                    "color": "#1F1F1F",
+                    "width": 1.8
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "name": "Cuerpo",
+              "direction": "row",
+              "width": "fill",
+              "height": "hug",
+              "minHeight": 744,
+              "padding": [
+                96,
+                40,
+                48,
+                40
+              ],
+              "justify": "center",
+              "align": "start",
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Contenido",
+                  "direction": "column",
+                  "width": 440,
+                  "height": "hug",
+                  "gap": 22,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Título",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Título",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 4,
+                          "padding": [
+                            0,
+                            0,
+                            6,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Texto del título",
+                              "text": "Iniciar sesión",
+                              "size": 30,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "svg",
+                              "name": "Subrayado",
+                              "width": 210,
+                              "height": 6,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"210\" height=\"6\" viewBox=\"0 0 210 6\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 2.5L209 3.5\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Correo",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Correo *",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Caja de texto",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "padding": [
+                            10,
+                            16,
+                            10,
+                            16
+                          ],
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "align": "center",
+                          "minHeight": 44,
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Texto de ejemplo",
+                              "width": 140,
+                              "height": 8,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"140\" height=\"8\" viewBox=\"0 0 140 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.5 -0.4 35 4 Q52.5 8.4 70 4 Q87.5 -0.4 105 4 Q122.5 8.4 140 4\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Contraseña",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Contraseña *",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Caja de texto",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "padding": [
+                            10,
+                            16,
+                            10,
+                            16
+                          ],
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "align": "center",
+                          "minHeight": 44,
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Texto de ejemplo",
+                              "width": 140,
+                              "height": 8,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"140\" height=\"8\" viewBox=\"0 0 140 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.5 -0.4 35 4 Q52.5 8.4 70 4 Q87.5 -0.4 105 4 Q122.5 8.4 140 4\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Recordarme en este equipo",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 14,
+                      "align": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Casilla",
+                          "direction": "row",
+                          "width": 22,
+                          "height": 22,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": []
+                        },
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Recordarme en este equipo",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Botones",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Botones",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "wrap": true,
+                          "gap": 16,
+                          "crossGap": 14,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Botón: Entrar",
+                              "direction": "row",
+                              "width": "hug",
+                              "height": 44,
+                              "padding": [
+                                0,
+                                24,
+                                0,
+                                24
+                              ],
+                              "minWidth": 110,
+                              "align": "center",
+                              "justify": "center",
+                              "radius": 10,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "fill": "#F7D774",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Etiqueta",
+                                  "text": "Entrar",
+                                  "size": 18,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Botón: Cancelar",
+                              "direction": "row",
+                              "width": "hug",
+                              "height": 44,
+                              "padding": [
+                                0,
+                                24,
+                                0,
+                                24
+                              ],
+                              "minWidth": 110,
+                              "align": "center",
+                              "justify": "center",
+                              "radius": 10,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Etiqueta",
+                                  "text": "Cancelar",
+                                  "size": 18,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Aviso",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Aviso",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "padding": [
+                            14,
+                            16,
+                            14,
+                            16
+                          ],
+                          "gap": 14,
+                          "align": "center",
+                          "radius": 10,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Signo",
+                              "direction": "row",
+                              "width": 28,
+                              "height": 28,
+                              "align": "center",
+                              "justify": "center",
+                              "radius": 14,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.8
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Signo de exclamación",
+                                  "text": "!",
+                                  "size": 20,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "name": "Texto del aviso",
+                              "text": "Correo o contraseña incorrectos. Inténtalo de nuevo.",
+                              "size": 17,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Nota",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        4,
+                        0,
+                        4,
+                        0
+                      ],
+                      "gap": 12,
+                      "align": "start",
+                      "children": [
+                        {
+                          "type": "svg",
+                          "name": "Icono: nota",
+                          "width": 20,
+                          "height": 24,
+                          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"24\" viewBox=\"0 0 20 24\" fill=\"none\" stroke=\"#5B5B5B\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 4V14H17M12 9L17 14L12 19\"/></svg>"
+                        },
+                        {
+                          "type": "text",
+                          "name": "Texto de la nota",
+                          "text": "Al entrar aceptas los términos del servicio.",
+                          "size": 16,
+                          "color": "#5B5B5B",
+                          "width": "fill"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "name": "Pantalla: Casos de prueba",
+      "direction": "column",
+      "width": 1280,
+      "height": "hug",
+      "gap": 8,
+      "children": [
+        {
+          "type": "text",
+          "name": "Título de la pantalla",
+          "text": "CASOS DE PRUEBA",
+          "size": 34,
+          "color": "#1F1F1F",
+          "width": "fill"
+        },
+        {
+          "type": "text",
+          "name": "Módulo y propósito",
+          "text": "Casos · Buscar y revisar los casos del proyecto",
+          "size": 16,
+          "color": "#5B5B5B",
+          "width": "fill"
+        },
+        {
+          "type": "frame",
+          "name": "Ventana",
+          "direction": "column",
+          "width": "fill",
+          "height": "hug",
+          "minHeight": 800,
+          "radius": 14,
+          "fill": "#FFFFFF",
+          "stroke": {
+            "color": "#1F1F1F",
+            "width": 2.2
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Barra del navegador",
+              "direction": "row",
+              "width": "fill",
+              "height": 56,
+              "padding": [
+                0,
+                40,
+                0,
+                23
+              ],
+              "gap": 37,
+              "align": "center",
+              "stroke": {
+                "color": "#1F1F1F",
+                "width": 2.2,
+                "sides": [
+                  "bottom"
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Controles",
+                  "direction": "row",
+                  "width": "hug",
+                  "height": "hug",
+                  "gap": 14,
+                  "align": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Controles: cerrar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: minimizar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: ampliar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Barra de direcciones",
+                  "direction": "row",
+                  "width": "fill",
+                  "height": 32,
+                  "radius": 16,
+                  "stroke": {
+                    "color": "#1F1F1F",
+                    "width": 1.8
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "name": "Cuerpo",
+              "direction": "row",
+              "width": "fill",
+              "height": "hug",
+              "minHeight": 744,
+              "align": "start",
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Barra lateral",
+                  "direction": "column",
+                  "width": 230,
+                  "height": "hug",
+                  "padding": [
+                    28,
+                    16,
+                    28,
+                    16
+                  ],
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Menú: Inicio",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "minHeight": 42,
+                      "padding": [
+                        0,
+                        16,
+                        0,
+                        16
+                      ],
+                      "align": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Inicio",
+                          "size": 18,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Menú: Casos de prueba",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "minHeight": 42,
+                      "padding": [
+                        0,
+                        16,
+                        0,
+                        16
+                      ],
+                      "align": "center",
+                      "fill": "#F7D774",
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 2.2
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Casos de prueba",
+                          "size": 18,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Menú: Ejecuciones",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "minHeight": 42,
+                      "padding": [
+                        0,
+                        16,
+                        0,
+                        16
+                      ],
+                      "align": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Ejecuciones",
+                          "size": 18,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Menú: Reportes",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "minHeight": 42,
+                      "padding": [
+                        0,
+                        16,
+                        0,
+                        16
+                      ],
+                      "align": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Reportes",
+                          "size": 18,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Contenido",
+                  "direction": "column",
+                  "width": "fill",
+                  "height": "hug",
+                  "minHeight": 744,
+                  "padding": [
+                    36,
+                    40,
+                    48,
+                    40
+                  ],
+                  "gap": 22,
+                  "stroke": {
+                    "color": "#1F1F1F",
+                    "width": 2.2,
+                    "sides": [
+                      "left"
+                    ]
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Título",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Título",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 4,
+                          "padding": [
+                            0,
+                            0,
+                            6,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Texto del título",
+                              "text": "Casos de prueba",
+                              "size": 30,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "svg",
+                              "name": "Subrayado",
+                              "width": 225,
+                              "height": 6,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"225\" height=\"6\" viewBox=\"0 0 225 6\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 2.5L224 3.5\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Pestañas",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Pestañas",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "wrap": true,
+                          "gap": 8,
+                          "crossGap": 8,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2,
+                            "sides": [
+                              "bottom"
+                            ]
+                          },
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Pestaña: Todos",
+                              "direction": "row",
+                              "width": "hug",
+                              "height": 44,
+                              "minWidth": 90,
+                              "padding": [
+                                0,
+                                20,
+                                0,
+                                20
+                              ],
+                              "align": "center",
+                              "justify": "center",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "fill": "#F7D774",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Etiqueta",
+                                  "text": "Todos",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Pestaña: Activos",
+                              "direction": "row",
+                              "width": "hug",
+                              "height": 44,
+                              "minWidth": 90,
+                              "padding": [
+                                0,
+                                20,
+                                0,
+                                20
+                              ],
+                              "align": "center",
+                              "justify": "center",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Etiqueta",
+                                  "text": "Activos",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Pestaña: Archivados",
+                              "direction": "row",
+                              "width": "hug",
+                              "height": 44,
+                              "minWidth": 90,
+                              "padding": [
+                                0,
+                                20,
+                                0,
+                                20
+                              ],
+                              "align": "center",
+                              "justify": "center",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "name": "Etiqueta",
+                                  "text": "Archivados",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "hug",
+                                  "align": "center"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Búsqueda",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Búsqueda",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": 44,
+                          "maxWidth": 520,
+                          "padding": [
+                            0,
+                            20,
+                            0,
+                            20
+                          ],
+                          "gap": 12,
+                          "align": "center",
+                          "radius": 22,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Icono: lupa",
+                              "width": 20,
+                              "height": 20,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M13 13L19 19\"/></svg>"
+                            },
+                            {
+                              "type": "text",
+                              "name": "Texto de ayuda",
+                              "text": "Buscar casos",
+                              "size": 17,
+                              "color": "#5B5B5B",
+                              "width": "fill"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Tabla",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Tabla",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Cabecera",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.6,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Columna: Nombre",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 44,
+                                  "padding": [
+                                    8,
+                                    12,
+                                    8,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "name": "Título de columna",
+                                      "text": "Nombre",
+                                      "size": 17,
+                                      "color": "#1F1F1F",
+                                      "width": "fill"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Columna: Módulo",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 44,
+                                  "padding": [
+                                    8,
+                                    12,
+                                    8,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "name": "Título de columna",
+                                      "text": "Módulo",
+                                      "size": 17,
+                                      "color": "#1F1F1F",
+                                      "width": "fill"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Columna: Estado",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 44,
+                                  "padding": [
+                                    8,
+                                    12,
+                                    8,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "name": "Título de columna",
+                                      "text": "Estado",
+                                      "size": 17,
+                                      "color": "#1F1F1F",
+                                      "width": "fill"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Columna: Responsable",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 44,
+                                  "padding": [
+                                    8,
+                                    12,
+                                    8,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "name": "Título de columna",
+                                      "text": "Responsable",
+                                      "size": 17,
+                                      "color": "#1F1F1F",
+                                      "width": "fill"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Fila 1",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.4,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 1.1",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 85,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"85\" height=\"8\" viewBox=\"0 0 85 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q21.3 -0.4 42.5 4 Q63.8 8.4 85 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 1.2",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 114,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"114\" height=\"8\" viewBox=\"0 0 114 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q19 -0.4 38 4 Q57 8.4 76 4 Q95 -0.4 114 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 1.3",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 143,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"143\" height=\"8\" viewBox=\"0 0 143 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.9 -0.4 35.8 4 Q53.6 8.4 71.5 4 Q89.4 -0.4 107.3 4 Q125.1 8.4 143 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 1.4",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 172,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"8\" viewBox=\"0 0 172 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.2 -0.4 34.4 4 Q51.6 8.4 68.8 4 Q86 -0.4 103.2 4 Q120.4 8.4 137.6 4 Q154.8 -0.4 172 4\"/></svg>"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Fila 2",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.4,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 2.1",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 172,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"8\" viewBox=\"0 0 172 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.2 -0.4 34.4 4 Q51.6 8.4 68.8 4 Q86 -0.4 103.2 4 Q120.4 8.4 137.6 4 Q154.8 -0.4 172 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 2.2",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 85,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"85\" height=\"8\" viewBox=\"0 0 85 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q21.3 -0.4 42.5 4 Q63.8 8.4 85 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 2.3",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 114,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"114\" height=\"8\" viewBox=\"0 0 114 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q19 -0.4 38 4 Q57 8.4 76 4 Q95 -0.4 114 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 2.4",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 143,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"143\" height=\"8\" viewBox=\"0 0 143 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.9 -0.4 35.8 4 Q53.6 8.4 71.5 4 Q89.4 -0.4 107.3 4 Q125.1 8.4 143 4\"/></svg>"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Fila 3",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.4,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 3.1",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 143,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"143\" height=\"8\" viewBox=\"0 0 143 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.9 -0.4 35.8 4 Q53.6 8.4 71.5 4 Q89.4 -0.4 107.3 4 Q125.1 8.4 143 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 3.2",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 172,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"8\" viewBox=\"0 0 172 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.2 -0.4 34.4 4 Q51.6 8.4 68.8 4 Q86 -0.4 103.2 4 Q120.4 8.4 137.6 4 Q154.8 -0.4 172 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 3.3",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 85,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"85\" height=\"8\" viewBox=\"0 0 85 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q21.3 -0.4 42.5 4 Q63.8 8.4 85 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 3.4",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 114,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"114\" height=\"8\" viewBox=\"0 0 114 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q19 -0.4 38 4 Q57 8.4 76 4 Q95 -0.4 114 4\"/></svg>"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Fila 4",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 4.1",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 114,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"114\" height=\"8\" viewBox=\"0 0 114 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q19 -0.4 38 4 Q57 8.4 76 4 Q95 -0.4 114 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 4.2",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 143,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"143\" height=\"8\" viewBox=\"0 0 143 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.9 -0.4 35.8 4 Q53.6 8.4 71.5 4 Q89.4 -0.4 107.3 4 Q125.1 8.4 143 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 4.3",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.4,
+                                    "sides": [
+                                      "right"
+                                    ]
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 172,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"172\" height=\"8\" viewBox=\"0 0 172 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.2 -0.4 34.4 4 Q51.6 8.4 68.8 4 Q86 -0.4 103.2 4 Q120.4 8.4 137.6 4 Q154.8 -0.4 172 4\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "name": "Celda 4.4",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": "hug",
+                                  "minHeight": 40,
+                                  "padding": [
+                                    0,
+                                    12,
+                                    0,
+                                    12
+                                  ],
+                                  "align": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Dato de ejemplo",
+                                      "width": 85,
+                                      "height": 8,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"85\" height=\"8\" viewBox=\"0 0 85 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q21.3 -0.4 42.5 4 Q63.8 8.4 85 4\"/></svg>"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Botones",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "wrap": true,
+                      "gap": 16,
+                      "crossGap": 14,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Botón: Nuevo caso",
+                          "direction": "row",
+                          "width": "hug",
+                          "height": 44,
+                          "padding": [
+                            0,
+                            24,
+                            0,
+                            24
+                          ],
+                          "minWidth": 110,
+                          "align": "center",
+                          "justify": "center",
+                          "radius": 10,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "fill": "#F7D774",
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Nuevo caso",
+                              "size": 18,
+                              "color": "#1F1F1F",
+                              "width": "hug",
+                              "align": "center"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Botón: Exportar",
+                          "direction": "row",
+                          "width": "hug",
+                          "height": 44,
+                          "padding": [
+                            0,
+                            24,
+                            0,
+                            24
+                          ],
+                          "minWidth": 110,
+                          "align": "center",
+                          "justify": "center",
+                          "radius": 10,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Exportar",
+                              "size": 18,
+                              "color": "#1F1F1F",
+                              "width": "hug",
+                              "align": "center"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "name": "Pantalla: Nueva ejecución",
+      "direction": "column",
+      "width": 1280,
+      "height": "hug",
+      "gap": 8,
+      "children": [
+        {
+          "type": "text",
+          "name": "Título de la pantalla",
+          "text": "NUEVA EJECUCIÓN",
+          "size": 34,
+          "color": "#1F1F1F",
+          "width": "fill"
+        },
+        {
+          "type": "text",
+          "name": "Módulo y propósito",
+          "text": "Ejecuciones · Registrar una ejecución de pruebas",
+          "size": 16,
+          "color": "#5B5B5B",
+          "width": "fill"
+        },
+        {
+          "type": "frame",
+          "name": "Ventana",
+          "direction": "column",
+          "width": "fill",
+          "height": "hug",
+          "minHeight": 800,
+          "radius": 14,
+          "fill": "#FFFFFF",
+          "stroke": {
+            "color": "#1F1F1F",
+            "width": 2.2
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Barra del navegador",
+              "direction": "row",
+              "width": "fill",
+              "height": 56,
+              "padding": [
+                0,
+                40,
+                0,
+                23
+              ],
+              "gap": 37,
+              "align": "center",
+              "stroke": {
+                "color": "#1F1F1F",
+                "width": 2.2,
+                "sides": [
+                  "bottom"
+                ]
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Controles",
+                  "direction": "row",
+                  "width": "hug",
+                  "height": "hug",
+                  "gap": 14,
+                  "align": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Controles: cerrar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: minimizar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Controles: ampliar",
+                      "direction": "row",
+                      "width": 14,
+                      "height": 14,
+                      "radius": 7,
+                      "stroke": {
+                        "color": "#1F1F1F",
+                        "width": 1.8
+                      },
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "name": "Barra de direcciones",
+                  "direction": "row",
+                  "width": "fill",
+                  "height": 32,
+                  "radius": 16,
+                  "stroke": {
+                    "color": "#1F1F1F",
+                    "width": 1.8
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "name": "Cuerpo",
+              "direction": "row",
+              "width": "fill",
+              "height": "hug",
+              "minHeight": 744,
+              "align": "start",
+              "children": [
+                {
+                  "type": "frame",
+                  "name": "Contenido",
+                  "direction": "column",
+                  "width": "fill",
+                  "height": "hug",
+                  "minHeight": 744,
+                  "padding": [
+                    36,
+                    40,
+                    48,
+                    40
+                  ],
+                  "gap": 22,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Título",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Título",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 4,
+                          "padding": [
+                            0,
+                            0,
+                            6,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Texto del título",
+                              "text": "Nueva ejecución",
+                              "size": 30,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "svg",
+                              "name": "Subrayado",
+                              "width": 225,
+                              "height": 6,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"225\" height=\"6\" viewBox=\"0 0 225 6\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 2.5L224 3.5\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Texto",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Texto",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 6,
+                          "padding": [
+                            6,
+                            0,
+                            6,
+                            0
+                          ],
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Línea 1",
+                              "width": 1200,
+                              "height": 20,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"20\" viewBox=\"0 0 1200 20\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 10 Q18.8 5.6 37.5 10 Q56.3 14.4 75 10 Q93.8 5.6 112.5 10 Q131.3 14.4 150 10 Q168.8 5.6 187.5 10 Q206.3 14.4 225 10 Q243.8 5.6 262.5 10 Q281.3 14.4 300 10 Q318.8 5.6 337.5 10 Q356.3 14.4 375 10 Q393.8 5.6 412.5 10 Q431.3 14.4 450 10 Q468.8 5.6 487.5 10 Q506.3 14.4 525 10 Q543.8 5.6 562.5 10 Q581.3 14.4 600 10 Q618.8 5.6 637.5 10 Q656.3 14.4 675 10 Q693.8 5.6 712.5 10 Q731.3 14.4 750 10 Q768.8 5.6 787.5 10 Q806.3 14.4 825 10 Q843.8 5.6 862.5 10 Q881.3 14.4 900 10 Q918.8 5.6 937.5 10 Q956.3 14.4 975 10 Q993.8 5.6 1012.5 10 Q1031.3 14.4 1050 10 Q1068.8 5.6 1087.5 10 Q1106.3 14.4 1125 10 Q1143.8 5.6 1162.5 10 Q1181.3 14.4 1200 10\"/></svg>"
+                            },
+                            {
+                              "type": "svg",
+                              "name": "Línea 2",
+                              "width": 1080,
+                              "height": 20,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1080\" height=\"20\" viewBox=\"0 0 1080 20\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 10 Q19.3 5.6 38.6 10 Q57.9 14.4 77.1 10 Q96.4 5.6 115.7 10 Q135 14.4 154.3 10 Q173.6 5.6 192.9 10 Q212.1 14.4 231.4 10 Q250.7 5.6 270 10 Q289.3 14.4 308.6 10 Q327.9 5.6 347.1 10 Q366.4 14.4 385.7 10 Q405 5.6 424.3 10 Q443.6 14.4 462.9 10 Q482.1 5.6 501.4 10 Q520.7 14.4 540 10 Q559.3 5.6 578.6 10 Q597.9 14.4 617.1 10 Q636.4 5.6 655.7 10 Q675 14.4 694.3 10 Q713.6 5.6 732.9 10 Q752.1 14.4 771.4 10 Q790.7 5.6 810 10 Q829.3 14.4 848.6 10 Q867.9 5.6 887.1 10 Q906.4 14.4 925.7 10 Q945 5.6 964.3 10 Q983.6 14.4 1002.9 10 Q1022.1 5.6 1041.4 10 Q1060.7 14.4 1080 10\"/></svg>"
+                            },
+                            {
+                              "type": "svg",
+                              "name": "Línea 3",
+                              "width": 660,
+                              "height": 20,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"660\" height=\"20\" viewBox=\"0 0 660 20\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 10 Q19.4 5.6 38.8 10 Q58.2 14.4 77.6 10 Q97.1 5.6 116.5 10 Q135.9 14.4 155.3 10 Q174.7 5.6 194.1 10 Q213.5 14.4 232.9 10 Q252.4 5.6 271.8 10 Q291.2 14.4 310.6 10 Q330 5.6 349.4 10 Q368.8 14.4 388.2 10 Q407.6 5.6 427.1 10 Q446.5 14.4 465.9 10 Q485.3 5.6 504.7 10 Q524.1 14.4 543.5 10 Q562.9 5.6 582.4 10 Q601.8 14.4 621.2 10 Q640.6 5.6 660 10\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Fila de campos",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 32,
+                      "align": "start",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Campo: Nombre",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Nombre *",
+                              "size": 17,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Caja de texto",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                16,
+                                10,
+                                16
+                              ],
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "align": "center",
+                              "minHeight": 44,
+                              "children": [
+                                {
+                                  "type": "svg",
+                                  "name": "Texto de ejemplo",
+                                  "width": 140,
+                                  "height": 8,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"140\" height=\"8\" viewBox=\"0 0 140 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.5 -0.4 35 4 Q52.5 8.4 70 4 Q87.5 -0.4 105 4 Q122.5 8.4 140 4\"/></svg>"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Campo: Responsable",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Responsable",
+                              "size": 17,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Caja de texto",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                16,
+                                10,
+                                16
+                              ],
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "align": "center",
+                              "minHeight": 44,
+                              "children": [
+                                {
+                                  "type": "svg",
+                                  "name": "Texto de ejemplo",
+                                  "width": 140,
+                                  "height": 8,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"140\" height=\"8\" viewBox=\"0 0 140 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.5 -0.4 35 4 Q52.5 8.4 70 4 Q87.5 -0.4 105 4 Q122.5 8.4 140 4\"/></svg>"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Fila de campos",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 32,
+                      "align": "start",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Campo: Módulo",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Módulo",
+                              "size": 17,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Lista desplegable",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                16,
+                                10,
+                                16
+                              ],
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "align": "center",
+                              "minHeight": 44,
+                              "justify": "between",
+                              "children": [
+                                {
+                                  "type": "svg",
+                                  "name": "Texto de ejemplo",
+                                  "width": 120,
+                                  "height": 8,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"8\" viewBox=\"0 0 120 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q20 -0.4 40 4 Q60 8.4 80 4 Q100 -0.4 120 4\"/></svg>"
+                                },
+                                {
+                                  "type": "svg",
+                                  "name": "Icono: desplegable",
+                                  "width": 14,
+                                  "height": 10,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"10\" viewBox=\"0 0 14 10\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 2L7 8L13 2\"/></svg>"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Campo: Fecha",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "text",
+                              "name": "Etiqueta",
+                              "text": "Fecha",
+                              "size": 17,
+                              "color": "#1F1F1F",
+                              "width": "fill"
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Selector de fecha",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                16,
+                                10,
+                                16
+                              ],
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "align": "center",
+                              "minHeight": 44,
+                              "justify": "between",
+                              "children": [
+                                {
+                                  "type": "svg",
+                                  "name": "Texto de ejemplo",
+                                  "width": 120,
+                                  "height": 8,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"8\" viewBox=\"0 0 120 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q20 -0.4 40 4 Q60 8.4 80 4 Q100 -0.4 120 4\"/></svg>"
+                                },
+                                {
+                                  "type": "svg",
+                                  "name": "Icono: calendario",
+                                  "width": 22,
+                                  "height": 20,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"22\" height=\"20\" viewBox=\"0 0 22 20\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"3\" width=\"20\" height=\"16\"/><path d=\"M1 8H21M6 1V5M16 1V5\"/></svg>"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Descripción",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Descripción",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Área de texto",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "padding": [
+                            16,
+                            16,
+                            16,
+                            16
+                          ],
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "align": "start",
+                          "minHeight": 104,
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Texto de ejemplo",
+                              "width": 140,
+                              "height": 8,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"140\" height=\"8\" viewBox=\"0 0 140 8\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M0 4 Q17.5 -0.4 35 4 Q52.5 8.4 70 4 Q87.5 -0.4 105 4 Q122.5 8.4 140 4\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Evidencia",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 6,
+                      "children": [
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Evidencia",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        },
+                        {
+                          "type": "frame",
+                          "name": "Zona de archivo",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "padding": [
+                            16,
+                            16,
+                            16,
+                            16
+                          ],
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2,
+                            "dash": [
+                              9,
+                              7
+                            ]
+                          },
+                          "align": "center",
+                          "minHeight": 68,
+                          "justify": "center",
+                          "children": [
+                            {
+                              "type": "svg",
+                              "name": "Icono: subir archivo",
+                              "width": 20,
+                              "height": 24,
+                              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"24\" viewBox=\"0 0 20 24\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 21V6M4 12L10 5L16 12\"/></svg>"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Campo: Es regresión",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "gap": 14,
+                      "align": "center",
+                      "maxWidth": 584,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Opción",
+                          "direction": "row",
+                          "width": 22,
+                          "height": 22,
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "radius": 11,
+                          "children": []
+                        },
+                        {
+                          "type": "text",
+                          "name": "Etiqueta",
+                          "text": "Es regresión",
+                          "size": 17,
+                          "color": "#1F1F1F",
+                          "width": "fill"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Lista",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Lista",
+                          "direction": "column",
+                          "width": "fill",
+                          "height": "hug",
+                          "stroke": {
+                            "color": "#1F1F1F",
+                            "width": 2.2
+                          },
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Elemento: Preparar el entorno",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "minHeight": 48,
+                              "padding": [
+                                0,
+                                14,
+                                0,
+                                14
+                              ],
+                              "gap": 14,
+                              "align": "center",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.4,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Casilla",
+                                  "direction": "row",
+                                  "width": 18,
+                                  "height": 18,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Texto del elemento",
+                                  "text": "Preparar el entorno",
+                                  "size": 18,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                },
+                                {
+                                  "type": "svg",
+                                  "name": "Icono: flecha",
+                                  "width": 10,
+                                  "height": 16,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"16\" viewBox=\"0 0 10 16\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 2L8 8L2 14\"/></svg>"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Elemento: Ejecutar los casos",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "minHeight": 48,
+                              "padding": [
+                                0,
+                                14,
+                                0,
+                                14
+                              ],
+                              "gap": 14,
+                              "align": "center",
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 1.4,
+                                "sides": [
+                                  "bottom"
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Casilla",
+                                  "direction": "row",
+                                  "width": 18,
+                                  "height": 18,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Texto del elemento",
+                                  "text": "Ejecutar los casos",
+                                  "size": 18,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                },
+                                {
+                                  "type": "svg",
+                                  "name": "Icono: flecha",
+                                  "width": 10,
+                                  "height": 16,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"16\" viewBox=\"0 0 10 16\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 2L8 8L2 14\"/></svg>"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Elemento: Revisar los resultados",
+                              "direction": "row",
+                              "width": "fill",
+                              "height": "hug",
+                              "minHeight": 48,
+                              "padding": [
+                                0,
+                                14,
+                                0,
+                                14
+                              ],
+                              "gap": 14,
+                              "align": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Casilla",
+                                  "direction": "row",
+                                  "width": 18,
+                                  "height": 18,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "children": []
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Texto del elemento",
+                                  "text": "Revisar los resultados",
+                                  "size": 18,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                },
+                                {
+                                  "type": "svg",
+                                  "name": "Icono: flecha",
+                                  "width": 10,
+                                  "height": 16,
+                                  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"16\" viewBox=\"0 0 10 16\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 2L8 8L2 14\"/></svg>"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Bloque · Tarjetas",
+                      "direction": "column",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        0,
+                        0,
+                        6,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "name": "Tarjetas",
+                          "direction": "row",
+                          "width": "fill",
+                          "height": "hug",
+                          "wrap": true,
+                          "gap": 20,
+                          "crossGap": 20,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "name": "Tarjeta: Plan de pruebas",
+                              "direction": "column",
+                              "width": 386.6,
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                10,
+                                18,
+                                10
+                              ],
+                              "gap": 10,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Imagen",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": 92,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "align": "center",
+                                  "justify": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Aspa",
+                                      "width": 363,
+                                      "height": 88,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"363\" height=\"88\" viewBox=\"0 0 363 88\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 1L362 87M362 1L1 87\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Título de la tarjeta",
+                                  "text": "Plan de pruebas",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Tarjeta: Matriz de casos",
+                              "direction": "column",
+                              "width": 386.6,
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                10,
+                                18,
+                                10
+                              ],
+                              "gap": 10,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Imagen",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": 92,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "align": "center",
+                                  "justify": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Aspa",
+                                      "width": 363,
+                                      "height": 88,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"363\" height=\"88\" viewBox=\"0 0 363 88\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 1L362 87M362 1L1 87\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Título de la tarjeta",
+                                  "text": "Matriz de casos",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "name": "Tarjeta: Informe final",
+                              "direction": "column",
+                              "width": 386.6,
+                              "height": "hug",
+                              "padding": [
+                                10,
+                                10,
+                                18,
+                                10
+                              ],
+                              "gap": 10,
+                              "stroke": {
+                                "color": "#1F1F1F",
+                                "width": 2.2
+                              },
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "name": "Imagen",
+                                  "direction": "row",
+                                  "width": "fill",
+                                  "height": 92,
+                                  "stroke": {
+                                    "color": "#1F1F1F",
+                                    "width": 1.8
+                                  },
+                                  "align": "center",
+                                  "justify": "center",
+                                  "children": [
+                                    {
+                                      "type": "svg",
+                                      "name": "Aspa",
+                                      "width": 363,
+                                      "height": 88,
+                                      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"363\" height=\"88\" viewBox=\"0 0 363 88\" fill=\"none\" stroke=\"#1F1F1F\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1 1L362 87M362 1L1 87\"/></svg>"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "name": "Título de la tarjeta",
+                                  "text": "Informe final",
+                                  "size": 17,
+                                  "color": "#1F1F1F",
+                                  "width": "fill"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "name": "Nota",
+                      "direction": "row",
+                      "width": "fill",
+                      "height": "hug",
+                      "padding": [
+                        4,
+                        0,
+                        4,
+                        0
+                      ],
+                      "gap": 12,
+                      "align": "start",
+                      "children": [
+                        {
+                          "type": "svg",
+                          "name": "Icono: nota",
+                          "width": 20,
+                          "height": 24,
+                          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"24\" viewBox=\"0 0 20 24\" fill=\"none\" stroke=\"#5B5B5B\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 4V14H17M12 9L17 14L12 19\"/></svg>"
+                        },
+                        {
+                          "type": "text",
+                          "name": "Texto de la nota",
+                          "text": "Los cambios se guardan al pulsar «Guardar».",
+                          "size": 16,
+                          "color": "#5B5B5B",
+                          "width": "fill"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

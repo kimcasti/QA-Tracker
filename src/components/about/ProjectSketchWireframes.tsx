@@ -2,7 +2,7 @@ import '@fontsource/patrick-hand/400.css';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BugitoEmpty } from '../bugito/BugitoEmpty';
 import { Alert, Button, Card, Collapse, Modal, Popconfirm, Skeleton, Tag, Typography } from 'antd';
-import { CopyOutlined, DownloadOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
+import { CopyOutlined, DownloadOutlined, LayoutOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
 import { deleteSketchVersion, generateSketches, hadServerResponse, loadSketches, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
 import { designSystemFromDraft, designSystemLabel, draftFromDesignSystem, hasDesignSystemErrors, validateDesignSystemDraft, type DesignSystem, type DesignSystemDraft } from '../../services/designSystem';
@@ -12,6 +12,7 @@ import { removeVersionById } from './aiOutputDeletion';
 import { copySvgText } from './sketch/copySvg';
 import { SketchSvgView } from './sketch/SketchSvgView';
 import { SectionToggleButton } from './SectionToggleButton';
+import { buildFigmaPayload } from './sketch/figmaLayout';
 import { buildBoardSvg, buildScreenSvg, serializeSvg, type SvgNode } from './sketch/sketchSvg';
 
 type Props = {
@@ -31,22 +32,30 @@ function downloadSvg(node: SvgNode, fileName: string) {
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString('es');
 
-// Descargar todo / Copiar para Figma de una versión: ambos usan el mismo string SVG.
+// Descargar todo / Copiar para Figma (SVG) / Copiar con Auto Layout (JSON para el plugin local de Figma).
+// Solo hay un aviso a la vez: el de la última copia sustituye al de la anterior.
 function useVersionActions(screens: SketchScreen[], projectName: string) {
-  const [copyState, setCopyState] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [copy, setCopy] = useState<{ kind: 'svg' | 'layout'; ok: boolean } | null>(null);
+  const noteId = useId();
   const downloadAll = () => downloadSvg(buildBoardSvg(screens), `bocetos-${slugify(projectName, 'proyecto')}.svg`);
-  const copyAll = async () => {
-    setCopyState('idle');
-    const ok = await copySvgText(serializeSvg(buildBoardSvg(screens)));
-    setCopyState(ok ? 'ok' : 'fail');
+  const copyAs = async (kind: 'svg' | 'layout') => {
+    setCopy(null);
+    const text = kind === 'svg' ? serializeSvg(buildBoardSvg(screens)) : JSON.stringify(buildFigmaPayload(screens, projectName));
+    const ok = await copySvgText(text);
+    setCopy({ kind, ok });
   };
   const buttons = <>
     <Button className="!min-h-11" icon={<DownloadOutlined />} onClick={downloadAll}>Descargar todo (SVG)</Button>
-    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAll()}>Copiar para Figma</Button>
+    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAs('svg')}>Copiar para Figma</Button>
+    <Button className="!min-h-11" icon={<LayoutOutlined />} aria-describedby={noteId} onClick={() => void copyAs('layout')}>Copiar con Auto Layout</Button>
   </>;
+  // La nota va en `feedback`, que cada sitio pinta una sola vez justo debajo de la fila de botones.
   const feedback = <>
-    {copyState === 'ok' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. Abre tu archivo de Figma y pulsa Ctrl+V para pegarlo como capas editables.</Typography.Paragraph>}
-    {copyState === 'fail' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Usa «Descargar todo (SVG)» y arrastra el archivo a Figma." />}
+    <Typography.Paragraph id={noteId} className="text-qa-secondary !mb-3 text-sm">«Copiar con Auto Layout» requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.</Typography.Paragraph>
+    {copy?.ok && copy.kind === 'svg' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. Abre tu archivo de Figma y pulsa Ctrl+V para pegarlo como capas editables.</Typography.Paragraph>}
+    {copy?.ok && copy.kind === 'layout' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. En Figma, abre el plugin «QA Tracker · Bocetos» y pega con Ctrl+V.</Typography.Paragraph>}
+    {copy && !copy.ok && copy.kind === 'svg' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Usa «Descargar todo (SVG)» y arrastra el archivo a Figma." />}
+    {copy && !copy.ok && copy.kind === 'layout' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Comprueba que el navegador permita el acceso al portapapeles y vuelve a pulsar «Copiar con Auto Layout»." />}
   </>;
   return { buttons, feedback };
 }

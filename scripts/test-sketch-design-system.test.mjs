@@ -162,12 +162,55 @@ try {
   const older = region().locator('.ant-collapse-item').filter({ hasText: /^\s*\d/ }).last();
   await region().locator('.ant-collapse .ant-collapse .ant-collapse-header').first().click();
   await expect(region().getByRole('button', { name: 'Copiar para Figma' })).toHaveCount(2);
+  await expect(region().getByRole('button', { name: 'Copiar con Auto Layout' })).toHaveCount(2);
   await expect(region().getByRole('button', { name: 'Descargar todo (SVG)' })).toHaveCount(2);
   await expect(tagIn(region().locator('.ant-collapse .ant-collapse .ant-collapse-panel, .ant-collapse .ant-collapse .ant-collapse-content'), /Ant Design/)).toHaveCount(0);
   await expect(tagIn(region().locator('.ant-collapse .ant-collapse .ant-collapse-header'), /Ant Design/)).toHaveCount(0);
   await mount({}, { versions: [sketch({ designSystem: antd })] }); const withDs = await downloadText();
   await mount({}, { versions: [sketch()] }); const withoutDs = await downloadText();
   assert.match(withDs, /<svg/); assert.equal(withDs, withoutDs, 'El SVG exportado no depende del designSystem');
+
+  // 7b) «Copiar con Auto Layout»: copia el JSON del plugin y los avisos de una copia sustituyen a los de la otra.
+  await mount({}, { versions: [sketch()] });
+  await page.evaluate(() => {
+    window.__clip = null; window.__clipFail = false;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { if (window.__clipFail) throw new Error('denegado'); window.__clip = text; } } });
+  });
+  const layoutButton = region().getByRole('button', { name: 'Copiar con Auto Layout' }), svgButton = region().getByRole('button', { name: 'Copiar para Figma' });
+  const layoutOk = region().getByRole('status').filter({ hasText: 'abre el plugin «QA Tracker · Bocetos» y pega con Ctrl+V.' });
+  const svgOk = region().getByRole('status').filter({ hasText: 'Abre tu archivo de Figma y pulsa Ctrl+V' });
+  // Nota del plugin: siempre visible, una sola, debajo de la fila de botones y enlazada con aria-describedby.
+  const pluginNote = region().getByText('«Copiar con Auto Layout» requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.', { exact: true });
+  const noteChecks = async () => {
+    await expect(pluginNote).toHaveCount(1); await expect(pluginNote).toBeVisible();
+    const noteId = await layoutButton.getAttribute('aria-describedby');
+    assert.ok(noteId, 'El botón tiene aria-describedby');
+    assert.equal(await pluginNote.getAttribute('id'), noteId, 'aria-describedby apunta a la nota');
+    assert.equal(await page.locator(`[id="${noteId}"]`).count(), 1, 'id único');
+    const [row, note] = await Promise.all([layoutButton.evaluate(el => el.parentElement.getBoundingClientRect().toJSON()), pluginNote.evaluate(el => el.getBoundingClientRect().toJSON())]);
+    assert.ok(note.top >= row.bottom - 1, 'La nota queda debajo de la fila de botones');
+    assert.equal(await noOverflow(), true, 'Nota sin desbordamiento horizontal');
+  };
+  await noteChecks();
+  await page.screenshot({ path: join(scratch, 'nota-plugin-escritorio.png'), animations: 'disabled', clip: await layoutButton.evaluate(el => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 8), width: innerWidth, height: r.height + 140 }; }) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noteChecks();
+  await page.screenshot({ path: join(scratch, 'nota-plugin-movil.png'), animations: 'disabled', clip: await layoutButton.evaluate(el => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 8), width: innerWidth, height: Math.min(r.height + 140, 400) }; }) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await layoutButton.click(); await expect(layoutOk).toHaveCount(1); await expect(svgOk).toHaveCount(0);
+  const copied = JSON.parse(await page.evaluate(() => window.__clip));
+  assert.equal(copied.kind, 'qa-tracker/figma-wireframes'); assert.equal(copied.version, 1); assert.equal(copied.project, 'Proyecto ficticio');
+  assert.deepEqual(copied.screens.map(screen => [screen.name, screen.width, screen.height]), [['Pantalla: Inicio', 1280, 'hug']]);
+  assert.ok(JSON.stringify(copied).includes('Botón: Entrar'));
+  await svgButton.click(); await expect(svgOk).toHaveCount(1); await expect(layoutOk).toHaveCount(0);
+  assert.match(await page.evaluate(() => window.__clip), /^<svg/, 'Copiar para Figma sigue copiando el SVG');
+  await page.evaluate(() => { window.__clipFail = true; });
+  await layoutButton.click();
+  const failure = region().getByRole('alert').filter({ hasText: 'Copiar con Auto Layout' });
+  await expect(failure).toHaveCount(1); await expect(svgOk).toHaveCount(0); await expect(layoutOk).toHaveCount(0);
+  assert.equal(/arrastr|SVG/.test(await failure.innerText()), false, 'El aviso de fallo no sugiere arrastrar nada');
+  await svgButton.click();
+  await expect(region().getByRole('alert').filter({ hasText: 'arrastra el archivo a Figma' })).toHaveCount(1); await expect(failure).toHaveCount(0);
 
   // 8) Sin canGenerate: sin sección, con etiqueta.
   await mount({ canGenerate: false }, { versions: [sketch({ designSystem: antd })] });
