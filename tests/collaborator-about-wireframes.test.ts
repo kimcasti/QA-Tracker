@@ -3,72 +3,97 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   ABOUT_TAB_KEYS,
-  COLLABORATOR_ABOUT_TABS,
   getAvailableAboutTabs,
   getIaTabLabel,
   resolveAboutTab,
 } from '../src/components/about/aboutTabs';
 import { getAccessPermissions } from '../src/modules/workspace/utils/accessPermissions';
 import { applyArchivedProjectAccess } from '../src/modules/workspace/utils/archivedProjectAccess';
-import { DESIGNER_BRIEF_HINT, getWireframeAccess } from '../src/modules/workspace/utils/wireframeAccess';
+import { getWireframeAccess } from '../src/modules/workspace/utils/wireframeAccess';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
-test('Acerca de de Developer y Designer: solo contexto e ia, con la etiqueta «Wireframes»', () => {
-  for (const showAccountsTab of [true, false]) {
-    assert.deepEqual(getAvailableAboutTabs({ showAccountsTab, isCollaborator: true }), ['contexto', 'ia']);
-  }
-  assert.deepEqual([...COLLABORATOR_ABOUT_TABS], ['contexto', 'ia']);
+test('Acerca de de Developer y Designer: las mismas pestañas que el resto, con la etiqueta «Wireframes»', () => {
+  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: true }), ['contexto', 'ia', 'cuentas', 'acceso']);
+  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: false }), ['contexto', 'ia', 'acceso']);
   assert.equal(getIaTabLabel(true), 'Wireframes');
 });
 
 test('los demás roles conservan las pestañas y la etiqueta de siempre', () => {
-  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: true, isCollaborator: false }), ['contexto', 'ia', 'cuentas', 'acceso']);
-  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: false, isCollaborator: false }), ['contexto', 'ia', 'acceso']);
+  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: true }), ['contexto', 'ia', 'cuentas', 'acceso']);
+  assert.deepEqual(getAvailableAboutTabs({ showAccountsTab: false }), ['contexto', 'ia', 'acceso']);
   assert.equal(getIaTabLabel(false), 'IA y wireframes');
 });
 
-test('?tab=cuentas y ?tab=acceso caen en contexto para Developer y Designer', () => {
-  const available = getAvailableAboutTabs({ showAccountsTab: true, isCollaborator: true });
-  assert.equal(resolveAboutTab('cuentas', available), 'contexto');
-  assert.equal(resolveAboutTab('acceso', available), 'contexto');
-  assert.equal(resolveAboutTab('ia', available), 'ia');
-  for (const key of ABOUT_TAB_KEYS) {
-    assert.equal(resolveAboutTab(key, getAvailableAboutTabs({ showAccountsTab: true, isCollaborator: false })), key);
-  }
+test('?tab=cuentas y ?tab=acceso abren su pestaña para Developer y Designer; sin entornos, cuentas cae en contexto', () => {
+  const available = getAvailableAboutTabs({ showAccountsTab: true });
+  assert.equal(resolveAboutTab('cuentas', available), 'cuentas');
+  assert.equal(resolveAboutTab('acceso', available), 'acceso');
+  assert.equal(resolveAboutTab('cuentas', getAvailableAboutTabs({ showAccountsTab: false })), 'contexto');
+  for (const key of ABOUT_TAB_KEYS) assert.equal(resolveAboutTab(key, available), key);
 });
 
-test('AboutView oculta para colaboradores el botón y el panel de minutas, las métricas y la salud', () => {
+test('AboutView muestra a colaboradores el botón y el panel de minutas, las cuentas y el acceso; sigue ocultando métricas y salud', () => {
   const about = read('components/AboutView.tsx');
-  assert.match(about, /\{!isCollaborator \? \(\s+<HeaderSquareButton\s+label="Abrir minutas de reunión"/);
+  assert.match(about, /<HeaderSquareButton\s+label="Abrir minutas de reunión"/);
+  assert.doesNotMatch(about, /\{!isCollaborator \? \(\s+<HeaderSquareButton\s+label="Abrir minutas de reunión"/);
   assert.match(about, /\{!isCollaborator \? \(\s+<ProjectHeaderMetrics/);
   assert.match(about, /\{!isCollaborator \? \(\s+<ProjectProgressHealth/);
-  assert.match(about, /\{isCollaborator \? null : <MeetingNotesDrawer/);
+  assert.doesNotMatch(about, /isCollaborator \? null : <MeetingNotesDrawer/);
+  assert.match(about, /<MeetingNotesDrawer/);
   assert.match(about, /\{isCollaborator \? null : <UpgradeModal/);
   assert.match(about, /\{isCollaborator \? null : <ProjectEditModal/);
-  assert.match(about, /\.\.\.\(showAccountsTab && !isCollaborator/);
-  assert.match(about, /\.\.\.\(isCollaborator \? \[\] : \[\{\s+key: 'acceso'/);
+  assert.match(about, /\.\.\.\(showAccountsTab\s+\? \[/);
+  assert.match(about, /key: 'acceso'/);
+  assert.doesNotMatch(about, /isCollaborator \? \[\] : \[\{\s+key: 'acceso'/);
   assert.match(about, /label: getIaTabLabel\(isCollaborator\)/);
 });
 
-test('AboutView desactiva las consultas que dan 403 a Developer y Designer', () => {
+test('AboutView desactiva las consultas que dan 403 a Developer y Designer, y activa las que ya pueden', () => {
   const about = read('components/AboutView.tsx');
   assert.match(about, /const dataProjectId = isCollaborator \? undefined : project\.id/);
-  for (const hook of ['useFunctionalities', 'useTestCases', 'useBugs', 'useMeetingNotes']) {
+  for (const hook of ['useFunctionalities', 'useTestCases', 'useBugs']) {
     assert.match(about, new RegExp(`${hook}\\(\\s*dataProjectId`), hook);
   }
-  assert.match(about, /useParticipantDirectoryMembers\(!isCollaborator\)/);
+  // Minutas, directorio de participantes y cuentas de prueba: se consultan también para colaboradores.
+  assert.match(about, /useMeetingNotes\(project\.id\)/);
+  assert.match(about, /useParticipantDirectoryMembers\(\)/);
+  assert.match(about, /useEnvironmentAccounts\(project\.documentId, showAccountsTab\)/);
+  // El equipo de la organización (expone correos) sigue desactivado para ellos.
   assert.match(about, /enabled: Boolean\(activeMembership\?\.organization\?\.documentId\) && !isCollaborator/);
-  assert.match(about, /showAccountsTab && !isCollaborator/);
-  // Ningún hook de datos sigue recibiendo `project.id` sin pasar por el filtro.
-  assert.doesNotMatch(about, /use(Functionalities|TestCases|Bugs|MeetingNotes)\(\s*project\.id/);
+  // Los hooks de datos con 403 no reciben `project.id` sin pasar por el filtro.
+  assert.doesNotMatch(about, /use(Functionalities|TestCases|Bugs)\(\s*project\.id/);
 });
 
-test('AboutView no ofrece generar, regenerar ni borrar salidas de IA a colaboradores', () => {
+test('minutas: los colaboradores crean pero no editan, no eliminan ni usan la IA', () => {
   const about = read('components/AboutView.tsx');
-  // Los botones de generar exigen editar el proyecto y la IA por rol; borrar exige canManageAiOutputs.
+  assert.match(about, /canCreate=\{canCreateMeetingNotes\}/);
+  // Una minuta existente nunca se abre sin permiso de editar.
+  assert.match(about, /if \(note && !canEditMeetingNotes\) return;/);
+  // Editar, eliminar y la IA siguen dependiendo de sus permisos de siempre.
+  assert.match(about, /canEdit=\{canEditMeetingNotes\}\s+onEdit=\{startMeetingForm\}/);
+  assert.match(about, /editingMeetingNote && canEditMeetingNotes/);
+  assert.match(about, /\{canUseAi \? \(\s+<Button\s+type="default"\s+icon=\{<RobotOutlined \/>\}\s+onClick=\{\(\) => void handleImproveMeetingNotes/);
+  const drawer = read('components/about/MeetingNotesDrawer.tsx');
+  assert.match(drawer, /\.\.\.\(canEdit \|\| canCreate/);
+  const designer = getAccessPermissions('designer');
+  assert.equal(designer.canUseAiByRole, false);
+  assert.equal(designer.canEditMeetingNotes, false);
+});
+
+test('Acceso para colaboradores: nombres del directorio del proyecto (sin correos), sin el equipo de la organización', () => {
+  const about = read('components/AboutView.tsx');
+  assert.match(about, /useProjectDirectoryMembers\(project\.documentId, isCollaborator\)/);
+  assert.match(about, /if \(isCollaborator\) \{\s+return projectDirectoryMembers\s+\.filter\(member => !member\.isExternal\)\s+\.map\(member => \(\{ documentId: member\.id, name: member\.fullName \}\)\);/);
+});
+
+test('AboutView no ofrece generar análisis ni borrar análisis y brief a colaboradores', () => {
+  const about = read('components/AboutView.tsx');
+  // «Generar análisis» exige editar el proyecto y la IA por rol; borrar análisis y brief, canManageAiOutputs.
   assert.match(about, /iaSections\.insights && canEditProject && canUseAi/);
   assert.match(about, /const canManageAiOutputs = canEditProject && canUseAiByRole/);
+  // El brief tiene su propio permiso (rol, plan y no archivado), distinto del de editar el proyecto.
+  assert.match(about, /iaSections\.insights && wireframeAccess\.canGenerateBrief/);
   const permissions = getAccessPermissions('designer');
   assert.equal(permissions.canEditProject, false);
   assert.equal(permissions.canUseAiByRole, false);
@@ -81,7 +106,10 @@ test('AboutView pasa a wireframes y bocetos el permiso de rol, plan y proyecto',
   const about = read('components/AboutView.tsx');
   assert.equal(about.match(/canGenerate=\{wireframeAccess\.canGenerate\}/g)?.length, 2);
   assert.match(about, /canUpdate=\{wireframeAccess\.canUpdate\}/);
-  assert.equal(about.match(/briefHint=\{isDesigner \? DESIGNER_BRIEF_HINT : undefined\}/g)?.length, 2);
+  // Eliminar versiones tiene su permiso propio, separado de gestionar las salidas de IA.
+  assert.equal(about.match(/canDelete=\{wireframeAccess\.canDelete\}/g)?.length, 2);
+  assert.doesNotMatch(about, /canDelete=\{canManageAiOutputs\}/);
+  assert.doesNotMatch(about, /briefHint=/);
   assert.doesNotMatch(about, /canGenerate=\{canUseAi\}/);
 });
 
@@ -103,17 +131,39 @@ test('canGenerate de los roles de siempre es idéntico al canUseAi de antes, tam
   }
 });
 
-test('Developer no genera; Designer genera sin actualizar ni eliminar; sin IA en el plan nadie genera', () => {
+test('Developer no hace nada; Designer genera, revisa, elimina y crea el brief; sin IA en el plan no se genera pero sí se elimina', () => {
   const base = (role: string, plan: boolean, archived = false) => {
     const permissions = getAccessPermissions(role);
     return getWireframeAccess({ ...permissions, canUseAiByPlan: plan, isArchivedProject: archived });
   };
-  assert.deepEqual(base('developer', true), { canGenerate: false, canUpdate: false });
-  assert.deepEqual(base('designer', true), { canGenerate: true, canUpdate: false });
-  assert.deepEqual(base('designer', false), { canGenerate: false, canUpdate: false });
-  assert.deepEqual(base('owner', true), { canGenerate: true, canUpdate: true });
-  assert.deepEqual(base('qa-engineer', true), { canGenerate: true, canUpdate: true });
-  // Eliminar sigue oculto: depende de canEditProject y canUseAiByRole, que Designer no tiene.
+  const none = { canGenerate: false, canUpdate: false, canDelete: false, canGenerateBrief: false };
+  const all = { canGenerate: true, canUpdate: true, canDelete: true, canGenerateBrief: true };
+  assert.deepEqual(base('developer', true), none);
+  assert.deepEqual(base('developer', false), none);
+  assert.deepEqual(base('viewer', true), none);
+  assert.deepEqual(base('designer', true), all);
+  // Sin IA en el plan: no se genera, ni se revisa, ni se crea el brief; eliminar no exige IA.
+  assert.deepEqual(base('designer', false), { ...none, canDelete: true });
+  assert.deepEqual(base('owner', true), all);
+  // qa-engineer y manager ven lo mismo que antes: generan y revisan, pero no eliminan ni crean el brief.
+  for (const role of ['qa-engineer', 'manager']) {
+    assert.deepEqual(base(role, true), { ...all, canDelete: false, canGenerateBrief: false }, role);
+    assert.deepEqual(base(role, false), none, role);
+  }
+  assert.deepEqual(base('qa-lead', true), all);
+  assert.deepEqual(base('owner', false), { ...none, canDelete: true });
+  // Proyecto archivado: nadie genera, revisa, elimina ni crea el brief.
+  for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager', 'viewer', 'developer', 'designer']) {
+    for (const plan of [true, false]) assert.deepEqual(base(role, plan, true), none, `${role} archivado plan=${plan}`);
+  }
+  // Con los permisos que deja applyArchivedProjectAccess también queda todo cerrado.
+  const archivedAccess = applyArchivedProjectAccess({
+    ...getAccessPermissions('designer'), isViewer: true, canManageCycleConfig: false, canAccessSettings: false, canMutateWorkspace: false, canUseAi: false,
+  });
+  assert.deepEqual(getWireframeAccess({ ...archivedAccess, canUseAiByPlan: true, isArchivedProject: true }), none);
+  assert.equal(archivedAccess.canDeleteWireframes, false);
+  assert.equal(archivedAccess.canGenerateWireframeBrief, false);
+  // Designer sigue sin poder editar el proyecto ni gestionar las salidas de IA (borrar análisis o brief).
   const designer = getAccessPermissions('designer');
   assert.equal(designer.canEditProject && designer.canUseAiByRole, false);
 });
@@ -135,15 +185,22 @@ test('ProjectWireframes nunca llama a updateWireframe sin permiso de actualizar'
   assert.match(component, /const deleteVersion = canDelete && !busy \? removeVersion : undefined/);
 });
 
-test('sin brief, a Designer se le pide que lo solicite a un Owner o QA Lead (wireframes y bocetos)', () => {
-  assert.equal(DESIGNER_BRIEF_HINT, 'Pide a un Owner o QA Lead que genere el brief del proyecto.');
+test('sin brief, wireframes y bocetos piden generarlo (ya no se remite a un Owner)', () => {
   const wireframes = read('components/about/ProjectWireframes.tsx');
   const sketches = read('components/about/ProjectSketchWireframes.tsx');
   assert.match(wireframes, /briefHint \?\? 'Genera el brief del proyecto para habilitar esta acción\.'/);
   assert.match(sketches, /briefHint \?\? 'Genera el brief del proyecto para habilitar esta acción\.'/);
 });
 
-test('AboutView cambia para colaboradores la frase del brief por una de consulta', () => {
+test('AboutView cambia la frase del brief: consulta para Developer, consulta y genera para Designer', () => {
   const about = read('components/AboutView.tsx');
-  assert.match(about, /isCollaborator\s*\? 'Consulta el análisis y el brief guardados del proyecto\.'\s*: 'Genera el brief desde el objetivo/);
+  assert.match(about, /isDesigner\s*\? 'Consulta el análisis guardado y genera el brief del proyecto\.'\s*: isCollaborator\s*\? 'Consulta el análisis y el brief guardados del proyecto\.'\s*: 'Genera el brief desde el objetivo/);
+});
+
+test('el brief del Designer se guarda con el endpoint propio; quien edita el proyecto sigue con saveProject', () => {
+  const about = read('components/AboutView.tsx');
+  assert.match(about, /if \(canEditProject\) \{\s+await saveProject\(\{ \.\.\.project, aiWireframeBrief, aiWireframeBriefContextHash \}\);\s+\} else \{[\s\S]*?await saveWireframeBrief\(\{ documentId: project\.documentId/);
+  // El brief no pasa por canUseAi (que el Designer no tiene): valida con su propio permiso.
+  assert.match(about, /ensureAiProvider\(wireframeAccess\.canGenerateBrief\)/);
+  assert.doesNotMatch(about, /DESIGNER_BRIEF_HINT/);
 });

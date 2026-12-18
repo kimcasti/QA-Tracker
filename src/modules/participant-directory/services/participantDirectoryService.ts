@@ -10,6 +10,15 @@ export async function getParticipantDirectoryMembers(): Promise<ParticipantDirec
   return response.data?.data || [];
 }
 
+/** Solo los miembros con cuenta que tienen acceso al proyecto (sin contactos externos). */
+export async function getProjectDirectoryMembers(projectId: string): Promise<ParticipantDirectoryMember[]> {
+  const response = await Http.get<ParticipantDirectoryMembersResponse>(
+    '/api/participant-directory/members',
+    { params: { projectId } },
+  );
+  return response.data?.data || [];
+}
+
 export async function createExternalParticipant(input: {
   name: string;
   role?: string;

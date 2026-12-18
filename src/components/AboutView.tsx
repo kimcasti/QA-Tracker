@@ -81,7 +81,7 @@ import { useFunctionalities } from '../modules/functionalities/hooks/useFunction
 import { useMeetingNotes } from '../modules/meeting-notes/hooks/useMeetingNotes';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
 import { canonicalizeParticipantValues } from '../modules/participant-directory/utils/participantOptions';
-import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
+import { useParticipantDirectoryMembers, useProjectDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
 import {
   createExternalParticipant,
   getParticipantDirectoryMembers,
@@ -101,7 +101,7 @@ import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { toApiError } from '../config/http';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { memberHasProjectAccess } from '../modules/organization-team/utils/teamRoles';
-import { DESIGNER_BRIEF_HINT, getWireframeAccess } from '../modules/workspace/utils/wireframeAccess';
+import { getWireframeAccess } from '../modules/workspace/utils/wireframeAccess';
 import {
   BugStatus,
   ProjectStatus,
@@ -657,14 +657,18 @@ export default function AboutView({ project }: AboutViewProps) {
     canUseAiByPlan,
     canEditProject,
     canEditMeetingNotes,
+    canCreateMeetingNotes,
     isCollaborator,
     activeRoleCode,
     canGenerateWireframes,
     canUpdateWireframes,
+    canDeleteWireframes,
+    canGenerateWireframeBrief,
     isArchivedProject,
   } = useWorkspaceAccess();
-  const { save: saveProject } = useProjects();
-  // Developer y Designer no consultan funcionalidades, casos, bugs ni minutas aquí: sin proyecto no hay consulta.
+  const { save: saveProject, saveBrief: saveWireframeBrief } = useProjects();
+  // Developer y Designer no consultan funcionalidades, casos ni bugs aquí (403): sin proyecto no hay consulta.
+  // Las minutas sí las ven.
   const dataProjectId = isCollaborator ? undefined : project.id;
   const { data: functionalities = [], isLoading: isLoadingFunctionalities } = useFunctionalities(
     dataProjectId,
@@ -676,12 +680,16 @@ export default function AboutView({ project }: AboutViewProps) {
     isLoading: isLoadingNotes,
     save: saveMeetingNote,
     delete: deleteMeetingNote,
-  } = useMeetingNotes(dataProjectId);
+  } = useMeetingNotes(project.id);
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
-    useParticipantDirectoryMembers(!isCollaborator);
+    useParticipantDirectoryMembers();
+  // Developer y Designer no pueden listar el equipo: «Acceso» usa los nombres del directorio del proyecto.
+  const { data: projectDirectoryMembers = [] } = useProjectDirectoryMembers(project.documentId, isCollaborator);
   const wireframeAccess = getWireframeAccess({
     canGenerateWireframes,
     canUpdateWireframes,
+    canDeleteWireframes,
+    canGenerateWireframeBrief,
     canUseAiByPlan,
     isArchivedProject,
   });
@@ -816,6 +824,7 @@ export default function AboutView({ project }: AboutViewProps) {
   const organizationTeamQuery = useQuery({
     queryKey: ['organization-team', 'about-view'],
     queryFn: getOrganizationTeam,
+    // Developer y Designer no pueden listar el equipo (expone correos): ven los nombres del directorio.
     enabled: Boolean(activeMembership?.organization?.documentId) && !isCollaborator,
     staleTime: 60_000,
   });
@@ -834,6 +843,13 @@ export default function AboutView({ project }: AboutViewProps) {
       return [];
     }
 
+    // Colaboradores: solo nombres de los miembros con acceso a este proyecto (sin correos; los externos tienen su panel).
+    if (isCollaborator) {
+      return projectDirectoryMembers
+        .filter(member => !member.isExternal)
+        .map(member => ({ documentId: member.id, name: member.fullName }));
+    }
+
     return (organizationTeamQuery.data?.members || []).filter(member => {
       if (member.status !== 'active') {
         return false;
@@ -841,7 +857,7 @@ export default function AboutView({ project }: AboutViewProps) {
 
       return memberHasProjectAccess(member, project.documentId as string);
     });
-  }, [organizationTeamQuery.data?.members, project.documentId]);
+  }, [organizationTeamQuery.data?.members, projectDirectoryMembers, isCollaborator, project.documentId]);
 
   const headerDate = projectDateLabel(project);
 
@@ -909,6 +925,8 @@ export default function AboutView({ project }: AboutViewProps) {
 
   // Prepara el formulario (nueva minuta o edición) y abre su pestaña.
   const startMeetingForm = (note?: MeetingNote) => {
+    // Quien solo puede crear nunca abre una minuta existente.
+    if (note && !canEditMeetingNotes) return;
     const participants = note?.participants
       ? note.participants
           .split(',')
@@ -959,8 +977,9 @@ export default function AboutView({ project }: AboutViewProps) {
     if (editingMeetingNote?.id === note.id) closeMeetingForm();
   };
 
-  const ensureAiProvider = async () => {
-    if (!canUseAi) {
+  // `allowed` sustituye a `canUseAi` en acciones con su propio permiso (el brief del Designer).
+  const ensureAiProvider = async (allowed = canUseAi) => {
+    if (!allowed) {
       setIsUpgradeModalOpen(true);
       message.warning('Las funciones IA en esta vista están disponibles en el plan Growth.');
       return false;
@@ -1044,7 +1063,7 @@ export default function AboutView({ project }: AboutViewProps) {
   };
 
   const handleGenerateWireframeBrief = async () => {
-    if (!(await ensureAiProvider())) return;
+    if (!(await ensureAiProvider(wireframeAccess.canGenerateBrief))) return;
 
     setActiveAiAction('brief');
     try {
@@ -1053,11 +1072,14 @@ export default function AboutView({ project }: AboutViewProps) {
         buildProjectAiInput(),
         project.documentId || project.id,
       );
-      await saveProject({
-        ...project,
-        aiWireframeBrief,
-        aiWireframeBriefContextHash: projectContextFingerprint(project),
-      });
+      const aiWireframeBriefContextHash = projectContextFingerprint(project);
+      if (canEditProject) {
+        await saveProject({ ...project, aiWireframeBrief, aiWireframeBriefContextHash });
+      } else {
+        // Sin permiso para editar el proyecto (Designer): se guarda solo el brief y su hash.
+        if (!project.documentId) throw new Error('No se encontró el proyecto.');
+        await saveWireframeBrief({ documentId: project.documentId, brief: aiWireframeBrief, hash: aiWireframeBriefContextHash });
+      }
       message.success('Brief de wireframe generado con IA');
     } catch (error) {
       console.error('Failed to generate wireframe brief:', error);
@@ -1234,16 +1256,12 @@ export default function AboutView({ project }: AboutViewProps) {
   // que la pestaña no aparezca ni desaparezca con la carga). El contador y el estado del panel salen
   // de la misma consulta que usa ProjectEnvironmentAccounts: misma clave de caché, sin petición extra.
   const showAccountsTab = Boolean(project.documentId) && (project.environments?.length ?? 0) > 0;
-  // Developer y Designer no ven las cuentas de entorno: tampoco se consultan.
-  const environmentAccountsQuery = useEnvironmentAccounts(
-    project.documentId,
-    showAccountsTab && !isCollaborator,
-  );
+  const environmentAccountsQuery = useEnvironmentAccounts(project.documentId, showAccountsTab);
   const environmentAccountCount = countEnvironmentAccounts(
     environmentAccountsQuery.data,
     project.environments,
   );
-  const availableAboutTabs = getAvailableAboutTabs({ showAccountsTab, isCollaborator });
+  const availableAboutTabs = getAvailableAboutTabs({ showAccountsTab });
   const activeAboutTab = resolveAboutTab(searchParams.get(ABOUT_TAB_PARAM), availableAboutTabs);
   // Secciones plegables de «IA y wireframes»: se recuerdan en localStorage (lectura tolerante).
   const iaSectionsId = useId();
@@ -1353,16 +1371,14 @@ export default function AboutView({ project }: AboutViewProps) {
                 </div>
 
                 <div className="ml-auto flex shrink-0 items-center gap-2">
-                  {!isCollaborator ? (
-                    <HeaderSquareButton
-                      label="Abrir minutas de reunión"
-                      tooltip="Minutas de reunión"
-                      expanded={isMeetingDrawerOpen}
-                      onClick={openMeetingDrawer}
-                    >
-                      <MessageOutlined />
-                    </HeaderSquareButton>
-                  ) : null}
+                  <HeaderSquareButton
+                    label="Abrir minutas de reunión"
+                    tooltip="Minutas de reunión"
+                    expanded={isMeetingDrawerOpen}
+                    onClick={openMeetingDrawer}
+                  >
+                    <MessageOutlined />
+                  </HeaderSquareButton>
                   {canEditProject ? (
                     <HeaderSquareButton
                       label="Editar proyecto"
@@ -1585,7 +1601,7 @@ export default function AboutView({ project }: AboutViewProps) {
                         type="info"
                         showIcon
                         className="rounded-2xl"
-                        title="El plan de la organización no incluye IA, por eso no se pueden generar wireframes. Puedes consultar los que ya existan."
+                        title="El plan de la organización no incluye IA, por eso no se pueden generar wireframes ni el brief. Puedes consultar los que ya existan."
                       />
                     ) : null}
                     <SurfaceCard
@@ -1597,26 +1613,26 @@ export default function AboutView({ project }: AboutViewProps) {
                       extra={
                         <Space size={12} wrap>
                           {iaSections.insights && canEditProject && canUseAi ? (
-                            <>
-                              <HeaderActionButton
-                                icon={<RobotOutlined />}
-                                label={
-                                  project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
-                                }
-                                accent="#7c3aed"
-                                onClick={handleGenerateProjectAnalysis}
-                                loading={activeAiAction === 'analysis'}
-                                disabled={activeAiAction === 'brief'}
-                              />
-                              <HeaderActionButton
-                                icon={<FileTextOutlined />}
-                                label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
-                                accent={qaPalette.accent}
-                                onClick={handleGenerateWireframeBrief}
-                                loading={activeAiAction === 'brief'}
-                                disabled={activeAiAction === 'analysis'}
-                              />
-                            </>
+                            <HeaderActionButton
+                              icon={<RobotOutlined />}
+                              label={
+                                project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
+                              }
+                              accent="#7c3aed"
+                              onClick={handleGenerateProjectAnalysis}
+                              loading={activeAiAction === 'analysis'}
+                              disabled={activeAiAction === 'brief'}
+                            />
+                          ) : null}
+                          {iaSections.insights && wireframeAccess.canGenerateBrief ? (
+                            <HeaderActionButton
+                              icon={<FileTextOutlined />}
+                              label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
+                              accent={qaPalette.accent}
+                              onClick={handleGenerateWireframeBrief}
+                              loading={activeAiAction === 'brief'}
+                              disabled={activeAiAction === 'analysis'}
+                            />
                           ) : null}
                           <SectionToggleButton
                             title="Insights con IA y brief de wireframe"
@@ -1630,7 +1646,9 @@ export default function AboutView({ project }: AboutViewProps) {
                       <div id={`${iaSectionsId}-insights`} hidden={!iaSections.insights}>
                         <div className="mb-6">
                           <Text className="text-qa-secondary">
-                            {isCollaborator
+                            {isDesigner
+                              ? 'Consulta el análisis guardado y genera el brief del proyecto.'
+                              : isCollaborator
                               ? 'Consulta el análisis y el brief guardados del proyecto.'
                               : 'Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.'}
                           </Text>
@@ -1736,7 +1754,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                     showIcon
                                     title="El contexto del proyecto cambió desde que se generó este brief."
                                     action={
-                                      canEditProject && canUseAi ? (
+                                      wireframeAccess.canGenerateBrief ? (
                                         <Button
                                           size="small"
                                           className="!h-11 sm:!h-6"
@@ -1830,8 +1848,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           projectName={project.name}
                           hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                           canGenerate={wireframeAccess.canGenerate}
-                          canDelete={canManageAiOutputs}
-                          briefHint={isDesigner ? DESIGNER_BRIEF_HINT : undefined}
+                          canDelete={wireframeAccess.canDelete}
                           collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
                       </Suspense>
                     </Card>
@@ -1846,14 +1863,13 @@ export default function AboutView({ project }: AboutViewProps) {
                         hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                         canGenerate={wireframeAccess.canGenerate}
                         canUpdate={wireframeAccess.canUpdate}
-                        canDelete={canManageAiOutputs}
-                        briefHint={isDesigner ? DESIGNER_BRIEF_HINT : undefined}
+                        canDelete={wireframeAccess.canDelete}
                         collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
                     </Card>
                   </div>
                 ),
               },
-              ...(showAccountsTab && !isCollaborator
+              ...(showAccountsTab
                 ? [
                     {
                       key: 'cuentas',
@@ -1889,7 +1905,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     },
                   ]
                 : []),
-              ...(isCollaborator ? [] : [{
+              {
                 key: 'acceso',
                 label: (
                   <span className="inline-flex items-center gap-2">
@@ -1939,19 +1955,19 @@ export default function AboutView({ project }: AboutViewProps) {
                     </Col>
                   </Row>
                 ),
-              }]),
+              },
             ]}
           />
         </div>
       </div>
       <Form form={meetingNoteForm} layout="vertical" component={false}>
-        {/* Las minutas están fuera del alcance de Developer y Designer: ni botón ni panel. */}
-        {isCollaborator ? null : <MeetingNotesDrawer
+        <MeetingNotesDrawer
           open={isMeetingDrawerOpen}
           onClose={() => setIsMeetingDrawerOpen(false)}
           activeTab={meetingPanelTab}
           onTabChange={handleMeetingPanelTabChange}
           canEdit={canEditMeetingNotes}
+          canCreate={canCreateMeetingNotes}
           isEditing={Boolean(editingMeetingNote)}
           totalNotes={sortedMeetingNotes.length}
           listContent={
@@ -2137,7 +2153,7 @@ export default function AboutView({ project }: AboutViewProps) {
               </div>
             </div>
           }
-        />}
+        />
       </Form>
 
       {/* El modal consulta el directorio de participantes al montarse: Developer y Designer no editan el proyecto. */}

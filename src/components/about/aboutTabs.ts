@@ -7,15 +7,11 @@ export const DEFAULT_ABOUT_TAB: AboutTabKey = 'contexto';
 /** Parámetro de la URL que guarda la pestaña activa de «Acerca de». */
 export const ABOUT_TAB_PARAM = 'tab';
 
-/** Developer y Designer: solo contexto y wireframes (sin cuentas de entorno ni acceso). */
-export const COLLABORATOR_ABOUT_TABS: readonly AboutTabKey[] = ['contexto', 'ia'];
-
-/** Pestañas disponibles según el rol y si el proyecto tiene entornos («Cuentas de prueba»). */
-export function getAvailableAboutTabs(options: {
-  showAccountsTab: boolean;
-  isCollaborator: boolean;
-}): AboutTabKey[] {
-  if (options.isCollaborator) return [...COLLABORATOR_ABOUT_TABS];
+/**
+ * Pestañas disponibles según si el proyecto tiene entornos («Cuentas de prueba»). Todos los roles
+ * ven las mismas, también Developer y Designer (el contenido de cada una depende de sus permisos).
+ */
+export function getAvailableAboutTabs(options: { showAccountsTab: boolean }): AboutTabKey[] {
   return options.showAccountsTab ? ['contexto', 'ia', 'cuentas', 'acceso'] : ['contexto', 'ia', 'acceso'];
 }
 

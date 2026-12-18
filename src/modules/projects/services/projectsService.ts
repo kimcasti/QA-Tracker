@@ -133,6 +133,23 @@ export async function saveProject(project: Project) {
   return mapProject(saved);
 }
 
+/**
+ * Guarda solo el brief de wireframes y su hash (PUT /projects/:documentId/wireframe-brief), para
+ * quien puede crear el brief pero no editar el proyecto (Designer).
+ */
+export async function saveWireframeBrief(documentId: string, brief: string, hash: string) {
+  try {
+    const response = await Http.put<{
+      data: { documentId: string; aiWireframeBrief: string; aiWireframeBriefContextHash: string };
+    }>(`/api/projects/${encodeURIComponent(documentId)}/wireframe-brief`, {
+      data: { aiWireframeBrief: brief, aiWireframeBriefContextHash: hash },
+    });
+    return response.data.data;
+  } finally {
+    invalidateWorkspaceCache();
+  }
+}
+
 async function changeArchiveState(projectId: string, action: 'archive' | 'unarchive') {
   const documentId = await findProjectDocumentId(projectId);
   if (!documentId) {

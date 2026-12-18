@@ -6,7 +6,8 @@
  *   MANAGE_ROLES      = owner, qa-lead, qa-engineer, manager
  *   READ_ROLES        = todos (incluye viewer)
  *   COLLABORATOR_ROLES = developer, designer (acceso acotado a todos los proyectos de la organización:
- *                        contexto, wireframes, canvas y calendario; el resto responde 403)
+ *                        contexto, minutas, cuentas de prueba, acceso, wireframes, canvas y calendario;
+ *                        el resto responde 403)
  *
  * La API es la que decide de verdad; esto solo evita ofrecer acciones que devolverían 403.
  * Sin rol (espacio de trabajo cargando o sin membresía) o con un rol desconocido, todo es false.
@@ -25,7 +26,10 @@ export interface AccessPermissions {
   canManageProposals: boolean;
   /** PUT /projects/:documentId/environment-accounts (project-environment-account.ts, ADMIN_ROLES). */
   canManageEnvironmentAccounts: boolean;
-  /** POST .../environment-accounts/:id/reveal (project-environment-account.ts, MANAGE_ROLES). */
+  /**
+   * POST .../environment-accounts/:id/reveal (project-environment-account.ts, ENVIRONMENT_ACCOUNT_REVEAL_ROLES):
+   * MANAGE_ROLES, developer y designer. Las cuentas son compartidas; el viewer no ve contraseñas.
+   */
   canRevealEnvironmentAccounts: boolean;
   /**
    * POST/PUT /test-runs (test-run.ts), /test-run-results (test-run-result.ts, batch-sync.ts),
@@ -42,8 +46,10 @@ export interface AccessPermissions {
    * `findAccessibleProject` llama a `ensureEngineeringProjectAccess` (automation-ingestion.ts, ENGINEERING_ROLES).
    */
   canManageAutomation: boolean;
-  /** Notas de reunión: POST/PUT/DELETE /meeting-notes (meeting-note.ts, MANAGE_ROLES). */
+  /** Notas de reunión: PUT/DELETE /meeting-notes (meeting-note.ts, MANAGE_ROLES). */
   canEditMeetingNotes: boolean;
+  /** POST /meeting-notes (MEETING_NOTE_CREATE_ROLES): MANAGE_ROLES, developer y designer; no el viewer. */
+  canCreateMeetingNotes: boolean;
   /**
    * Exportar consume el cupo de la organización: POST /plan-access/export y /export/consume.
    * El servicio (plan-access.ts) exige MANAGE_ROLES y responde 403 ROLE_NOT_ALLOWED al Viewer.
@@ -58,8 +64,15 @@ export interface AccessPermissions {
   isCollaborator: boolean;
   /** POST de un wireframe nuevo y de bocetos: MANAGE_ROLES o designer. */
   canGenerateWireframes: boolean;
-  /** POST de una revisión (`operation: 'revision'`) de un wireframe existente: MANAGE_ROLES. */
+  /** POST de una revisión (`operation: 'revision'`) de un wireframe existente: MANAGE_ROLES o designer. */
   canUpdateWireframes: boolean;
+  /** Botón de eliminar versiones de wireframes y bocetos: owner, qa-lead (como antes) o designer. La API admite además a MANAGE_ROLES. */
+  canDeleteWireframes: boolean;
+  /**
+   * Botón de generar el brief: owner, qa-lead (como antes) o designer. Se guarda con saveProject o,
+   * sin permiso para editar el proyecto, con PUT /projects/:documentId/wireframe-brief.
+   */
+  canGenerateWireframeBrief: boolean;
   /** Crear eventos del calendario del proyecto: MANAGE_ROLES, developer y designer. */
   canCreateEvents: boolean;
   /** PUT/DELETE de eventos: MANAGE_ROLES. */
@@ -80,17 +93,20 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
     canArchiveProject: isAdmin,
     canManageProposals: isAdmin,
     canManageEnvironmentAccounts: isAdmin,
-    canRevealEnvironmentAccounts: isManage,
+    canRevealEnvironmentAccounts: isManage || isCollaborator,
     canRunTests: isEngineering,
     canDeleteTestRuns: isAdmin,
     canDeleteObservations: isAdmin,
     canManageAutomation: isEngineering,
     canEditMeetingNotes: isManage,
+    canCreateMeetingNotes: isManage || isCollaborator,
     canExport: isManage,
     canUseAiByRole: isManage,
     isCollaborator,
     canGenerateWireframes: isManage || role === 'designer',
-    canUpdateWireframes: isManage,
+    canUpdateWireframes: isManage || role === 'designer',
+    canDeleteWireframes: isAdmin || role === 'designer',
+    canGenerateWireframeBrief: isAdmin || role === 'designer',
     canCreateEvents: isManage || isCollaborator,
     canEditEvents: isManage,
     canCreateEventsFromGlobalCalendar: isManage,

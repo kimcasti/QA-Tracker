@@ -15,8 +15,10 @@ type MeetingNotesDrawerProps = {
   onClose: () => void;
   activeTab: MeetingPanelTab;
   onTabChange: (tab: MeetingPanelTab) => void;
-  /** La pestaña del formulario solo existe para quien puede editar. */
+  /** La pestaña del formulario existe para quien puede editar o crear minutas. */
   canEdit: boolean;
+  /** Puede crear minutas nuevas (Developer y Designer: crean, pero no editan). */
+  canCreate?: boolean;
   /** Hay una minuta existente cargada en el formulario (la etiqueta pasa a «Editar minuta»). */
   isEditing: boolean;
   totalNotes: number;
@@ -34,6 +36,7 @@ export function MeetingNotesDrawer({
   activeTab,
   onTabChange,
   canEdit,
+  canCreate = false,
   isEditing,
   totalNotes,
   listContent,
@@ -67,7 +70,7 @@ export function MeetingNotesDrawer({
       ),
       children: listContent,
     },
-    ...(canEdit
+    ...(canEdit || canCreate
       ? [
           {
             key: 'formulario',

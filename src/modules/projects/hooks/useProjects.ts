@@ -4,6 +4,7 @@ import {
   archiveProject,
   getProjects,
   saveProject,
+  saveWireframeBrief,
   unarchiveProject,
 } from '../services/projectsService';
 
@@ -26,6 +27,13 @@ export function useProjects() {
     onSuccess: refreshWorkspace,
   });
 
+  // Solo el brief y su hash, para quien no puede editar el proyecto entero (Designer).
+  const saveBriefMutation = useMutation({
+    mutationFn: (input: { documentId: string; brief: string; hash: string }) =>
+      saveWireframeBrief(input.documentId, input.brief, input.hash),
+    onSuccess: refreshWorkspace,
+  });
+
   const archiveMutation = useMutation({
     mutationFn: (projectId: string) => archiveProject(projectId),
     onSettled: refreshWorkspace,
@@ -39,6 +47,7 @@ export function useProjects() {
   return {
     ...query,
     save: saveMutation.mutateAsync,
+    saveBrief: saveBriefMutation.mutateAsync,
     archive: archiveMutation.mutateAsync,
     unarchive: unarchiveMutation.mutateAsync,
     isSaving: saveMutation.isPending,

@@ -10,6 +10,9 @@ type LegacyPermissions = Omit<
   | 'isCollaborator'
   | 'canGenerateWireframes'
   | 'canUpdateWireframes'
+  | 'canDeleteWireframes'
+  | 'canGenerateWireframeBrief'
+  | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
   | 'canCreateEventsFromGlobalCalendar'
@@ -19,6 +22,9 @@ type CollaboratorPermissions = Pick<
   | 'isCollaborator'
   | 'canGenerateWireframes'
   | 'canUpdateWireframes'
+  | 'canDeleteWireframes'
+  | 'canGenerateWireframeBrief'
+  | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
   | 'canCreateEventsFromGlobalCalendar'
@@ -43,6 +49,9 @@ const NEW_ALL_FALSE: CollaboratorPermissions = {
   isCollaborator: false,
   canGenerateWireframes: false,
   canUpdateWireframes: false,
+  canDeleteWireframes: false,
+  canGenerateWireframeBrief: false,
+  canCreateMeetingNotes: false,
   canCreateEvents: false,
   canEditEvents: false,
   canCreateEventsFromGlobalCalendar: false,
@@ -59,25 +68,32 @@ const admin = {
 };
 const engineering = { canRunTests: true, canManageAutomation: true };
 const manage = { canRevealEnvironmentAccounts: true, canEditMeetingNotes: true, canExport: true, canUseAiByRole: true };
-// Quien gestiona (los cuatro roles de siempre) genera, revisa wireframes y crea/edita eventos.
+// Quien gestiona (los cuatro roles de siempre) genera y revisa wireframes, crea minutas y crea/edita eventos.
 const manageNew = {
   canGenerateWireframes: true,
   canUpdateWireframes: true,
+  canCreateMeetingNotes: true,
   canCreateEvents: true,
   canEditEvents: true,
   canCreateEventsFromGlobalCalendar: true,
 };
 
+// Eliminar versiones de wireframes y crear el brief: la UI solo lo ofrece a owner y qa-lead (como antes) y al designer.
+const adminWireframes = { canDeleteWireframes: true, canGenerateWireframeBrief: true };
+
 const expected: Array<[string, AccessPermissions]> = [
-  ['owner', { ...ALL_FALSE, ...admin, ...engineering, ...manage, ...manageNew }],
-  ['qa-lead', { ...ALL_FALSE, ...admin, ...engineering, ...manage, ...manageNew }],
+  ['owner', { ...ALL_FALSE, ...admin, ...engineering, ...manage, ...manageNew, ...adminWireframes }],
+  ['qa-lead', { ...ALL_FALSE, ...admin, ...engineering, ...manage, ...manageNew, ...adminWireframes }],
   ['qa-engineer', { ...ALL_FALSE, ...engineering, ...manage, ...manageNew }],
   ['manager', { ...ALL_FALSE, ...manage, ...manageNew }],
   ['viewer', { ...ALL_FALSE }],
-  // Developer: consulta y programa eventos. Todo lo existente es false.
-  ['developer', { ...ALL_FALSE, isCollaborator: true, canCreateEvents: true }],
-  // Designer: además genera wireframes nuevos (pero no revisa los existentes).
-  ['designer', { ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canGenerateWireframes: true }],
+  // Developer: consulta, programa eventos, crea minutas y revela las cuentas de prueba compartidas.
+  ['developer', { ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true }],
+  // Designer: lo mismo, y además genera, revisa y elimina wireframes y bocetos, y crea el brief.
+  ['designer', {
+    ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true,
+    canGenerateWireframes: true, canUpdateWireframes: true, canDeleteWireframes: true, canGenerateWireframeBrief: true,
+  }],
 ];
 
 for (const [role, permissions] of expected) {
@@ -118,10 +134,27 @@ for (const [role, literal] of legacyLiteral) {
   });
 }
 
-test('Developer y Designer tienen false en todos los permisos anteriores', () => {
+test('Developer y Designer tienen false en todos los permisos anteriores salvo revelar cuentas de prueba (compartidas)', () => {
   for (const role of ['developer', 'designer']) {
     const permissions = getAccessPermissions(role) as unknown as Record<string, boolean>;
-    for (const key of Object.keys(LEGACY_ALL_FALSE)) assert.equal(permissions[key], false, `${role}.${key}`);
+    for (const key of Object.keys(LEGACY_ALL_FALSE)) {
+      assert.equal(permissions[key], key === 'canRevealEnvironmentAccounts', `${role}.${key}`);
+    }
+    // Minutas: crean pero no editan.
+    assert.equal(permissions.canCreateMeetingNotes, true, `${role} crea minutas`);
+    assert.equal(permissions.canEditMeetingNotes, false, `${role} edita minutas`);
+  }
+});
+
+test('el viewer no crea minutas ni revela contraseñas; qa-engineer y manager no ven eliminar wireframes ni el brief nuevo', () => {
+  const viewer = getAccessPermissions('viewer');
+  assert.equal(viewer.canCreateMeetingNotes, false);
+  assert.equal(viewer.canRevealEnvironmentAccounts, false);
+  for (const role of ['qa-engineer', 'manager']) {
+    const permissions = getAccessPermissions(role);
+    assert.equal(permissions.canDeleteWireframes, false, role);
+    assert.equal(permissions.canGenerateWireframeBrief, false, role);
+    assert.equal(permissions.canCreateMeetingNotes, true, role);
   }
 });
 
@@ -152,13 +185,19 @@ test('Developer crea eventos pero no genera ni revisa wireframes ni edita evento
   assert.equal(developer.canEditEvents, false);
   assert.equal(developer.canGenerateWireframes, false);
   assert.equal(developer.canUpdateWireframes, false);
+  assert.equal(developer.canDeleteWireframes, false);
+  assert.equal(developer.canGenerateWireframeBrief, false);
   assert.equal(developer.canCreateEventsFromGlobalCalendar, false);
 });
 
-test('Designer genera wireframes nuevos pero no los revisa, ni edita eventos', () => {
+test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edita eventos ni el proyecto', () => {
   const designer = getAccessPermissions('designer');
   assert.equal(designer.canGenerateWireframes, true);
-  assert.equal(designer.canUpdateWireframes, false);
+  assert.equal(designer.canUpdateWireframes, true);
+  assert.equal(designer.canDeleteWireframes, true);
+  assert.equal(designer.canGenerateWireframeBrief, true);
+  assert.equal(designer.canEditProject, false);
+  assert.equal(designer.canUseAiByRole, false);
   assert.equal(designer.canCreateEvents, true);
   assert.equal(designer.canEditEvents, false);
   assert.equal(designer.canCreateEventsFromGlobalCalendar, false);
