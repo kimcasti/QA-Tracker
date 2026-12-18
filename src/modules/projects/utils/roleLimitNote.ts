@@ -18,8 +18,10 @@ export function getRoleLimitNote(input: {
     const roleName = activeRoleName || (isDesigner ? 'Designer' : 'Developer');
     return {
       tag: 'Acceso acotado',
-      text: `Tu rol ${roleName} puede abrir todos los proyectos de la organización y consultar su contexto, ${
-        isDesigner ? 'el canvas y el calendario, además de crear wireframes' : 'los wireframes, el canvas y el calendario'
+      text: `Tu rol ${roleName} puede abrir todos los proyectos de la organización, consultar su contexto, ${
+        isDesigner
+          ? 'canvas, cuentas de prueba y acceso, crear eventos y minutas, y generar y editar wireframes, bocetos y el brief'
+          : 'wireframes, canvas, cuentas de prueba y acceso, y crear eventos y minutas'
       }. No puede crear ni editar proyectos.`,
     };
   }

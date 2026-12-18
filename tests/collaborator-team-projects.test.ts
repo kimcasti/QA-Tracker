@@ -80,7 +80,7 @@ test('la nota de rol de la lista de proyectos usa el nombre del colaborador y no
   const designer = getRoleLimitNote({ isCollaborator: true, isViewer: true, activeRoleCode: 'designer', activeRoleName: 'Designer', canEditProject: false });
   assert.match(developer?.text ?? '', /^Tu rol Developer /);
   assert.match(designer?.text ?? '', /^Tu rol Designer /);
-  assert.match(designer?.text ?? '', /crear wireframes/);
+  assert.match(designer?.text ?? '', /generar y editar wireframes/);
   assert.doesNotMatch(developer?.text ?? '', /Viewer/);
   assert.doesNotMatch(designer?.text ?? '', /Viewer/);
   // Con el rol aún sin nombre cae al de respaldo.
@@ -124,6 +124,12 @@ test('la lista de proyectos oculta lo prohibido y desactiva las consultas de equ
 
 test('la nota de rol redacta bien la lista de cada colaborador', () => {
   const text = (code: string) => getRoleLimitNote({ isCollaborator: true, isViewer: true, activeRoleCode: code, canEditProject: false })?.text;
-  assert.match(text('developer') ?? '', /consultar su contexto, los wireframes, el canvas y el calendario\. No puede/);
-  assert.match(text('designer') ?? '', /consultar su contexto, el canvas y el calendario, además de crear wireframes\. No puede/);
+  assert.equal(
+    text('developer'),
+    'Tu rol Developer puede abrir todos los proyectos de la organización, consultar su contexto, wireframes, canvas, cuentas de prueba y acceso, y crear eventos y minutas. No puede crear ni editar proyectos.',
+  );
+  assert.equal(
+    text('designer'),
+    'Tu rol Designer puede abrir todos los proyectos de la organización, consultar su contexto, canvas, cuentas de prueba y acceso, crear eventos y minutas, y generar y editar wireframes, bocetos y el brief. No puede crear ni editar proyectos.',
+  );
 });
