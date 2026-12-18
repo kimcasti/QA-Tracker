@@ -80,3 +80,22 @@ test('isApplicationType and labels', () => {
   assert.equal(isApplicationType(undefined), false);
   assert.equal(applicationTypeLabel(undefined), '');
 });
+
+test('fingerprint of a project without a design system is the historical value', () => {
+  // Hash calculado con el código anterior a incluir la librería: los proyectos sin librería no deben quedar «desactualizados».
+  assert.equal(projectContextFingerprint(base), '77b68b9c');
+  assert.equal(projectContextFingerprint({ ...base, designSystem: null }), '77b68b9c');
+  assert.equal(projectContextFingerprint({ ...base, designSystem: undefined }), '77b68b9c');
+});
+
+test('fingerprint changes when a design system is defined or changed, and ignores irrelevant noise', () => {
+  const hash = projectContextFingerprint(base);
+  const antd = { library: 'antd' as const, version: '5.x', customLibrary: null };
+  const withAntd = projectContextFingerprint({ ...base, designSystem: antd });
+  assert.notEqual(withAntd, hash);
+  assert.equal(projectContextFingerprint({ ...base, designSystem: { ...antd } }), withAntd);
+  assert.notEqual(projectContextFingerprint({ ...base, designSystem: { ...antd, version: '6.x' } }), withAntd);
+  assert.notEqual(projectContextFingerprint({ ...base, designSystem: { library: 'mui', version: '5.x', customLibrary: null } }), withAntd);
+  assert.equal(isAiOutputStale(hash, { ...base, designSystem: antd }), true);
+  assert.equal(isAiOutputStale(withAntd, { ...base, designSystem: antd }), false);
+});

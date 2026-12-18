@@ -254,10 +254,10 @@ test('el plugin no usa red, almacenamiento ni portapapeles y el manifiesto es el
   });
 });
 
-test('el peor caso de la API (12 pantallas × 14 tablas máximas, textos máximos) pasa la validación y se crea entero', async () => {
+test('el peor caso de la API (20 pantallas × 14 tablas máximas, textos máximos) pasa la validación y se crea entero', async () => {
   const words = (n: number) => 'palabra larga '.repeat(20).slice(0, n).trim();
   const table = { type: 'table' as const, columns: Array.from({ length: 6 }, () => words(24)), rows: 6 };
-  const screens = Array.from({ length: 12 }, (_, i) => ({
+  const screens = Array.from({ length: 20 }, (_, i) => ({
     id: `s${i}`, title: words(60), module: words(60), purpose: words(200), nav: { items: Array.from({ length: 10 }, () => words(32)), active: 0 },
     blocks: Array.from({ length: 14 }, () => table),
   }));
@@ -265,9 +265,10 @@ test('el peor caso de la API (12 pantallas × 14 tablas máximas, textos máximo
   const text = JSON.stringify(payload);
   const nodes = payload.screens.reduce((sum, s) => sum + countNodes(s), 0);
   console.log(`peor caso: ${nodes} nodos, ${(text.length / 1048576).toFixed(2)} MB`);
-  assert.ok(nodes < 30000 / 1.5, `margen de nodos: ${nodes}`);
+  // Con 20 pantallas el peor caso ocupa ~89 % del límite de 30000 nodos del plugin: cabe, pero sin el margen 1.5 de las 12 pantallas.
+  assert.ok(nodes < 30000 / 1.1, `margen de nodos: ${nodes}`);
   assert.ok(text.length < 12 * 1024 * 1024 / 1.5, `margen de tamaño: ${text.length}`);
   const { double, result } = await run(text);
-  assert.deepEqual(result, { type: 'result', ok: true, count: 12, warnings: [] });
+  assert.deepEqual(result, { type: 'result', ok: true, count: 20, warnings: [] });
   assert.equal(double.created().length, nodes);
 });

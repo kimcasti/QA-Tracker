@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { deleteWireframeVersion, generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
-import { designSystemFromDraft, designSystemLabel, draftFromDesignSystem, hasDesignSystemErrors, revisionDesignSystem, validateDesignSystemDraft, type DesignSystem, type DesignSystemDraft } from '../../services/designSystem';
-import { DesignSystemFields } from './DesignSystemFields';
+import { designSystemLabel, type DesignSystem } from '../../services/designSystem';
+import { designSystemMismatch, ProjectDesignSystemLine, versionLibraryName } from './ProjectDesignSystemLine';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { formatVersionDate, getStitchDeleteState, removeVersionById } from './aiOutputDeletion';
 
@@ -14,6 +14,10 @@ type Props = {
   projectId: string; hasBrief: boolean; canGenerate: boolean;
   /** Permiso para eliminar versiones: el de generar, sin exigir que el plan tenga IA. */
   canDelete?: boolean;
+  /** Librería definida en el contexto del proyecto; `null`/`undefined` = sin librería. */
+  designSystem?: DesignSystem | null;
+  /** Solo si la persona puede editar el proyecto: abre la edición del contexto. */
+  onChangeDesignSystem?: () => void;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
@@ -63,7 +67,7 @@ export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, collapsible }: Props) {
+function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, designSystem, onChangeDesignSystem, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [gallery, setGallery] = useState<WireframeGallery | null>(null);
@@ -80,20 +84,14 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
   const alive = useRef(true);
   const allowed = useRef(canGenerate);
   allowed.current = canGenerate;
-  const intent = useRef<{ requestId: string; source: string | null; sourceVersionId?: string; sourceDesignSystem?: DesignSystem } | null>(null);
-  // null = sin tocar: el valor se deriva de la versión más reciente.
-  const [dsDraft, setDsDraft] = useState<DesignSystemDraft | null>(null);
-  const [dsAttempted, setDsAttempted] = useState(false);
-  // Cada apertura del modal remonta los campos para que el desplegable vuelva a estar cerrado.
-  const [dsOpenCount, setDsOpenCount] = useState(0);
+  const intent = useRef<{ requestId: string; source: string | null; sourceVersionId?: string } | null>(null);
   const inFlight = gallery?.versions.some(v => v.status === 'generating') ?? false;
   const hasHistory = Boolean(gallery?.versions.length);
   const disabled = !gallery?.configured || (!hasHistory && !hasBrief) || loading || busy || locked || outcomeLocked || inFlight;
   const openConfirmation = () => {
     if (disabled || gate.current || !allowed.current || !alive.current) return;
     const source = gallery?.versions[0];
-    intent.current = { requestId: crypto.randomUUID(), source: source ? JSON.stringify(source) : null, sourceVersionId: source?.id, sourceDesignSystem: source?.designSystem };
-    setDsDraft(null); setDsAttempted(false); setDsOpenCount(count => count + 1);
+    intent.current = { requestId: crypto.randomUUID(), source: source ? JSON.stringify(source) : null, sourceVersionId: source?.id };
     setFeedback(''); setConfirm(true);
   };
   const refresh = async (explicit = false) => {
@@ -125,13 +123,14 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
     return () => window.clearInterval(timer);
   }, [gallery?.versions, projectId]);
   useEffect(() => { setHistoryOpen(false); }, [gallery?.versions[0]?.id]);
-  const dsEffective = dsDraft ?? draftFromDesignSystem(gallery?.versions[0]?.designSystem);
+  // El servidor usa la librería del proyecto al generar o actualizar: la petición no la lleva.
+  const projectDesignSystem = designSystem ?? null;
+  const latestVersion = gallery?.versions[0];
+  // Solo con librería en el proyecto: sin ella, al actualizar el servidor conserva la de la versión origen.
+  const mismatch = Boolean(latestVersion && projectDesignSystem) && designSystemMismatch(latestVersion?.designSystem, projectDesignSystem);
   const generate = async () => {
     const snapshot = intent.current;
     if (gate.current || !alive.current || !allowed.current || disabled || !confirm || !snapshot) return;
-    // La configuración se lee y se fija aquí; con errores no se envía nada y el modal sigue abierto.
-    if (hasDesignSystemErrors(validateDesignSystemDraft(dsEffective))) { setDsAttempted(true); return; }
-    const selectedDesignSystem = designSystemFromDraft(dsEffective);
     gate.current = true; setBusy(true); setFeedback('');
     let posted = false;
     let acknowledged = false;
@@ -154,8 +153,8 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       if (!alive.current || !allowed.current) return;
       posted = true;
       const result = snapshot.sourceVersionId
-        ? await updateWireframe(projectId, snapshot.sourceVersionId, snapshot.requestId, revisionDesignSystem(selectedDesignSystem, snapshot.sourceDesignSystem))
-        : await generateWireframe(projectId, snapshot.requestId, selectedDesignSystem);
+        ? await updateWireframe(projectId, snapshot.sourceVersionId, snapshot.requestId)
+        : await generateWireframe(projectId, snapshot.requestId);
       acknowledged = true;
       if (!alive.current) return;
       setConfirm(false);
@@ -168,7 +167,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
           (snapshot.sourceVersionId && !next.versions.some(v => v.id === snapshot.sourceVersionId && JSON.stringify(v) === snapshot.source))) {
         throw new Error('No se pudo verificar la nueva versión y su historial.');
       }
-      setGallery(next); setError(''); intent.current = null; setDsDraft(null); setDsAttempted(false);
+      setGallery(next); setError(''); intent.current = null;
       if (saved.status === 'completed') {
         setFeedback(snapshot.sourceVersionId ? 'Diseño actualizado. Se conservó la versión anterior.' : 'Diseño generado y guardado.');
       } else if (saved.status === 'generating') {
@@ -216,14 +215,18 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       </div>
       {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Wireframes lo-fi" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
       {open && <div className={`flex flex-wrap items-center gap-2 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
-        <Button className="!min-h-11" type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
-        {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
+        <Button className="!min-h-11" type="link" size="small" title="Trae los diseños ya guardados, sin usar IA" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
+        {canGenerate && <Button type={disabled ? 'default' : 'primary'} data-tour="stitch-generate" disabled={disabled} onClick={openConfirmation}>{hasHistory ? 'Actualizar diseño' : 'Generar flujo lo-fi'}</Button>}
         {canGenerate && !hasHistory && !hasBrief && <span className="text-sm text-qa-secondary">Genera el brief del proyecto para habilitar esta acción.</span>}
       </div>}
     </div>
     <div id={bodyId} hidden={!open}>
     <Typography.Paragraph type="secondary">Cinco pantallas separadas: acceso, menú, listado, formulario y revisión. Según los requisitos del proyecto.</Typography.Paragraph>
 
+    {gallery && <ProjectDesignSystemLine designSystem={projectDesignSystem} onChange={onChangeDesignSystem} />}
+    {gallery && latestVersion && mismatch && projectDesignSystem && <Alert type="info" showIcon data-testid="stitch-design-system-mismatch" style={{ marginBottom: 12 }}
+      title={<span className="[overflow-wrap:anywhere]">Esta versión se generó {latestVersion.designSystem ? `con ${versionLibraryName(latestVersion.designSystem)}` : 'sin librería'}. Actualiza el diseño para aplicar {designSystemLabel(projectDesignSystem)}.</span>}
+      action={canGenerate && <Button size="small" className="!min-h-11" disabled={disabled} onClick={openConfirmation}>Actualizar diseño</Button>} />}
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
     {canGenerate && gallery?.versions.some(v => v.status === 'generating') && <Typography.Paragraph type="secondary">La generación está en curso. Espera a que termine antes de solicitar otro flujo.</Typography.Paragraph>}
     {outcomeLocked && <Typography.Paragraph type="secondary">No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.</Typography.Paragraph>}
@@ -251,8 +254,7 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       </>}
     <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>Stitch (Google) recibirá los requisitos del proyecto. No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>
     </div>
-    <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; setDsDraft(null); setDsAttempted(false); } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
-      <DesignSystemFields key={dsOpenCount} value={dsEffective} onChange={setDsDraft} disabled={busy} errors={dsAttempted ? validateDesignSystemDraft(dsEffective) : undefined} />
+    <Modal styles={{ header: { paddingRight: 32 } }} title={hasHistory ? '¿Estás segura de querer actualizar el diseño?' : 'Generar un flujo lo-fi en Stitch'} open={confirm} onCancel={() => { if (!gate.current) { setConfirm(false); intent.current = null; } }} onOk={() => void generate()} okText={hasHistory ? 'Sí, actualizar diseño' : 'Enviar brief a Stitch'} cancelText="Cancelar" confirmLoading={busy} closable={!busy} mask={{ closable: !busy }} keyboard={!busy} okButtonProps={{ disabled, style: disabled ? { backgroundImage: 'none', backgroundColor: '#f5f5f5', color: '#767676' } : undefined }} cancelButtonProps={{ disabled: busy }}>
       {hasHistory ? <>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>Se creará una nueva versión de cinco pantallas, conservando la anterior. Se enviarán cinco solicitudes de generación a Stitch; cada una puede consumir cuota.</Typography.Text>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>Al confirmar, autorizas enviar los requisitos actuales a Stitch (Google). No incluyas datos personales, secretos ni información confidencial.</Typography.Paragraph>

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  DESIGN_SYSTEM_OPTIONS, changeDraftLibrary, designSystemDraftSummary, designSystemFromDraft, designSystemLabel,
-  draftFromDesignSystem, hasDesignSystemErrors, parseDesignSystem, revisionDesignSystem, validateDesignSystemDraft,
+  DESIGN_SYSTEM_OPTIONS, changeDraftLibrary, designSystemFromDraft, designSystemLabel,
+  draftFromDesignSystem, hasDesignSystemErrors, parseDesignSystem, sameDesignSystem, validateDesignSystemDraft,
   type DesignSystem, type DesignSystemDraft,
 } from '../src/services/designSystem';
 
@@ -47,9 +47,6 @@ test('etiqueta legible', () => {
   assert.equal(designSystemLabel({ library: 'chakra', version: null, customLibrary: null }), 'Chakra UI');
   assert.equal(designSystemLabel({ library: 'custom', version: null, customLibrary: 'Mi librería' }), 'Mi librería');
   assert.equal(designSystemLabel(null), 'Sin librería');
-  assert.equal(designSystemDraftSummary(draftFromDesignSystem(antd)), 'Ant Design 5.x');
-  assert.equal(designSystemDraftSummary({ library: 'custom', version: '', customLibrary: '' }), 'Otra');
-  assert.equal(designSystemDraftSummary(draftFromDesignSystem(null)), 'Sin librería');
 });
 
 test('ida y vuelta guardado → borrador → envío', () => {
@@ -65,11 +62,14 @@ test('ida y vuelta guardado → borrador → envío', () => {
   assert.equal(designSystemFromDraft({ library: 'custom', version: '', customLibrary: '' }), null);
 });
 
-test('revisión: «Sin librería» con fuente que la tenía envía null; sin fuente con librería se omite', () => {
-  assert.equal(revisionDesignSystem(null, antd), null);
-  assert.equal(revisionDesignSystem(null, undefined), undefined);
-  assert.equal(revisionDesignSystem(null, null), undefined);
-  assert.deepEqual(revisionDesignSystem(custom, antd), custom);
+test('sameDesignSystem compara librería, versión y nombre normalizados; sin librería es null o undefined', () => {
+  assert.equal(sameDesignSystem(null, undefined), true);
+  assert.equal(sameDesignSystem(antd, { ...antd }), true);
+  assert.equal(sameDesignSystem(antd, null), false);
+  assert.equal(sameDesignSystem(antd, { ...antd, version: '6.x' }), false);
+  assert.equal(sameDesignSystem(antd, { library: 'antd', version: ' 5.x ', customLibrary: null }), true);
+  assert.equal(sameDesignSystem(custom, { ...custom, customLibrary: 'Otra' }), false);
+  assert.equal(sameDesignSystem({ library: 'mui', version: null, customLibrary: null }, { library: 'mui', version: '', customLibrary: null } as never), true);
 });
 
 test('parseDesignSystem es defensivo y nunca lanza', () => {
@@ -84,27 +84,23 @@ test('parseDesignSystem es defensivo y nunca lanza', () => {
   assert.equal(parseDesignSystem(hostile), undefined);
 });
 
-test('DesignSystemFields: resumen visible con el desplegable cerrado y estados', async () => {
+test('DesignSystemFields: campos por librería y estados de error', async () => {
   const { DesignSystemFields } = await import('../src/components/about/DesignSystemFields.tsx');
   const render = (props: Record<string, unknown>) => renderToStaticMarkup(React.createElement(DesignSystemFields, { onChange() {}, ...props } as never));
-  const closed = render({ value: draftFromDesignSystem(antd) });
-  assert.match(closed, /Sistema de diseño/);
-  assert.match(closed, /Opcional/);
-  assert.match(closed, /Ant Design 5\.x/);
-  assert.doesNotMatch(closed, /Librería de diseño/, 'cerrado por defecto');
-  assert.match(render({ value: draftFromDesignSystem(null) }), /Sin librería/);
-  // Con error el desplegable arranca abierto y el error queda vinculado al campo.
+  const antdFields = render({ value: draftFromDesignSystem(antd) });
+  assert.match(antdFields, /Librería de diseño/);
+  assert.match(antdFields, /Versión \(opcional\)/);
+  assert.doesNotMatch(antdFields, /Nombre de la librería/);
+  const none = render({ value: draftFromDesignSystem(null), errors: { version: 'x' } });
+  assert.doesNotMatch(none, /placeholder="Ej\./, 'sin librería no hay campo de versión');
+  assert.doesNotMatch(none, /Versión \(opcional\)/);
   const failing = render({ value: { library: 'custom', version: '', customLibrary: '' }, errors: { customLibrary: 'Escribe el nombre de la librería.' } });
-  assert.match(failing, /Librería de diseño/);
   assert.match(failing, /Nombre de la librería/);
   assert.match(failing, /Escribe el nombre de la librería\./);
   assert.match(failing, /aria-invalid="true"/);
   assert.match(failing, /aria-describedby="[^"]+-custom-error"/);
-  assert.match(failing, /La librería seleccionada servirá como referencia/);
-  const versionFailing = render({ value: draftFromDesignSystem(antd), errors: { version: 'mala' }, disabled: true });
+  const versionFailing = render({ value: draftFromDesignSystem(antd), errors: { version: 'mala' }, disabled: true, selectId: 'fijo' });
   assert.match(versionFailing, /placeholder="Ej\.: 5\.24\.0, 6\.x, 3\.0"/);
   assert.match(versionFailing, /disabled=""/);
-  assert.doesNotMatch(versionFailing, /Nombre de la librería/);
-  const none = render({ value: draftFromDesignSystem(null), errors: { version: 'x' } });
-  assert.doesNotMatch(none, /placeholder="Ej\./, 'sin librería no hay campo de versión');
+  assert.match(versionFailing, /id="fijo"/);
 });

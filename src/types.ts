@@ -1,3 +1,5 @@
+import type { DesignSystem } from './services/designSystem';
+
 export enum TestType {
   INTEGRATION = 'Integración',
   FUNCTIONAL = 'Funcional',
@@ -226,6 +228,8 @@ export interface Project {
   aiWireframeBrief?: string;
   /** `''` = «sin definir» explícito (se envía como null a la API). */
   applicationType?: ApplicationType | '';
+  /** Librería de diseño del proyecto: `null` = sin librería. En la API se envía solo si se define. */
+  designSystem?: DesignSystem | null;
   aiProjectInsightsContextHash?: string;
   aiWireframeBriefContextHash?: string;
   serviceBillingPhases?: ProjectServiceBillingPhase[];

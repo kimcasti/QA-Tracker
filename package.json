@@ -15,6 +15,7 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "generate:lottie": "node scripts/generate-public-lottie.mjs",
+    "build:figma-plugin-zip": "node scripts/build-figma-plugin-zip.mjs",
     "docs:guia-widget": "node scripts/build-integration-guide.mjs",
     "publish:playwright": "node --import tsx ./scripts/publish-playwright-results.ts",
     "test:unit": "node scripts/run-unit-tests.mjs",

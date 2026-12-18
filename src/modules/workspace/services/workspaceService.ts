@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
+import { parseDesignSystem } from '../../../services/designSystem';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi } from '../../shared/services/enumMappers';
@@ -60,6 +61,8 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     aiProjectInsights: document.aiProjectInsights || '',
     aiWireframeBrief: document.aiWireframeBrief || '',
     applicationType: isApplicationType(document.applicationType) ? document.applicationType : undefined,
+    // null = sin librería; valor ausente o corrupto = undefined (no se reenvía al guardar).
+    designSystem: document.designSystem === null ? null : parseDesignSystem(document.designSystem),
     aiProjectInsightsContextHash: document.aiProjectInsightsContextHash || '',
     aiWireframeBriefContextHash: document.aiWireframeBriefContextHash || '',
     serviceBillingPhases: parseServiceBillingPhases(document.serviceBillingPhases),

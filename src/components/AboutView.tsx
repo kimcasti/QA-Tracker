@@ -1,5 +1,6 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
+import { AiGeneratingBugito } from './about/AiGeneratingBugito';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
 import { baseParticipantsLabel } from './about/projectAccessText';
@@ -31,6 +32,7 @@ import {
 import { ProjectWireframes } from './about/ProjectWireframes';
 import { SectionToggleButton } from './about/SectionToggleButton';
 import { loadIaSections, saveIaSections, type IaSectionKey } from './about/iaSections';
+import { WireframesGuide } from './about/guide/WireframesGuide';
 import {
   ABOUT_TAB_PARAM,
   countEnvironmentAccounts,
@@ -39,7 +41,7 @@ import {
   type AboutTabKey,
 } from './about/aboutTabs';
 import { useSearchParams } from 'react-router-dom';
-import React, { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -408,10 +410,12 @@ function HeaderActionButton({
   onClick,
   loading = false,
   disabled = false,
+  tour,
 }: {
   icon: React.ReactNode;
   label: string;
   accent: string;
+  tour?: string;
   onClick?: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -422,6 +426,7 @@ function HeaderActionButton({
       loading={loading}
       disabled={disabled}
       icon={!loading ? icon : undefined}
+      {...(tour ? { 'data-tour': tour } : {})}
       className="h-11 rounded-2xl border px-4 font-semibold shadow-none"
       style={{
         color: accent,
@@ -1122,9 +1127,18 @@ export default function AboutView({ project }: AboutViewProps) {
   // Secciones plegables de «IA y wireframes»: se recuerdan en localStorage (lectura tolerante).
   const iaSectionsId = useId();
   const [iaSections, setIaSections] = useState(loadIaSections);
-  const toggleIaSection = (key: IaSectionKey) => {
-    setIaSections(previous => ({ ...previous, [key]: !previous[key] }));
+  // Secciones que la guía despliega solo en memoria: no entran en `iaSections`, que es lo que se guarda.
+  const [guideOpenSections, setGuideOpenSections] = useState<readonly IaSectionKey[]>([]);
+  const iaOpen: Record<IaSectionKey, boolean> = {
+    insights: iaSections.insights || guideOpenSections.includes('insights'),
+    sketches: iaSections.sketches || guideOpenSections.includes('sketches'),
+    wireframes: iaSections.wireframes || guideOpenSections.includes('wireframes'),
   };
+  const toggleIaSection = (key: IaSectionKey) => {
+    setIaSections(previous => ({ ...previous, [key]: !(previous[key] || guideOpenSections.includes(key)) }));
+    setGuideOpenSections(previous => previous.filter(item => item !== key));
+  };
+  const releaseGuideSections = useCallback(() => setGuideOpenSections([]), []);
   const iaSectionsLoaded = useRef(false);
   useEffect(() => {
     // La primera pasada solo refleja lo leído: se persiste a partir de la primera alternancia.
@@ -1144,6 +1158,11 @@ export default function AboutView({ project }: AboutViewProps) {
       },
       { replace: true },
     );
+  };
+  // «Cambiar en Contexto»: la librería de diseño se define en el contexto del proyecto, no al generar.
+  const handleChangeDesignSystem = () => {
+    handleAboutTabChange('contexto');
+    handleOpenEdit('designSystem');
   };
 
   return (
@@ -1287,7 +1306,7 @@ export default function AboutView({ project }: AboutViewProps) {
             items={[
               {
                 key: 'contexto',
-                label: 'Contexto',
+                label: <span data-tour="about-context">Contexto</span>,
                 children: (
                   <div className="flex flex-col gap-8">
                     <ProjectProgressHealth
@@ -1448,21 +1467,27 @@ export default function AboutView({ project }: AboutViewProps) {
                 label: 'IA y wireframes',
                 children: (
                   <div className="flex flex-col gap-6">
+                    <WireframesGuide
+                      canUseAi={canUseAi}
+                      onExpandSections={keys => setGuideOpenSections(keys)}
+                      onReleaseSections={releaseGuideSections}
+                    />
                     <SurfaceCard
                       className="qa-wireframe-insights"
                       title="Insights con IA y brief de wireframe"
                       icon={<RobotOutlined className="text-2xl" />}
                       accent="#6d28d9"
-                      collapsed={!iaSections.insights}
+                      collapsed={!iaOpen.insights}
                       extra={
                         <Space size={12} wrap>
-                          {iaSections.insights && canEditProject && canUseAi ? (
+                          {iaOpen.insights && canEditProject && canUseAi ? (
                             <>
                               <HeaderActionButton
                                 icon={<RobotOutlined />}
                                 label={
                                   project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
                                 }
+                                tour="ai-analysis"
                                 accent="#7c3aed"
                                 onClick={handleGenerateProjectAnalysis}
                                 loading={activeAiAction === 'analysis'}
@@ -1471,6 +1496,7 @@ export default function AboutView({ project }: AboutViewProps) {
                               <HeaderActionButton
                                 icon={<FileTextOutlined />}
                                 label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
+                                tour="ai-brief"
                                 accent={qaPalette.accent}
                                 onClick={handleGenerateWireframeBrief}
                                 loading={activeAiAction === 'brief'}
@@ -1480,14 +1506,14 @@ export default function AboutView({ project }: AboutViewProps) {
                           ) : null}
                           <SectionToggleButton
                             title="Insights con IA y brief de wireframe"
-                            open={iaSections.insights}
+                            open={iaOpen.insights}
                             controlsId={`${iaSectionsId}-insights`}
                             onToggle={() => toggleIaSection('insights')}
                           />
                         </Space>
                       }
                     >
-                      <div id={`${iaSectionsId}-insights`} hidden={!iaSections.insights}>
+                      <div id={`${iaSectionsId}-insights`} hidden={!iaOpen.insights}>
                         <div className="mb-6">
                           <Text className="text-qa-secondary">
                             Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.
@@ -1513,7 +1539,11 @@ export default function AboutView({ project }: AboutViewProps) {
                                 Riesgos, vacíos y recomendaciones accionables
                               </div>
                             </div>
-                            {project.aiProjectInsights ? (
+                            {activeAiAction === 'analysis' ? (
+                              <div className="flex min-h-64 items-center justify-center py-4" aria-busy="true">
+                                <AiGeneratingBugito mode="analysis" size={110} />
+                              </div>
+                            ) : project.aiProjectInsights ? (
                               <div className="flex flex-col gap-4">
                                 {project.aiProjectInsights.trim() &&
                                 isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
@@ -1527,7 +1557,6 @@ export default function AboutView({ project }: AboutViewProps) {
                                           size="small"
                                           className="!h-11 sm:!h-6"
                                           onClick={handleGenerateProjectAnalysis}
-                                          loading={activeAiAction === 'analysis'}
                                           disabled={activeAiAction === 'brief'}
                                         >
                                           Regenerar
@@ -1585,7 +1614,11 @@ export default function AboutView({ project }: AboutViewProps) {
                                 Texto listo para copiar en Stitch u otra herramienta
                               </div>
                             </div>
-                            {project.aiWireframeBrief ? (
+                            {activeAiAction === 'brief' ? (
+                              <div className="flex min-h-64 items-center justify-center py-4" aria-busy="true">
+                                <AiGeneratingBugito mode="brief" size={110} hasDesignSystem={Boolean(project.designSystem)} />
+                              </div>
+                            ) : project.aiWireframeBrief ? (
                               <div className="flex flex-col gap-4">
                                 {project.aiWireframeBrief.trim() &&
                                 isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
@@ -1599,7 +1632,6 @@ export default function AboutView({ project }: AboutViewProps) {
                                           size="small"
                                           className="!h-11 sm:!h-6"
                                           onClick={handleGenerateWireframeBrief}
-                                          loading={activeAiAction === 'brief'}
                                           disabled={activeAiAction === 'analysis'}
                                         >
                                           Regenerar
@@ -1689,7 +1721,9 @@ export default function AboutView({ project }: AboutViewProps) {
                           hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                           canGenerate={canUseAi}
                           canDelete={canManageAiOutputs}
-                          collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
+                          designSystem={project.designSystem}
+                          onChangeDesignSystem={canEditProject ? handleChangeDesignSystem : undefined}
+                          collapsible={{ open: iaOpen.sketches, onToggle: () => toggleIaSection('sketches') }} />
                       </Suspense>
                     </Card>
 
@@ -1703,7 +1737,9 @@ export default function AboutView({ project }: AboutViewProps) {
                         hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                         canGenerate={canUseAi}
                         canDelete={canManageAiOutputs}
-                        collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
+                        designSystem={project.designSystem}
+                        onChangeDesignSystem={canEditProject ? handleChangeDesignSystem : undefined}
+                        collapsible={{ open: iaOpen.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
                     </Card>
                   </div>
                 ),

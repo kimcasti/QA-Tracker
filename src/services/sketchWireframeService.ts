@@ -33,12 +33,20 @@ export type SketchSpec = {
   frame: 'desktop';
   screens: SketchScreen[];
   pending?: string[];
+  /** Solo en versiones creadas al ampliar otra: qué se pidió y cuántas pantallas se añadieron (las últimas). */
+  expansion?: SketchExpansion;
 };
+
+export type SketchExpansion = { sourceVersionId: string; request: string; addedScreens: number };
 
 export type SketchVersion = { id: string; createdAt: string; spec: SketchSpec; /** Solo si la versión se generó con una librería de diseño. */ designSystem?: DesignSystem };
 
 export const SKETCH_LIMITS = {
-  screens: 12,
+  // La generación normal produce hasta 12; una versión ampliada puede llegar a 20.
+  screens: 20,
+  expansionRequestMin: 3,
+  expansionRequest: 500,
+  expansionSourceId: 128,
   blocks: 14,
   pending: 12,
   pendingText: 160,
@@ -200,12 +208,23 @@ export function parseSketchVersion(value: unknown): SketchVersion | null {
     ? value.spec.pending.map(item => clean(item, SKETCH_LIMITS.pendingText)).filter(Boolean).slice(0, SKETCH_LIMITS.pending)
     : [];
   const designSystem = parseDesignSystem(value.designSystem);
+  const expansion = parseExpansion(value.spec.expansion, screens.length);
   return {
     id,
     createdAt,
     ...(designSystem ? { designSystem } : {}),
-    spec: { version: 1, frame: 'desktop', screens, ...(pending.length ? { pending } : {}) },
+    spec: { version: 1, frame: 'desktop', screens, ...(pending.length ? { pending } : {}), ...(expansion ? { expansion } : {}) },
   };
+}
+
+/** Lista blanca de `expansion`: si algo no cuadra se descarta entera (la versión sigue siendo válida). */
+function parseExpansion(value: unknown, screenCount: number): SketchExpansion | null {
+  if (!isRecord(value)) return null;
+  const sourceVersionId = clean(value.sourceVersionId, SKETCH_LIMITS.expansionSourceId);
+  const request = clean(value.request, SKETCH_LIMITS.expansionRequest);
+  const added = value.addedScreens;
+  if (!sourceVersionId || !request || typeof added !== 'number' || !Number.isInteger(added) || added < 1 || added > screenCount) return null;
+  return { sourceVersionId, request, addedScreens: added };
 }
 
 export async function loadSketches(projectId: string): Promise<SketchVersion[]> {
@@ -235,6 +254,29 @@ export async function generateSketches(projectId: string, requestId: string, des
     throw failure;
   }
   // La versión ya está guardada: un fallo al refrescar el contador no debe tumbar la generación.
+  try { await refreshAiUsage(); } catch { /* no fatal */ }
+  const version = parseSketchVersion(data);
+  if (!version) {
+    const invalid = new Error('El servidor devolvió bocetos inválidos. Recarga la lista e inténtalo de nuevo.') as Error & { hasServerResponse: boolean };
+    invalid.hasServerResponse = true;
+    throw invalid;
+  }
+  return version;
+}
+
+/** Amplía una versión con pantallas nuevas: crea una versión nueva y la fuente no cambia. Mismo contrato de errores que `generateSketches`. */
+export async function expandSketches(projectId: string, requestId: string, sourceVersionId: string, request: string, designSystem?: DesignSystem | null): Promise<SketchVersion> {
+  let data: unknown;
+  try {
+    // Sin la clave (lo habitual) el servidor hereda la librería de la versión fuente; solo se envía si se pasa de forma explícita.
+    const response = await Http.post('/api/ai/project/wireframe-sketches', { data: { projectId, requestId, sourceVersionId, request, ...(designSystem !== undefined ? { designSystem } : {}) } }, { timeout: SKETCH_GENERATION_TIMEOUT_MS });
+    data = response.data?.data;
+  } catch (error) {
+    const apiError = toApiError(error);
+    const failure = new Error(apiError.message) as Error & { hasServerResponse: boolean };
+    failure.hasServerResponse = Boolean((error as { response?: unknown } | null)?.response);
+    throw failure;
+  }
   try { await refreshAiUsage(); } catch { /* no fatal */ }
   const version = parseSketchVersion(data);
   if (!version) {

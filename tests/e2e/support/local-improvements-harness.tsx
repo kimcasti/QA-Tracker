@@ -24,6 +24,10 @@ const project: Project = {
     { id: 'localenvprod0001', name: 'Producción', url: 'https://www.ejemplo.test' },
   ],
 };
+// `?ds=antd|none` fija la librería de diseño del proyecto (por defecto, sin definir).
+const dsParam = new URLSearchParams(location.search).get('ds');
+if (dsParam === 'antd') project.designSystem = { library: 'antd', version: '5.x', customLibrary: null };
+else if (dsParam === 'none') project.designSystem = null;
 const functionalities: Functionality[] = [
   { id: 'FUNC-A', documentId: 'localfunctionalitya01', name: 'Consultar catálogo', module: 'Catálogo' },
   { id: 'FUNC-B', documentId: 'localfunctionalityb01', name: 'Consultar órdenes', module: 'Órdenes' },
@@ -65,12 +69,14 @@ const query = new QueryClient({ defaultOptions: { queries: { retry: false, stale
   refetchOnMount: false, refetchOnWindowFocus: false }, mutations: { retry: false } } });
 const role = new URLSearchParams(location.search).get('role') || 'owner';
 const automationSource = new URLSearchParams(location.search).get('source') || 'imports';
+// `?ai=1`: plan con IA (por defecto sin IA, como antes).
+const withAi = new URLSearchParams(location.search).get('ai') === '1';
 const organization = { documentId: 'localorganization01', name: 'Organización sintética', plan: 'growth' };
 query.setQueryData(['workspace'], {
   user: { id: 1, username: 'persona-sintetica', email: 'owner@example.test', isSuperAdmin: false },
   memberships: [{ documentId: 'localmembership01', organization, role: { code: role, name: role } }],
-  projects: [project], projectQuota: { plan: 'growth', effectivePlan: 'growth', features: { ai: false, exports: true },
-    aiUsage: { canUse: false }, exportUsage: { canUse: true },
+  projects: [project], projectQuota: { plan: 'growth', effectivePlan: 'growth', features: { ai: withAi, exports: true },
+    aiUsage: { canUse: withAi }, exportUsage: { canUse: true },
     reports: { qaStatusSummary: true, qaProgress: true, executiveProjectStatus: true, deliveryUnitProgress: true } },
 });
 query.setQueryData(['projects'], [project]);

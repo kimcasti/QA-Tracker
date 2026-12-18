@@ -1,7 +1,7 @@
-import React, { useEffect, useId, useState } from 'react';
-import { Collapse, Input, Select, Tag, Typography } from 'antd';
+import React, { useId } from 'react';
+import { Input, Select } from 'antd';
 import {
-  DESIGN_SYSTEM_LIMITS, DESIGN_SYSTEM_OPTIONS, changeDraftLibrary, designSystemDraftSummary,
+  DESIGN_SYSTEM_LIMITS, DESIGN_SYSTEM_OPTIONS, changeDraftLibrary,
   type DesignSystemDraft, type DesignSystemDraftLibrary, type DesignSystemErrors,
 } from '../../services/designSystem';
 
@@ -9,11 +9,11 @@ type Props = {
   value: DesignSystemDraft;
   onChange: (next: DesignSystemDraft) => void;
   disabled?: boolean;
-  /** Errores por campo; el padre solo los pasa cuando ya se intentó generar. */
+  /** Errores por campo; el padre decide cuándo mostrarlos. */
   errors?: DesignSystemErrors;
+  /** Id fijo del selector de librería (para llevar el foco desde fuera). */
+  selectId?: string;
 };
-
-export const DESIGN_SYSTEM_HELP = 'La librería seleccionada servirá como referencia para generar wireframes alineados con sus componentes y patrones de diseño.';
 
 // En antd 6 no existe .ant-select-selector: el alto del Select sale de la variable --ant-select-height (y centra el texto).
 const labelClass = 'mb-1 block text-sm font-medium text-qa-text';
@@ -21,22 +21,18 @@ const labelClass = 'mb-1 block text-sm font-medium text-qa-text';
 const errorBorder = '!border-qa-danger';
 const errorClass = 'mt-1 block text-sm text-qa-danger';
 
-/** Sección opcional y plegada «Sistema de diseño». Controlada: no envía nada por sí misma. */
-export function DesignSystemFields({ value, onChange, disabled = false, errors = {} }: Props) {
+/** Campos de la librería de diseño (librería, nombre si es «Otra» y versión). Controlado: no envía nada por sí mismo. */
+export function DesignSystemFields({ value, onChange, disabled = false, errors = {}, selectId: fixedSelectId }: Props) {
   const id = useId();
-  const selectId = `${id}-library`;
+  const selectId = fixedSelectId ?? `${id}-library`;
   const customId = `${id}-custom`;
   const versionId = `${id}-version`;
   const customErrorId = `${id}-custom-error`;
   const versionErrorId = `${id}-version-error`;
-  const hasErrors = Boolean(errors.customLibrary || errors.version);
-  const [open, setOpen] = useState(hasErrors);
-  // Un error al intentar generar abre el desplegable para que se vea.
-  useEffect(() => { if (hasErrors) setOpen(true); }, [hasErrors]);
   const selected = value.library !== 'none';
   const custom = value.library === 'custom';
 
-  const body = <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div className="min-w-0">
       <label htmlFor={selectId} className={labelClass}>Librería de diseño</label>
       <Select<DesignSystemDraftLibrary> id={selectId} size="large" className="w-full ![--ant-select-height:44px]"
@@ -57,17 +53,5 @@ export function DesignSystemFields({ value, onChange, disabled = false, errors =
         onChange={event => onChange({ ...value, version: event.target.value })} />
       {errors.version && <span id={versionErrorId} role="alert" className={errorClass}>{errors.version}</span>}
     </div>}
-    <Typography.Paragraph className="!mb-0 text-qa-secondary sm:col-span-2">{DESIGN_SYSTEM_HELP}</Typography.Paragraph>
   </div>;
-
-  return <Collapse size="small" className="!mb-4" styles={{ header: { minHeight: 44, alignItems: 'center' } }} activeKey={open || hasErrors ? ['design-system'] : []} onChange={keys => { if (!hasErrors) setOpen(keys.length > 0); }}
-    items={[{
-      key: 'design-system',
-      label: <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-medium">Sistema de diseño</span>
-        <Tag className="!m-0">Opcional</Tag>
-        <span className="min-w-0 [overflow-wrap:anywhere] text-sm text-qa-secondary">{designSystemDraftSummary(value)}</span>
-      </span>,
-      children: body,
-    }]} />;
 }

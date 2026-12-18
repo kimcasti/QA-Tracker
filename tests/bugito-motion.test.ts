@@ -20,6 +20,7 @@ const IMAGES: Record<BugitoPose, { width: number; height: number }> = {
   mantenimiento: { width: 197, height: 320 },
   ninja: { width: 238, height: 320 },
   owner: { width: 240, height: 320 },
+  disenador: { width: 219, height: 320 },
 };
 
 interface Keyframe {
@@ -54,8 +55,8 @@ const build = (pose: BugitoPose) =>
 
 const asArray = (value: number | number[]) => (Array.isArray(value) ? value : [value]);
 
-test('hay una animación para cada una de las 15 poses', () => {
-  assert.equal(poses.length, 15);
+test('hay una animación para cada una de las 16 poses', () => {
+  assert.equal(poses.length, 16);
 });
 
 for (const pose of poses) {

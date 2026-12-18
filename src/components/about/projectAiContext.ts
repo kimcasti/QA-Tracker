@@ -1,4 +1,5 @@
 import type { ApplicationType, Project } from '../../types';
+import { parseDesignSystem } from '../../services/designSystem';
 
 export const APPLICATION_TYPE_OPTIONS: ReadonlyArray<{ value: ApplicationType; label: string }> = [
   { value: 'web', label: 'Web' },
@@ -18,7 +19,7 @@ export function applicationTypeLabel(value: unknown): string {
 
 type ContextSource = Pick<
   Project,
-  'name' | 'description' | 'purpose' | 'coreRequirements' | 'businessRules' | 'applicationType'
+  'name' | 'description' | 'purpose' | 'coreRequirements' | 'businessRules' | 'applicationType' | 'designSystem'
 >;
 
 const clean = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -39,14 +40,18 @@ export function projectContextFingerprint(project: ContextSource): string {
     ? project.coreRequirements.map(clean).filter(Boolean)
     : [];
   // Matriz con orden fijo: no depende del orden de claves de ningún objeto.
-  const canonical = JSON.stringify([
+  const fields: unknown[] = [
     clean(project.name),
     clean(project.description),
     clean(project.purpose),
     requirements,
     clean(project.businessRules),
     clean(project.applicationType),
-  ]);
+  ];
+  // La librería entra solo si existe: la huella de un proyecto sin librería no cambia.
+  const designSystem = parseDesignSystem(project.designSystem);
+  if (designSystem) fields.push([designSystem.library, designSystem.version ?? '', designSystem.customLibrary ?? '']);
+  const canonical = JSON.stringify(fields);
   return fnv1a(canonical);
 }
 

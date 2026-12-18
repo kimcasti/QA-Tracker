@@ -87,14 +87,6 @@ export function designSystemLabel(value: DesignSystem | null | undefined): strin
   return [name, value.version].filter(Boolean).join(' ');
 }
 
-/** Resumen de un borrador, para el título del desplegable. */
-export function designSystemDraftSummary(draft: DesignSystemDraft): string {
-  if (draft.library === 'none') return 'Sin librería';
-  const name = draft.library === 'custom' ? draft.customLibrary.trim() : findOption(draft.library)?.name ?? '';
-  const label = [name, draft.version.trim()].filter(Boolean).join(' ');
-  return label || (findOption(draft.library)?.name ?? 'Sin librería');
-}
-
 /**
  * Parseo defensivo de la respuesta del servidor. Un valor ausente o corrupto da `undefined`
  * y nunca lanza: no puede invalidar la versión que lo contiene.
@@ -117,11 +109,11 @@ export function parseDesignSystem(value: unknown): DesignSystem | undefined {
   }
 }
 
-/**
- * Valor de `designSystem` para la revisión de Stitch. Si la fuente tenía librería y se eligió
- * «Sin librería», hay que enviar `null` (al omitirla el servidor hereda la de la fuente).
- */
-export function revisionDesignSystem(selected: DesignSystem | null, source: DesignSystem | null | undefined): DesignSystem | null | undefined {
-  if (selected) return selected;
-  return source ? null : undefined;
+/** Misma librería, versión y nombre tras normalizar (`null`/`undefined` = sin librería). */
+export function sameDesignSystem(a: DesignSystem | null | undefined, b: DesignSystem | null | undefined): boolean {
+  const key = (value: DesignSystem | null | undefined) => {
+    const parsed = parseDesignSystem(value);
+    return parsed ? [parsed.library, parsed.version ?? '', parsed.customLibrary ?? ''].join('\u0000') : '';
+  };
+  return key(a) === key(b);
 }

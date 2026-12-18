@@ -99,8 +99,18 @@ test('saving a project without a logo or icon sends an explicit empty value', as
   assert.equal(data.icon, '');
   // Optional fields that the form never sends keep being omitted on purpose (absent = untouched).
   assert.equal(Object.hasOwn(data, 'applicationType'), false);
+  assert.equal(Object.hasOwn(data, 'designSystem'), false);
   assert.equal(Object.hasOwn(data, 'environments'), false);
   assert.equal(Object.hasOwn(data, 'applicationCreatedAt'), false);
+});
+
+test('saving a project sends designSystem only when defined: object as is, null clears', async () => {
+  const base = { id: 'PRJ', documentId: 'project-a', name: 'P', description: 'd', version: '1', status: 'Activo', createdAt: '2026-01-01' };
+  const antd = { library: 'antd', version: '5.x', customLibrary: null };
+  const withLibrary = await putBody(s => s.saveProject({ ...base, designSystem: antd } as any), '/api/projects/');
+  assert.deepEqual(withLibrary.designSystem, antd);
+  const cleared = await putBody(s => s.saveProject({ ...base, designSystem: null } as any), '/api/projects/');
+  assert.ok(Object.hasOwn(cleared, 'designSystem') && cleared.designSystem === null);
 });
 
 test('saving a bug without severity sends severity null', async () => {
@@ -173,7 +183,7 @@ const minimal: Array<{ name: string; endpoint: string; run: (s: Loaded) => Promi
   { name: 'test-run', endpoint: '/api/test-runs/', run: s => s.saveTestRun({ id: 'doc-run', projectId: 'PRJ', title: 't', description: undefined, executionDate: undefined, status: 'Borrador', testType: 'Funcional', priority: 'Media', tester: undefined, selectedModules: [], selectedFunctionalities: [], results: [] } as any), scalars: ['title', 'description', 'executionDate', 'status', 'testType', 'priority', 'tester', 'buildVersion', 'environment', 'browser', 'deviceType', 'operatingSystem', 'browserVersion', 'osVersion', 'resolution', 'identifiedRisks', 'exitCriteria', 'selectedModules', 'selectedFunctionalities'] },
   { name: 'test-cycle', endpoint: '/api/test-cycles/', run: s => s.saveTestCycle({ id: 'c', projectId: 'PRJ', cycleId: 'CY-1', date: undefined, totalTests: undefined, passed: undefined, failed: undefined, blocked: undefined, pending: undefined, passRate: undefined, note: undefined, status: 'EN_PROGRESO', executions: [] } as any), scalars: ['code', 'cycleType', 'date', 'totalTests', 'passed', 'failed', 'blocked', 'pending', 'passRate', 'note', 'status', 'tester', 'buildVersion', 'environment', 'browser', 'deviceType', 'operatingSystem', 'browserVersion', 'osVersion', 'resolution', 'identifiedRisks', 'exitCriteria'], omitted: ['sprint'] },
   { name: 'bug', endpoint: '/api/bugs/', run: s => s.saveBug({ internalBugId: 'BUG-1', title: 't', origin: undefined, projectId: 'PRJ', functionalityId: '', functionalityName: undefined, module: undefined, detectedAt: '', status: undefined } as any), scalars: ['internalBugId', 'externalBugId', 'title', 'description', 'severity', 'bugLink', 'evidenceImage', 'origin', 'functionalityName', 'moduleName', 'detectedAt', 'reportedBy', 'status', 'testCaseTitle', 'linkedSourceId'] },
-  { name: 'project', endpoint: '/api/projects/', run: s => s.saveProject({ id: 'PRJ', documentId: 'project-a', name: 'P', description: undefined, version: undefined, status: 'Activo', createdAt: '2026-01-01' } as any), scalars: ['name', 'key', 'description', 'version', 'status', 'icon', 'logoDataUrl', 'teamMembers', 'purpose', 'coreRequirements', 'businessRules', 'aiProjectInsights', 'aiWireframeBrief', 'aiProjectInsightsContextHash', 'aiWireframeBriefContextHash', 'serviceBillingPhases', 'proposalType', 'proposalSentAt', 'projectStartAt', 'contractNumber', 'proposalNumber', 'currency', 'paymentTermsDays', 'proposalOwner'], omitted: ['applicationType', 'applicationCreatedAt', 'environments'] },
+  { name: 'project', endpoint: '/api/projects/', run: s => s.saveProject({ id: 'PRJ', documentId: 'project-a', name: 'P', description: undefined, version: undefined, status: 'Activo', createdAt: '2026-01-01' } as any), scalars: ['name', 'key', 'description', 'version', 'status', 'icon', 'logoDataUrl', 'teamMembers', 'purpose', 'coreRequirements', 'businessRules', 'aiProjectInsights', 'aiWireframeBrief', 'aiProjectInsightsContextHash', 'aiWireframeBriefContextHash', 'serviceBillingPhases', 'proposalType', 'proposalSentAt', 'projectStartAt', 'contractNumber', 'proposalNumber', 'currency', 'paymentTermsDays', 'proposalOwner'], omitted: ['applicationType', 'designSystem', 'applicationCreatedAt', 'environments'] },
 ];
 
 for (const item of minimal) {

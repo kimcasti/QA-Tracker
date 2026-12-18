@@ -60,7 +60,8 @@ import {
   type ProjectEnvironmentAccount,
 } from '../../types';
 import { qaPalette } from '../../theme/palette';
-import ProjectContextFields from './ProjectContextFields';
+import ProjectContextFields, { DESIGN_SYSTEM_FIELD_ID } from './ProjectContextFields';
+import { designSystemFromDraft, draftFromDesignSystem, type DesignSystemDraft } from '../../services/designSystem';
 import { normalizeContextLine } from './projectContextLines';
 import { isApplicationType } from './projectAiContext';
 import {
@@ -77,6 +78,7 @@ const SECTION_TARGET_IDS: Record<ContextSection, string> = {
   context: 'project-context-title',
   requirements: 'project-requirements-label',
   rules: 'project-rules-label',
+  designSystem: 'project-design-system-label',
 };
 
 const ENVIRONMENT_URL_ERROR =
@@ -240,6 +242,7 @@ export default function ProjectEditModal({
         accounts: [],
       })),
       applicationType: current.applicationType || undefined,
+      designSystem: draftFromDesignSystem(current.designSystem),
       purpose: current.purpose,
       teamMembers: current.teamMembers || [],
       coreRequirements: current.coreRequirements || [],
@@ -276,6 +279,7 @@ export default function ProjectEditModal({
   const handleAfterOpenChange = (isOpen: boolean) => {
     if (!isOpen || !initialSection) return;
     document.getElementById(SECTION_TARGET_IDS[initialSection])?.scrollIntoView({ block: 'start' });
+    if (initialSection === 'designSystem') document.getElementById(DESIGN_SYSTEM_FIELD_ID)?.focus({ preventScroll: true });
   };
 
   const handleClose = () => {
@@ -301,6 +305,7 @@ export default function ProjectEditModal({
           : '',
         environments,
         applicationType: isApplicationType(values.applicationType) ? values.applicationType : '',
+        designSystem: values.designSystem ? designSystemFromDraft(values.designSystem as DesignSystemDraft) : null,
         purpose: String(values.purpose || '').trim(),
         teamMembers: Array.isArray(values.teamMembers)
           ? values.teamMembers.map((member: string) => member.trim()).filter(Boolean)

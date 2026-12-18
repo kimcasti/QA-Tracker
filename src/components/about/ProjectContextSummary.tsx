@@ -13,12 +13,13 @@ import {
 import type { ApplicationType, Project } from '../../types';
 import { ICONS } from './ApplicationTypeSelect';
 import { applicationTypeLabel, isApplicationType } from './projectAiContext';
+import { designSystemLabel } from '../../services/designSystem';
 import { groupRequirements, splitRuleTitle } from './projectContextLines';
 
-export type ContextSection = 'context' | 'requirements' | 'rules';
+export type ContextSection = 'context' | 'requirements' | 'rules' | 'designSystem';
 
 interface Props {
-  project: Pick<Project, 'purpose' | 'coreRequirements' | 'businessRules' | 'applicationType'>;
+  project: Pick<Project, 'purpose' | 'coreRequirements' | 'businessRules' | 'applicationType' | 'designSystem'>;
   canEdit: boolean;
   onEdit: (section: ContextSection) => void;
 }
@@ -149,6 +150,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
   const titleId = `${uid}-title`;
   const typeId = `${uid}-type`;
   const purposeId = `${uid}-purpose`;
+  const designSystemId = `${uid}-design-system`;
   const requirementsId = `${uid}-requirements`;
   const rulesId = `${uid}-rules`;
 
@@ -243,6 +245,20 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                   Sin definir
                 </p>
               )}
+              <div className="mt-4">
+                <h4 id={designSystemId} className="m-0 mb-2 text-sm font-semibold text-qa-text">
+                  Sistema de diseño
+                </h4>
+                {project.designSystem ? (
+                  <p aria-labelledby={designSystemId} className="m-0 break-words text-sm font-medium text-qa-text">
+                    {designSystemLabel(project.designSystem)}
+                  </p>
+                ) : (
+                  <p aria-labelledby={designSystemId} className="m-0 text-sm text-qa-secondary">
+                    Sin librería definida
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="min-w-0">
