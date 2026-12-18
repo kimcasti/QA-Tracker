@@ -1,4 +1,4 @@
-import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin } from 'antd';
+import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin, Tooltip } from 'antd';
 import {
   CheckCircleOutlined,
   SettingOutlined,
@@ -17,6 +17,7 @@ import {
   CommentOutlined,
   SafetyCertificateOutlined,
   CalendarOutlined,
+  EllipsisOutlined,
 } from '@ant-design/icons';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -77,6 +78,9 @@ const CanvasWorkspace = lazy(() => import('./modules/canvas/CanvasWorkspace'));
 const PersonalNotesPage = lazy(
   () => import('./modules/personal-notes/components/PersonalNotesPage'),
 );
+const WorkspaceCalendarPage = lazy(
+  () => import('./modules/calendar/components/WorkspaceCalendarPage'),
+);
 const ObservationsPage = lazy(
   () => import('./modules/observations/components/ObservationsPage'),
 );
@@ -95,6 +99,7 @@ type ParsedRoute =
   | { type: 'projects' }
   | { type: 'superadmin' }
   | { type: 'notes' }
+  | { type: 'calendar' }
   | { type: 'legacy_edit'; projectId: string }
   | { type: 'workspace'; projectId: string; scene: string }
   | { type: 'legacy_workspace'; scene: string }
@@ -175,6 +180,10 @@ function parseRoute(pathname: string): ParsedRoute {
 
   if (normalized === '/notes') {
     return { type: 'notes' };
+  }
+
+  if (normalized === '/calendar') {
+    return { type: 'calendar' };
   }
 
   if (normalized === '/superadmin') {
@@ -452,6 +461,7 @@ function WorkspaceApp({
     isSuperAdmin,
     canAccessSettings,
     canArchiveProject,
+    activeMembership,
     isLoading: isWorkspaceLoading,
   } = useWorkspaceAccess();
   // Mientras no se sabe el rol no se monta ninguna vista ni se lanzan sus consultas.
@@ -583,34 +593,37 @@ function WorkspaceApp({
         { key: 'reports', icon: <BarChartOutlined />, label: t('nav.reports') },
         {
           key: 'more',
+          icon: <EllipsisOutlined />,
           label: 'Más',
           children: [
             { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
             hasRegressionLegacy
               ? {
                   key: 'regression_cycles',
+                  className: 'legacy-menu-item',
                   icon: <HistoryOutlined />,
                   label: (
-                    <div className="flex items-center justify-between gap-2">
+                    <span className="flex flex-col items-start gap-0.5">
                       <span>{t('nav.regression')}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-slate-500">
                         Legacy
                       </span>
-                    </div>
+                    </span>
                   ),
                 }
               : null,
             hasSmokeLegacy
               ? {
                   key: 'smoke_cycles',
+                  className: 'legacy-menu-item',
                   icon: <ThunderboltOutlined />,
                   label: (
-                    <div className="flex items-center justify-between gap-2">
+                    <span className="flex flex-col items-start gap-0.5">
                       <span>{t('nav.smoke')}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-slate-500">
                         Legacy
                       </span>
-                    </div>
+                    </span>
                   ),
                 }
               : null,
@@ -645,6 +658,21 @@ function WorkspaceApp({
       setSelectedProjectId(project.id);
     });
     navigate(routeForProjectWorkspace(project.id, getEntryWorkspaceView(activeRoleCode)));
+  };
+
+  // Tras crear un proyecto: ábrelo directamente en Configuración (o en Acerca de si no puede configurarlo).
+  const handleOpenCreatedProject = (project: Project, destination: 'config' | 'about') => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, project.id);
+    }
+    flushSync(() => {
+      setSelectedProjectId(project.id);
+    });
+    navigate(
+      destination === 'config'
+        ? `${routeForProjectWorkspace(project.id, 'config')}?section=sprints`
+        : `${routeForProjectWorkspace(project.id, 'about')}?tab=contexto`,
+    );
   };
 
   const handleBackToProjects = () => guardAction(() => {
@@ -731,6 +759,7 @@ function WorkspaceApp({
         <CreateProjectModal
           open={isCreateProjectModalOpen}
           onCancel={() => setIsCreateProjectModalOpen(false)}
+          onOpenCreatedProject={handleOpenCreatedProject}
         />
       </Suspense>
     </Layout>
@@ -788,18 +817,19 @@ function WorkspaceApp({
     return <Navigate to={routeForProjectWorkspace(parsedRoute.projectId, 'about')} replace />;
   }
 
-  if (parsedRoute.type === 'notes') {
-    // Las notas personales están fuera del alcance de Developer y Designer.
+  if (parsedRoute.type === 'notes' || parsedRoute.type === 'calendar') {
+    const isCalendarRoute = parsedRoute.type === 'calendar';
     if (isRoleUnknown) return <PageLoader />;
-    if (isCollaborator) return <Navigate to="/" replace />;
+    // Las notas personales están fuera del alcance de Developer y Designer; el calendario global, no.
+    if (!isCalendarRoute && isCollaborator) return <Navigate to="/" replace />;
     return (
       <Layout className="qa-workspace-shell min-h-screen">
         <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Button
               icon={<ArrowLeftOutlined />}
-              onClick={handleReturnFromNotes}
-              aria-label={t('common.back')}
+              onClick={isCalendarRoute ? () => navigate('/') : handleReturnFromNotes}
+              aria-label={isCalendarRoute ? 'Volver a la lista de proyectos' : t('common.back')}
               className="shrink-0 border-none hover:bg-gray-100 rounded-lg"
             />
             <div className="mx-2 hidden h-6 w-[1px] bg-gray-200 sm:block" />
@@ -810,9 +840,13 @@ function WorkspaceApp({
                 className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
               />
               <div className="flex min-w-0 flex-col leading-none">
-                <span className="truncate font-bold text-slate-800">Notas</span>
+                <span className="truncate font-bold text-slate-800">
+                  {isCalendarRoute ? 'Calendario global' : 'Notas'}
+                </span>
                 <span className="truncate text-[11px] text-slate-500">
-                  Registro personal por organización
+                  {isCalendarRoute
+                    ? activeMembership?.organization?.name || 'Organización actual'
+                    : 'Registro personal por organización'}
                 </span>
               </div>
             </div>
@@ -825,8 +859,8 @@ function WorkspaceApp({
               globalRoleLabel={globalRoleLabel}
               roleLabel={tenantRoleLabel}
               onLogout={handleLogout}
-              onOpenNotes={() => message.info('Ya estás en la vista de notas.')}
-              notesActive
+              onOpenNotes={isCalendarRoute ? handleOpenNotes : () => message.info('Ya estás en la vista de notas.')}
+              notesActive={!isCalendarRoute}
               isViewer={isViewer} isCollaborator={isCollaborator}
             />
           </div>
@@ -834,7 +868,7 @@ function WorkspaceApp({
         <Content className="qa-workspace-content min-h-[calc(100dvh-64px)] overflow-auto p-4 sm:p-6 lg:p-8">
           <div className="qa-workspace-canvas w-full">
             <Suspense fallback={<PageLoader />}>
-              <PersonalNotesPage />
+              {isCalendarRoute ? <WorkspaceCalendarPage /> : <PersonalNotesPage />}
             </Suspense>
           </div>
         </Content>
@@ -938,7 +972,20 @@ function WorkspaceApp({
             className="bg-transparent border-none executive-menu"
           />
 
-          {!isCollapsed && (
+          {isCollapsed ? (
+            <div className="mx-2 flex justify-center border-t border-slate-100 py-6">
+              <Tooltip title={t('app.exit_project')} placement="right">
+                <Button
+                  type="text"
+                  danger
+                  icon={<LogoutOutlined />}
+                  aria-label={t('app.exit_project')}
+                  onClick={handleBackToProjects}
+                  className="!h-11 !w-11 flex items-center justify-center rounded-xl hover:bg-red-50"
+                />
+              </Tooltip>
+            </div>
+          ) : (
             <div className="px-4 py-6 border-t border-slate-100 mx-2 space-y-4">
               <Button
                 type="text"
@@ -1070,6 +1117,7 @@ function WorkspaceApp({
           <CreateProjectModal
             open={isCreateProjectModalOpen}
             onCancel={() => setIsCreateProjectModalOpen(false)}
+            onOpenCreatedProject={handleOpenCreatedProject}
           />
         </Suspense>
       </>

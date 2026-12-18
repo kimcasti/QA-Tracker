@@ -583,6 +583,11 @@ export function OrganizationTeamModal({
       key: 'actions',
       align: 'right',
       render: (_, invitation) => {
+        // Una invitación cancelada ya no admite acciones.
+        if (invitation.status === 'cancelled') {
+          return <Text type="secondary">Sin mas acciones</Text>;
+        }
+
         return (
           <Space size="small">
             <Text type="secondary">Enlace seguro solo por correo</Text>

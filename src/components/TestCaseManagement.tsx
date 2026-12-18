@@ -1397,8 +1397,9 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                       ),
                   }}
                   expandable={{
+                    // w-0 + min-w-full: el texto expandido no cuenta para el ancho de la tabla.
                     expandedRowRender: record => (
-                      <div className="rounded-lg bg-gray-50 p-4">
+                      <div className="w-0 min-w-full break-words rounded-lg bg-gray-50 p-4 [overflow-wrap:anywhere]">
                         {deriveAutomationStatus(record) === AutomationStatus.AUTOMATED && (
                           <section className="mb-4 rounded-lg border border-gray-200 bg-white p-4" aria-label="Información del test automatizado">
                             <Descriptions
@@ -1819,11 +1820,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 />
               </Form.Item>
 
-              <Form.Item name="testType" label="Tipo de Prueba" rules={[{ required: true }]}>
+              <Form.Item name="testType" label="Tipo de Prueba" rules={[{ required: true, message: 'Selecciona el tipo de prueba.' }]}>
                 <Select options={caseTypeOptions(editingTestCase?.testType)} />
               </Form.Item>
 
-              <Form.Item name="priority" label="Prioridad" rules={[{ required: true }]}>
+              <Form.Item name="priority" label="Prioridad" rules={[{ required: true, message: 'Selecciona la prioridad.' }]}>
                 <Select>
                   {Object.values(Priority).map(priority => (
                     <Select.Option key={priority} value={priority}>

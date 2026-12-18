@@ -1,3 +1,5 @@
+import type { DesignSystem } from './services/designSystem';
+
 export enum TestType {
   INTEGRATION = 'Integración',
   FUNCTIONAL = 'Funcional',
@@ -208,6 +210,8 @@ export interface Project {
   id: string;
   name: string;
   organizationName?: string;
+  /** Organización a la que pertenece; la API de workspace mezcla las de todas las membresías. */
+  organizationDocumentId?: string;
   description: string;
   version: string;
   status: ProjectStatus;
@@ -224,6 +228,8 @@ export interface Project {
   aiWireframeBrief?: string;
   /** `''` = «sin definir» explícito (se envía como null a la API). */
   applicationType?: ApplicationType | '';
+  /** Librería de diseño del proyecto: `null` = sin librería. En la API se envía solo si se define. */
+  designSystem?: DesignSystem | null;
   aiProjectInsightsContextHash?: string;
   aiWireframeBriefContextHash?: string;
   serviceBillingPhases?: ProjectServiceBillingPhase[];
@@ -417,8 +423,12 @@ export interface TestPlan {
   description: string;
   date: string;
   time?: string;
+  endTime?: string;
+  timezone?: string;
   attendees?: string;
   owner?: string;
+  ownerId?: string | null;
+  attendeeIds?: string[] | null;
 }
 
 export interface TestExecution {

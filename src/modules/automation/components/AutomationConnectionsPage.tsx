@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { BugitoEmpty } from '../../../components/bugito/BugitoEmpty';
+import { GuideLauncher } from '../../../components/guides/GuideLauncher';
+import { automationConnectionsGuide } from '../../../components/guides/automationConnectionsGuide';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Checkbox, Form, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
 import { useProjects } from '../../projects/hooks/useProjects';
@@ -28,7 +30,10 @@ export default function AutomationConnectionsPage() {
   return <main className="min-h-screen bg-slate-50 px-4 py-10">
     <div className="mx-auto max-w-2xl space-y-5">
       <Link to="/">← Volver a proyectos</Link>
-      <Typography.Title level={2}>Conexiones de automatización</Typography.Title>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Typography.Title level={2} className="!mb-0">Conexiones de automatización</Typography.Title>
+        <GuideLauncher guide={automationConnectionsGuide} autoOpen />
+      </div>
       <Card title="Conectar una carpeta de pruebas">
         {approve.isSuccess ? <Alert type="success" showIcon title="Conexión autorizada" description="Regresa a tu terminal. La conexión conservará este proyecto aunque cambies de proyecto en QA Tracker." /> : <>
           <Typography.Paragraph>Ejecuta <Typography.Text code>npm run qa:connect</Typography.Text> en tu carpeta de pruebas y autoriza aquí el proyecto que recibirá los resultados.</Typography.Paragraph>

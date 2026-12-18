@@ -1,5 +1,6 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
+import { AiGeneratingBugito } from './about/AiGeneratingBugito';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
 import { baseParticipantsLabel } from './about/projectAccessText';
@@ -12,6 +13,8 @@ import { ProjectProgressHealth } from './about/ProjectProgressHealth';
 import { MeetingNotesDrawer, type MeetingPanelTab } from './about/MeetingNotesDrawer';
 import { MeetingNotesList } from './about/MeetingNotesList';
 import { MeetingNoteDeleteButton } from './about/MeetingNoteDeleteButton';
+import { parseAiDetailBlocks, renderAiInlineContent, stripAiInlineMarkdown } from './about/aiMarkdown';
+import { getDefaultMeetingNoteTitle, getMeetingNoteDisplayTitle } from './about/meetingNoteHelpers';
 import { ConfirmDeleteButton } from './about/ConfirmDeleteButton';
 import { buildClearedAiOutput, type AiOutputKind } from './about/aiOutputDeletion';
 import {
@@ -29,6 +32,7 @@ import {
 import { ProjectWireframes } from './about/ProjectWireframes';
 import { SectionToggleButton } from './about/SectionToggleButton';
 import { loadIaSections, saveIaSections, type IaSectionKey } from './about/iaSections';
+import { WireframesGuide } from './about/guide/WireframesGuide';
 import {
   ABOUT_TAB_PARAM,
   countEnvironmentAccounts,
@@ -39,7 +43,7 @@ import {
   type AboutTabKey,
 } from './about/aboutTabs';
 import { useSearchParams } from 'react-router-dom';
-import React, { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -155,11 +159,6 @@ function splitAiBullets(value?: string) {
     .filter(Boolean);
 }
 
-type AiDetailBlock =
-  | { type: 'heading'; level: number; content: string }
-  | { type: 'paragraph'; content: string }
-  | { type: 'list'; items: string[] };
-
 type AiPreviewData = {
   heading?: string;
   summary?: string;
@@ -175,118 +174,6 @@ const AI_HEADING_NORMALIZATION: Record<string, string> = {
   'sugerencias qa': 'Sugerencias QA',
   'preguntas para validar con el cliente': 'Preguntas para validar con el cliente',
 };
-
-const AI_HEADING_NORMALIZATION_SAFE: Record<string, string> = {
-  'resumen ejecutivo': 'Resumen ejecutivo',
-  'desafios probables': 'Desaf\u00edos probables',
-  'riesgos y dependencias': 'Riesgos y dependencias',
-  'vacios de definicion': 'Vac\u00edos de definici\u00f3n',
-  'recomendaciones de gestion': 'Recomendaciones de gesti\u00f3n',
-  'sugerencias qa': 'Sugerencias QA',
-  'preguntas para validar con el cliente': 'Preguntas para validar con el cliente',
-};
-
-function normalizeAiDetailText(value?: string) {
-  return String(value || '')
-    .replace(/\r/g, '')
-    .trim();
-}
-
-function normalizeAiHeading(value: string) {
-  const normalizedKey = value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-
-  return AI_HEADING_NORMALIZATION_SAFE[normalizedKey] || value.trim();
-}
-
-function parseAiDetailBlocks(value?: string): AiDetailBlock[] {
-  const normalized = normalizeAiDetailText(value);
-  if (!normalized) return [];
-
-  const lines = normalized.split('\n');
-  const blocks: AiDetailBlock[] = [];
-  let paragraphLines: string[] = [];
-  let listItems: string[] = [];
-
-  const flushParagraph = () => {
-    if (!paragraphLines.length) return;
-    blocks.push({
-      type: 'paragraph',
-      content: paragraphLines.join(' ').replace(/\s+/g, ' ').trim(),
-    });
-    paragraphLines = [];
-  };
-
-  const flushList = () => {
-    if (!listItems.length) return;
-    blocks.push({ type: 'list', items: [...listItems] });
-    listItems = [];
-  };
-
-  lines.forEach(line => {
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      flushParagraph();
-      flushList();
-      return;
-    }
-
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
-    if (headingMatch) {
-      flushParagraph();
-      flushList();
-      blocks.push({
-        type: 'heading',
-        level: headingMatch[1].length,
-        content: normalizeAiHeading(headingMatch[2]),
-      });
-      return;
-    }
-
-    const bulletMatch = trimmed.match(/^(?:[-*\u2022]|\d+\.)\s+(.+)$/);
-    if (bulletMatch) {
-      flushParagraph();
-      listItems.push(bulletMatch[1].trim());
-      return;
-    }
-
-    flushList();
-    paragraphLines.push(trimmed);
-  });
-
-  flushParagraph();
-  flushList();
-
-  return blocks;
-}
-
-function renderAiInlineContent(value: string, keyPrefix: string) {
-  const segments = value.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
-
-  return segments.map((segment, index) => {
-    const boldMatch = segment.match(/^\*\*([^*]+)\*\*$/);
-    if (boldMatch) {
-      return (
-        <strong key={`${keyPrefix}-bold-${index}`} className="font-semibold text-slate-800">
-          {boldMatch[1]}
-        </strong>
-      );
-    }
-
-    return <React.Fragment key={`${keyPrefix}-text-${index}`}>{segment}</React.Fragment>;
-  });
-}
-
-function stripAiInlineMarkdown(value: string) {
-  return value
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-}
 
 function getAiPreviewData(value?: string, maxHighlights = 3): AiPreviewData {
   const blocks = parseAiDetailBlocks(value);
@@ -325,7 +212,7 @@ function renderAiDetailContent(value?: string) {
               className={`${index === 0 ? '' : 'mt-8'} border-b border-slate-200 pb-3`}
             >
               <h3 className="m-0 text-[22px] font-semibold leading-7 tracking-[-0.01em] text-slate-900">
-                {block.content}
+                {stripAiInlineMarkdown(block.content)}
               </h3>
             </div>
           );
@@ -527,10 +414,12 @@ function HeaderActionButton({
   onClick,
   loading = false,
   disabled = false,
+  tour,
 }: {
   icon: React.ReactNode;
   label: string;
   accent: string;
+  tour?: string;
   onClick?: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -541,6 +430,7 @@ function HeaderActionButton({
       loading={loading}
       disabled={disabled}
       icon={!loading ? icon : undefined}
+      {...(tour ? { 'data-tour': tour } : {})}
       className="h-11 rounded-2xl border px-4 font-semibold shadow-none"
       style={{
         color: accent,
@@ -937,7 +827,7 @@ export default function AboutView({ project }: AboutViewProps) {
     // Limpia errores y estado de validación de una apertura anterior.
     meetingNoteForm.resetFields();
     meetingNoteForm.setFieldsValue({
-      title: note?.title || '',
+      title: note?.title ? getMeetingNoteDisplayTitle(note) : '',
       date: note?.date || dayjs().format('YYYY-MM-DD'),
       time: note?.time || dayjs().format('HH:mm'),
       participants,
@@ -1193,7 +1083,7 @@ export default function AboutView({ project }: AboutViewProps) {
       try {
         freshDirectoryMembers = await queryClient.fetchQuery({
           queryKey: ['participant-directory-members'],
-          queryFn: getParticipantDirectoryMembers,
+          queryFn: () => getParticipantDirectoryMembers(),
           staleTime: 0,
         });
       } catch (directoryError) {
@@ -1229,7 +1119,7 @@ export default function AboutView({ project }: AboutViewProps) {
       await saveMeetingNote({
         id: editingMeetingNote?.id || `note-${Date.now()}`,
         projectId: project.id,
-        title: String(values.title || '').trim() || `Minuta del ${values.date}`,
+        title: String(values.title || '').trim() || getDefaultMeetingNoteTitle(values.date),
         date: values.date,
         time: String(values.time || '').trim(),
         participants: uniqueParticipants.join(', '),
@@ -1266,9 +1156,18 @@ export default function AboutView({ project }: AboutViewProps) {
   // Secciones plegables de «IA y wireframes»: se recuerdan en localStorage (lectura tolerante).
   const iaSectionsId = useId();
   const [iaSections, setIaSections] = useState(loadIaSections);
-  const toggleIaSection = (key: IaSectionKey) => {
-    setIaSections(previous => ({ ...previous, [key]: !previous[key] }));
+  // Secciones que la guía despliega solo en memoria: no entran en `iaSections`, que es lo que se guarda.
+  const [guideOpenSections, setGuideOpenSections] = useState<readonly IaSectionKey[]>([]);
+  const iaOpen: Record<IaSectionKey, boolean> = {
+    insights: iaSections.insights || guideOpenSections.includes('insights'),
+    sketches: iaSections.sketches || guideOpenSections.includes('sketches'),
+    wireframes: iaSections.wireframes || guideOpenSections.includes('wireframes'),
   };
+  const toggleIaSection = (key: IaSectionKey) => {
+    setIaSections(previous => ({ ...previous, [key]: !(previous[key] || guideOpenSections.includes(key)) }));
+    setGuideOpenSections(previous => previous.filter(item => item !== key));
+  };
+  const releaseGuideSections = useCallback(() => setGuideOpenSections([]), []);
   const iaSectionsLoaded = useRef(false);
   useEffect(() => {
     // La primera pasada solo refleja lo leído: se persiste a partir de la primera alternancia.
@@ -1289,6 +1188,12 @@ export default function AboutView({ project }: AboutViewProps) {
       { replace: true },
     );
   };
+  // «Cambiar en Contexto»: la librería de diseño se define en el contexto del proyecto, no al generar.
+  const handleChangeDesignSystem = () => {
+    handleAboutTabChange('contexto');
+    handleOpenEdit('designSystem');
+  };
+  const onChangeDesignSystem = canEditProject ? handleChangeDesignSystem : undefined;
 
   return (
     <>
@@ -1433,7 +1338,7 @@ export default function AboutView({ project }: AboutViewProps) {
             items={[
               {
                 key: 'contexto',
-                label: 'Contexto',
+                label: <span data-tour="about-context">Contexto</span>,
                 children: (
                   <div className="flex flex-col gap-8">
                     {!isCollaborator ? (
@@ -1604,30 +1509,37 @@ export default function AboutView({ project }: AboutViewProps) {
                         title="El plan de la organización no incluye IA, por eso no se pueden generar wireframes ni el brief. Puedes consultar los que ya existan."
                       />
                     ) : null}
+                    <WireframesGuide
+                      canUseAi={wireframeAccess.canGenerate}
+                      onExpandSections={keys => setGuideOpenSections(keys)}
+                      onReleaseSections={releaseGuideSections}
+                    />
                     <SurfaceCard
                       className="qa-wireframe-insights"
                       title="Insights con IA y brief de wireframe"
                       icon={<RobotOutlined className="text-2xl" />}
                       accent="#6d28d9"
-                      collapsed={!iaSections.insights}
+                      collapsed={!iaOpen.insights}
                       extra={
                         <Space size={12} wrap>
-                          {iaSections.insights && canEditProject && canUseAi ? (
+                          {iaOpen.insights && canEditProject && canUseAi ? (
                             <HeaderActionButton
                               icon={<RobotOutlined />}
                               label={
                                 project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
                               }
+                              tour="ai-analysis"
                               accent="#7c3aed"
                               onClick={handleGenerateProjectAnalysis}
                               loading={activeAiAction === 'analysis'}
                               disabled={activeAiAction === 'brief'}
                             />
                           ) : null}
-                          {iaSections.insights && wireframeAccess.canGenerateBrief ? (
+                          {iaOpen.insights && wireframeAccess.canGenerateBrief ? (
                             <HeaderActionButton
                               icon={<FileTextOutlined />}
                               label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
+                              tour="ai-brief"
                               accent={qaPalette.accent}
                               onClick={handleGenerateWireframeBrief}
                               loading={activeAiAction === 'brief'}
@@ -1636,14 +1548,14 @@ export default function AboutView({ project }: AboutViewProps) {
                           ) : null}
                           <SectionToggleButton
                             title="Insights con IA y brief de wireframe"
-                            open={iaSections.insights}
+                            open={iaOpen.insights}
                             controlsId={`${iaSectionsId}-insights`}
                             onToggle={() => toggleIaSection('insights')}
                           />
                         </Space>
                       }
                     >
-                      <div id={`${iaSectionsId}-insights`} hidden={!iaSections.insights}>
+                      <div id={`${iaSectionsId}-insights`} hidden={!iaOpen.insights}>
                         <div className="mb-6">
                           <Text className="text-qa-secondary">
                             {isDesigner
@@ -1673,7 +1585,11 @@ export default function AboutView({ project }: AboutViewProps) {
                                 Riesgos, vacíos y recomendaciones accionables
                               </div>
                             </div>
-                            {project.aiProjectInsights ? (
+                            {activeAiAction === 'analysis' ? (
+                              <div className="flex min-h-64 items-center justify-center py-4" aria-busy="true">
+                                <AiGeneratingBugito mode="analysis" size={110} />
+                              </div>
+                            ) : project.aiProjectInsights ? (
                               <div className="flex flex-col gap-4">
                                 {project.aiProjectInsights.trim() &&
                                 isAiOutputStale(project.aiProjectInsightsContextHash, project) ? (
@@ -1687,7 +1603,6 @@ export default function AboutView({ project }: AboutViewProps) {
                                           size="small"
                                           className="!h-11 sm:!h-6"
                                           onClick={handleGenerateProjectAnalysis}
-                                          loading={activeAiAction === 'analysis'}
                                           disabled={activeAiAction === 'brief'}
                                         >
                                           Regenerar
@@ -1745,7 +1660,11 @@ export default function AboutView({ project }: AboutViewProps) {
                                 Texto listo para copiar en Stitch u otra herramienta
                               </div>
                             </div>
-                            {project.aiWireframeBrief ? (
+                            {activeAiAction === 'brief' ? (
+                              <div className="flex min-h-64 items-center justify-center py-4" aria-busy="true">
+                                <AiGeneratingBugito mode="brief" size={110} hasDesignSystem={Boolean(project.designSystem)} />
+                              </div>
+                            ) : project.aiWireframeBrief ? (
                               <div className="flex flex-col gap-4">
                                 {project.aiWireframeBrief.trim() &&
                                 isAiOutputStale(project.aiWireframeBriefContextHash, project) ? (
@@ -1759,7 +1678,6 @@ export default function AboutView({ project }: AboutViewProps) {
                                           size="small"
                                           className="!h-11 sm:!h-6"
                                           onClick={handleGenerateWireframeBrief}
-                                          loading={activeAiAction === 'brief'}
                                           disabled={activeAiAction === 'analysis'}
                                         >
                                           Regenerar
@@ -1849,7 +1767,9 @@ export default function AboutView({ project }: AboutViewProps) {
                           hasBrief={Boolean(project.aiWireframeBrief?.trim())}
                           canGenerate={wireframeAccess.canGenerate}
                           canDelete={wireframeAccess.canDelete}
-                          collapsible={{ open: iaSections.sketches, onToggle: () => toggleIaSection('sketches') }} />
+                          designSystem={project.designSystem}
+                          onChangeDesignSystem={onChangeDesignSystem}
+                          collapsible={{ open: iaOpen.sketches, onToggle: () => toggleIaSection('sketches') }} />
                       </Suspense>
                     </Card>
 
@@ -1864,7 +1784,9 @@ export default function AboutView({ project }: AboutViewProps) {
                         canGenerate={wireframeAccess.canGenerate}
                         canUpdate={wireframeAccess.canUpdate}
                         canDelete={wireframeAccess.canDelete}
-                        collapsible={{ open: iaSections.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
+                        designSystem={project.designSystem}
+                        onChangeDesignSystem={onChangeDesignSystem}
+                        collapsible={{ open: iaOpen.wireframes, onToggle: () => toggleIaSection('wireframes') }} />
                     </Card>
                   </div>
                 ),

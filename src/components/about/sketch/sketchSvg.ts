@@ -24,17 +24,17 @@ export type SvgNode = {
 
 // Sin comillas: el importador de Figma no tiene que decodificar entidades (válido en SVG/CSS).
 const FONT = 'Patrick Hand, Comic Sans MS, cursive';
-const FRAME_W = 1280;
-const MIN_FRAME_H = 800;
+export const FRAME_W = 1280;
+export const MIN_FRAME_H = 800;
 const TITLE_H = 76;
 const OUTER = 40;
 const BOARD_GAP = 120;
-const TOPBAR_H = 56;
-const SIDEBAR_W = 230;
-const BLOCK_GAP = 28;
-const STROKE = 2.2;
+export const TOPBAR_H = 56;
+export const SIDEBAR_W = 230;
+export const BLOCK_GAP = 28;
+export const STROKE = 2.2;
 const ROUGHNESS = 1.2;
-const NARROW_W = 440;
+export const NARROW_W = 440;
 const CHAR_EM = 0.5;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -340,7 +340,7 @@ function drawBlock(pen: Pen, block: SketchBlock, x: number, y: number, w: number
 
 type Drawing = { node: SvgNode; width: number; height: number };
 
-const isWide = (block: SketchBlock) => block.type === 'field' && (block.kind === 'textarea' || block.kind === 'file');
+export const isWide = (block: SketchBlock) => block.type === 'field' && (block.kind === 'textarea' || block.kind === 'file');
 
 function drawScreen(screen: SketchScreen, index: number): Drawing {
   const pen = new Pen(index);

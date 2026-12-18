@@ -1,6 +1,6 @@
 import type { MeetingNote } from '../../types';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
-import { formatMeetingNoteDate } from './meetingNoteHelpers';
+import { formatMeetingNoteDate, getMeetingNoteDisplayTitle } from './meetingNoteHelpers';
 
 type Props = {
   note: MeetingNote;
@@ -11,7 +11,7 @@ type Props = {
 
 export function MeetingNoteDeleteButton({ note, onDelete, variant = 'icon', onDeleted }: Props) {
   const date = formatMeetingNoteDate(note.date);
-  const subject = note.title ? `${note.title} (${date})` : date;
+  const subject = note.title ? `${getMeetingNoteDisplayTitle(note)} (${date})` : date;
   return (
     <ConfirmDeleteButton
       variant={variant}

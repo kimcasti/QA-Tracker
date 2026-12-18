@@ -9,7 +9,7 @@ export function AutomationModuleCoverage({ functionalities, testCases, scopeLabe
   scopeLabel: string;
 }) {
   const [selectedModule, setSelectedModule] = useState<string | null>(null);
-  const { modules } = useMemo(
+  const { modules, functionalityOf } = useMemo(
     () => buildModuleAutomationCoverage(functionalities, testCases),
     [functionalities, testCases],
   );
@@ -57,10 +57,13 @@ export function AutomationModuleCoverage({ functionalities, testCases, scopeLabe
             {selected.cases.length === 0 ? <p>Sin casos en este módulo.</p> : (
               <table className="w-full table-fixed border-collapse text-left text-sm">
                 <caption className="sr-only">Casos incluidos en la cobertura de {selected.name}</caption>
-                <thead><tr><th scope="col" className="w-1/4 border-b p-2">ID</th><th scope="col" className="border-b p-2">Caso</th><th scope="col" className="w-1/3 border-b p-2">Automatización</th></tr></thead>
+                <thead><tr><th scope="col" className="w-1/4 border-b p-2">Funcionalidad</th><th scope="col" className="border-b p-2">Caso</th><th scope="col" className="w-1/3 border-b p-2">Automatización</th></tr></thead>
                 <tbody>{selected.cases.map((item, index) => (
                   <tr key={`${item.documentId || item.id}-${index}`}>
-                    <td className="border-b p-2 align-top">{item.id}</td>
+                    <td className="border-b p-2 align-top" title={functionalityOf(item)?.name}>
+                      {functionalityOf(item)?.id || '—'}
+                      {functionalityOf(item)?.name ? <span className="block text-xs text-qa-secondary">{functionalityOf(item)?.name}</span> : null}
+                    </td>
                     <td className="border-b p-2 align-top">{item.title}</td>
                     <td className="border-b p-2 align-top">{deriveAutomationStatus(item)}</td>
                   </tr>

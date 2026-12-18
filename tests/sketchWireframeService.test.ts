@@ -41,11 +41,29 @@ test('parseSketchVersion descarta claves y tipos desconocidos', () => {
   assert.deepEqual(parsed.spec.screens[0].blocks, [block, { type: 'field', label: 'Nombre', kind: 'text' }]);
 });
 
-test('parseSketchVersion acota a 12 pantallas y 14 bloques', () => {
-  const screens = Array.from({ length: 20 }, (_, i) => screen({ id: `s${i + 1}`, blocks: Array.from({ length: 30 }, () => block) }));
-  const parsed = service.parseSketchVersion(version({ screens }));
-  assert.equal(parsed.spec.screens.length, 12);
-  assert.ok(parsed.spec.screens.every((s: any) => s.blocks.length === 14));
+test('parseSketchVersion acota a 20 pantallas (una versión ampliada completa no se recorta) y a 14 bloques', () => {
+  const make = (n: number) => Array.from({ length: n }, (_, i) => screen({ id: `s${i + 1}`, blocks: Array.from({ length: 30 }, () => block) }));
+  const full = service.parseSketchVersion(version({ screens: make(20) }));
+  assert.equal(full.spec.screens.length, 20);
+  assert.ok(full.spec.screens.every((s: any) => s.blocks.length === 14));
+  assert.equal(service.parseSketchVersion(version({ screens: make(25) })).spec.screens.length, 20);
+  assert.equal(service.SKETCH_LIMITS.screens, 20);
+});
+
+test('parseSketchVersion valida expansion con lista blanca y la descarta si es inválida', () => {
+  const screens = Array.from({ length: 5 }, (_, i) => screen({ id: `s${i + 1}` }));
+  const ok = { sourceVersionId: 'v0', request: 'Detalle de caso', addedScreens: 2 };
+  const parsed = service.parseSketchVersion(version({ screens, expansion: { ...ok, evil: '<b>' } }));
+  assert.deepEqual(parsed.spec.expansion, ok);
+  assert.deepEqual(Object.keys(parsed.spec).sort(), ['expansion', 'frame', 'screens', 'version']);
+  const long = service.parseSketchVersion(version({ screens, expansion: { ...ok, request: 'x'.repeat(900) } }));
+  assert.equal(long.spec.expansion.request.length, 500);
+  for (const bad of [null, 'x', [], {}, { ...ok, addedScreens: 0 }, { ...ok, addedScreens: 6 }, { ...ok, addedScreens: 1.5 }, { ...ok, addedScreens: '2' }, { ...ok, request: '  ' }, { ...ok, sourceVersionId: '' }, { ...ok, request: 5 }]) {
+    const other = service.parseSketchVersion(version({ screens, expansion: bad }));
+    assert.ok(other, 'la versión sigue siendo válida');
+    assert.equal('expansion' in other.spec, false, JSON.stringify(bad));
+  }
+  assert.equal('expansion' in service.parseSketchVersion(version({ screens })).spec, false);
 });
 
 test('parseSketchVersion trunca strings y acota números', () => {
@@ -119,4 +137,68 @@ test('generateSketches: respuesta 200 inválida lleva hasServerResponse y un fal
   service.Http.defaults.adapter = async (config: any) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { data: version({ screens: [screen()] }) } });
   const created = await service.generateSketches('p1', 'req-5');
   assert.equal(created.id, 'v1');
+});
+
+test('generateSketches envía designSystem solo con librería; sin ella la petición es idéntica a la actual', async () => {
+  const sent: any[] = [];
+  service.Http.defaults.adapter = async (config: any) => {
+    sent.push(JSON.parse(config.data));
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version({ screens: [screen()] }) } };
+  };
+  const custom = { library: 'custom', version: null, customLibrary: 'Mi librería' };
+  await service.generateSketches('p1', 'r1');
+  await service.generateSketches('p1', 'r2', null);
+  await service.generateSketches('p1', 'r3', custom);
+  assert.deepEqual(sent[0], { data: { projectId: 'p1', requestId: 'r1' } });
+  assert.deepEqual(sent[1], { data: { projectId: 'p1', requestId: 'r2' } });
+  assert.deepEqual(sent[2], { data: { projectId: 'p1', requestId: 'r3', designSystem: custom } });
+});
+
+test('parseSketchVersion conserva designSystem válido, lo omite si falta y uno corrupto no invalida la versión', () => {
+  const spec = { screens: [screen()] };
+  const ds = { library: 'antd', version: '5.x', customLibrary: null };
+  const parsed = service.parseSketchVersion({ ...version(spec), designSystem: { ...ds, evil: 1 } });
+  assert.deepEqual(parsed.designSystem, ds);
+  assert.deepEqual(Object.keys(parsed).sort(), ['createdAt', 'designSystem', 'id', 'spec']);
+  for (const value of [undefined, null, 'x', { library: 'bootstrap' }, { library: 'antd', version: '<b>' }]) {
+    const other = service.parseSketchVersion({ ...version(spec), designSystem: value });
+    assert.ok(other, 'la versión sigue siendo válida');
+    assert.equal('designSystem' in other, false);
+  }
+});
+
+test('expandSketches envía el contrato exacto, con designSystem objeto, null u omitido (hereda la fuente), y el tiempo límite de 150 s', async () => {
+  const sent: any[] = [];
+  let timeout: unknown;
+  service.Http.defaults.adapter = async (config: any) => {
+    sent.push({ url: config.url, method: config.method, body: JSON.parse(config.data) });
+    timeout = config.timeout;
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version({ screens: [screen(), screen({ id: 's2' })], expansion: { sourceVersionId: 'v0', request: 'Reportes', addedScreens: 1 } }) } };
+  };
+  const custom = { library: 'custom', version: null, customLibrary: 'Mi librería' };
+  const created = await service.expandSketches('p1', 'r1', 'v0', 'Reportes', custom);
+  await service.expandSketches('p1', 'r2', 'v0', 'Reportes', null);
+  await service.expandSketches('p1', 'r3', 'v0', 'Reportes');
+  assert.equal(sent[0].url, '/api/ai/project/wireframe-sketches');
+  assert.equal(sent[0].method, 'post');
+  assert.deepEqual(sent[0].body, { data: { projectId: 'p1', requestId: 'r1', sourceVersionId: 'v0', request: 'Reportes', designSystem: custom } });
+  assert.deepEqual(sent[1].body, { data: { projectId: 'p1', requestId: 'r2', sourceVersionId: 'v0', request: 'Reportes', designSystem: null } });
+  assert.deepEqual(sent[2].body, { data: { projectId: 'p1', requestId: 'r3', sourceVersionId: 'v0', request: 'Reportes' } });
+  assert.equal('designSystem' in sent[2].body.data, false);
+  assert.equal(timeout, service.SKETCH_GENERATION_TIMEOUT_MS);
+  assert.deepEqual(created.spec.expansion, { sourceVersionId: 'v0', request: 'Reportes', addedScreens: 1 });
+});
+
+test('expandSketches distingue fallo sin respuesta, error 400/404 con mensaje y respuesta inválida', async () => {
+  service.Http.defaults.adapter = async (config: any) => { throw Object.assign(new Error('Network Error'), { isAxiosError: true, config }); };
+  await assert.rejects(service.expandSketches('p1', 'r1', 'v0', 'Reportes', null), (error: unknown) => service.hadServerResponse(error) === false);
+  for (const [status, message] of [[400, 'La versión ya tiene 20 pantallas.'], [404, 'La versión de origen no existe.']] as const) {
+    service.Http.defaults.adapter = async (config: any) => {
+      const response = { config, status, statusText: 'x', headers: {}, data: { error: { message } } };
+      throw Object.assign(new Error('Request failed'), { isAxiosError: true, config, response });
+    };
+    await assert.rejects(service.expandSketches('p1', 'r1', 'v0', 'Reportes', null), (error: any) => service.hadServerResponse(error) === true && error.message === message);
+  }
+  service.Http.defaults.adapter = async (config: any) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { data: { id: 'x', spec: {} } } });
+  await assert.rejects(service.expandSketches('p1', 'r1', 'v0', 'Reportes', null), (error: unknown) => service.hadServerResponse(error) === true);
 });

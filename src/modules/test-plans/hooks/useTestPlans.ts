@@ -11,14 +11,21 @@ export function useTestPlans(projectId?: string) {
     enabled: Boolean(projectId),
   });
 
+  // Todos los calendarios (de un proyecto o globales) y las comprobaciones de disponibilidad.
+  const invalidateCalendars = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['test-plans'] }),
+      queryClient.invalidateQueries({ queryKey: ['event-availability'] }),
+    ]);
+
   const saveMutation = useMutation({
     mutationFn: (plan: TestPlan) => Promise.resolve(saveTestPlan(plan)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['test-plans', projectId] }),
+    onSuccess: invalidateCalendars,
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => Promise.resolve(removeTestPlan(id)),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['test-plans', projectId] }),
+    onSuccess: invalidateCalendars,
   });
 
   return {

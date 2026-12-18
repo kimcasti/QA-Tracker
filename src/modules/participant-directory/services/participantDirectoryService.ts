@@ -3,9 +3,14 @@ import { createDocument, deleteDocument, listDocuments, relation } from '../../s
 import type { ParticipantDirectoryMembersResponse } from '../types/api';
 import type { ExternalParticipantRecord, ParticipantDirectoryMember } from '../types/model';
 
-export async function getParticipantDirectoryMembers(): Promise<ParticipantDirectoryMember[]> {
+export async function getParticipantDirectoryMembers(
+  organizationDocumentId?: string,
+): Promise<ParticipantDirectoryMember[]> {
   const response = await Http.get<ParticipantDirectoryMembersResponse>(
     '/api/participant-directory/members',
+    typeof organizationDocumentId === 'string' && organizationDocumentId
+      ? { params: { organization: organizationDocumentId } }
+      : undefined,
   );
   return response.data?.data || [];
 }

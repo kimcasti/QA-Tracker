@@ -5,6 +5,7 @@ import { Alert, Button, Col, DatePicker, Form, Input, Modal, Row, Select, messag
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { toApiError } from '../config/http';
+import { BugitoFigure } from './bugito/BugitoFigure';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgradeBox';
@@ -30,6 +31,11 @@ import { Project, ProjectStatus } from '../types';
 interface CreateProjectModalProps {
   open: boolean;
   onCancel: () => void;
+  /**
+   * Abre el proyecto recién creado. `destination` es la pantalla a la que ir: Configuración
+   * para quien puede usarla y, si no, «Acerca de» (Contexto).
+   */
+  onOpenCreatedProject?: (project: Project, destination: 'config' | 'about') => void | Promise<void>;
 }
 
 const PROJECT_KEY_FALLBACK_PREFIX = 'PROJ';
@@ -74,7 +80,7 @@ function buildProjectKey(name: string, existingKeys: string[]) {
   return nextKey;
 }
 
-export default function CreateProjectModal({ open, onCancel }: CreateProjectModalProps) {
+export default function CreateProjectModal({ open, onCancel, onOpenCreatedProject }: CreateProjectModalProps) {
   const { data: allProjects = [], save: saveProject, isSaving } = useProjects();
   // Los archivados liberan su cupo: no cuentan para el límite del plan (su clave, en cambio, sigue ocupada).
   const projects = useMemo(() => getActiveProjects(allProjects), [allProjects]);
@@ -82,6 +88,7 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
   const {
     activeMembership,
     canCreateProjectsByRole,
+    canAccessSettings,
     projectQuota,
   } = useWorkspaceAccess();
   const {
@@ -92,6 +99,8 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
   const [form] = Form.useForm();
   const [serverProjectLimitReached, setServerProjectLimitReached] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [createdProject, setCreatedProject] = useState<Project | null>(null);
+  const [isOpeningCreated, setIsOpeningCreated] = useState(false);
 
   const activeOrganizationName = activeMembership?.organization?.name || 'tu organización';
   const activeOrganizationPlan = normalizeOrganizationPlan(
@@ -149,6 +158,8 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
     if (!open) {
       setServerProjectLimitReached(false);
       setIsUpgradeModalOpen(false);
+      setCreatedProject(null);
+      setIsOpeningCreated(false);
       form.resetFields();
     }
   }, [form, open]);
@@ -156,6 +167,8 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
   const handleClose = () => {
     setServerProjectLimitReached(false);
     setIsUpgradeModalOpen(false);
+    setCreatedProject(null);
+    setIsOpeningCreated(false);
     onCancel();
     form.resetFields();
   };
@@ -234,9 +247,10 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
     };
 
     try {
-      await saveProject(newProject);
+      const saved = await saveProject(newProject);
       message.success('Proyecto creado con exito');
-      handleClose();
+      // En vez de cerrar, se invita a preparar el proyecto (contexto, sprints y módulos).
+      setCreatedProject(saved ?? newProject);
     } catch (error) {
       const apiError = toApiError(error);
       const blockedByStarterPlanLimit =
@@ -267,15 +281,69 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
     }
   };
 
+  const handleOpenCreatedProject = async () => {
+    if (!createdProject || !onOpenCreatedProject) return;
+    setIsOpeningCreated(true);
+    try {
+      // La lista de proyectos se está refrescando: se espera para que la ruta nueva encuentre el proyecto.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['workspace'] }),
+      ]);
+      await onOpenCreatedProject(createdProject, canAccessSettings ? 'config' : 'about');
+      handleClose();
+    } catch {
+      message.error('No pudimos abrir el proyecto. Encuéntralo en la lista de proyectos.');
+      setIsOpeningCreated(false);
+    }
+  };
+
   return (
     <Modal
       open={open}
-      title="Crear nuevo proyecto"
+      title={createdProject ? '¡Proyecto creado!' : 'Crear nuevo proyecto'}
       onCancel={handleClose}
       footer={null}
       destroyOnHidden
-      width={720}
+      width="min(720px, calc(100vw - 32px))"
     >
+      {createdProject ? (
+        <div className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:text-left">
+          <BugitoFigure pose="celebrando" size={150} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h3 className="m-0 text-lg font-bold text-qa-text">«{createdProject.name}» está listo para empezar</h3>
+            <p className="m-0 mt-2 text-base text-qa-text">
+              Antes de registrar funcionalidades y casos de prueba, conviene dejar lista la base del proyecto:
+            </p>
+            <ul className="m-0 mt-2 list-disc pl-5 text-left text-sm text-qa-text">
+              <li>El contexto del proyecto: objetivo, requisitos y normas.</li>
+              <li>Los sprints en los que vas a trabajar.</li>
+              <li>Los módulos que agrupan las funcionalidades.</li>
+            </ul>
+            <p className="m-0 mt-2 text-sm text-qa-secondary">
+              {canAccessSettings
+                ? 'Sprints y módulos se crean en Configuración, y el contexto en Acerca de.'
+                : 'Sprints y módulos los crea un Owner o QA Lead en Configuración. Tú puedes empezar con el contexto, en Acerca de.'}
+            </p>
+            <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <Button onClick={handleClose} className="!h-11 rounded-2xl px-6 font-semibold">
+                Más tarde
+              </Button>
+              {onOpenCreatedProject ? (
+                <Button
+                  type="primary"
+                  loading={isOpeningCreated}
+                  onClick={() => void handleOpenCreatedProject()}
+                  className="!h-11 rounded-2xl px-6 font-semibold"
+                >
+                  {canAccessSettings ? 'Configurar el proyecto' : 'Completar el contexto'}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : (
+      <>
       <div className="pb-2 text-slate-500">
         Registra un nuevo proyecto QA dentro de tu organización actual.
       </div>
@@ -430,6 +498,8 @@ export default function CreateProjectModal({ open, onCancel }: CreateProjectModa
             </Button>
           </div>
         </Form>
+      )}
+      </>
       )}
 
       <UpgradeModal

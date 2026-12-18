@@ -159,12 +159,14 @@
   background: var(--qa-color-card, #ffffff);
 }
 
+/* Los campos en estado error o advertencia se excluyen (con :where, sin subir la
+   especificidad) para conservar el borde de color que les pone Ant Design. */
 .ant-card,
 .ant-modal-content,
-.ant-input,
-.ant-input-affix-wrapper,
+.ant-input:where(:not([class*='-status-error'], [class*='-status-warning'])),
+.ant-input-affix-wrapper:where(:not([class*='-status-error'], [class*='-status-warning'])),
 .ant-select-selector,
-.ant-picker,
+.ant-picker:where(:not([class*='-status-error'], [class*='-status-warning'])),
 .ant-btn-default,
 .ant-tabs-nav::before {
   border-color: var(--qa-color-border, #d9e5ef) !important;
@@ -197,6 +199,21 @@
     var(--qa-color-primary-hover, #0f3558) 0%,
     var(--qa-color-accent, #17b6d3) 100%
   ) !important;
+}
+
+/* Botón primario desactivado: sin degradado ni sombra, superficie suave y texto legible
+   (secundario sobre azul-gris claro, contraste mayor de 4,5:1). Va antes de .qa-public a propósito. */
+.ant-btn-primary:disabled,
+.ant-btn-primary.ant-btn-disabled,
+.ant-btn-primary:disabled:hover,
+.ant-btn-primary.ant-btn-disabled:hover,
+.ant-btn-primary:disabled:focus,
+.ant-btn-primary.ant-btn-disabled:focus {
+  background: color-mix(in srgb, var(--color-qa-border) 55%, white) !important;
+  border-color: var(--color-qa-border) !important;
+  color: color-mix(in srgb, var(--color-qa-secondary) 70%, var(--color-qa-text)) !important;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 /* Parte pública: botón primario sólido (sin degradado). */
@@ -232,6 +249,18 @@
 .executive-menu:not(.ant-menu-inline-collapsed) .testing-menu-item .ant-menu-title-content {
   white-space: normal;
   overflow-wrap: break-word;
+}
+
+/* Ítems con etiqueta «Legacy» bajo el nombre: altura automática (también en el menú móvil y el emergente). */
+.ant-menu .ant-menu-item.legacy-menu-item {
+  height: auto !important;
+  min-height: 40px;
+  padding-block: 6px;
+  line-height: 1.3 !important;
+}
+
+.ant-menu .ant-menu-item.legacy-menu-item .ant-menu-title-content {
+  min-width: 0;
 }
 
 .ant-tag {

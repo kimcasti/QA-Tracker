@@ -118,6 +118,7 @@ try {
         contacts.push(record); await reply({ data: record }, 201); return;
       }
     }
+    if (apiPath === '/api/pricing' && method === 'GET') { await reply({ data: [] }); return; }
     if (apiPath === '/api/me/project-contexts') { await reply({ projects: [rawProject] }); return; }
     if (apiPath === '/api/me/workspace') {
       await reply({ user: { id: 1, username: 'persona-sintetica', email: 'owner@example.test' },

@@ -76,3 +76,43 @@ test('oversized or duplicated screen sets and non-text journey metadata fail clo
   response({configured:true,versions:[invalid]});await assert.rejects(service.loadWireframes('project-a'),/inválida/);
  }
 });
+
+const antd = { library: 'antd', version: '5.x', customLibrary: null };
+function capture() {
+  const sent: any[] = [];
+  service.Http.defaults.adapter = async (config: any) => {
+    sent.push(JSON.parse(config.data));
+    return { config, status: 200, statusText: 'OK', headers: {}, data: { data: version } };
+  };
+  return sent;
+}
+
+test('generación y revisión envían designSystem solo con librería; sin ella la petición es idéntica a la actual', async () => {
+  const sent = capture();
+  await service.generateWireframe('project-a', 'request-a');
+  await service.generateWireframe('project-a', 'request-b', null);
+  await service.generateWireframe('project-a', 'request-c', antd);
+  assert.deepEqual(sent[0], { data: { projectId: 'project-a', requestId: 'request-a', confirmedExternalSend: true } });
+  assert.deepEqual(sent[1], { data: { projectId: 'project-a', requestId: 'request-b', confirmedExternalSend: true } });
+  assert.deepEqual(sent[2], { data: { projectId: 'project-a', requestId: 'request-c', confirmedExternalSend: true, designSystem: antd } });
+});
+
+test('revisión: omite la clave sin librería, envía null para quitar la de la fuente y el objeto con librería', async () => {
+  const sent = capture();
+  await service.updateWireframe('project-a', 'source-a', 'request-a');
+  await service.updateWireframe('project-a', 'source-a', 'request-b', null);
+  await service.updateWireframe('project-a', 'source-a', 'request-c', antd);
+  const base = { projectId: 'project-a', sourceVersionId: 'source-a', confirmedExternalSend: true, operation: 'revision' };
+  assert.deepEqual(sent[0], { data: { ...base, requestId: 'request-a' } });
+  assert.equal('designSystem' in sent[0].data, false);
+  assert.deepEqual(sent[1], { data: { ...base, requestId: 'request-b', designSystem: null } });
+  assert.deepEqual(sent[2], { data: { ...base, requestId: 'request-c', designSystem: antd } });
+});
+
+test('la galería conserva designSystem válido, lo omite si falta y un valor corrupto no invalida la versión', async () => {
+  response({ configured: true, versions: [{ ...version, id: 'a', designSystem: antd }, { ...version, id: 'b' }, { ...version, id: 'c', designSystem: { library: 'bootstrap' } }, { ...version, id: 'd', designSystem: 'x' }] });
+  const gallery = await service.loadWireframes('project-a');
+  assert.deepEqual(gallery.versions[0].designSystem, antd);
+  for (const index of [1, 2, 3]) assert.equal('designSystem' in gallery.versions[index], false);
+  assert.equal(gallery.versions.length, 4);
+});

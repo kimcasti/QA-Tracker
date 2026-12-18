@@ -17,6 +17,7 @@ export interface ProjectDto {
   aiProjectInsights?: string;
   aiWireframeBrief?: string;
   applicationType?: string | null;
+  designSystem?: unknown;
   aiProjectInsightsContextHash?: string;
   aiWireframeBriefContextHash?: string;
   serviceBillingPhases?: ProjectServiceBillingPhase[] | string | null;

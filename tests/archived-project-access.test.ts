@@ -102,7 +102,7 @@ test('el proyecto abierto sale de la ruta /projects/:clave/...', () => {
   assert.equal(getRoutedProjectKey('/projects/MI%20PROYECTO/testing'), 'MI PROYECTO');
   assert.equal(getRoutedProjectKey('/projects/DEMO'), 'DEMO');
   assert.equal(getRoutedProjectKey('/projects/%E0%A4%A/x'), '%E0%A4%A');
-  for (const path of ['/', '', '/notes', '/superadmin', '/automation/connect', '/edit-project/DEMO', '/projects', '/projects/']) {
+  for (const path of ['/', '', '/notes', '/calendar', '/superadmin', '/automation/connect', '/edit-project/DEMO', '/projects', '/projects/']) {
     assert.equal(getRoutedProjectKey(path), null, path);
   }
 });

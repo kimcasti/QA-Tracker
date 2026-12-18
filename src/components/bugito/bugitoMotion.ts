@@ -231,6 +231,29 @@ const SPECS: Record<BugitoPose, MotionSpec> = {
       [75, 100, 101.5],
     ],
   },
+  // Saludo amable: balanceo suave de lado a lado.
+  owner: {
+    op: 120,
+    rot: [
+      [30, -2],
+      [60, 0],
+      [90, 2],
+    ],
+  },
+  // Diseño: balanceo leve y destellos sobre el boceto.
+  disenador: {
+    op: 120,
+    rot: [
+      [30, -1.5],
+      [60, 0],
+      [90, 1.5],
+    ],
+    details: width => [
+      { kind: 'spark', x: width - 52, y: 100, start: 6, dur: 30 },
+      { kind: 'spark', x: width - 96, y: 66, start: 48, dur: 30 },
+      { kind: 'spark', x: 60, y: 84, start: 82, dur: 30 },
+    ],
+  },
 };
 
 const EASE_IN_OUT = { o: { x: [0.42], y: [0] }, i: { x: [0.58], y: [1] } };

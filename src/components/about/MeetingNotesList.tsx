@@ -19,6 +19,7 @@ import {
 } from '../../utils/evidenceRichText';
 import {
   formatMeetingNoteDate,
+  getMeetingNoteDisplayTitle,
   getMeetingParticipantCountLabel,
   getMeetingPreview,
 } from './meetingNoteHelpers';
@@ -114,7 +115,7 @@ function MeetingNoteDetail({ note, id }: { note: MeetingNote; id: string }) {
         {note.participants || 'Sin participantes registrados.'}
       </DetailField>
       <DetailField title="Fecha y hora:">
-        {note.date} {note.time ? `a las ${note.time}` : ''}
+        {formatMeetingNoteDate(note.date)} {note.time ? `a las ${note.time}` : ''}
       </DetailField>
       <DetailField title="Notas:" wide>
         {hasMeaningfulEvidenceContent(note.notes) ? (
@@ -279,10 +280,7 @@ export function MeetingNotesList({
                   </div>
 
                   <h3 className="m-0 mt-1 break-words text-base font-semibold leading-6 text-qa-text">
-                    {highlightSearchMatch(
-                      note.title || `Minuta del ${formatMeetingNoteDate(note.date)}`,
-                      searchTerm,
-                    )}
+                    {highlightSearchMatch(getMeetingNoteDisplayTitle(note), searchTerm)}
                   </h3>
 
                   <p className="m-0 mt-1 flex items-center gap-2 text-sm text-qa-secondary">

@@ -10,6 +10,7 @@ export type ProjectComment = {
   isPinned: boolean;
   createdAt: string;
   updatedAt: string;
+  editedAt?: string | null;
   projectDocumentId: string;
   author: ProjectCommentAuthor | null;
 };

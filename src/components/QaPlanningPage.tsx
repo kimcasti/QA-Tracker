@@ -69,6 +69,12 @@ import {
 } from 'recharts';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
+import { planFunctionalityOrder } from '../utils/functionalityOrder';
+import { countSelectedOutsideFilter, formatSelectionSummary } from '../utils/selectionScope';
+import {
+  buildCandidateAnalysisConfirmation,
+  decideCandidateAnalysisAction,
+} from '../utils/qaStrategyAiAction';
 import { manualCasesForFunctionalities } from '../modules/test-cases/utils/automationCandidates';
 import { AutomationCandidatePicker } from '../modules/test-cases/components/AutomationCandidatePicker';
 import { ExportAutomationReferencesButton } from '../modules/test-cases/components/ExportAutomationReferencesButton';
@@ -835,7 +841,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const { t } = useTranslation();
   const screens = useBreakpoint();
   const isMdUp = useMediaQuery('(min-width: 768px)');
-  const { isViewer, activeRoleCode, canExport, canUseAiByRole, isArchivedProject } = useWorkspaceAccess();
+  const { isViewer, activeRoleCode, canExport, canUseAiByRole, canUseAi, isArchivedProject } = useWorkspaceAccess();
   const canCompareReferences =
     !isArchivedProject && ['owner', 'qa-lead', 'qa-engineer'].includes(activeRoleCode);
   const { data: projectComments = [] } = useProjectComments(projectId);
@@ -895,6 +901,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const [selectedCandidateIds, setSelectedCandidateIds] = React.useState<string[]>([]);
   const [isAiAnalysisModalOpen, setIsAiAnalysisModalOpen] = React.useState(false);
   const [isAiAnalysisLoading, setIsAiAnalysisLoading] = React.useState(false);
+  const [isAiConfirmOpen, setIsAiConfirmOpen] = React.useState(false);
+  // Evita el doble clic y descarta respuestas de un proyecto anterior.
+  const aiRunLock = React.useRef(false);
+  const aiRunToken = React.useRef(0);
   const [aiAnalysisResult, setAiAnalysisResult] =
     React.useState<QaStrategyCandidateAnalysisResult | null>(null);
   const [aiRecommendationFilter, setAiRecommendationFilter] =
@@ -1246,6 +1256,26 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       ),
     [recommendationFilteredFunctionalities, tableFilters, automatedCaseCountByFunctionality],
   );
+
+  const selectedOutsideFilterCount = React.useMemo(
+    () =>
+      countSelectedOutsideFilter(
+        selectedRowKeys,
+        visibleFunctionalities.map(record => record.documentId || record.id),
+      ),
+    [selectedRowKeys, visibleFunctionalities],
+  );
+
+  // Al cambiar de proyecto no se arrastran la selección ni el análisis IA anterior.
+  React.useEffect(() => {
+    setSelectedRowKeys([]);
+    aiRunToken.current += 1;
+    aiRunLock.current = false;
+    setAiAnalysisResult(null);
+    setIsAiAnalysisLoading(false);
+    setIsAiAnalysisModalOpen(false);
+    setIsAiConfirmOpen(false);
+  }, [projectId]);
 
   const analytics = React.useMemo(() => {
     const totalVisible = visibleFunctionalities.length;
@@ -1629,6 +1659,18 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       return;
     }
 
+    if (!canUseAi) {
+      message.warning(
+        'Tu plan no incluye análisis con IA o ya usaste todas las consultas de este periodo.',
+      );
+      return;
+    }
+
+    if (aiRunLock.current) return;
+    aiRunLock.current = true;
+    const token = aiRunToken.current;
+    const hadPreviousResult = Boolean(aiAnalysisResult);
+
     setIsAiAnalysisModalOpen(true);
     setIsAiAnalysisLoading(true);
 
@@ -1647,21 +1689,60 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         functionalities: qaStrategyAiInput,
       });
 
+      if (token !== aiRunToken.current) return;
       setAiMetricFilter('all');
       setAiRecommendationFilter('all');
       setAiModuleFilter('all');
       setAiSearchTerm('');
       setAiAnalysisResult(result);
     } catch (error) {
+      if (token !== aiRunToken.current) return;
       const nextMessage =
         error instanceof Error && error.message
           ? error.message
           : 'No pudimos completar el análisis IA en este momento.';
       message.error(nextMessage);
+      // Sin resultado previo, la ventana quedaría vacía: se cierra y el motivo queda en el aviso.
+      if (!hadPreviousResult) setIsAiAnalysisModalOpen(false);
     } finally {
-      setIsAiAnalysisLoading(false);
+      if (token === aiRunToken.current) {
+        aiRunLock.current = false;
+        setIsAiAnalysisLoading(false);
+      }
     }
-  }, [message, projectId, qaStrategyAiInput]);
+  }, [aiAnalysisResult, canUseAi, message, projectId, qaStrategyAiInput]);
+
+  const handleAnalyzeCandidatesClick = () => {
+    const decision = decideCandidateAnalysisAction({
+      hasProject: Boolean(projectId),
+      visibleCount: qaStrategyAiInput.length,
+      canUseAi,
+      hasResult: Boolean(aiAnalysisResult),
+      isLoading: isAiAnalysisLoading,
+    });
+
+    switch (decision) {
+      case 'open-result':
+        setIsAiAnalysisModalOpen(true);
+        break;
+      case 'confirm':
+        setIsAiConfirmOpen(true);
+        break;
+      case 'no-project':
+        message.error('Selecciona un proyecto antes de ejecutar el análisis IA.');
+        break;
+      case 'no-functionalities':
+        message.info('No hay funcionalidades visibles para analizar con los filtros actuales.');
+        break;
+      case 'blocked-by-plan':
+        message.warning(
+          'Tu plan no incluye análisis con IA o ya usaste todas las consultas de este periodo.',
+        );
+        break;
+      default:
+        break;
+    }
+  };
 
   const handleExportAiAnalysisPdf = React.useCallback(async () => {
     if (!projectId) {
@@ -2068,23 +2149,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   };
 
   const handleSaveFunctionalityOrder = async () => {
-    const originalById = new Map(
-      selectedModuleFunctionalities.map(functionality => [functionality.id, functionality]),
-    );
-    const changedItems = functionalityReorderDraft
-      .map((functionality, index) => ({ ...functionality, sortOrder: index }))
-      .filter(
-        functionality =>
-          originalById.get(functionality.id)?.sortOrder !== functionality.sortOrder,
-      )
-      .filter(
-        (functionality): functionality is Functionality & { documentId: string; sortOrder: number } =>
-          Boolean(functionality.documentId) && typeof functionality.sortOrder === 'number',
-      )
-      .map(functionality => ({
-        documentId: functionality.documentId,
-        sortOrder: functionality.sortOrder,
-      }));
+    // Solo cambian las que se mueven de verdad; el resto conserva su sortOrder.
+    const changedItems = planFunctionalityOrder(functionalityReorderDraft)
+      .filter((item): item is typeof item & { documentId: string } => Boolean(item.documentId))
+      .map(item => ({ documentId: item.documentId, sortOrder: item.sortOrder }));
 
     try {
       setIsFunctionalityReordering(true);
@@ -4070,7 +4138,33 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             Clasifica cobertura, riesgo y prioridad para organizar el alcance de smoke y regresión.
           </Text>
         </div>
+        {canUseAiByRole ? (
+          <Button
+            type="primary"
+            icon={<ThunderboltOutlined />}
+            loading={isAiAnalysisLoading}
+            onClick={handleAnalyzeCandidatesClick}
+            className="min-h-11 w-full sm:w-auto"
+          >
+            Analizar candidatos con IA
+          </Button>
+        ) : null}
       </div>
+
+      <Modal
+        title="Analizar candidatos con IA"
+        open={isAiConfirmOpen}
+        okText="Analizar"
+        cancelText="Cancelar"
+        centered
+        onCancel={() => setIsAiConfirmOpen(false)}
+        onOk={() => {
+          setIsAiConfirmOpen(false);
+          void runQaStrategyAiAnalysis();
+        }}
+      >
+        <p className="m-0">{buildCandidateAnalysisConfirmation(qaStrategyAiInput.length)}</p>
+      </Modal>
 
       <Row gutter={[20, 20]} wrap={!isMdUp} className="pb-1 md:overflow-x-auto">
         <MetricCard label="Total visibles" value={metrics.total} valueClassName="text-qa-text" />
@@ -4243,7 +4337,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           <Check size={14} strokeWidth={2.75} />
                         </div>
                         <div className="text-sm font-semibold text-qa-text">
-                          {selectedRowKeys.length} funcionalidades seleccionadas
+                          {formatSelectionSummary(
+                            `${selectedRowKeys.length} funcionalidades seleccionadas`,
+                            selectedOutsideFilterCount,
+                          )}
                         </div>
                         <Button
                           type="link"

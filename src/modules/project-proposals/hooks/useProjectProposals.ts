@@ -9,6 +9,11 @@ import {
 export function useProjectProposals(projectId?: string) {
   const queryClient = useQueryClient();
   const queryKey = ['project-proposals', projectId];
+  // Las propuestas alimentan las unidades de entrega: ambas listas se refrescan juntas.
+  const refreshProposalData = () => {
+    queryClient.invalidateQueries({ queryKey });
+    queryClient.invalidateQueries({ queryKey: ['delivery-units', projectId] });
+  };
 
   const query = useQuery({
     queryKey,
@@ -18,16 +23,12 @@ export function useProjectProposals(projectId?: string) {
 
   const saveMutation = useMutation({
     mutationFn: (proposal: ProjectProposal) => saveProjectProposal(proposal),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
-    },
+    onSuccess: refreshProposalData,
   });
 
   const deleteMutation = useMutation({
     mutationFn: (documentId: string) => removeProjectProposal(documentId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
-    },
+    onSuccess: refreshProposalData,
   });
 
   return {

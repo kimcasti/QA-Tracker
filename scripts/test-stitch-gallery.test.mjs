@@ -3,17 +3,21 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium, expect as baseExpect } from '@playwright/test';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 const scratch = process.env.QA_SECURITY_SCRATCH;
 const expect = baseExpect.configure({ timeout: 15000 });
 assert.ok(scratch && !resolve(scratch).startsWith(resolve('.')), 'External QA_SECURITY_SCRATCH required');
 await mkdir(scratch, {recursive:true});
+// CSS real de la app (Tailwind) para comprobar desbordes; requiere `npm run build` previo.
+const cssName=(await readdir(resolve('dist/assets')).catch(()=>[])).find(name=>/^index-.*\.css$/.test(name));
+assert.ok(cssName,'Ejecuta `npm run build` antes: falta dist/assets/index-*.css');
+const appCss=(await readFile(join(resolve('dist/assets'),cssName),'utf8')).replace(/@font-face\s*\{[^}]*\}/g,'');
 const result = await build({ stdin: { contents: `
 import React from 'react'; import {createRoot} from 'react-dom/client'; import {flushSync} from 'react-dom';
 import {App,ConfigProvider} from 'antd'; import {ProjectWireframes} from './src/components/about/ProjectWireframes';
 const root=createRoot(document.getElementById('root')); let key=0;
-window.mount=(props={})=>flushSync(()=>root.render(<ConfigProvider theme={{token:{motion:false}}}><App><ProjectWireframes key={++key} projectId="project-a" hasBrief canGenerate {...props}/></App></ConfigProvider>));
+window.mount=({withChange,...props}={})=>flushSync(()=>root.render(<ConfigProvider theme={{token:{motion:false}}}><App><ProjectWireframes key={++key} projectId="project-a" hasBrief canGenerate onChangeDesignSystem={withChange?()=>{window.__changed=(window.__changed||0)+1;}:undefined} {...props}/></App></ConfigProvider>));
 `, resolveDir:process.cwd(), loader:'tsx'}, alias:{'@rc-component/motion':resolve('node_modules/@rc-component/motion/es/index.js')}, bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_API_URL:'/__qa_api',VITE_USE_SERVICE_AUTH:'false'})} });
 const script=result.outputFiles.find(f=>f.path.endsWith('.js'))?.text || result.outputFiles[0].text;
 const browser=await chromium.launch({headless:true});
@@ -22,7 +26,7 @@ const errors=[], unexpected=[], writes=[];
 const image=process.env.QA_STITCH_DEMO_IMAGE ? 'data:image/png;base64,'+(await readFile(process.env.QA_STITCH_DEMO_IMAGE)).toString('base64') : 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9H0AAAAASUVORK5CYII=';
 let versions=[{id:'version-1',status:'completed',createdAt:'2026-01-01T12:00:00Z',stitchUrl:'https://stitch.withgoogle.com/projects/123',screens:[{id:'screen-1',title:'Prestamos ficticios',imageDataUrl:image}]}];
 let failReads=false, loseWrite=false, rejectWrite=false, failAfterWrite=false, inPlace=false, configured=true, readBarrier=null;
-let asyncMode=null, ackMode=null, readFailureStatus=503;
+let asyncMode=null, ackMode=null, readFailureStatus=503, serverProjectDs=null;
 const reconciliationError='A wireframe is pending or uncertain. Active/legacy work or ambiguous accounting requires reconciliation; revision cannot release it.';
 page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',async route=>{
@@ -33,6 +37,9 @@ await page.route('**/*',async route=>{
     const payload=req.postDataJSON(); writes.push(payload);
     if(rejectWrite)return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{name:'ApplicationError',message:reconciliationError}})});
     const version={id:payload.data.requestId,status:'completed',createdAt:'2026-01-02T12:00:00Z',stitchUrl:'https://stitch.withgoogle.com/projects/124',flowSummary:'Elegir préstamo → Revisar solicitud → Confirmación',screens:[{id:'screen-login',title:'Acceso ficticio',imageDataUrl:image},{id:'screen-menu',title:'Menú ficticio',imageDataUrl:image},{id:'screen-2',title:'Elegir préstamo',imageDataUrl:image},{id:'screen-3',title:'Revisar solicitud',imageDataUrl:image},{id:'screen-4',title:'Confirmación',imageDataUrl:image}]};
+    // El servidor usa la librería del proyecto; si no hay, en una revisión hereda la de la versión origen.
+    const inherited=payload.data.designSystem ?? serverProjectDs ?? versions.find(item=>item.id===payload.data.sourceVersionId)?.designSystem;
+    if(inherited)version.designSystem=inherited;
     if(ackMode==='different-id')version.id='unrelated-accepted-version';
     const acknowledgement=asyncMode ? {...version,status:'generating',screens:[],flowSummary:undefined,stitchUrl:undefined} : version;
     if(!inPlace) versions=[asyncMode==='pending' ? acknowledgement : version,...versions];
@@ -50,7 +57,7 @@ await page.route('**/*',async route=>{
  unexpected.push(req.url()); return route.abort();
 });
 try {
- await page.goto('https://wireframe-fixture.invalid/'); await page.addScriptTag({content:script});
+ await page.goto('https://wireframe-fixture.invalid/'); await page.addScriptTag({content:script}); await page.addStyleTag({content:appCss});
  const historicalVersions=versions;
  versions=[];
  await page.evaluate(()=>window.mount());
@@ -326,8 +333,57 @@ try {
  versions=[fixture];await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();await page.setViewportSize({width:1280,height:900});await generate.click();await expect(page.getByRole('dialog')).toBeVisible();
  const desktopBox=await page.locator('.ant-modal-container').boundingBox();assert.ok(desktopBox&&desktopBox.x>=0&&desktopBox.x+desktopBox.width<=1280&&desktopBox.y+desktopBox.height<=900);
  await page.screenshot({path:join(scratch,'stitch-revision-modal-desktop.png'),fullPage:true,animations:'disabled'});await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ // Sistema de diseño del proyecto: línea informativa, aviso de desajuste y peticiones sin la clave designSystem.
+ {
+  const antd={library:'antd',version:'5.x',customLibrary:null};
+  const mui={library:'mui',version:'5.x',customLibrary:null};
+  const mountWith=props=>page.evaluate(p=>window.mount(p),props);
+  const mainButton=page.locator('[data-tour="stitch-generate"]');
+  const mismatch=page.getByTestId('stitch-design-system-mismatch');
+  const changeLink=page.getByRole('button',{name:'Cambiar en Contexto',exact:true});
+  // 1) Proyecto sin librería: línea informativa, sin enlace si no puede editar, modal sin campos y POST sin la clave.
+  versions=[fixture];serverProjectDs=null;await page.evaluate(()=>window.mount());await expect(generate).toBeEnabled();
+  await expect(page.getByText('Librería del proyecto:',{exact:false})).toContainText('Sin librería definida');
+  await expect(changeLink).toHaveCount(0);
+  await expect(mismatch).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Recargar galería',exact:true})).toHaveAttribute('title','Trae los diseños ya guardados, sin usar IA');
+  await generate.click();
+  await expect(page.getByRole('combobox',{name:'Librería de diseño'})).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByText('Sistema de diseño',{exact:false})).toHaveCount(0);
+  previous=writes.length;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal('designSystem' in writes.at(-1).data,false,'La revisión no lleva la clave designSystem');
+  // 2) Proyecto con Ant Design y versión sin librería: aviso con botón y enlace «Cambiar en Contexto».
+  versions=[fixture];serverProjectDs=antd;await mountWith({designSystem:antd,withChange:true});await expect(mainButton).toBeEnabled();
+  await expect(page.getByText('Librería del proyecto:',{exact:false})).toContainText('Ant Design 5.x');
+  await expect(mismatch).toContainText('Esta versión se generó sin librería. Actualiza el diseño para aplicar Ant Design 5.x.');
+  await changeLink.click();assert.equal(await page.evaluate(()=>window.__changed),1,'«Cambiar en Contexto» avisa a la vista');
+  // 3) Con versión de MUI el aviso nombra la librería; captura a 1280 px.
+  versions=[{...fixture,designSystem:mui}];await mountWith({designSystem:antd,withChange:true});await expect(mismatch).toContainText('Esta versión se generó con Material UI 5.x. Actualiza el diseño para aplicar Ant Design 5.x.');
+  await page.screenshot({path:join(scratch,'ds-stitch.png'),fullPage:true,animations:'disabled'});
+  // El botón del aviso abre la misma confirmación; el POST no lleva designSystem y la versión nueva usa la del proyecto.
+  await mismatch.getByRole('button',{name:'Actualizar diseño',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
+  previous=writes.length;await submit.click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal('designSystem' in writes.at(-1).data,false);
+  await expect(latestProposal.getByText('Ant Design 5.x',{exact:true})).toBeVisible();
+  await expect(mismatch).toHaveCount(0);
+  // 4) Misma librería: sin aviso. Proyecto sin librería y versión con ella: sin aviso (al actualizar el servidor conserva la de la versión).
+  versions=[{...fixture,designSystem:antd}];await mountWith({designSystem:{...antd}});await expect(mainButton).toBeEnabled();await expect(mismatch).toHaveCount(0);
+  versions=[{...fixture,designSystem:antd}];await page.evaluate(()=>window.mount());await expect(mainButton).toBeEnabled();await expect(mismatch).toHaveCount(0);
+  // 5) Primera generación: sin la clave. Solo lectura: sin botón en el aviso ni enlace.
+  versions=[];serverProjectDs=antd;await mountWith({designSystem:antd});
+  const first2=page.getByRole('button',{name:'Generar flujo lo-fi',exact:true});await expect(first2).toBeEnabled();await first2.click();
+  previous=writes.length;await page.getByRole('button',{name:'Enviar brief a Stitch',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  assert.equal(writes.length,previous+1);assert.equal('designSystem' in writes.at(-1).data,false);assert.equal(writes.at(-1).data.operation,undefined);
+  versions=[fixture];await mountWith({designSystem:antd,canGenerate:false});await expect(mismatch).toContainText('Ant Design 5.x');
+  await expect(mismatch.getByRole('button')).toHaveCount(0);await expect(changeLink).toHaveCount(0);
+  // 6) En móvil la línea y el aviso no desbordan.
+  await page.setViewportSize({width:390,height:844});versions=[{...fixture,designSystem:{library:'custom',version:null,customLibrary:'A'.repeat(60)}}];
+  await mountWith({designSystem:antd,withChange:true});await expect(mismatch).toBeVisible();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Design system line must not overflow mobile');
+  await page.setViewportSize({width:1280,height:900});
+ }
  assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
- const evidence={passed:true,cases:['latest proposal occupies full gallery width','history collapsed by default with correct count','history keyboard toggle preserves original versions with zero writes','viewer can browse history without mutation controls','new latest version collapses history without remount','latest and history fit 390px','friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','mixed previews group additional titles once as neutral Stitch information','all-preview versions omit the additional-screens section','missing or unsafe project link never invites unavailable navigation','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
+ const evidence={passed:true,cases:['latest proposal occupies full gallery width','history collapsed by default with correct count','history keyboard toggle preserves original versions with zero writes','viewer can browse history without mutation controls','new latest version collapses history without remount','latest and history fit 390px','friendly empty state without warnings','initial read failure ends loading and retry recovers','legacy one-screen compatibility','multi-screen version and ordered steps','proposed brief journey','gallery and persisted readback','safe project CTA with noopener noreferrer','cancel zero writes','double submit one request','viewer read-only','brief required with disabled reason','failed refresh retains images and blocks generation','unknown write blocks retry','partial source retains status and enables explicit revision','uncertain invitation without verification badge or warning','missing image refers to Stitch without screen deep link','mixed previews group additional titles once as neutral Stitch information','all-preview versions omit the additional-screens section','missing or unsafe project link never invites unavailable navigation','390px invitation and CTA without overflow','uncertain source without project/screens has no invented link or completed claim','generating state explains disabled action','real generation error remains visible without completed claim','unsafe links and remote images rejected','390px question-led confirmation with smaller secondary quota/privacy note and title/close separation','completed partial uncertain explicit revision POST','immutable source snapshot and preflight source drift','failed preflight zero POST and reopen required','unmount during pending preflight zero stale POST','read-only reload factual feedback','server safety rejection distinct from success','lost ACK and failed verification keep write lock after GET','same-version ACK rejected as not a new revision','first generation payload unchanged','configuration gate','1280px modal bounds','pending disabled footer and duplicate-click serializer','generating ACK may complete with new screens and provider metadata before verification','accepted generating polls screen progress and completion then enables explicit next version without remount','accepted pending double click one POST without uncertainty warning','requestId mismatch and malformed ACK retain sticky lock','changed or missing source history rejects verification','lost ACK after synthetic commit remains locked after completed GET','verification GET 403 and 404 are not claimed as POST rejection','contractual ApplicationError400 reconciliation message translated with sticky lock','project design system line, mismatch notice with update button, change-in-context link and no designSystem key in POSTs'],writes:writes.length,externalRequests:unexpected.length,pageErrors:errors};
  await writeFile(join(scratch,'stitch-gallery-results.json'),JSON.stringify(evidence,null,2));
  console.log(JSON.stringify(evidence));
 } catch (error) { console.log(JSON.stringify({writes, errors, body:await page.locator('body').innerText(), modal:await page.locator('.ant-modal').evaluateAll(els=>els.map(el=>({class:el.className,style:el.getAttribute('style')})))})); throw error; } finally {await browser.close();}

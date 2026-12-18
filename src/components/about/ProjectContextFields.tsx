@@ -1,9 +1,12 @@
 import { useContext } from 'react';
 import { Button, Form } from 'antd';
 import DisabledContext from 'antd/es/config-provider/DisabledContext';
+import { NoFormStyle } from 'antd/es/form/context';
 import { CheckOutlined, PlusOutlined } from '@ant-design/icons';
 import VoiceTextArea from '../VoiceTextArea';
 import ApplicationTypeSelect from './ApplicationTypeSelect';
+import { DesignSystemFields } from './DesignSystemFields';
+import { validateDesignSystemDraft, hasDesignSystemErrors, type DesignSystemDraft } from '../../services/designSystem';
 import EditableLineList from './EditableLineList';
 import {
   MAX_LINE_LENGTH,
@@ -21,6 +24,29 @@ interface ProjectContextFieldsProps {
 }
 
 const EMPTY: string[] = [];
+
+export const DESIGN_SYSTEM_FIELD_ID = 'project-design-system-library';
+export const DESIGN_SYSTEM_CONTEXT_HELP = 'Los bocetos, los wireframes y el brief usarán esta librería como referencia.';
+
+/**
+ * Control del formulario: el valor es un borrador. Se valida al salir del campo y al guardar (no al elegir
+ * «Otra», para no marcar error antes de escribir); los errores se ven cuando la validación falla.
+ */
+function DesignSystemControl({ value, onChange, onBlur }: { value?: DesignSystemDraft; onChange?: (next: DesignSystemDraft) => void; onBlur?: () => void }) {
+  const disabled = useContext(DisabledContext);
+  const { status } = Form.Item.useStatus();
+  const draft = value ?? { library: 'none' as const, version: '', customLibrary: '' };
+  return (
+    // NoFormStyle: el estado de error del Form.Item no debe pintar de rojo los campos que están bien; cada campo marca el suyo.
+    <NoFormStyle status>
+      <div onBlur={() => onBlur?.()}>
+        <DesignSystemFields value={draft} onChange={next => { onChange?.(next); if (status === 'error') onBlur?.(); }} disabled={disabled}
+          selectId={DESIGN_SYSTEM_FIELD_ID}
+          errors={status === 'error' ? validateDesignSystemDraft(draft) : undefined} />
+      </div>
+    </NoFormStyle>
+  );
+}
 
 export default function ProjectContextFields({ voiceSessionKey }: ProjectContextFieldsProps) {
   const form = Form.useFormInstance();
@@ -55,6 +81,27 @@ export default function ProjectContextFields({ voiceSessionKey }: ProjectContext
         extra={disabled ? undefined : 'La IA adapta el análisis y el brief a este tipo.'}
       >
         <ApplicationTypeSelect aria-labelledby="project-application-type-label" />
+      </Form.Item>
+
+      <div className="mb-2">
+        <span id="project-design-system-label" className="text-sm font-medium text-qa-text">
+          Sistema de diseño
+        </span>
+      </div>
+      <Form.Item
+        name="designSystem"
+        validateTrigger="onBlur"
+        extra={DESIGN_SYSTEM_CONTEXT_HELP}
+        rules={[
+          {
+            validator: (_rule, value?: DesignSystemDraft) =>
+              !value || !hasDesignSystemErrors(validateDesignSystemDraft(value))
+                ? Promise.resolve()
+                : Promise.reject(new Error('Corrige la librería de diseño para poder guardar.')),
+          },
+        ]}
+      >
+        <DesignSystemControl />
       </Form.Item>
 
       <Form.Item name="purpose" label="Objetivo del proyecto">

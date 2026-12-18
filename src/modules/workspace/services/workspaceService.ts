@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
+import { parseDesignSystem } from '../../../services/designSystem';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi } from '../../shared/services/enumMappers';
@@ -14,7 +15,11 @@ import type {
   WorkspaceProjectQuota,
 } from '../types/model';
 
+// Tiempo que se reutiliza el workspace en memoria; el `staleTime` de `useWorkspace` usa el mismo valor.
+export const WORKSPACE_CACHE_TTL_MS = 60_000;
+
 let workspaceCache: Workspace | null = null;
+let workspaceCacheFilledAt = 0;
 let workspacePromise: Promise<Workspace> | null = null;
 let projectContextsPromise: Promise<Record<string, ProjectContext>> | null = null;
 let projectContextCache: Record<string, ProjectContext> = {};
@@ -42,6 +47,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     id: document.key,
     name: document.name,
     organizationName: document.organization?.name,
+    organizationDocumentId: document.organization?.documentId,
     description: document.description || '',
     version: document.version || '',
     status: projectStatusFromApi(document.status),
@@ -55,6 +61,8 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     aiProjectInsights: document.aiProjectInsights || '',
     aiWireframeBrief: document.aiWireframeBrief || '',
     applicationType: isApplicationType(document.applicationType) ? document.applicationType : undefined,
+    // null = sin librería; valor ausente o corrupto = undefined (no se reenvía al guardar).
+    designSystem: document.designSystem === null ? null : parseDesignSystem(document.designSystem),
     aiProjectInsightsContextHash: document.aiProjectInsightsContextHash || '',
     aiWireframeBriefContextHash: document.aiWireframeBriefContextHash || '',
     serviceBillingPhases: parseServiceBillingPhases(document.serviceBillingPhases),
@@ -136,8 +144,12 @@ function buildProjectContextMap(
   );
 }
 
+export function isWorkspaceCacheFresh(filledAt: number, now = Date.now(), ttlMs = WORKSPACE_CACHE_TTL_MS) {
+  return now - filledAt >= 0 && now - filledAt < ttlMs;
+}
+
 export async function getWorkspace() {
-  if (workspaceCache) {
+  if (workspaceCache && isWorkspaceCacheFresh(workspaceCacheFilledAt)) {
     return workspaceCache;
   }
 
@@ -154,6 +166,7 @@ export async function getWorkspace() {
         };
 
         workspaceCache = workspace;
+        workspaceCacheFilledAt = Date.now();
         return workspace;
       })
       .finally(() => {
@@ -166,6 +179,7 @@ export async function getWorkspace() {
 
 export function invalidateWorkspaceCache() {
   workspaceCache = null;
+  workspaceCacheFilledAt = 0;
   workspacePromise = null;
   projectContextsPromise = null;
   projectContextCache = {};

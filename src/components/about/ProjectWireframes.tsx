@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { deleteWireframeVersion, generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
+import { designSystemLabel, type DesignSystem } from '../../services/designSystem';
+import { designSystemMismatch, ProjectDesignSystemLine, versionLibraryName } from './ProjectDesignSystemLine';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { formatVersionDate, getStitchDeleteState, removeVersionById } from './aiOutputDeletion';
 
@@ -19,6 +21,10 @@ type Props = {
   canUpdate?: boolean;
   /** Texto que sustituye al aviso de «falta el brief» (p. ej. para quien no puede generarlo). */
   briefHint?: string;
+  /** Librería definida en el contexto del proyecto; `null`/`undefined` = sin librería. */
+  designSystem?: DesignSystem | null;
+  /** Solo si la persona puede editar el proyecto: abre la edición del contexto. */
+  onChangeDesignSystem?: () => void;
   /** Si se pasa, la sección se pinta plegable dentro de un panel propio (sin margen superior). */
   collapsible?: { open: boolean; onToggle: () => void };
 };
@@ -31,7 +37,7 @@ function WireframeVersionCard({ version, versionNumber, latest = false, onDelete
   const stitchUrl = safeStitchUrl(version.stitchUrl);
   const flowSummary = compactFlowSummary(version.flowSummary);
   return <Card className="qa-wireframe-design-card" size="small" title={latest ? <Space wrap><Typography.Text strong>Último diseño propuesto</Typography.Text><Tag color="blue">Versión {versionNumber}</Tag></Space> : `Versión ${versionNumber}`}>
-    <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
+    <Space wrap style={{ marginBottom: 12 }}>{statusLabels[version.status] && <Tag>{statusLabels[version.status]}</Tag>}{version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]">{designSystemLabel(version.designSystem)}</Tag>}<Typography.Text type="secondary">{new Date(version.createdAt).toLocaleString('es')}</Typography.Text></Space>
     {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
     {flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>Flujo propuesto</Typography.Text><Typography.Paragraph>{flowSummary}</Typography.Paragraph></>}
     <Typography.Paragraph type="secondary">{version.screens.length} {version.screens.length === 1 ? 'pantalla disponible' : 'pantallas disponibles'} · Vistas estáticas, no un prototipo navegable.</Typography.Paragraph>
@@ -68,7 +74,7 @@ export function ProjectWireframes(props: Props) {
   return <ProjectWireframesContent key={props.projectId} {...props} />;
 }
 
-function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, canUpdate = canGenerate, briefHint, collapsible }: Props) {
+function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete = false, canUpdate = canGenerate, briefHint, designSystem, onChangeDesignSystem, collapsible }: Props) {
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [gallery, setGallery] = useState<WireframeGallery | null>(null);
@@ -129,6 +135,11 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
     return () => window.clearInterval(timer);
   }, [gallery?.versions, projectId]);
   useEffect(() => { setHistoryOpen(false); }, [gallery?.versions[0]?.id]);
+  // El servidor usa la librería del proyecto al generar o actualizar: la petición no la lleva.
+  const projectDesignSystem = designSystem ?? null;
+  const latestVersion = gallery?.versions[0];
+  // Solo con librería en el proyecto: sin ella, al actualizar el servidor conserva la de la versión origen.
+  const mismatch = Boolean(latestVersion && projectDesignSystem) && designSystemMismatch(latestVersion?.designSystem, projectDesignSystem);
   const generate = async () => {
     const snapshot = intent.current;
     if (gate.current || !alive.current || !allowed.current || disabled || !confirm || !snapshot) return;
@@ -216,14 +227,18 @@ function ProjectWireframesContent({ projectId, hasBrief, canGenerate, canDelete 
       </div>
       {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Wireframes lo-fi" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
       {open && <div className={`flex flex-wrap items-center gap-2 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
-        <Button className="!min-h-11" type="link" size="small" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
-        {canGenerate && <Button type={disabled ? 'default' : 'primary'} disabled={disabled} onClick={openConfirmation}>{revising ? 'Actualizar diseño' : hasHistory ? 'Generar nueva versión' : 'Generar flujo lo-fi'}</Button>}
+        <Button className="!min-h-11" type="link" size="small" title="Trae los diseños ya guardados, sin usar IA" onClick={() => void refresh(true)} disabled={busy || loading}>Recargar galería</Button>
+        {canGenerate && <Button type={disabled ? 'default' : 'primary'} data-tour="stitch-generate" disabled={disabled} onClick={openConfirmation}>{revising ? 'Actualizar diseño' : hasHistory ? 'Generar nueva versión' : 'Generar flujo lo-fi'}</Button>}
         {canGenerate && needsBrief && !hasBrief && <span className="text-sm text-qa-secondary">{briefHint ?? 'Genera el brief del proyecto para habilitar esta acción.'}</span>}
       </div>}
     </div>
     <div id={bodyId} hidden={!open}>
     <Typography.Paragraph type="secondary">Cinco pantallas separadas: acceso, menú, listado, formulario y revisión. Según los requisitos del proyecto.</Typography.Paragraph>
 
+    {gallery && <ProjectDesignSystemLine designSystem={projectDesignSystem} onChange={onChangeDesignSystem} />}
+    {gallery && latestVersion && mismatch && projectDesignSystem && <Alert type="info" showIcon data-testid="stitch-design-system-mismatch" style={{ marginBottom: 12 }}
+      title={<span className="[overflow-wrap:anywhere]">Esta versión se generó {latestVersion.designSystem ? `con ${versionLibraryName(latestVersion.designSystem)}` : 'sin librería'}. Actualiza el diseño para aplicar {designSystemLabel(projectDesignSystem)}.</span>}
+      action={canGenerate && <Button size="small" className="!min-h-11" disabled={disabled} onClick={openConfirmation}>Actualizar diseño</Button>} />}
     {gallery && !gallery.configured && canGenerate && <Alert type="warning" title="Stitch no está configurado en el servidor." style={{ marginBottom: 12 }} />}
     {canGenerate && gallery?.versions.some(v => v.status === 'generating') && <Typography.Paragraph type="secondary">La generación está en curso. Espera a que termine antes de solicitar otro flujo.</Typography.Paragraph>}
     {outcomeLocked && <Typography.Paragraph type="secondary">No se puede enviar otra solicitud hasta resolver el resultado anterior. Recargar la galería no autoriza un nuevo envío; un administrador debe verificarlo.</Typography.Paragraph>}

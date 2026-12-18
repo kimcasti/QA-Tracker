@@ -7,5 +7,6 @@ export function useOrganizationUsage(enabled = true) {
     queryFn: getOrganizationUsage,
     enabled,
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
   });
 }
