@@ -37,6 +37,7 @@ import {
   FileTextOutlined,
 } from '@ant-design/icons';
 import React, { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { saveAs } from 'file-saver';
@@ -54,6 +55,8 @@ import { useRoles } from '../modules/settings/hooks/useRoles';
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { syncImportedSprints } from '../modules/settings/services/importedSprints';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
+import { GuideLauncher } from './guides/GuideLauncher';
+import { functionalitiesGuide } from './guides/functionalitiesGuide';
 import { toApiError } from '../config/http';
 import {
   Functionality,
@@ -191,6 +194,8 @@ type PreparedFunctionalityImport = {
 
 type FunctionalityEditorFormProps = {
   form: FormInstance;
+  /** Quien puede usar Configuración sabe dónde crear módulos y sprints; el resto debe pedirlos. */
+  canAccessSettings: boolean;
   moduleOptions: SelectOption[];
   roleOptions: SelectOption[];
   sprintOptions: SelectOption[];
@@ -310,9 +315,21 @@ function FieldLabelWithHelp({ label, help }: { label: string; help: string }) {
   );
 }
 
+/** Texto de un desplegable sin opciones: dice dónde crearlas (o a quién pedirlas). */
+function emptyCatalogHint(plural: string, section: string, canAccessSettings: boolean) {
+  return (
+    <div className="px-2 py-1 text-sm text-qa-secondary">
+      {canAccessSettings
+        ? `Aún no hay ${plural}. Créalos en Más > Configuración > ${section}.`
+        : `Aún no hay ${plural}. Pídele a un Owner o QA Lead que los cree en Configuración.`}
+    </div>
+  );
+}
+
 function FunctionalityEditorForm({
   showQaClassification,
   form,
+  canAccessSettings,
   moduleOptions,
   roleOptions,
   sprintOptions,
@@ -352,6 +369,7 @@ function FunctionalityEditorForm({
               placeholder="Selecciona un módulo"
               className="h-10 rounded-lg"
               options={moduleOptions}
+              notFoundContent={emptyCatalogHint('módulos', 'Módulos', canAccessSettings)}
             />
           </Form.Item>
         </Col>
@@ -568,6 +586,7 @@ function FunctionalityEditorForm({
               placeholder="Selecciona un sprint"
               className="h-10 rounded-lg"
               options={sprintOptions}
+              notFoundContent={emptyCatalogHint('sprints', 'Sprints', canAccessSettings)}
             />
           </Form.Item>
         </Col>
@@ -1507,11 +1526,17 @@ export default function FunctionalityList({
     reorder,
     refetch: refetchFunctionalities,
   } = useFunctionalities(projectId);
-  const { data: modulesData = [] } = useModules(projectId);
+  const { data: modulesData = [], isSuccess: modulesLoaded } = useModules(projectId);
   const { data: rolesData = [] } = useRoles(projectId);
-  const { data: sprintsData = [], refetch: refetchSprints, save: saveImportedSprint } = useSprints(projectId);
+  const {
+    data: sprintsData = [],
+    refetch: refetchSprints,
+    save: saveImportedSprint,
+    isSuccess: sprintsLoaded,
+  } = useSprints(projectId);
   const { data: deliveryUnitsData = [] } = useDeliveryUnits(projectId);
-  const { isViewer, canExport } = useWorkspaceAccess();
+  const { isViewer, canExport, canAccessSettings } = useWorkspaceAccess();
+  const navigate = useNavigate();
 
   const allFunctionalities = Array.isArray(functionalitiesData) ? functionalitiesData : [];
 
@@ -2501,6 +2526,16 @@ export default function FunctionalityList({
     [filteredFunctionalities],
   );
 
+  // Solo se avisa cuando ya cargaron y de verdad falta algo (no durante la carga).
+  const missingSetup = [
+    modulesLoaded && modulesData.length === 0
+      ? { plural: 'módulos', section: 'modules', action: 'Crear módulos' }
+      : null,
+    sprintsLoaded && sprintsData.length === 0
+      ? { plural: 'sprints', section: 'sprints', action: 'Crear sprints' }
+      : null,
+  ].filter((item): item is { plural: string; section: string; action: string } => item !== null);
+
   return (
     <div className="space-y-6 pb-10">
       {/* Header Pattern */}
@@ -2523,6 +2558,7 @@ export default function FunctionalityList({
           ) : null}
           {!isViewer ? (
             <>
+              <GuideLauncher guide={functionalitiesGuide} text="¿Cómo crear una funcionalidad?" autoOpen className="!h-10 rounded-lg" />
               <Upload
                 beforeUpload={handleImport}
                 showUploadList={false}
@@ -2557,24 +2593,39 @@ export default function FunctionalityList({
         </Space>
       </div>
 
-      <Card className="mb-6 rounded-2xl border-sky-100 bg-sky-50/70 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
-            <InfoCircleOutlined className="text-lg" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-800">
-              Antes de registrar funcionalidades, configura los sprints, módulos y roles del
-              proyecto.
+      {missingSetup.length > 0 ? (
+        <Card className="mb-6 rounded-2xl border-sky-100 bg-sky-50/70 shadow-sm">
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
+              <InfoCircleOutlined className="text-lg" />
             </div>
-            <div className="mt-1 text-sm text-slate-500">
-              QA Tracker usa esa configuración para clasificar correctamente cada funcionalidad,
-              mantener el alcance ordenado y facilitar su trazabilidad en ejecución, smoke y
-              regresión.
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-800">
+                {`Antes de registrar funcionalidades, falta crear ${missingSetup.map(item => item.plural).join(' y ')} en el proyecto.`}
+              </div>
+              <div className="mt-1 text-sm text-slate-500">
+                Cada funcionalidad necesita un módulo y un sprint: QA Tracker los usa para clasificarla y seguirla en ejecución, smoke y regresión.
+                {canAccessSettings ? '' : ' Pídele a un Owner o QA Lead que los cree en Configuración.'}
+              </div>
+              {canAccessSettings && projectId ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {missingSetup.map(item => (
+                    <Button
+                      key={item.section}
+                      className="!h-11 rounded-lg"
+                      onClick={() =>
+                        navigate(`/projects/${encodeURIComponent(projectId)}/config?section=${item.section}`)
+                      }
+                    >
+                      {item.action}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      ) : null}
 
       {isQaPlanningMode ? (
         <Card className="rounded-2xl border-amber-100 bg-amber-50/70 shadow-sm">
@@ -2898,6 +2949,7 @@ export default function FunctionalityList({
         <FunctionalityEditorForm
           showQaClassification={Boolean(editingFunc)}
           form={form}
+          canAccessSettings={canAccessSettings}
           moduleOptions={moduleOptions}
           roleOptions={roleOptions}
           sprintOptions={sprintOptions}

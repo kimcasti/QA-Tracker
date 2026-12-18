@@ -630,6 +630,21 @@ function WorkspaceApp({
     navigate(routeForProjectWorkspace(project.id, 'dashboard'));
   };
 
+  // Tras crear un proyecto: ábrelo directamente en Configuración (o en Acerca de si no puede configurarlo).
+  const handleOpenCreatedProject = (project: Project, destination: 'config' | 'about') => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, project.id);
+    }
+    flushSync(() => {
+      setSelectedProjectId(project.id);
+    });
+    navigate(
+      destination === 'config'
+        ? `${routeForProjectWorkspace(project.id, 'config')}?section=sprints`
+        : `${routeForProjectWorkspace(project.id, 'about')}?tab=contexto`,
+    );
+  };
+
   const handleBackToProjects = () => guardAction(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(SELECTED_PROJECT_STORAGE_KEY);
@@ -714,6 +729,7 @@ function WorkspaceApp({
         <CreateProjectModal
           open={isCreateProjectModalOpen}
           onCancel={() => setIsCreateProjectModalOpen(false)}
+          onOpenCreatedProject={handleOpenCreatedProject}
         />
       </Suspense>
     </Layout>
@@ -1059,6 +1075,7 @@ function WorkspaceApp({
           <CreateProjectModal
             open={isCreateProjectModalOpen}
             onCancel={() => setIsCreateProjectModalOpen(false)}
+            onOpenCreatedProject={handleOpenCreatedProject}
           />
         </Suspense>
       </>

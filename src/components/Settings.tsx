@@ -1,5 +1,6 @@
 import VoiceTextArea from './VoiceTextArea';
 import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { JiraAccountSettings } from '../modules/jira/components/JiraAccountSettings';
 import { JiraProjectSettings } from '../modules/jira/components/JiraProjectSettings';
 import {
@@ -22,6 +23,8 @@ import {
 import {
   AppstoreOutlined,
   CalendarOutlined,
+  CheckCircleFilled,
+  ArrowRightOutlined,
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -32,6 +35,19 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { SettingsGuideControls } from './guides/SettingsGuideControls';
+import {
+  buildProjectSetupChecklist,
+  hasProjectContext,
+  type ProjectSetupItemKey,
+} from './guides/projectSetupChecklist';
+import {
+  DEFAULT_SETTINGS_SECTION,
+  SETTINGS_SECTION_PARAM,
+  resolveSettingsSection,
+  type SettingsSectionKey,
+} from './guides/settingsSections';
+import { useProjects } from '../modules/projects/hooks/useProjects';
 import { deliveryActivityCategoryOptions } from '../modules/delivery-activity-templates/constants/categories';
 import { useDeliveryActivityTemplates } from '../modules/delivery-activity-templates/hooks/useDeliveryActivityTemplates';
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
@@ -74,7 +90,7 @@ interface SettingsProps {
   projectId: string;
 }
 
-type SettingsTabKey = 'sprints' | 'roles' | 'modules' | 'templates' | 'proposal' | 'integrations';
+type SettingsTabKey = SettingsSectionKey;
 type SettingsItem = Sprint | Role | Module | TestCaseTemplate | null;
 
 const templatePriorityOptions = Object.values(Priority);
@@ -135,10 +151,27 @@ function renderDeliveryUnitStatusTag(status: DeliveryUnitStatus) {
 
 const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   const { isViewer, canManageProposals } = useWorkspaceAccess();
-  const { data: sprints = [], save: saveSprint, delete: deleteSprint } = useSprints(projectId);
-  const { data: roles = [], save: saveRole, delete: deleteRole } = useRoles(projectId);
-  const { data: modules = [], save: saveModule, delete: deleteModule } = useModules(projectId);
-  const { data: projectFunctionalities, isError: functionalitiesFailed } = useFunctionalities(projectId);
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { data: projects = [], isSuccess: projectsLoaded } = useProjects();
+  const {
+    data: sprints = [],
+    save: saveSprint,
+    delete: deleteSprint,
+    isSuccess: sprintsLoaded,
+  } = useSprints(projectId);
+  const { data: roles = [], save: saveRole, delete: deleteRole, isSuccess: rolesLoaded } = useRoles(projectId);
+  const {
+    data: modules = [],
+    save: saveModule,
+    delete: deleteModule,
+    isSuccess: modulesLoaded,
+  } = useModules(projectId);
+  const {
+    data: projectFunctionalities,
+    isError: functionalitiesFailed,
+    isSuccess: functionalitiesLoaded,
+  } = useFunctionalities(projectId);
   const {
     data: templates = [],
     save: saveTemplate,
@@ -160,7 +193,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   } = useDeliveryActivityTemplates(projectId);
   const { data: projectProposals = [] } = useProjectProposals(projectId);
 
-  const [activeTab, setActiveTab] = useState<SettingsTabKey>('sprints');
+  const activeTab = resolveSettingsSection(searchParams.get(SETTINGS_SECTION_PARAM));
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isDeliveryUnitModalVisible, setIsDeliveryUnitModalVisible] = useState(false);
   const [isDeliveryActivityModalVisible, setIsDeliveryActivityModalVisible] = useState(false);
@@ -200,7 +233,16 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   };
 
   const handleTabChange = (key: string) => {
-    setActiveTab(key as SettingsTabKey);
+    const nextSection = resolveSettingsSection(key);
+    setSearchParams(
+      previous => {
+        const next = new URLSearchParams(previous);
+        if (nextSection === DEFAULT_SETTINGS_SECTION) next.delete(SETTINGS_SECTION_PARAM);
+        else next.set(SETTINGS_SECTION_PARAM, nextSection);
+        return next;
+      },
+      { replace: true },
+    );
     if (isModalVisible) closeModal();
     if (isDeliveryUnitModalVisible) closeDeliveryUnitModal();
     if (isDeliveryActivityModalVisible) closeDeliveryActivityModal();
@@ -724,6 +766,31 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     },
   ];
 
+  // La tarjeta de primeros pasos espera a tener todos los datos para no parpadear al cargar.
+  const setupDataLoaded =
+    projectsLoaded && sprintsLoaded && modulesLoaded && rolesLoaded && functionalitiesLoaded;
+  const setupChecklist = buildProjectSetupChecklist({
+    hasContext: hasProjectContext(projects.find(project => project.id === projectId)?.purpose),
+    sprintCount: sprints.length,
+    moduleCount: modules.length,
+    roleCount: roles.length,
+    functionalityCount: projectFunctionalities?.length ?? 0,
+  });
+  const showSetupCard = setupDataLoaded && !setupChecklist.isSetupComplete;
+  const setupActionLabels: Record<ProjectSetupItemKey, string> = {
+    context: 'Ir a Contexto',
+    sprints: 'Crear sprints',
+    modules: 'Crear módulos',
+    roles: 'Crear roles',
+    functionalities: 'Ir a Funcionalidades',
+  };
+  const handleSetupAction = (key: ProjectSetupItemKey) => {
+    const base = `/projects/${encodeURIComponent(projectId)}`;
+    if (key === 'context') navigate(`${base}/about?tab=contexto`);
+    else if (key === 'functionalities') navigate(`${base}/functionalities`);
+    else handleTabChange(key);
+  };
+
   const sectionOptions: Array<{
     key: SettingsTabKey;
     label: string;
@@ -949,7 +1016,62 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             label: section.label,
           }))}
         />
+        <SettingsGuideControls section={activeTab} />
       </div>
+
+      {showSetupCard ? (
+        <section
+          aria-labelledby="project-setup-title"
+          className="relative z-0 mt-4 rounded-xl border border-qa-border bg-qa-bg p-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 id="project-setup-title" className="m-0 text-base font-bold text-qa-text">
+              Primeros pasos del proyecto
+            </h3>
+            <span className="text-sm font-semibold text-qa-secondary">
+              {setupChecklist.progress.done} de {setupChecklist.progress.total} listos
+            </span>
+          </div>
+          <p className="m-0 mt-1 text-sm text-qa-secondary">
+            Deja listos el contexto, los sprints y los módulos antes de registrar funcionalidades y casos de prueba.
+          </p>
+          <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0 md:grid-cols-2 xl:grid-cols-3">
+            {setupChecklist.items.map(item => (
+              <li
+                key={item.key}
+                className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-qa-border bg-qa-card p-3"
+              >
+                <div className="flex min-w-0 flex-1 basis-48 items-start gap-3">
+                  {item.done ? (
+                    <CheckCircleFilled aria-hidden="true" className="mt-px shrink-0 text-base text-qa-success" />
+                  ) : (
+                    <span aria-hidden="true" className="mt-0.5 size-4 shrink-0 rounded-full border-2 border-qa-border" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-qa-text">
+                      {item.label}{' '}
+                      <span className="font-normal text-qa-secondary">
+                        ({item.done ? 'hecho' : item.required ? 'pendiente' : 'opcional'})
+                      </span>
+                    </div>
+                    <div className="text-xs text-qa-secondary">{item.description}</div>
+                  </div>
+                </div>
+                {!item.done ? (
+                  <Button
+                    className="!h-11 w-full shrink-0 sm:w-auto"
+                    icon={<ArrowRightOutlined />}
+                    aria-label={`${setupActionLabels[item.key]}: ${item.label}`}
+                    onClick={() => handleSetupAction(item.key)}
+                  >
+                    {setupActionLabels[item.key]}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="relative z-0">{renderTabContent()}</div>
 

@@ -1,19 +1,20 @@
 import { Button, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
-import { useMediaQuery } from '../../../hooks/useMediaQuery';
-import { nextGuideStep, previousGuideStep, type CalendarGuide } from '../utils/calendarGuide';
+import { BugitoFigure } from '../bugito/BugitoFigure';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { nextGuideStep, previousGuideStep, type ProductGuide } from './guides';
 
-interface CalendarGuideModalProps {
-  guide: CalendarGuide;
+interface GuideModalProps {
+  /** Basta con la forma mínima: la guía del calendario también la cumple. */
+  guide: Pick<ProductGuide, 'pose' | 'label' | 'steps'>;
   open: boolean;
   /** Se llama al cerrar por cualquier vía (Entendido, X, Esc o clic fuera). */
   onClose: () => void;
 }
 
 /** Ventana de la guía: Bugito a la izquierda (arriba en móvil) y un paso cada vez. */
-export function CalendarGuideModal({ guide, open, onClose }: CalendarGuideModalProps) {
+export function GuideModal({ guide, open, onClose }: GuideModalProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(0);

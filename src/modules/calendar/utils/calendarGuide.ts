@@ -1,4 +1,13 @@
 import type { BugitoPose } from '../../../components/bugito/poses';
+import {
+  clampGuideStep,
+  getBrowserGuideStorage,
+  hasSeenGuide,
+  markGuideSeen,
+  nextGuideStep,
+  previousGuideStep,
+  type GuideStorage,
+} from '../../../components/guides/guides';
 
 /** Un paso de la guía: título, un párrafo corto y, si ayuda, una lista breve. */
 export interface CalendarGuideStep {
@@ -87,43 +96,16 @@ export function getCalendarGuide(roleCode?: string | null): CalendarGuide | null
   return GUIDES.find(guide => guide.role === roleCode) ?? null;
 }
 
-/** Lo mínimo de `Storage` que usa la guía (permite probarla sin navegador). */
-export interface GuideStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
 export function calendarGuideStorageKey(guide: CalendarGuide, userId: string | number): string {
   return `qa_calendar_guide_v${guide.version}:${userId}`;
 }
 
-/** `localStorage` si el navegador lo deja usar; `null` si no (modo privado, cookies bloqueadas...). */
-export function getBrowserGuideStorage(): GuideStorage | null {
-  try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-}
 
-/** Con cualquier fallo de lectura se da por vista: ante la duda, la guía no se abre sola. */
-export function hasSeenCalendarGuide(storage: GuideStorage | null, key: string): boolean {
-  if (!storage) return true;
-  try {
-    return storage.getItem(key) !== null;
-  } catch {
-    return true;
-  }
-}
-
-export function markCalendarGuideSeen(storage: GuideStorage | null, key: string): void {
-  if (!storage) return;
-  try {
-    storage.setItem(key, new Date().toISOString());
-  } catch {
-    // Sin almacenamiento no se recuerda, y la guía no se abre sola, así que no molesta.
-  }
-}
+// La lógica de almacenamiento y de pasos es la genérica de `components/guides`.
+export { getBrowserGuideStorage, clampGuideStep, nextGuideStep, previousGuideStep };
+export type { GuideStorage };
+export const hasSeenCalendarGuide = hasSeenGuide;
+export const markCalendarGuideSeen = markGuideSeen;
 
 /** Se abre sola solo si el rol tiene guía, hay usuario y todavía no la vio. */
 export function shouldAutoOpenCalendarGuide(options: {
@@ -134,17 +116,4 @@ export function shouldAutoOpenCalendarGuide(options: {
   const guide = getCalendarGuide(options.roleCode);
   if (!guide || options.userId === undefined || options.userId === null || options.userId === '') return false;
   return !hasSeenCalendarGuide(options.storage, calendarGuideStorageKey(guide, options.userId));
-}
-
-export function clampGuideStep(index: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.min(Math.max(Math.trunc(index) || 0, 0), total - 1);
-}
-
-export function nextGuideStep(index: number, total: number): number {
-  return clampGuideStep(index + 1, total);
-}
-
-export function previousGuideStep(index: number, total: number): number {
-  return clampGuideStep(index - 1, total);
 }
