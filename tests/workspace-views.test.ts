@@ -144,8 +144,9 @@ test('App no lanza las consultas de ciclos del shell para colaboradores ni sin r
 });
 
 test('/notes, Mis integraciones y automatización quedan fuera de su alcance', () => {
-  const notes = source.slice(source.indexOf("if (parsedRoute.type === 'notes') {"), source.indexOf("if (parsedRoute.type === 'legacy_workspace') {"));
-  assert.match(notes, /if \(isRoleUnknown\) return <PageLoader \/>;\s+if \(isCollaborator\) return <Navigate to="\/" replace \/>/);
+  const notes = source.slice(source.indexOf("if (parsedRoute.type === 'notes' || parsedRoute.type === 'calendar') {"), source.indexOf("if (parsedRoute.type === 'legacy_workspace') {"));
+  // Las notas redirigen a los colaboradores; el calendario global (solo consulta) no.
+  assert.match(notes, /if \(isRoleUnknown\) return <PageLoader \/>;\s+\/\/[^\n]*\s+if \(!isCalendarRoute && isCollaborator\) return <Navigate to="\/" replace \/>/);
   for (const page of ['JiraOAuthCallback', 'PersonalIntegrationsPage', 'AutomationConnectionsPage']) {
     assert.match(source, new RegExp(`<HiddenFromCollaborators><${page} /></HiddenFromCollaborators>`), page);
   }

@@ -73,11 +73,17 @@ export interface AccessPermissions {
    * sin permiso para editar el proyecto, con PUT /projects/:documentId/wireframe-brief.
    */
   canGenerateWireframeBrief: boolean;
+  /**
+   * Guardar el sistema de diseño del proyecto con PUT /projects/:documentId/design-system
+   * (WIREFRAME_CREATE_ROLES) sin poder editar el proyecto: solo el designer. Quien edita el proyecto
+   * lo guarda con él. El developer solo lo ve.
+   */
+  canSaveDesignSystem: boolean;
   /** Crear eventos del calendario del proyecto: MANAGE_ROLES, developer y designer. */
   canCreateEvents: boolean;
   /** PUT/DELETE de eventos: MANAGE_ROLES. */
   canEditEvents: boolean;
-  /** Crear eventos desde el calendario global (varios proyectos): MANAGE_ROLES. */
+  /** Crear eventos desde el calendario global (varios proyectos): MANAGE_ROLES. Developer y Designer solo consultan. */
   canCreateEventsFromGlobalCalendar: boolean;
 }
 
@@ -107,6 +113,7 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
     canUpdateWireframes: isManage || role === 'designer',
     canDeleteWireframes: isAdmin || role === 'designer',
     canGenerateWireframeBrief: isAdmin || role === 'designer',
+    canSaveDesignSystem: role === 'designer',
     canCreateEvents: isManage || isCollaborator,
     canEditEvents: isManage,
     canCreateEventsFromGlobalCalendar: isManage,

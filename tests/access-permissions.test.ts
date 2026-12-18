@@ -12,6 +12,7 @@ type LegacyPermissions = Omit<
   | 'canUpdateWireframes'
   | 'canDeleteWireframes'
   | 'canGenerateWireframeBrief'
+  | 'canSaveDesignSystem'
   | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
@@ -24,6 +25,7 @@ type CollaboratorPermissions = Pick<
   | 'canUpdateWireframes'
   | 'canDeleteWireframes'
   | 'canGenerateWireframeBrief'
+  | 'canSaveDesignSystem'
   | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
@@ -51,6 +53,7 @@ const NEW_ALL_FALSE: CollaboratorPermissions = {
   canUpdateWireframes: false,
   canDeleteWireframes: false,
   canGenerateWireframeBrief: false,
+  canSaveDesignSystem: false,
   canCreateMeetingNotes: false,
   canCreateEvents: false,
   canEditEvents: false,
@@ -93,6 +96,7 @@ const expected: Array<[string, AccessPermissions]> = [
   ['designer', {
     ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true,
     canGenerateWireframes: true, canUpdateWireframes: true, canDeleteWireframes: true, canGenerateWireframeBrief: true,
+    canSaveDesignSystem: true,
   }],
 ];
 
@@ -188,6 +192,8 @@ test('Developer crea eventos pero no genera ni revisa wireframes ni edita evento
   assert.equal(developer.canDeleteWireframes, false);
   assert.equal(developer.canGenerateWireframeBrief, false);
   assert.equal(developer.canCreateEventsFromGlobalCalendar, false);
+  // El sistema de diseño solo lo ve.
+  assert.equal(developer.canSaveDesignSystem, false);
 });
 
 test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edita eventos ni el proyecto', () => {
@@ -201,6 +207,8 @@ test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edit
   assert.equal(designer.canCreateEvents, true);
   assert.equal(designer.canEditEvents, false);
   assert.equal(designer.canCreateEventsFromGlobalCalendar, false);
+  // Guarda el sistema de diseño por su ruta estrecha, sin editar el proyecto.
+  assert.equal(designer.canSaveDesignSystem, true);
 });
 
 test('useWorkspaceAccess expone la tabla y conserva lo anterior', () => {

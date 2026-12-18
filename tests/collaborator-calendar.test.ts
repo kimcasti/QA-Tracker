@@ -59,25 +59,64 @@ test('en un proyecto archivado nadie crea eventos y todo se abre en solo lectura
   }
 });
 
-test('TestPlanView usa los permisos de crear y editar para el botón, el formulario y el guardado', () => {
-  const view = readFileSync(new URL('../src/components/TestPlanView.tsx', import.meta.url), 'utf8');
-  assert.match(view, /const \{ isViewer, canCreateEvents, canEditEvents \} = useWorkspaceAccess\(\)/);
-  assert.match(view, /\{canCreateEvents && \(\s+<Button\s+type="primary"\s+icon=\{<PlusOutlined \/>\}\s+onClick=\{\(\) => openNewEventModal\(\)\}/);
-  assert.match(view, /onAdd=\{canCreateEvents && !isYearMode/);
-  assert.match(view, /isModalReadOnly\s+\? \[\s+<Button key="close"/);
-  assert.match(view, /<Form form=\{planForm\} layout="vertical" className="mt-4" disabled=\{isModalReadOnly\}>/);
-  // Aunque se fuerce desde fuera, ni guardar ni eliminar actúan sin permiso.
-  assert.match(view, /if \(isSaving \|\| isModalReadOnly\) return/);
-  assert.match(view, /if \(!editingPlan \|\| !canEditEvents\) return/);
-  // Ya no se decide por `isViewer` (que incluye a los colaboradores).
-  assert.doesNotMatch(view, /disabled=\{isViewer\}|\{!isViewer &&|isViewer\s+\? \[/);
+const readSource = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+
+test('TestPlanView pasa al calendario del proyecto los permisos de crear y de editar, sin usar isViewer', () => {
+  const view = readSource('components/TestPlanView.tsx');
+  assert.match(view, /const \{ canCreateEvents, canEditEvents \} = useWorkspaceAccess\(\)/);
+  assert.match(view, /scope="project"/);
+  assert.match(view, /canCreateEvents=\{canCreateEvents\}/);
+  assert.match(view, /canEditEvents=\{canEditEvents\}/);
+  // `isViewer` incluye a los colaboradores: ya no decide nada aquí.
+  assert.doesNotMatch(view, /isViewer/);
+});
+
+test('el modal de eventos se titula «Detalle del evento» y solo ofrece «Cerrar» en solo lectura', () => {
+  const modal = readSource('modules/calendar/components/EventFormModal.tsx');
+  assert.match(modal, /access\.readOnly \? 'Detalle del evento' : editingPlan \? 'Editar evento' : 'Crear nuevo evento'/);
+  assert.match(modal, /access\.readOnly\s+\? \[\s+<Button key="close"/);
+});
+
+test('el calendario global es de consulta para Developer y Designer: no crean y nunca editan', () => {
+  for (const role of ['developer', 'designer']) {
+    const permissions = getAccessPermissions(role);
+    assert.equal(permissions.canCreateEventsFromGlobalCalendar, false, role);
+    assert.equal(permissions.canEditEvents, false, role);
+    // En el calendario de cada proyecto sí crean.
+    assert.equal(permissions.canCreateEvents, true, role);
+  }
+  for (const role of ['owner', 'qa-lead', 'qa-engineer', 'manager']) {
+    const permissions = getAccessPermissions(role);
+    assert.equal(permissions.canCreateEventsFromGlobalCalendar, true, role);
+    assert.equal(permissions.canEditEvents, true, role);
+  }
+  assert.equal(getAccessPermissions('viewer').canCreateEventsFromGlobalCalendar, false);
+  const page = readSource('modules/calendar/components/WorkspaceCalendarPage.tsx');
+  assert.match(page, /const \{ canCreateEventsFromGlobalCalendar, canEditEvents \} = useWorkspaceAccess\(\)/);
+  assert.match(page, /canCreateEvents=\{canCreateEventsFromGlobalCalendar\}/);
+  assert.match(page, /canEditEvents=\{canEditEvents\}/);
+});
+
+test('en el calendario global, quien solo consulta ve «Solo lectura»; en un proyecto, el colaborador ve «Solo crear»', () => {
+  const global = pick({ canCreateEvents: false, canEditEvents: false });
+  assert.equal(getCalendarAccessNote({ isViewer: true, ...global }), 'viewer');
+  const project = pick(access('designer'));
+  assert.equal(getCalendarAccessNote({ isViewer: true, ...project }), 'create-only');
+  const note = readSource('modules/calendar/components/ReadOnlyNote.tsx');
+  assert.match(note, /getCalendarAccessNote/);
+  assert.match(note, /'Solo crear'/);
+  assert.match(note, /'Solo lectura'/);
+});
+
+test('el botón «Calendario global» lo ven todos los roles y la ruta /calendar solo se oculta a las notas', () => {
+  const management = readSource('components/ProjectManagement.tsx');
+  const button = management.slice(management.indexOf('Calendario global') - 250, management.indexOf('Calendario global'));
+  assert.match(button, /navigate\('\/calendar'\)/);
+  assert.doesNotMatch(button, /isCollaborator|isViewer/);
+  const app = readSource('App.tsx');
+  assert.match(app, /if \(!isCalendarRoute && isCollaborator\) return <Navigate to="\/" replace \/>/);
 });
 
 function pick(value: { canCreateEvents: boolean; canEditEvents: boolean }) {
   return { canCreateEvents: value.canCreateEvents, canEditEvents: value.canEditEvents };
 }
-
-test('el modal de eventos se titula «Detalle del evento» en solo lectura', () => {
-  const view = readFileSync(new URL('../src/components/TestPlanView.tsx', import.meta.url), 'utf8');
-  assert.match(view, /isModalReadOnly \? 'Detalle del evento' : editingPlan \? 'Editar evento' : 'Crear nuevo evento'/);
-});

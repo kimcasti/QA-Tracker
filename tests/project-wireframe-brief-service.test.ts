@@ -60,3 +60,28 @@ test('después de guardar el brief se vuelve a pedir el workspace, aunque la API
   await service.getProjects();
   assert.equal(failing.filter(call => call.url === '/api/me/workspace').length, 2);
 });
+
+test('saveProjectDesignSystem llama a PUT /design-system con solo el sistema de diseño (o null para quitarlo)', async () => {
+  const calls = fixture();
+  const designSystem = { library: 'antd', version: '5.x', customLibrary: null };
+  await service.saveProjectDesignSystem('project-a', designSystem);
+  await service.saveProjectDesignSystem('project-a', null);
+  assert.deepEqual(calls.filter(call => call.method === 'put'), [
+    { method: 'put', url: '/api/projects/project-a/design-system', body: { data: { designSystem } } },
+    { method: 'put', url: '/api/projects/project-a/design-system', body: { data: { designSystem: null } } },
+  ]);
+});
+
+test('después de guardar el sistema de diseño se vuelve a pedir el workspace, aunque la API falle', async () => {
+  const calls = fixture();
+  await service.getProjects();
+  await service.saveProjectDesignSystem('project-a', null);
+  await service.getProjects();
+  assert.equal(calls.filter(call => call.url === '/api/me/workspace').length, 2);
+
+  const failing = fixture(config => Object.assign(new Error('Request failed with status code 403'), { isAxiosError: true, config, response: { status: 403, data: {} } }));
+  await service.getProjects();
+  await assert.rejects(() => service.saveProjectDesignSystem('project-a', null));
+  await service.getProjects();
+  assert.equal(failing.filter(call => call.url === '/api/me/workspace').length, 2);
+});

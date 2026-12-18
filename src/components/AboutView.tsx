@@ -5,6 +5,8 @@ import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
 import { baseParticipantsLabel } from './about/projectAccessText';
 import ProjectEditModal from './about/ProjectEditModal';
+import DesignSystemModal from './about/DesignSystemModal';
+import type { DesignSystem } from '../services/designSystem';
 import { ProjectAccountsPanel } from './about/ProjectAccountsPanel';
 import { useEnvironmentAccounts } from '../modules/projects/hooks/useEnvironmentAccounts';
 import { ProjectEnvironmentBadges } from './about/ProjectEnvironmentBadges';
@@ -554,9 +556,10 @@ export default function AboutView({ project }: AboutViewProps) {
     canUpdateWireframes,
     canDeleteWireframes,
     canGenerateWireframeBrief,
+    canSaveDesignSystem,
     isArchivedProject,
   } = useWorkspaceAccess();
-  const { save: saveProject, saveBrief: saveWireframeBrief } = useProjects();
+  const { save: saveProject, saveBrief: saveWireframeBrief, saveDesignSystem } = useProjects();
   // Developer y Designer no consultan funcionalidades, casos ni bugs aquí (403): sin proyecto no hay consulta.
   // Las minutas sí las ven.
   const dataProjectId = isCollaborator ? undefined : project.id;
@@ -1193,7 +1196,24 @@ export default function AboutView({ project }: AboutViewProps) {
     handleAboutTabChange('contexto');
     handleOpenEdit('designSystem');
   };
-  const onChangeDesignSystem = canEditProject ? handleChangeDesignSystem : undefined;
+  // Sin permiso para editar el proyecto (Designer): un modal solo con la librería, que se guarda por su ruta.
+  const [isDesignSystemModalOpen, setIsDesignSystemModalOpen] = useState(false);
+  const onChangeDesignSystem = canEditProject
+    ? handleChangeDesignSystem
+    : canSaveDesignSystem && project.documentId
+      ? () => setIsDesignSystemModalOpen(true)
+      : undefined;
+  const handleSaveDesignSystem = async (designSystem: DesignSystem | null) => {
+    try {
+      await saveDesignSystem({ documentId: project.documentId as string, designSystem });
+      setIsDesignSystemModalOpen(false);
+      message.success('Librería de diseño guardada');
+    } catch (error) {
+      console.error('Failed to save design system:', error);
+      message.error(error instanceof Error ? toApiError(error).message : 'No pudimos guardar la librería de diseño.');
+      throw error;
+    }
+  };
 
   return (
     <>
@@ -2085,6 +2105,13 @@ export default function AboutView({ project }: AboutViewProps) {
         onClose={handleCloseEdit}
         initialSection={pendingEditSection}
       />}
+
+      {canSaveDesignSystem && !canEditProject ? <DesignSystemModal
+        open={isDesignSystemModalOpen}
+        designSystem={project.designSystem}
+        onClose={() => setIsDesignSystemModalOpen(false)}
+        onSave={handleSaveDesignSystem}
+      /> : null}
 
       {isCollaborator ? null : <UpgradeModal
         open={isUpgradeModalOpen}

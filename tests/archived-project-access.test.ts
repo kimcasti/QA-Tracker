@@ -44,6 +44,7 @@ const WRITE_KEYS = [
   'canUpdateWireframes',
   'canDeleteWireframes',
   'canGenerateWireframeBrief',
+  'canSaveDesignSystem',
   'canCreateEvents',
   'canEditEvents',
   'canCreateEventsFromGlobalCalendar',

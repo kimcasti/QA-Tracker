@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
-import { parseDesignSystem } from '../../../services/designSystem';
+import { parseDesignSystem, type DesignSystem } from '../../../services/designSystem';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
 import { projectStatusFromApi, projectStatusToApi } from '../../shared/services/enumMappers';
@@ -147,6 +147,23 @@ export async function saveWireframeBrief(documentId: string, brief: string, hash
       data: { documentId: string; aiWireframeBrief: string; aiWireframeBriefContextHash: string };
     }>(`/api/projects/${encodeURIComponent(documentId)}/wireframe-brief`, {
       data: { aiWireframeBrief: brief, aiWireframeBriefContextHash: hash },
+    });
+    return response.data.data;
+  } finally {
+    invalidateWorkspaceCache();
+  }
+}
+
+/**
+ * Guarda solo el sistema de diseño (PUT /projects/:documentId/design-system), para quien puede
+ * generar wireframes pero no editar el proyecto (Designer). `null` quita la librería.
+ */
+export async function saveProjectDesignSystem(documentId: string, designSystem: DesignSystem | null) {
+  try {
+    const response = await Http.put<{
+      data: { documentId: string; designSystem: unknown };
+    }>(`/api/projects/${encodeURIComponent(documentId)}/design-system`, {
+      data: { designSystem },
     });
     return response.data.data;
   } finally {

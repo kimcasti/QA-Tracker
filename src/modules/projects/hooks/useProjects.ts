@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Project } from '../../../types';
+import type { DesignSystem } from '../../../services/designSystem';
 import {
   archiveProject,
   getProjects,
   saveProject,
+  saveProjectDesignSystem,
   saveWireframeBrief,
   unarchiveProject,
 } from '../services/projectsService';
@@ -35,6 +37,13 @@ export function useProjects() {
     onSuccess: refreshWorkspace,
   });
 
+  // Solo el sistema de diseño, para quien no puede editar el proyecto entero (Designer).
+  const saveDesignSystemMutation = useMutation({
+    mutationFn: (input: { documentId: string; designSystem: DesignSystem | null }) =>
+      saveProjectDesignSystem(input.documentId, input.designSystem),
+    onSuccess: refreshWorkspace,
+  });
+
   const archiveMutation = useMutation({
     mutationFn: (projectId: string) => archiveProject(projectId),
     onSettled: refreshWorkspace,
@@ -49,6 +58,7 @@ export function useProjects() {
     ...query,
     save: saveMutation.mutateAsync,
     saveBrief: saveBriefMutation.mutateAsync,
+    saveDesignSystem: saveDesignSystemMutation.mutateAsync,
     archive: archiveMutation.mutateAsync,
     unarchive: unarchiveMutation.mutateAsync,
     isSaving: saveMutation.isPending,

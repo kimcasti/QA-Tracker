@@ -90,10 +90,10 @@ test('Acceso para colaboradores: nombres del directorio del proyecto (sin correo
 test('AboutView no ofrece generar análisis ni borrar análisis y brief a colaboradores', () => {
   const about = read('components/AboutView.tsx');
   // «Generar análisis» exige editar el proyecto y la IA por rol; borrar análisis y brief, canManageAiOutputs.
-  assert.match(about, /iaSections\.insights && canEditProject && canUseAi/);
+  assert.match(about, /iaOpen\.insights && canEditProject && canUseAi/);
   assert.match(about, /const canManageAiOutputs = canEditProject && canUseAiByRole/);
   // El brief tiene su propio permiso (rol, plan y no archivado), distinto del de editar el proyecto.
-  assert.match(about, /iaSections\.insights && wireframeAccess\.canGenerateBrief/);
+  assert.match(about, /iaOpen\.insights && wireframeAccess\.canGenerateBrief/);
   const permissions = getAccessPermissions('designer');
   assert.equal(permissions.canEditProject, false);
   assert.equal(permissions.canUseAiByRole, false);
@@ -111,6 +111,18 @@ test('AboutView pasa a wireframes y bocetos el permiso de rol, plan y proyecto',
   assert.doesNotMatch(about, /canDelete=\{canManageAiOutputs\}/);
   assert.doesNotMatch(about, /briefHint=/);
   assert.doesNotMatch(about, /canGenerate=\{canUseAi\}/);
+});
+
+test('AboutView: el designer cambia la librería por la ruta estrecha y quien edita el proyecto, por su camino', () => {
+  const about = read('components/AboutView.tsx');
+  // Quien edita el proyecto sigue con «Cambiar en Contexto»; el designer abre un modal que usa saveDesignSystem.
+  assert.match(about, /const onChangeDesignSystem = canEditProject\s+\? handleChangeDesignSystem\s+: canSaveDesignSystem && project\.documentId/);
+  assert.equal(about.match(/onChangeDesignSystem=\{onChangeDesignSystem\}/g)?.length, 2);
+  assert.match(about, /saveDesignSystem\(\{ documentId: project\.documentId as string, designSystem \}\)/);
+  // El modal solo se monta para quien no puede editar el proyecto.
+  assert.match(about, /canSaveDesignSystem && !canEditProject \? <DesignSystemModal/);
+  assert.equal(getAccessPermissions('designer').canSaveDesignSystem, true);
+  for (const role of ['developer', 'viewer']) assert.equal(getAccessPermissions(role).canSaveDesignSystem, false, role);
 });
 
 test('canGenerate de los roles de siempre es idéntico al canUseAi de antes, también en archivado', () => {
