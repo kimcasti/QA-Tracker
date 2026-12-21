@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -55,6 +56,7 @@ import dayjs from 'dayjs';
 import { useBugs } from '../modules/bugs/hooks/useBugs';
 import { getReportFormatsLabel } from '../utils/reportFormats';
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
+import { getDeliveryUnitStatusMismatch } from '../modules/delivery-units/utils/statusMismatch';
 import { useProjectProposals } from '../modules/project-proposals/hooks/useProjectProposals';
 import {
   authorizeAiAccess,
@@ -2316,6 +2318,13 @@ const DeliveryUnitProgressReport: React.FC<{
   const progressPercent = scopedFunctionalities.length
     ? Math.round((completedCount / scopedFunctionalities.length) * 100)
     : 0;
+  const statusMismatchMessage = selectedDeliveryUnit
+    ? getDeliveryUnitStatusMismatch(
+        selectedDeliveryUnit.status,
+        progressPercent,
+        scopedFunctionalities.length,
+      )
+    : null;
   const selectedActivities = Array.isArray(selectedDeliveryUnit?.activities)
     ? selectedDeliveryUnit.activities
     : [];
@@ -2694,6 +2703,10 @@ const DeliveryUnitProgressReport: React.FC<{
           </div>
         </div>
       </Card>
+
+      {statusMismatchMessage ? (
+        <Alert type="warning" showIcon className="rounded-xl" message={statusMismatchMessage} />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-12">
         <Card className="rounded-2xl border-qa-border md:col-span-3">

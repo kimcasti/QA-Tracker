@@ -42,7 +42,9 @@ test('AboutView muestra a colaboradores el botón y el panel de minutas, las cue
   assert.doesNotMatch(about, /isCollaborator \? null : <MeetingNotesDrawer/);
   assert.match(about, /<MeetingNotesDrawer/);
   assert.match(about, /\{isCollaborator \? null : <UpgradeModal/);
-  assert.match(about, /\{isCollaborator \? null : <ProjectEditModal/);
+  // El developer no monta el modal; el designer lo monta solo en modo contexto (canEditProjectContext).
+  assert.match(about, /\{isCollaborator && !canEditProjectContext \? null : <ProjectEditModal/);
+  assert.equal(getAccessPermissions('developer').canEditProjectContext, false);
   assert.match(about, /\.\.\.\(showAccountsTab\s+\? \[/);
   assert.match(about, /key: 'acceso'/);
   assert.doesNotMatch(about, /isCollaborator \? \[\] : \[\{\s+key: 'acceso'/);

@@ -112,15 +112,8 @@ export async function saveProject(project: Project) {
       aiWireframeBrief: project.aiWireframeBrief || '',
       aiProjectInsightsContextHash: project.aiProjectInsightsContextHash || '',
       aiWireframeBriefContextHash: project.aiWireframeBriefContextHash || '',
-      serviceBillingPhases: project.serviceBillingPhases || [],
-      proposalType: project.proposalType || null,
-      proposalSentAt: project.proposalSentAt || null,
-      projectStartAt: project.projectStartAt || null,
-      contractNumber: project.contractNumber || null,
-      proposalNumber: project.proposalNumber || null,
-      currency: project.currency || null,
-      paymentTermsDays: typeof project.paymentTermsDays === 'number' ? project.paymentTermsDays : null,
-      proposalOwner: project.proposalOwner || null,
+      // Los datos comerciales (propuesta, moneda, fases de facturación) se gestionan en las propuestas:
+      // no se reenvían desde el proyecto para no pisar lo que ya haya guardado.
     }),
     // Keys the API handles by presence: undefined stays omitted.
     ...(project.applicationType !== undefined
@@ -165,6 +158,43 @@ export async function saveProjectDesignSystem(documentId: string, designSystem: 
     }>(`/api/projects/${encodeURIComponent(documentId)}/design-system`, {
       data: { designSystem },
     });
+    return response.data.data;
+  } finally {
+    invalidateWorkspaceCache();
+  }
+}
+
+/** Campos del contexto del proyecto que acepta PUT /projects/:documentId/context. Cualquier otra clave da 400. */
+export interface ProjectContextFields {
+  purpose?: string | null;
+  coreRequirements?: string[];
+  businessRules?: string | null;
+  applicationType?: string | null;
+  designSystem?: DesignSystem | null;
+}
+
+const PROJECT_CONTEXT_KEYS = [
+  'purpose',
+  'coreRequirements',
+  'businessRules',
+  'applicationType',
+  'designSystem',
+] as const;
+
+/**
+ * Guarda solo el contexto del proyecto (PUT /projects/:documentId/context), para quien puede editar
+ * el contexto pero no el proyecto (Designer). Solo envía las cinco claves del contexto que vengan definidas.
+ */
+export async function saveProjectContext(documentId: string, fields: ProjectContextFields) {
+  const data: Record<string, unknown> = {};
+  for (const key of PROJECT_CONTEXT_KEYS) {
+    if (fields[key] !== undefined) data[key] = fields[key];
+  }
+
+  try {
+    const response = await Http.put<{
+      data: { documentId: string } & ProjectContextFields;
+    }>(`/api/projects/${encodeURIComponent(documentId)}/context`, { data });
     return response.data.data;
   } finally {
     invalidateWorkspaceCache();

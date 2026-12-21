@@ -85,3 +85,40 @@ test('después de guardar el sistema de diseño se vuelve a pedir el workspace, 
   await service.getProjects();
   assert.equal(failing.filter(call => call.url === '/api/me/workspace').length, 2);
 });
+
+test('saveProjectContext llama a PUT /context con solo las claves del contexto', async () => {
+  const calls = fixture();
+  const designSystem = { library: 'antd', version: '5.x', customLibrary: null };
+  await service.saveProjectContext('project-a', {
+    purpose: 'Objetivo',
+    coreRequirements: ['Login'],
+    businessRules: 'Norma 1',
+    applicationType: null,
+    designSystem,
+    // Claves ajenas al contexto: el servicio no debe enviarlas nunca.
+    name: 'Otro nombre',
+    aiWireframeBrief: 'x',
+    projectStartAt: '2026-01-01',
+  });
+  const puts = calls.filter(call => call.method === 'put');
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].url, '/api/projects/project-a/context');
+  assert.deepEqual(puts[0].body, {
+    data: { purpose: 'Objetivo', coreRequirements: ['Login'], businessRules: 'Norma 1', applicationType: null, designSystem },
+  });
+});
+
+test('saveProjectContext omite las claves no definidas y vuelve a pedir el workspace, aunque la API falle', async () => {
+  const calls = fixture();
+  await service.getProjects();
+  await service.saveProjectContext('project-a', { purpose: 'Solo objetivo' });
+  assert.deepEqual(calls.filter(call => call.method === 'put')[0].body, { data: { purpose: 'Solo objetivo' } });
+  await service.getProjects();
+  assert.equal(calls.filter(call => call.url === '/api/me/workspace').length, 2);
+
+  const failing = fixture(config => Object.assign(new Error('Request failed with status code 403'), { isAxiosError: true, config, response: { status: 403, data: {} } }));
+  await service.getProjects();
+  await assert.rejects(() => service.saveProjectContext('project-a', { purpose: 'x' }));
+  await service.getProjects();
+  assert.equal(failing.filter(call => call.url === '/api/me/workspace').length, 2);
+});

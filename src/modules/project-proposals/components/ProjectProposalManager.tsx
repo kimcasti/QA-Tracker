@@ -31,6 +31,8 @@ import {
 } from '../../../types';
 import { useProjectProposals } from '../hooks/useProjectProposals';
 import { normalizeProjectServiceBillingPhases } from '../utils/billingPhases';
+import { BillingPhasesEditor } from './BillingPhasesEditor';
+import { isPrimarySwitchLocked } from '../utils/proposalSelection';
 
 const { Title, Text } = Typography;
 
@@ -94,9 +96,11 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
   const { data: proposals = [], isLoading, save, delete: deleteProposal, isSaving } =
     useProjectProposals(projectId);
   const [form] = Form.useForm();
+  const watchedCurrency = Form.useWatch('currency', form) as string | undefined;
   const [editingProposal, setEditingProposal] = useState<ProjectProposal | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const primarySwitchLocked = isPrimarySwitchLocked(editingProposal);
   const primaryProposal = proposals.find(proposal => proposal.isPrimary) || proposals[0] || null;
 
   const closeModal = () => {
@@ -113,6 +117,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       isPrimary: proposals.length === 0,
       proposalType: ProposalType.PHASES,
       currency: 'USD',
+      serviceBillingPhases: [],
     });
     setIsModalOpen(true);
   };
@@ -134,10 +139,8 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
         projectId,
         name: String(values.name || '').trim(),
         status: values.status,
-        isPrimary: values.isPrimary === true,
-        serviceBillingPhases: normalizeProjectServiceBillingPhases(
-          editingProposal?.serviceBillingPhases,
-        ),
+        isPrimary: primarySwitchLocked || values.isPrimary === true,
+        serviceBillingPhases: normalizeProjectServiceBillingPhases(values.serviceBillingPhases),
         proposalType: values.proposalType || undefined,
         proposalSentAt: values.proposalSentAt || '',
         projectStartAt: values.projectStartAt || '',
@@ -216,6 +219,14 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       dataIndex: 'proposalOwner',
       key: 'proposalOwner',
       render: (value?: string) => value || 'No definido',
+    },
+    {
+      title: 'Fases',
+      key: 'serviceBillingPhases',
+      render: (_: unknown, record: ProjectProposal) => {
+        const phases = normalizeProjectServiceBillingPhases(record.serviceBillingPhases);
+        return phases.length > 0 ? `${phases.length} fases` : 'Sin fases';
+      },
     },
     {
       title: 'Acciones',
@@ -337,7 +348,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
         onOk={() => void handleSave()}
         okText={editingProposal ? 'Guardar cambios' : 'Crear propuesta'}
         cancelText="Cancelar"
-        width={760}
+        width={860}
         confirmLoading={isSaving}
         destroyOnHidden
       >
@@ -362,8 +373,13 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
               </Form.Item>
             </Col>
             <Col xs={24} md={5}>
-              <Form.Item name="isPrimary" label="Principal" valuePropName="checked">
-                <Switch checkedChildren="Si" unCheckedChildren="No" />
+              <Form.Item
+                name="isPrimary"
+                label="Principal"
+                valuePropName="checked"
+                extra={primarySwitchLocked ? 'Para cambiarla, marca otra propuesta como principal.' : undefined}
+              >
+                <Switch checkedChildren="Si" unCheckedChildren="No" disabled={primarySwitchLocked} />
               </Form.Item>
             </Col>
           </Row>
@@ -411,6 +427,8 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
               </Form.Item>
             </Col>
           </Row>
+
+          <BillingPhasesEditor currency={watchedCurrency} />
         </Form>
       </Modal>
     </div>

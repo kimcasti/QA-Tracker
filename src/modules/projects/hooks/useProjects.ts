@@ -5,8 +5,10 @@ import {
   archiveProject,
   getProjects,
   saveProject,
+  saveProjectContext,
   saveProjectDesignSystem,
   saveWireframeBrief,
+  type ProjectContextFields,
   unarchiveProject,
 } from '../services/projectsService';
 
@@ -44,6 +46,13 @@ export function useProjects() {
     onSuccess: refreshWorkspace,
   });
 
+  // Solo el contexto del proyecto, para quien no puede editar el proyecto entero (Designer).
+  const saveContextMutation = useMutation({
+    mutationFn: (input: { documentId: string; fields: ProjectContextFields }) =>
+      saveProjectContext(input.documentId, input.fields),
+    onSuccess: refreshWorkspace,
+  });
+
   const archiveMutation = useMutation({
     mutationFn: (projectId: string) => archiveProject(projectId),
     onSettled: refreshWorkspace,
@@ -59,9 +68,11 @@ export function useProjects() {
     save: saveMutation.mutateAsync,
     saveBrief: saveBriefMutation.mutateAsync,
     saveDesignSystem: saveDesignSystemMutation.mutateAsync,
+    saveContext: saveContextMutation.mutateAsync,
     archive: archiveMutation.mutateAsync,
     unarchive: unarchiveMutation.mutateAsync,
     isSaving: saveMutation.isPending,
+    isSavingContext: saveContextMutation.isPending,
     isArchiving: archiveMutation.isPending,
     isUnarchiving: unarchiveMutation.isPending,
   };

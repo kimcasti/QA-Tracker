@@ -79,6 +79,11 @@ export interface AccessPermissions {
    * lo guarda con él. El developer solo lo ve.
    */
   canSaveDesignSystem: boolean;
+  /**
+   * Editar el contexto del proyecto (tipo de aplicación, objetivo, sistema de diseño, requisitos y normas):
+   * quien edita el proyecto (con saveProject) o el designer (PUT /projects/:documentId/context, solo esas claves).
+   */
+  canEditProjectContext: boolean;
   /** Crear eventos del calendario del proyecto: MANAGE_ROLES, developer y designer. */
   canCreateEvents: boolean;
   /** PUT/DELETE de eventos: MANAGE_ROLES. */
@@ -114,6 +119,7 @@ export function getAccessPermissions(roleCode?: string | null): AccessPermission
     canDeleteWireframes: isAdmin || role === 'designer',
     canGenerateWireframeBrief: isAdmin || role === 'designer',
     canSaveDesignSystem: role === 'designer',
+    canEditProjectContext: isAdmin || role === 'designer',
     canCreateEvents: isManage || isCollaborator,
     canEditEvents: isManage,
     canCreateEventsFromGlobalCalendar: isManage,

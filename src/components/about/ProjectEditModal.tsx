@@ -65,8 +65,8 @@ import { designSystemFromDraft, draftFromDesignSystem, type DesignSystemDraft } 
 import { normalizeContextLine } from './projectContextLines';
 import { isApplicationType } from './projectAiContext';
 import {
+  buildProjectContextFields,
   getInitials,
-  normalizeProjectServiceBillingPhases,
   splitBusinessRules,
 } from './projectEditHelpers';
 import type { ContextSection } from './ProjectContextSummary';
@@ -181,6 +181,12 @@ export type ProjectEditModalProps = {
   open: boolean;
   onClose: () => void;
   initialSection?: ContextSection | null;
+  /**
+   * Modo «solo contexto» (Designer): muestra únicamente tipo de aplicación, objetivo, sistema de diseño,
+   * requisitos y normas, y guarda con PUT /projects/:documentId/context. No consulta participantes
+   * ni cuentas de entorno (rutas que ese rol no puede usar).
+   */
+  contextOnly?: boolean;
 };
 
 export default function ProjectEditModal({
@@ -188,19 +194,21 @@ export default function ProjectEditModal({
   open,
   onClose,
   initialSection,
+  contextOnly = false,
 }: ProjectEditModalProps) {
-  const { canEditProject } = useWorkspaceAccess();
+  const { canEditProject, canEditProjectContext } = useWorkspaceAccess();
   // Guardar el proyecto y las cuentas de entorno son rutas de Owner y QA Lead; el resto solo consulta.
-  const isViewer = !canEditProject;
-  const { save: saveProject, isSaving } = useProjects();
+  // En modo contexto basta con poder editar el contexto.
+  const isViewer = contextOnly ? !canEditProjectContext : !canEditProject;
+  const { save: saveProject, saveContext, isSaving, isSavingContext } = useProjects();
   const { data: participantDirectoryMembers = [], isLoading: isParticipantDirectoryLoading } =
-    useParticipantDirectoryMembers(true);
+    useParticipantDirectoryMembers(!contextOnly);
   const { logoPreview, setLogoPreview, isSavingLogo, handleLogoUpload, handleLogoRemove } =
     useProjectLogoUpload(project);
   const [projectForm] = Form.useForm();
 
-  const hasDocumentId = Boolean(project.documentId);
-  const accountsQuery = useEnvironmentAccounts(project.documentId, open);
+  const hasDocumentId = Boolean(project.documentId) && !contextOnly;
+  const accountsQuery = useEnvironmentAccounts(project.documentId, open && !contextOnly);
   const queryClient = useQueryClient();
   // Las cuentas se vuelcan en el formulario una sola vez por apertura. Solo si es true se puede
   // enviar el PUT de cuentas: un PUT es un reemplazo total y, sin carga correcta, borraría datos.
@@ -247,7 +255,6 @@ export default function ProjectEditModal({
       teamMembers: current.teamMembers || [],
       coreRequirements: current.coreRequirements || [],
       businessRules: splitBusinessRules(current.businessRules),
-      serviceBillingPhases: normalizeProjectServiceBillingPhases(current.serviceBillingPhases),
     });
   }, [open, project.id, projectForm, setLogoPreview]);
 
@@ -255,7 +262,7 @@ export default function ProjectEditModal({
   // desfasados: se espera a que acabe la consulta). Conserva lo que ya se haya editado en los
   // entornos: solo asigna `accounts` a cada fila según su `id`.
   useEffect(() => {
-    if (!open || accountsReady) return;
+    if (!open || accountsReady || contextOnly) return;
     if (!accountsQuery.isSuccess || accountsQuery.isFetching) return;
 
     const accounts = accountsQuery.data ?? [];
@@ -269,7 +276,7 @@ export default function ProjectEditModal({
     );
     loadedAccountsRef.current = accounts;
     setAccountsReady(true);
-  }, [open, accountsReady, accountsQuery.isSuccess, accountsQuery.isFetching, accountsQuery.data, projectForm]);
+  }, [open, accountsReady, contextOnly, accountsQuery.isSuccess, accountsQuery.isFetching, accountsQuery.data, projectForm]);
 
   const accountsError =
     hasDocumentId && !accountsReady && accountsQuery.isError && !accountsQuery.isFetching;
@@ -286,6 +293,31 @@ export default function ProjectEditModal({
     onClose();
     setLogoPreview(project.logo);
     projectForm.resetFields();
+  };
+
+  const handleSaveContext = async () => {
+    try {
+      const values = await projectForm.validateFields();
+      if (!project.documentId) throw new Error('No se encontró el proyecto.');
+      await saveContext({
+        documentId: project.documentId,
+        fields: buildProjectContextFields(values),
+      });
+      message.success('Contexto del proyecto actualizado');
+      onClose();
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'errorFields' in error) {
+        const first = (error as { errorFields: Array<{ name: Array<string | number> }> })
+          .errorFields[0];
+        if (first?.name) {
+          projectForm.scrollToField(first.name, { block: 'center' });
+          projectForm.focusField(first.name);
+        }
+        return;
+      }
+      console.error('Failed to save project context:', error);
+      message.error('No pudimos guardar el contexto del proyecto.');
+    }
   };
 
   const handleSaveProject = async () => {
@@ -318,7 +350,6 @@ export default function ProjectEditModal({
           .filter(Boolean)
           .join('\n'),
         logo: logoPreview,
-        serviceBillingPhases: normalizeProjectServiceBillingPhases(values.serviceBillingPhases),
       };
 
       // REGLA CRÍTICA: el PUT de cuentas (reemplazo total) solo se prepara si las cuentas se
@@ -383,11 +414,13 @@ export default function ProjectEditModal({
   return (
     <Modal
       title={
-        <span className="text-lg font-bold text-slate-800">Editar información del proyecto</span>
+        <span className="text-lg font-bold text-slate-800">
+          {contextOnly ? 'Editar contexto del proyecto' : 'Editar información del proyecto'}
+        </span>
       }
       open={open}
       afterOpenChange={handleAfterOpenChange}
-      onOk={!isViewer ? handleSaveProject : undefined}
+      onOk={!isViewer ? (contextOnly ? handleSaveContext : handleSaveProject) : undefined}
       onCancel={handleClose}
       width={920}
       centered
@@ -395,12 +428,13 @@ export default function ProjectEditModal({
       cancelText="Cancelar"
       destroyOnHidden
       okButtonProps={{
-        loading: isSaving || isSavingLogo || isSavingAccounts,
+        loading: contextOnly ? isSavingContext : isSaving || isSavingLogo || isSavingAccounts,
         disabled: accountsLoading,
         style: { display: isViewer ? 'none' : undefined },
       }}
     >
       <Form form={projectForm} layout="vertical" className="mt-4" disabled={isViewer}>
+        {contextOnly ? null : <>
         <h3 className="mb-3 mt-0 text-base font-semibold text-qa-text">Ficha del proyecto</h3>
         <div className="mb-5 flex items-center gap-4 rounded-[24px] border border-slate-100 bg-slate-50/80 p-4">
           <Avatar
@@ -743,6 +777,7 @@ export default function ProjectEditModal({
             loading={isParticipantDirectoryLoading}
           />
         </Form.Item>
+        </>}
 
         <ProjectContextFields voiceSessionKey={`${project.id}:${open}`} />
       </Form>

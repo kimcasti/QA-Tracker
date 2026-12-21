@@ -42,6 +42,10 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { saveAs } from 'file-saver';
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
+import {
+  BULK_CLEAR_DELIVERY_UNIT,
+  buildBulkDeliveryUnitUpdate,
+} from '../modules/functionalities/utils/bulkDeliveryUnit';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import {
   buildNextFunctionalityCode,
@@ -2157,9 +2161,7 @@ export default function FunctionalityList({
       if (values.impactLevel) updates.impactLevel = values.impactLevel;
       if (values.probabilityLevel) updates.probabilityLevel = values.probabilityLevel;
       if (values.status) updates.status = values.status;
-      if (values.deliveryUnitId) {
-        updates.deliveryUnitId = values.deliveryUnitId;
-      }
+      Object.assign(updates, buildBulkDeliveryUnitUpdate(values.deliveryUnitId));
       if (values.markRecentChange) {
         updates.lastFunctionalChangeAt = new Date().toISOString().split('T')[0];
       }
@@ -3216,12 +3218,15 @@ export default function FunctionalityList({
           >
             <Select
               allowClear
-              placeholder="Aplicar unidad a todas..."
+              placeholder="Sin cambios"
               className="h-10 rounded-lg"
-              options={deliveryUnitsData.map(item => ({
-                label: item.periodLabel ? `${item.name} - ${item.periodLabel}` : item.name,
-                value: item.documentId || item.id,
-              }))}
+              options={[
+                { label: 'Quitar unidad de entrega', value: BULK_CLEAR_DELIVERY_UNIT },
+                ...deliveryUnitsData.map(item => ({
+                  label: item.periodLabel ? `${item.name} - ${item.periodLabel}` : item.name,
+                  value: item.documentId || item.id,
+                })),
+              ]}
             />
           </Form.Item>
 

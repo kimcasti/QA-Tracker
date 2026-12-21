@@ -21,7 +21,6 @@ import { ConfirmDeleteButton } from './about/ConfirmDeleteButton';
 import { buildClearedAiOutput, type AiOutputKind } from './about/aiOutputDeletion';
 import {
   getInitials,
-  normalizeProjectServiceBillingPhases,
   splitBusinessRules,
 } from './about/projectEditHelpers';
 import { useProjectLogoUpload } from './about/useProjectLogoUpload';
@@ -61,7 +60,6 @@ import {
   Row,
   Space,
   Tabs,
-  Tag,
   Tooltip,
   Typography,
   Upload,
@@ -75,7 +73,6 @@ import {
   EditOutlined,
   FileTextOutlined,
   MessageOutlined,
-  ProfileOutlined,
   RobotOutlined,
   TagOutlined,
   TeamOutlined,
@@ -99,8 +96,6 @@ import {
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
 import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
-import { DEFAULT_CURRENCY, normalizeCurrencyCode } from '../modules/project-proposals/utils/currency';
-import { formatCurrency as formatMoney } from '../modules/project-proposals/utils/billingPhases';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
@@ -113,7 +108,6 @@ import {
   ProjectStatus,
   type MeetingNote,
   type Project,
-  type ProjectServiceBillingMode,
 } from '../types';
 import { qaPalette, softSurface } from '../theme/palette';
 import {
@@ -142,16 +136,6 @@ function BasicRichTextEditorField(props: React.ComponentProps<typeof BasicRichTe
       <BasicRichTextEditor {...props} />
     </Suspense>
   );
-}
-
-const BILLING_MODE_OPTIONS: Array<{ label: string; value: ProjectServiceBillingMode }> = [
-  { label: 'Mensual', value: 'monthly' },
-  { label: 'Total fase', value: 'phase_total' },
-  { label: 'Pago unico', value: 'one_time' },
-];
-
-function getBillingModeLabel(value: ProjectServiceBillingMode) {
-  return BILLING_MODE_OPTIONS.find(option => option.value === value)?.label || 'Mensual';
 }
 
 function splitAiBullets(value?: string) {
@@ -367,48 +351,6 @@ function IconBadge({
   );
 }
 
-function MetricPill({
-  label,
-  value,
-  accent,
-  className = '',
-}: {
-  label: string;
-  value: number | string;
-  accent: string;
-  className?: string;
-}) {
-  const compactLabelLength = label.replace(/\s+/g, '').length;
-
-  const labelStyle: React.CSSProperties =
-    compactLabelLength >= 15
-      ? { fontSize: 9, letterSpacing: '0.08em', lineHeight: 1.25 }
-      : compactLabelLength >= 12
-        ? { fontSize: 10, letterSpacing: '0.12em', lineHeight: 1.25 }
-        : { fontSize: 11, letterSpacing: '0.18em', lineHeight: 1.25 };
-
-  return (
-    <div
-      className={`rounded-[22px] border px-4 py-3 ${className}`.trim()}
-      style={{
-        minWidth: 0,
-        borderColor: softSurface(accent),
-        background: `linear-gradient(135deg, ${softSurface(accent)} 0%, rgba(255,255,255,0.96) 100%)`,
-      }}
-    >
-      <Text
-        className="block min-h-[2.4em] font-bold uppercase text-slate-400"
-        style={{ ...labelStyle, whiteSpace: 'normal', overflowWrap: 'anywhere' }}
-      >
-        {label}
-      </Text>
-      <div className="mt-1 text-2xl font-bold" style={{ color: accent }}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
 function HeaderActionButton({
   icon,
   label,
@@ -540,7 +482,6 @@ function HeaderSquareButton({
 export default function AboutView({ project }: AboutViewProps) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const showServiceBillingSection = false;
   const {
     activeMembership,
     projectQuota,
@@ -557,6 +498,7 @@ export default function AboutView({ project }: AboutViewProps) {
     canDeleteWireframes,
     canGenerateWireframeBrief,
     canSaveDesignSystem,
+    canEditProjectContext,
     isArchivedProject,
   } = useWorkspaceAccess();
   const { save: saveProject, saveBrief: saveWireframeBrief, saveDesignSystem } = useProjects();
@@ -623,33 +565,6 @@ export default function AboutView({ project }: AboutViewProps) {
     () => splitBusinessRules(project.businessRules),
     [project.businessRules],
   );
-  const serviceBillingPhases = useMemo(
-    () => normalizeProjectServiceBillingPhases(project.serviceBillingPhases),
-    [project.serviceBillingPhases],
-  );
-  const billingCurrency = normalizeCurrencyCode(project.currency) ?? DEFAULT_CURRENCY;
-  const formatCurrency = (value?: number) => formatMoney(value, billingCurrency);
-  const serviceBillingSummary = useMemo(() => {
-    const phaseCount = serviceBillingPhases.length;
-    const serviceCount = serviceBillingPhases.reduce(
-      (total, phase) => total + phase.services.length,
-      0,
-    );
-    const monthlyCost = serviceBillingPhases.reduce(
-      (total, phase) =>
-        total +
-        phase.services.reduce((phaseTotal, service) => phaseTotal + (service.monthlyCost || 0), 0),
-      0,
-    );
-    const totalCost = serviceBillingPhases.reduce(
-      (total, phase) =>
-        total +
-        phase.services.reduce((phaseTotal, service) => phaseTotal + (service.totalCost || 0), 0),
-      0,
-    );
-
-    return { phaseCount, serviceCount, monthlyCost, totalCost };
-  }, [serviceBillingPhases]);
   const meetingParticipantExtraOptions = useMemo(
     () => (watchedMeetingParticipants || []).map(value => ({ label: value, value })),
     [watchedMeetingParticipants],
@@ -1375,144 +1290,9 @@ export default function AboutView({ project }: AboutViewProps) {
 
                     <ProjectContextSummary
                       project={project}
-                      canEdit={canEditProject}
+                      canEdit={canEditProjectContext}
                       onEdit={section => handleOpenEdit(section)}
                     />
-
-                    {showServiceBillingSection ? (
-                      <SurfaceCard
-                        title="Servicios y Facturacion"
-                        icon={<ProfileOutlined className="text-2xl" />}
-                        accent={qaPalette.primary}
-                      >
-                        <div className="mb-6 flex flex-wrap gap-3">
-                          <MetricPill
-                            label="Fases"
-                            value={serviceBillingSummary.phaseCount}
-                            accent={qaPalette.primary}
-                            className="w-full sm:w-[180px]"
-                          />
-                          <MetricPill
-                            label="Servicios"
-                            value={serviceBillingSummary.serviceCount}
-                            accent={qaPalette.accent}
-                            className="w-full sm:w-[180px]"
-                          />
-                          <MetricPill
-                            label="Mensual"
-                            value={formatCurrency(serviceBillingSummary.monthlyCost)}
-                            accent={qaPalette.functionalityStatus.completed}
-                            className="w-full sm:w-[180px]"
-                          />
-                          <MetricPill
-                            label="Total"
-                            value={formatCurrency(serviceBillingSummary.totalCost)}
-                            accent={qaPalette.functionalityStatus.inProgress}
-                            className="w-full sm:w-[180px]"
-                          />
-                        </div>
-
-                        {serviceBillingPhases.length > 0 ? (
-                          <div className="space-y-5">
-                            {serviceBillingPhases.map(phase => {
-                              const phaseMonthlyCost = phase.services.reduce(
-                                (total, service) => total + (service.monthlyCost || 0),
-                                0,
-                              );
-                              const phaseTotalCost = phase.services.reduce(
-                                (total, service) => total + (service.totalCost || 0),
-                                0,
-                              );
-
-                              return (
-                                <Card
-                                  key={phase.id}
-                                  variant="borderless"
-                                  className="rounded-[24px] border border-slate-100 bg-white/90"
-                                  styles={{ body: { padding: 22 } }}
-                                >
-                                  <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-                                    <div>
-                                      <Title level={5} className="!mb-1 !text-slate-900">
-                                        {phase.phaseName || 'Fase sin nombre'}
-                                      </Title>
-                                      <Paragraph className="!mb-0 text-sm leading-6 text-slate-500">
-                                        {phase.description ||
-                                          'Organiza aqu\u00ed los servicios, procesos y cobros de esta fase.'}
-                                      </Paragraph>
-                                    </div>
-                                    <Space size={8} wrap>
-                                      <Tag color="blue">{phase.services.length} servicios</Tag>
-                                      <Tag color="green">Mensual {formatCurrency(phaseMonthlyCost)}</Tag>
-                                      <Tag color="gold">Total {formatCurrency(phaseTotalCost)}</Tag>
-                                    </Space>
-                                  </div>
-
-                                  <div className="space-y-3">
-                                    {phase.services.map(service => (
-                                      <div
-                                        key={service.id}
-                                        className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
-                                      >
-                                        <div className="flex flex-wrap items-start justify-between gap-3">
-                                          <div className="min-w-0 flex-1">
-                                            <Text className="block text-base font-semibold text-slate-800">
-                                              {service.serviceName || 'Servicio sin nombre'}
-                                            </Text>
-                                            <Text className="mt-1 block text-sm text-slate-500">
-                                              {service.relatedProcesses.length > 0
-                                                ? service.relatedProcesses.join(' | ')
-                                                : 'Sin procesos relacionados definidos.'}
-                                            </Text>
-                                          </div>
-                                          <Space size={8} wrap>
-                                            <Tag variant="filled" color="cyan">
-                                              {getBillingModeLabel(service.billingMode)}
-                                            </Tag>
-                                            <Tag variant="filled" color="green">
-                                              Mensual {formatCurrency(service.monthlyCost)}
-                                            </Tag>
-                                            <Tag variant="filled" color="gold">
-                                              Total {formatCurrency(service.totalCost)}
-                                            </Tag>
-                                          </Space>
-                                        </div>
-                                        {service.supportReport ? (
-                                          <div className="mt-4 rounded-2xl border border-sky-100 bg-white px-4 py-3">
-                                            <Text className="block text-xs font-bold uppercase tracking-[0.18em] text-sky-600">
-                                              Informe de respaldo
-                                            </Text>
-                                            <Text className="mt-2 block text-sm font-semibold text-slate-800">
-                                              {service.supportReport.title || 'Informe sin titulo'}
-                                            </Text>
-                                            <Text className="mt-1 block text-sm leading-6 text-slate-500">
-                                              {service.supportReport.summary ||
-                                                'Sin resumen del informe.'}
-                                            </Text>
-                                            {service.supportReport.referenceUrl ? (
-                                              <a
-                                                href={service.supportReport.referenceUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="mt-2 inline-flex text-sm font-semibold text-sky-600 hover:text-sky-700"
-                                              >
-                                                Abrir referencia del informe
-                                              </a>
-                                            ) : null}
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                    ))}
-                                  </div>
-                                </Card>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <Empty description="Aun no hay fases de servicios o facturacion configuradas para este proyecto." />
-                        )}
-                      </SurfaceCard>
-                    ) : null}
                   </div>
                 ),
               },
@@ -2098,12 +1878,13 @@ export default function AboutView({ project }: AboutViewProps) {
         />
       </Form>
 
-      {/* El modal consulta el directorio de participantes al montarse: Developer y Designer no editan el proyecto. */}
-      {isCollaborator ? null : <ProjectEditModal
+      {/* El modal consulta el directorio de participantes al montarse: Developer no edita nada y el Designer solo el contexto (modo contextOnly, que no consulta nada más). */}
+      {isCollaborator && !canEditProjectContext ? null : <ProjectEditModal
         project={project}
         open={isEditModalOpen}
         onClose={handleCloseEdit}
         initialSection={pendingEditSection}
+        contextOnly={!canEditProject}
       />}
 
       {canSaveDesignSystem && !canEditProject ? <DesignSystemModal

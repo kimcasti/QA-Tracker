@@ -17,6 +17,7 @@ import {
   Space,
   Switch,
   Table,
+  Tooltip,
   Tag,
   Typography,
 } from 'antd';
@@ -33,6 +34,7 @@ import {
   PlusOutlined,
   SearchOutlined,
   TeamOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { SettingsGuideControls } from './guides/SettingsGuideControls';
@@ -58,6 +60,11 @@ import {
   resolveDeliveryUnitCurrency,
 } from '../modules/project-proposals/utils/currency';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
+import {
+  getDeliveryUnitProgressPercent,
+  getDeliveryUnitStatusMismatch,
+} from '../modules/delivery-units/utils/statusMismatch';
+import { getSelectableProposals } from '../modules/project-proposals/utils/proposalSelection';
 import { useModules } from '../modules/settings/hooks/useModules';
 import { useRoles } from '../modules/settings/hooks/useRoles';
 import { useSprints } from '../modules/settings/hooks/useSprints';
@@ -75,6 +82,7 @@ import {
   Role,
   Sprint,
   TestCaseTemplate,
+  TestStatus,
   TestType,
   deriveAutomationStatus,
   isAutomatedCoverageStatus,
@@ -687,7 +695,30 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       title: 'ESTADO',
       dataIndex: 'status',
       key: 'status',
-      render: (value: DeliveryUnitStatus) => renderDeliveryUnitStatusTag(value),
+      render: (value: DeliveryUnitStatus, record: DeliveryUnit) => {
+        const unitKey = record.documentId || record.id;
+        const unitFunctionalities = (projectFunctionalities || []).filter(
+          item => item.deliveryUnitId && item.deliveryUnitId === unitKey,
+        );
+        const completed = unitFunctionalities.filter(item => item.status === TestStatus.COMPLETED).length;
+        const mismatch = functionalitiesLoaded
+          ? getDeliveryUnitStatusMismatch(
+              value,
+              getDeliveryUnitProgressPercent(completed, unitFunctionalities.length),
+              unitFunctionalities.length,
+            )
+          : null;
+        return (
+          <Space size={6}>
+            {renderDeliveryUnitStatusTag(value)}
+            {mismatch ? (
+              <Tooltip title={mismatch}>
+                <WarningOutlined className="text-amber-500" aria-label={mismatch} />
+              </Tooltip>
+            ) : null}
+          </Space>
+        );
+      },
     },
     {
       title: 'ACCIONES',
@@ -1267,7 +1298,10 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                     allowClear
                     className="h-11"
                     placeholder="Selecciona una propuesta del proyecto..."
-                    options={projectProposals.map(proposal => ({
+                    options={getSelectableProposals(
+                      projectProposals,
+                      editingDeliveryUnit?.proposalDocumentId,
+                    ).map(proposal => ({
                       label: proposal.isPrimary ? `${proposal.name} (Principal)` : proposal.name,
                       value: proposal.documentId || proposal.id,
                     }))}

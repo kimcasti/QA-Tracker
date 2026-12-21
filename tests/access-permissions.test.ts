@@ -13,6 +13,7 @@ type LegacyPermissions = Omit<
   | 'canDeleteWireframes'
   | 'canGenerateWireframeBrief'
   | 'canSaveDesignSystem'
+  | 'canEditProjectContext'
   | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
@@ -26,6 +27,7 @@ type CollaboratorPermissions = Pick<
   | 'canDeleteWireframes'
   | 'canGenerateWireframeBrief'
   | 'canSaveDesignSystem'
+  | 'canEditProjectContext'
   | 'canCreateMeetingNotes'
   | 'canCreateEvents'
   | 'canEditEvents'
@@ -54,6 +56,7 @@ const NEW_ALL_FALSE: CollaboratorPermissions = {
   canDeleteWireframes: false,
   canGenerateWireframeBrief: false,
   canSaveDesignSystem: false,
+  canEditProjectContext: false,
   canCreateMeetingNotes: false,
   canCreateEvents: false,
   canEditEvents: false,
@@ -82,7 +85,7 @@ const manageNew = {
 };
 
 // Eliminar versiones de wireframes y crear el brief: la UI solo lo ofrece a owner y qa-lead (como antes) y al designer.
-const adminWireframes = { canDeleteWireframes: true, canGenerateWireframeBrief: true };
+const adminWireframes = { canDeleteWireframes: true, canGenerateWireframeBrief: true, canEditProjectContext: true };
 
 const expected: Array<[string, AccessPermissions]> = [
   ['owner', { ...ALL_FALSE, ...admin, ...engineering, ...manage, ...manageNew, ...adminWireframes }],
@@ -96,7 +99,7 @@ const expected: Array<[string, AccessPermissions]> = [
   ['designer', {
     ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true,
     canGenerateWireframes: true, canUpdateWireframes: true, canDeleteWireframes: true, canGenerateWireframeBrief: true,
-    canSaveDesignSystem: true,
+    canSaveDesignSystem: true, canEditProjectContext: true,
   }],
 ];
 
@@ -209,6 +212,13 @@ test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edit
   assert.equal(designer.canCreateEventsFromGlobalCalendar, false);
   // Guarda el sistema de diseño por su ruta estrecha, sin editar el proyecto.
   assert.equal(designer.canSaveDesignSystem, true);
+});
+
+test('solo owner, qa-lead y designer editan el contexto del proyecto', () => {
+  for (const role of ['owner', 'qa-lead', 'designer']) assert.equal(getAccessPermissions(role).canEditProjectContext, true, role);
+  for (const role of ['qa-engineer', 'manager', 'developer', 'viewer', '']) assert.equal(getAccessPermissions(role).canEditProjectContext, false, role);
+  // El designer sigue sin editar el proyecto entero.
+  assert.equal(getAccessPermissions('designer').canEditProject, false);
 });
 
 test('useWorkspaceAccess expone la tabla y conserva lo anterior', () => {
