@@ -1,7 +1,6 @@
 import '@fontsource/patrick-hand/400.css';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BugitoEmpty } from '../bugito/BugitoEmpty';
-import { Alert, Button, Card, Collapse, Input, Modal, Popconfirm, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Collapse, Empty, Input, Modal, Popconfirm, Skeleton, Tag, Typography } from 'antd';
 import { CopyOutlined, DownloadOutlined, FilePdfOutlined, FileZipOutlined, LayoutOutlined, PlusOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
 import { deleteSketchVersion, expandSketches, generateSketches, hadServerResponse, loadSketches, SKETCH_LIMITS, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
@@ -329,7 +328,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       action={<Button className="!min-h-11" size="small" icon={<ReloadOutlined />} disabled={loading} onClick={() => void refresh()}>Reintentar</Button>} />}
 
     {!versions ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null)
-      : !latest ? (busy ? null : <BugitoEmpty pose="pensando" description="Aún no has generado bocetos de pantallas." />)
+      : !latest ? (busy ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aún no has generado bocetos de pantallas." />)
       : <>
         <VersionGallery key={latest.id} version={latest} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />
         {older.length > 0 && <Collapse className="mt-4" items={[{
