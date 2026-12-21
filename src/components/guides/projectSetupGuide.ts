@@ -43,7 +43,7 @@ export const projectSetupGuide: ProductGuide = {
     {
       id: 'plantillas',
       title: '5. Plantillas (opcional)',
-      body: 'Si hay casos que se repiten, guarda una plantilla por módulo con su descripción, precondiciones, pasos y resultado esperado, y no los escribas cada vez.',
+      body: 'Si hay casos de prueba que se repiten, guarda una plantilla por módulo con su descripción, precondiciones, pasos y resultado esperado, y no los escribas cada vez.',
     },
     {
       id: 'propuesta',

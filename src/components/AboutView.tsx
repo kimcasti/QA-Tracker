@@ -1,5 +1,4 @@
 import { ProjectExternalContactsDisclosure } from './about/ProjectExternalContactsDisclosure';
-import { BugitoEmpty } from './bugito/BugitoEmpty';
 import { AiGeneratingBugito } from './about/AiGeneratingBugito';
 import { ProjectExternalContacts } from './about/ProjectExternalContacts';
 import { ProjectAccessMemberList } from './about/ProjectAccessMemberList';
@@ -1443,10 +1442,9 @@ export default function AboutView({ project }: AboutViewProps) {
                                 </div>
                               </div>
                             ) : (
-                              <BugitoEmpty
-                                pose="pensando"
-                                size={104}
-                                description="Aún no has generado el análisis del proyecto."
+                              <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="Aún no se ha generado el análisis del proyecto."
                               />
                             )}
                           </div>
@@ -1547,7 +1545,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             ) : (
                               <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description="Aún no has generado el brief de wireframe."
+                                description="Aún no se ha generado el brief de wireframe."
                               />
                             )}
                           </div>
