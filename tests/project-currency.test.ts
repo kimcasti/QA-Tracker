@@ -6,6 +6,7 @@ import {
   resolveDeliveryUnitCurrency,
 } from '../src/modules/project-proposals/utils/currency';
 import { formatCurrency } from '../src/modules/project-proposals/utils/billingPhases';
+import { setTestLanguage } from './support/useLocale';
 
 const proposals = [
   { documentId: 'p-main', id: '1', isPrimary: true, currency: 'cop' },
@@ -38,6 +39,7 @@ test('normalizeCurrencyCode accepts only three letters', () => {
 });
 
 test('amounts show the currency code with es-CO formatting and never throw', () => {
+  setTestLanguage('es');
   assert.equal(formatAmountWithCurrencyCode(1200000, 'COP'), 'COP 1.200.000');
   assert.match(formatAmountWithCurrencyCode(1500.5, 'usd'), /^USD 1\.500,5/);
   assert.match(formatAmountWithCurrencyCode(10, 'zz!'), /^USD /);
@@ -45,6 +47,7 @@ test('amounts show the currency code with es-CO formatting and never throw', () 
 });
 
 test('formatCurrency tolerates malformed currency codes', () => {
+  setTestLanguage('es');
   assert.doesNotThrow(() => formatCurrency(1000, 'not a currency'));
   assert.doesNotThrow(() => formatCurrency(1000, ''));
   assert.match(formatCurrency(1000, 'not a currency'), /1\.000/);
