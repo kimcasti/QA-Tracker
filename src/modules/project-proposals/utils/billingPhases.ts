@@ -127,3 +127,9 @@ export function formatCurrency(value?: number, currency = 'USD') {
     return `${code} ${value.toLocaleString('es-CO')}`;
   }
 }
+
+/** Texto de la columna «Fases»: «Sin fases», «1 fase» o «N fases». */
+export function formatPhaseCount(count: number) {
+  if (count <= 0) return 'Sin fases';
+  return count === 1 ? '1 fase' : `${count} fases`;
+}

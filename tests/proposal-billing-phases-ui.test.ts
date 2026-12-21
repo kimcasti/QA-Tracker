@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { formatPhaseCount } from '../src/modules/project-proposals/utils/billingPhases';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -17,4 +18,10 @@ test('el modal de propuesta guarda las fases del formulario con la moneda de la 
   assert.match(manager, /serviceBillingPhases: normalizeProjectServiceBillingPhases\(values\.serviceBillingPhases\)/);
   assert.match(manager, /<BillingPhasesEditor currency=\{watchedCurrency\}/);
   assert.match(manager, /Form\.useWatch\('currency', form\)/);
+});
+
+test('la columna «Fases» usa singular, plural y «Sin fases»', () => {
+  assert.equal(formatPhaseCount(0), 'Sin fases');
+  assert.equal(formatPhaseCount(1), '1 fase');
+  assert.equal(formatPhaseCount(2), '2 fases');
 });

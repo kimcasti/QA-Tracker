@@ -30,7 +30,7 @@ import {
   type ProjectProposal,
 } from '../../../types';
 import { useProjectProposals } from '../hooks/useProjectProposals';
-import { normalizeProjectServiceBillingPhases } from '../utils/billingPhases';
+import { formatPhaseCount, normalizeProjectServiceBillingPhases } from '../utils/billingPhases';
 import { BillingPhasesEditor } from './BillingPhasesEditor';
 import { isPrimarySwitchLocked } from '../utils/proposalSelection';
 
@@ -225,7 +225,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       key: 'serviceBillingPhases',
       render: (_: unknown, record: ProjectProposal) => {
         const phases = normalizeProjectServiceBillingPhases(record.serviceBillingPhases);
-        return phases.length > 0 ? `${phases.length} fases` : 'Sin fases';
+        return formatPhaseCount(phases.length);
       },
     },
     {
