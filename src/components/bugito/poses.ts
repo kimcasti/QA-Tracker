@@ -14,6 +14,7 @@ import mantenimiento from '../../assets/bugito/bugito-mantenimiento.webp';
 import ninja from '../../assets/bugito/bugito-ninja.webp';
 import owner from '../../assets/bugito/bugito-owner.webp';
 import disenador from '../../assets/bugito/bugito-disenador.webp';
+import agradecido from '../../assets/bugito/bugito-agradecido.webp';
 
 export type BugitoPose =
   | 'explorando'
@@ -31,7 +32,8 @@ export type BugitoPose =
   | 'mantenimiento'
   | 'ninja'
   | 'owner'
-  | 'disenador';
+  | 'disenador'
+  | 'agradecido';
 
 export const BUGITO_POSES: Record<BugitoPose, { src: string; width: number; height: number }> = {
   explorando: { src: explorando, width: 263, height: 320 },
@@ -50,4 +52,5 @@ export const BUGITO_POSES: Record<BugitoPose, { src: string; width: number; heig
   ninja: { src: ninja, width: 238, height: 320 },
   owner: { src: owner, width: 240, height: 320 },
   disenador: { src: disenador, width: 219, height: 320 },
+  agradecido: { src: agradecido, width: 197, height: 320 },
 };

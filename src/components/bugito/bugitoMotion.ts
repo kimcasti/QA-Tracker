@@ -254,6 +254,18 @@ const SPECS: Record<BugitoPose, MotionSpec> = {
       { kind: 'spark', x: 60, y: 84, start: 82, dur: 30 },
     ],
   },
+  // Agradecimiento sereno: leve inclinación hacia la mano tendida y respiración mínima.
+  agradecido: {
+    op: 120,
+    rot: [
+      [30, 2],
+      [60, 0],
+      [90, -1],
+    ],
+    scale: [
+      [60, 100, 101.5],
+    ],
+  },
 };
 
 const EASE_IN_OUT = { o: { x: [0.42], y: [0] }, i: { x: [0.58], y: [1] } };

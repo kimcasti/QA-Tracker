@@ -14,7 +14,7 @@ export default function SuccessState({ t, onAnother, onClose }: Props) {
   useEffect(() => heading.current?.focus(), []);
   return (
     <div role="status" aria-live="polite" className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <BugitoFigure pose="gracias" size={112} />
+      <BugitoFigure pose="agradecido" size={104} />
       <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold text-slate-800 outline-none">
         {t.successTitle}
       </h2>
