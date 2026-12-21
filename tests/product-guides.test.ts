@@ -1,3 +1,4 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUGITO_POSES } from '../src/components/bugito/poses';

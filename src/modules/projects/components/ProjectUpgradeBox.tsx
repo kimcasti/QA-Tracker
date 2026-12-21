@@ -6,6 +6,7 @@ import {
   RocketOutlined,
 } from '@ant-design/icons';
 import { Button, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { qaPalette } from '../../../theme/palette';
 import { useGrowthPricing } from '../../plans/hooks/useGrowthPricing';
 import { buildProjectUpgradeUrl } from '../utils/projectUpgrade';
@@ -49,6 +50,7 @@ export function ProjectUpgradeBox({
   onViewPlans,
   className = '',
 }: ProjectUpgradeBoxProps) {
+  const { t } = useTranslation();
   const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const upgradeUrl = buildProjectUpgradeUrl({
     organizationName,
@@ -60,38 +62,38 @@ export function ProjectUpgradeBox({
 
   const primaryBenefits = [
     {
-      title: 'Mas proyectos sin bloqueo',
-      description: 'Sigue creando sin frenar tu operacion QA.',
+      title: t('admin.upgradeBox.moreProjects'),
+      description: t('admin.upgradeBox.moreProjectsHint'),
     },
     {
-      title: 'Mas usuarios',
-      description: 'Suma mas personas para operar con mejor ritmo.',
+      title: t('admin.upgradeBox.moreUsers'),
+      description: t('admin.upgradeBox.moreUsersHint'),
     },
     {
-      title: 'IA y reportes',
-      description: 'Activa automatizacion y reportes avanzados.',
+      title: t('admin.upgradeBox.aiReports'),
+      description: t('admin.upgradeBox.aiReportsHint'),
     },
   ];
 
   const footerPoints: FooterPoint[] = [
     {
-      title: 'Ahorra tiempo',
-      description: 'Reduce bloqueos manuales al crecer tu portafolio QA.',
+      title: t('admin.upgradeBox.saveTime'),
+      description: t('admin.upgradeBox.saveTimeHint'),
       icon: <RocketOutlined style={{ color: '#7C3AED', fontSize: 18 }} />,
     },
     {
-      title: 'Mejora la cobertura',
-      description: 'Escala mas escenarios y seguimiento sin perder orden.',
+      title: t('admin.upgradeBox.coverage'),
+      description: t('admin.upgradeBox.coverageHint'),
       icon: <CheckCircleOutlined style={{ color: '#7C3AED', fontSize: 18 }} />,
     },
     {
-      title: 'Toma mejores decisiones',
-      description: 'Combina IA y reportes para operar con mas contexto.',
+      title: t('admin.upgradeBox.decisions'),
+      description: t('admin.upgradeBox.decisionsHint'),
       icon: <LineChartOutlined style={{ color: '#7C3AED', fontSize: 18 }} />,
     },
     {
-      title: 'Escalable y seguro',
-      description: 'Crece con tu equipo sin cambiar de workspace.',
+      title: t('admin.upgradeBox.scalable'),
+      description: t('admin.upgradeBox.scalableHint'),
       icon: <SafetyCertificateOutlined style={{ color: '#7C3AED', fontSize: 18 }} />,
     },
   ];
@@ -125,7 +127,7 @@ export function ProjectUpgradeBox({
             }}
           >
             <Text className="text-[13px] font-black uppercase tracking-[0.18em] text-amber-600">
-              Disponible en Growth
+              {t('admin.upgradeBox.available')}
             </Text>
           </div>
         </div>
@@ -136,7 +138,7 @@ export function ProjectUpgradeBox({
               level={1}
               className="!mb-2 !max-w-3xl !text-[clamp(2rem,3vw,2.75rem)] !leading-[1.05] !text-slate-900"
             >
-              {'\uD83D\uDE80 Sigue creando sin limites'}
+              {t('admin.upgradeBox.headline')}
             </Title>
 
             <div className="mt-3.5 space-y-0">
@@ -178,7 +180,7 @@ export function ProjectUpgradeBox({
                   background: 'linear-gradient(135deg, #123F68 0%, #1DA9CF 100%)',
                 }}
               >
-                {'Seguir creando proyectos \uD83D\uDE80'}
+                {t('admin.upgradeBox.keepCreating')}
               </Button>
 
               <Button
@@ -186,7 +188,7 @@ export function ProjectUpgradeBox({
                 onClick={onViewPlans}
                 className="h-12 rounded-2xl border-slate-200 px-6 text-base font-semibold text-slate-700 shadow-[0_10px_24px_rgba(16,42,67,0.06)]"
               >
-                Ver planes
+                {t('admin.plans.viewPlans')}
               </Button>
             </div>
           </div>
@@ -214,7 +216,7 @@ export function ProjectUpgradeBox({
                   </div>
                   <div>
                     <Text className="block text-sm font-semibold text-slate-900">
-                      Vista previa QA
+                      {t('admin.upgradeBox.previewTitle')}
                     </Text>
                     <Text className="text-xs uppercase tracking-[0.14em] text-slate-400">
                       Growth
@@ -232,7 +234,7 @@ export function ProjectUpgradeBox({
               >
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <Text className="text-sm font-semibold text-slate-900">
-                    Caso generado con IA
+                    {t('admin.upgradeBox.aiCase')}
                   </Text>
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-50">
                     <CheckCircleOutlined style={{ color: '#F59E0B', fontSize: 14 }} />
@@ -242,19 +244,19 @@ export function ProjectUpgradeBox({
                 <div className="space-y-2.5">
                   <div>
                     <Text className="block text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                      Titulo
+                      {t('admin.upgradeBox.fieldTitle')}
                     </Text>
                     <div className="mt-2 h-2 rounded-full bg-violet-100" style={{ width: '74%' }} />
                   </div>
                   <div>
                     <Text className="block text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                      Precondiciones
+                      {t('admin.upgradeBox.fieldPreconditions')}
                     </Text>
                     <div className="mt-2 h-2 rounded-full bg-sky-100" style={{ width: '54%' }} />
                   </div>
                   <div>
                     <Text className="block text-[11px] uppercase tracking-[0.16em] text-slate-400">
-                      Pasos
+                      {t('admin.upgradeBox.fieldSteps')}
                     </Text>
                     <div className="mt-2 space-y-1.5">
                       <div className="h-2 rounded-full bg-slate-100" style={{ width: '72%' }} />

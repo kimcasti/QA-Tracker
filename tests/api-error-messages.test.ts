@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setTestLanguage } from './support/useLocale';
 import {
-  GENERIC_FORBIDDEN_TEXT,
-  PROJECT_NOT_ASSIGNED_TEXT,
-  ROLE_NOT_ALLOWED_TEXT,
-  SERVER_FAILURE_TEXT,
+  genericForbiddenText,
+  projectNotAssignedText,
+  roleNotAllowedText,
+  serverFailureText,
   classifyAccessRestriction,
   isBlockedAccountError,
   readApiErrorCode,
+  readApiErrorDetails,
   readApiErrorMessage,
   translateApiErrorMessage,
 } from '../src/config/http/apiErrorMessages';
@@ -15,11 +17,11 @@ import {
 test('ROLE_NOT_ALLOWED y PROJECT_NOT_ASSIGNED tienen texto propio', () => {
   assert.equal(
     translateApiErrorMessage({ status: 403, code: 'ROLE_NOT_ALLOWED', message: 'Forbidden' }),
-    ROLE_NOT_ALLOWED_TEXT,
+    roleNotAllowedText(),
   );
   assert.equal(
     translateApiErrorMessage({ status: 403, code: 'PROJECT_NOT_ASSIGNED', message: 'Forbidden' }),
-    PROJECT_NOT_ASSIGNED_TEXT,
+    projectNotAssignedText(),
   );
 });
 
@@ -37,10 +39,10 @@ test('plan, exportación, IA y correo muestran el mensaje de la API tal cual', (
 });
 
 test('un 403 genérico con «Forbidden» se traduce', () => {
-  assert.equal(translateApiErrorMessage({ status: 403, message: 'Forbidden' }), GENERIC_FORBIDDEN_TEXT);
+  assert.equal(translateApiErrorMessage({ status: 403, message: 'Forbidden' }), genericForbiddenText());
   assert.equal(
     translateApiErrorMessage({ status: 403, message: 'Request failed with status code 403' }),
-    GENERIC_FORBIDDEN_TEXT,
+    genericForbiddenText(),
   );
 });
 
@@ -54,7 +56,7 @@ test('un 403 con otro mensaje no se toca', () => {
 test('un 5xx con «Internal Server Error» se traduce; otro mensaje no', () => {
   assert.equal(
     translateApiErrorMessage({ status: 500, message: 'Internal Server Error' }),
-    SERVER_FAILURE_TEXT,
+    serverFailureText(),
   );
   assert.equal(translateApiErrorMessage({ status: 502, message: 'Bad Gateway' }), 'Bad Gateway');
 });
@@ -125,4 +127,129 @@ test('PROJECT_ARCHIVED sin mensaje usa un texto propio en español', () => {
     /archivado/,
   );
   assert.match(translateApiErrorMessage({ status: 409, code: 'PROJECT_ARCHIVED', message: '' }), /archivado/);
+});
+
+test('en español los textos propios no cambian', () => {
+  assert.equal(roleNotAllowedText(), 'Tu rol no tiene permiso para realizar esta acción.');
+  assert.equal(projectNotAssignedText(), 'Este proyecto no está asignado a tu usuario.');
+  assert.equal(genericForbiddenText(), 'No tienes permiso para realizar esta acción.');
+  assert.equal(serverFailureText(), 'Algo falló en el servidor. Inténtalo de nuevo en unos minutos.');
+});
+
+test('en español, con interfaz en español, los códigos con datos muestran el mensaje de la API tal cual', () => {
+  const message = 'Tu organización alcanzó el límite de 3 proyectos del plan Starter. Actualiza a Growth para continuar.';
+  assert.equal(
+    translateApiErrorMessage({
+      status: 403,
+      code: 'PLAN_LIMIT_REACHED',
+      message,
+      details: { limitKey: 'projects', limit: 3, plan: 'starter' },
+    }),
+    message,
+  );
+  assert.equal(
+    translateApiErrorMessage({ status: 409, code: 'SPRINT_IN_USE', message: 'No se puede eliminar el sprint: lo usa 1 bug.', details: { bugCount: 1 } }),
+    'No se puede eliminar el sprint: lo usa 1 bug.',
+  );
+});
+
+test('readApiErrorDetails lee los datos que acompañan al código', () => {
+  assert.deepEqual(readApiErrorDetails({ error: { details: { code: 'X', limit: 3 } } }), { code: 'X', limit: 3 });
+  assert.equal(readApiErrorDetails({ error: {} }), undefined);
+  assert.equal(readApiErrorDetails(null), undefined);
+});
+
+test('con la interfaz en inglés cada código conocido se muestra en inglés', (t) => {
+  setTestLanguage('en');
+  t.after(() => setTestLanguage('es'));
+  const es = 'Mensaje en español de la API';
+  const translate = (status: number, code: string, details?: Record<string, unknown>) =>
+    translateApiErrorMessage({ status, code, message: es, details });
+
+  assert.equal(translate(403, 'ROLE_NOT_ALLOWED'), "Your role doesn't have permission to perform this action.");
+  assert.equal(translate(403, 'PROJECT_NOT_ASSIGNED'), "This project isn't assigned to your user.");
+  assert.equal(
+    translate(403, 'PLAN_LIMIT_REACHED', { limitKey: 'projects', limit: 3, plan: 'starter' }),
+    'Your organization reached the limit of 3 projects on the Starter plan. Upgrade to Growth to continue.',
+  );
+  assert.equal(
+    translate(403, 'PLAN_LIMIT_REACHED', { limitKey: 'users', limit: 1, plan: 'enterprise' }),
+    'Your organization reached the limit of 1 user on the Enterprise plan.',
+  );
+  assert.equal(
+    translate(403, 'PLAN_LIMIT_REACHED', { limitKey: 'features', limit: 1200, plan: 'growth' }),
+    'Your organization reached the limit of 1,200 functionalities on the Growth plan. Upgrade to Enterprise to continue.',
+  );
+  assert.equal(
+    translate(403, 'PLAN_FEATURE_UNAVAILABLE', { plan: 'starter' }),
+    "Your Starter plan doesn't include this feature. Upgrade to Growth to continue.",
+  );
+  assert.equal(
+    translate(403, 'AI_LIMIT_REACHED', { plan: 'growth', limit: 50 }),
+    "You've reached your monthly limit of 50 AI requests. Upgrade your plan to continue.",
+  );
+  assert.equal(
+    translate(403, 'AI_LIMIT_REACHED'),
+    "You've reached your monthly AI request limit. Upgrade your plan to continue.",
+  );
+  assert.equal(
+    translate(403, 'EXPORT_LIMIT_REACHED', { limit: 10 }),
+    "You've reached your monthly limit of 10 exports. Upgrade your plan to continue.",
+  );
+  assert.equal(translate(400, 'INVITATION_EMAIL_FAILED'), "We couldn't send the invitation email. Try again in a few minutes.");
+  assert.equal(translate(409, 'PROJECT_ARCHIVED'), 'This project is archived. Restore it to make changes.');
+  assert.match(translate(409, 'PROJECT_HAS_RUNNING_JOB'), /automation job is queued or running/);
+  assert.equal(
+    translate(409, 'FUNCTIONALITY_HAS_TEST_CASES', { caseCount: 3 }),
+    "This functionality can't be deleted because it has 3 associated test cases.",
+  );
+  assert.equal(
+    translate(409, 'FUNCTIONALITY_HAS_TEST_CASES', { caseCount: 1 }),
+    "This functionality can't be deleted because it has 1 associated test case.",
+  );
+  assert.equal(
+    translate(409, 'FUNCTIONALITY_HAS_TEST_CASES'),
+    "This functionality can't be deleted because it has associated test cases.",
+  );
+  assert.equal(
+    translate(409, 'SPRINT_IN_USE', { functionalityCount: 2, executionCount: 1, bugCount: 4, cycleCount: 0 }),
+    "This sprint can't be deleted because it's used by 2 functionalities, 1 test run, and 4 bugs.",
+  );
+  assert.match(translate(403, 'PUBLIC_UAT_SESSION_ACTIVE'), /active public UAT session/);
+  assert.equal(translate(409, 'OBSERVATIONS_CLOSED'), 'This form no longer accepts observations.');
+  assert.equal(translate(400, 'JIRA_SEND_IN_PROGRESS'), 'This send is already in progress.');
+  assert.match(translate(400, 'JIRA_SEND_UNCERTAIN'), /couldn't confirm this send to Jira/);
+});
+
+test('con la interfaz en inglés, sin datos suficientes o con código desconocido, se usa el texto de la API', (t) => {
+  setTestLanguage('en');
+  t.after(() => setTestLanguage('es'));
+  const es = 'Mensaje en español de la API';
+  // Faltan los datos: no se inventa el texto.
+  assert.equal(translateApiErrorMessage({ status: 403, code: 'PLAN_LIMIT_REACHED', message: es }), es);
+  assert.equal(
+    translateApiErrorMessage({ status: 403, code: 'PLAN_LIMIT_REACHED', message: es, details: { limitKey: 'other', limit: 3, plan: 'starter' } }),
+    es,
+  );
+  assert.equal(translateApiErrorMessage({ status: 409, code: 'SPRINT_IN_USE', message: es, details: {} }), es);
+  // Código desconocido, sin código y JIRA_SEND_REJECTED (el motivo de Jira va en el texto).
+  assert.equal(translateApiErrorMessage({ status: 400, code: 'NUEVO_CODIGO', message: es }), es);
+  assert.equal(translateApiErrorMessage({ status: 400, message: es }), es);
+  assert.equal(translateApiErrorMessage({ status: 400, code: 'JIRA_SEND_REJECTED', message: es }), es);
+});
+
+test('con la interfaz en inglés los textos fijos de la capa http se traducen', (t) => {
+  setTestLanguage('en');
+  t.after(() => setTestLanguage('es'));
+  assert.equal(translateApiErrorMessage({ status: 403, message: 'Forbidden' }), "You don't have permission to perform this action.");
+  assert.equal(
+    translateApiErrorMessage({ status: 500, message: 'Internal Server Error' }),
+    'Something went wrong on the server. Try again in a few minutes.',
+  );
+  assert.equal(
+    translateApiErrorMessage({ status: 403, code: 'ROLE_NOT_ALLOWED', message: 'Forbidden' }),
+    "Your role doesn't have permission to perform this action.",
+  );
+  // Un 403 con un mensaje propio de la API no se toca.
+  assert.equal(translateApiErrorMessage({ status: 403, message: 'Solo el Owner puede hacerlo.' }), 'Solo el Owner puede hacerlo.');
 });

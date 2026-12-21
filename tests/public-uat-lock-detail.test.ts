@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mergedLocale } from './support/i18nFiles';
 import { isPublicUatLockError } from '../src/modules/test-runs/utils/publicUatLockError';
 import {
   buildTestRunDetailParams,
@@ -68,6 +69,7 @@ test('TestExecutionView conserva la sesión pública al guardar y avisa del bloq
   const source = readFileSync(new URL('../src/components/TestExecutionView.tsx', import.meta.url), 'utf8');
   assert.ok(source.includes('publicUatSession: args[0].testRun.publicUatSession'));
   assert.ok(source.includes('isPublicUatLockError(error)'));
-  assert.ok(source.includes('La edición interna está bloqueada hasta que la sesión termine.'));
+  assert.ok(source.includes("t('execution.lockedByPublicUat')"));
+  assert.match(mergedLocale('es')['execution.lockedByPublicUat'], /La edición interna está bloqueada hasta que la sesión termine\./);
   assert.ok(source.includes('await handlePublicUatLockError(error)'));
 });

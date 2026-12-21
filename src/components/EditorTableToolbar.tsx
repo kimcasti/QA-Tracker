@@ -4,6 +4,7 @@ import {
   DeleteOutlined, DownOutlined, PlusOutlined, TableOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
 
@@ -13,6 +14,7 @@ const tableCommands = [
 ] as const;
 
 export default function EditorTableToolbar({ editor, disabled }: { editor: Editor | null; disabled: boolean }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState('3');
   const [cols, setCols] = useState('3');
@@ -20,21 +22,21 @@ export default function EditorTableToolbar({ editor, disabled }: { editor: Edito
   const valid = [rows, cols].every(value => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 20);
   const itemStyle = { minHeight: 44 };
   const items: MenuProps['items'] = [
-    { key: 'insert', label: 'Insertar tabla', icon: <PlusOutlined aria-hidden="true" />, style: itemStyle },
+    { key: 'insert', label: t('execution.table.insert'), icon: <PlusOutlined aria-hidden="true" />, style: itemStyle },
     ...(inTable ? [
       { type: 'divider' as const },
-      { type: 'group' as const, label: 'Filas', children: [
-        { key: 'addRowBefore', label: 'Añadir fila encima', icon: <ArrowUpOutlined aria-hidden="true" />, style: itemStyle },
-        { key: 'addRowAfter', label: 'Añadir fila debajo', icon: <ArrowDownOutlined aria-hidden="true" />, style: itemStyle },
-        { key: 'deleteRow', label: 'Eliminar fila', icon: <DeleteOutlined aria-hidden="true" />, style: itemStyle },
+      { type: 'group' as const, label: t('execution.table.rows'), children: [
+        { key: 'addRowBefore', label: t('execution.table.addRowBefore'), icon: <ArrowUpOutlined aria-hidden="true" />, style: itemStyle },
+        { key: 'addRowAfter', label: t('execution.table.addRowAfter'), icon: <ArrowDownOutlined aria-hidden="true" />, style: itemStyle },
+        { key: 'deleteRow', label: t('execution.table.deleteRow'), icon: <DeleteOutlined aria-hidden="true" />, style: itemStyle },
       ] },
-      { type: 'group' as const, label: 'Columnas', children: [
-        { key: 'addColumnBefore', label: 'Añadir columna a la izquierda', icon: <ArrowLeftOutlined aria-hidden="true" />, style: itemStyle },
-        { key: 'addColumnAfter', label: 'Añadir columna a la derecha', icon: <ArrowRightOutlined aria-hidden="true" />, style: itemStyle },
-        { key: 'deleteColumn', label: 'Eliminar columna', icon: <DeleteOutlined aria-hidden="true" />, style: itemStyle },
+      { type: 'group' as const, label: t('execution.table.columns'), children: [
+        { key: 'addColumnBefore', label: t('execution.table.addColumnBefore'), icon: <ArrowLeftOutlined aria-hidden="true" />, style: itemStyle },
+        { key: 'addColumnAfter', label: t('execution.table.addColumnAfter'), icon: <ArrowRightOutlined aria-hidden="true" />, style: itemStyle },
+        { key: 'deleteColumn', label: t('execution.table.deleteColumn'), icon: <DeleteOutlined aria-hidden="true" />, style: itemStyle },
       ] },
       { type: 'divider' as const },
-      { key: 'deleteTable', label: 'Eliminar tabla', icon: <DeleteOutlined aria-hidden="true" />, danger: true, style: itemStyle },
+      { key: 'deleteTable', label: t('execution.table.deleteTable'), icon: <DeleteOutlined aria-hidden="true" />, danger: true, style: itemStyle },
     ] : []),
   ];
 
@@ -47,12 +49,12 @@ export default function EditorTableToolbar({ editor, disabled }: { editor: Edito
           const command = tableCommands.find(value => value === key);
           if (command && editor.isActive('table')) editor.chain().focus()[command]().run();
         } }}>
-        <Button type="text" aria-label="Opciones de tabla" icon={<TableOutlined aria-hidden="true" />}
+        <Button type="text" aria-label={t('execution.table.options')} icon={<TableOutlined aria-hidden="true" />}
           disabled={disabled || !editor} onMouseDown={event => event.preventDefault()}>
-          Tabla <DownOutlined aria-hidden="true" style={{ fontSize: 10, opacity: 0.6 }} />
+          {t('execution.table.button')} <DownOutlined aria-hidden="true" style={{ fontSize: 10, opacity: 0.6 }} />
         </Button>
       </Dropdown>
-      <Modal title="Insertar tabla" open={open && !disabled} onCancel={() => setOpen(false)} okText="Crear tabla" cancelText="Cancelar"
+      <Modal title={t('execution.table.insert')} open={open && !disabled} onCancel={() => setOpen(false)} okText={t('execution.table.create')} cancelText={t('execution.table.cancel')}
         okButtonProps={{ disabled: disabled || !editor || !valid }}
         onOk={() => {
           if (disabled || !editor || !valid) return;
@@ -60,14 +62,14 @@ export default function EditorTableToolbar({ editor, disabled }: { editor: Edito
           setOpen(false);
         }}>
         <div className="flex flex-wrap gap-3">
-          <label className="flex flex-col gap-1">Filas
-            <input className="qa-table-dimension-input" aria-label="Filas" type="number" min={1} max={20} step={1} value={rows} onChange={event => setRows(event.target.value)} />
+          <label className="flex flex-col gap-1">{t('execution.table.rows')}
+            <input className="qa-table-dimension-input" aria-label={t('execution.table.rows')} type="number" min={1} max={20} step={1} value={rows} onChange={event => setRows(event.target.value)} />
           </label>
-          <label className="flex flex-col gap-1">Columnas
-            <input className="qa-table-dimension-input" aria-label="Columnas" type="number" min={1} max={20} step={1} value={cols} onChange={event => setCols(event.target.value)} />
+          <label className="flex flex-col gap-1">{t('execution.table.columns')}
+            <input className="qa-table-dimension-input" aria-label={t('execution.table.columns')} type="number" min={1} max={20} step={1} value={cols} onChange={event => setCols(event.target.value)} />
           </label>
         </div>
-        <p className="mt-3 text-sm text-slate-500">Entre 1 y 20 filas y columnas. Puedes modificarlas después.</p>
+        <p className="mt-3 text-sm text-slate-500">{t('execution.table.hint')}</p>
       </Modal>
     </>
   );

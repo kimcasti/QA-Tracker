@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -9,8 +10,9 @@ const scratch = process.env.QA_SECURITY_SCRATCH;
 assert.ok(scratch, 'QA_SECURITY_SCRATCH required outside Git');
 const dir = mkdtempSync(join(scratch, 'env-accounts-'));
 const filename = join(dir, 'service.cjs');
-writeFileSync(filename, buildSync({ stdin: { contents: `export * from './src/modules/projects/services/environmentAccountsService'; export * from './src/modules/projects/utils/environmentAccounts'; export { Http } from './src/config/http';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://env-accounts.invalid' }) } }).outputFiles[0].text);
+writeFileSync(filename, buildSync({ stdin: { contents: `export * from './src/modules/projects/services/environmentAccountsService'; export * from './src/modules/projects/utils/environmentAccounts'; export { Http } from './src/config/http'; export { default as i18n } from './src/i18n/i18n';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://env-accounts.invalid' }) } }).outputFiles[0].text);
 const lib = createRequire(import.meta.url)(filename);
+prepareBundledLocale(lib.i18n);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 type Call = { method: string; url: string; body?: any };
@@ -200,4 +202,23 @@ test('isPayloadUnchanged: solo es true si no cambia nada ni hay contrasena nueva
   assert.equal(lib.isPayloadUnchanged([], loaded), false);
   assert.equal(lib.isPayloadUnchanged([{ environmentId: 'env-test-0001', role: 'Admin', username: 'admin' }], loaded), false);
   assert.equal(lib.isPayloadUnchanged([], []), true);
+});
+
+test('serverErrorMessage: en inglés traduce los códigos conocidos y deja el resto tal cual', async () => {
+  try {
+    prepareBundledLocale(lib.i18n, 'en');
+    fixture(() => ({ status: 403, body: { error: { message: 'Has alcanzado el límite de exportaciones de tu plan', details: { code: 'EXPORT_LIMIT_REACHED' } } } }));
+    await assert.rejects(
+      () => lib.revealEnvironmentAccountPassword('p', 'a'),
+      (error: unknown) => /export/i.test(lib.serverErrorMessage(error)) && !/Has alcanzado/.test(lib.serverErrorMessage(error)),
+    );
+    fixture(() => ({ status: 429, body: { error: { message: 'Demasiadas solicitudes. Espera un momento.' } } }));
+    await assert.rejects(
+      () => lib.revealEnvironmentAccountPassword('p', 'a'),
+      (error: unknown) => lib.serverErrorMessage(error) === 'Demasiadas solicitudes. Espera un momento.',
+    );
+    assert.equal(lib.serverErrorMessage(null), '');
+  } finally {
+    prepareBundledLocale(lib.i18n, 'es');
+  }
 });

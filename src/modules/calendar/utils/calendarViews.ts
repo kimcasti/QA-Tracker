@@ -1,11 +1,13 @@
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import { tr } from '../../../i18n/format';
 import {
-  MONTH_NAMES_ES,
-  MONTH_SHORT_ES,
   capitalize,
   formatLongDay,
   formatMonthYear,
+  lowerForSentence,
+  monthName,
+  monthShort,
 } from './dateFormats';
 
 export type CalendarMode = 'month' | 'week' | 'day' | 'agenda' | 'year';
@@ -93,13 +95,13 @@ export function shiftPeriod(date: Dayjs, mode: CalendarMode, direction: -1 | 1):
 export function getNavLabels(mode: CalendarMode): { previous: string; next: string } {
   switch (mode) {
     case 'week':
-      return { previous: 'Semana anterior', next: 'Semana siguiente' };
+      return { previous: tr('workspace.calendar.nav_prev_week'), next: tr('workspace.calendar.nav_next_week') };
     case 'day':
-      return { previous: 'Día anterior', next: 'Día siguiente' };
+      return { previous: tr('workspace.calendar.nav_prev_day'), next: tr('workspace.calendar.nav_next_day') };
     case 'year':
-      return { previous: 'Año anterior', next: 'Año siguiente' };
+      return { previous: tr('workspace.calendar.nav_prev_year'), next: tr('workspace.calendar.nav_next_year') };
     default:
-      return { previous: 'Mes anterior', next: 'Mes siguiente' };
+      return { previous: tr('workspace.calendar.nav_prev_month'), next: tr('workspace.calendar.nav_next_month') };
   }
 }
 
@@ -112,15 +114,13 @@ export function getDatePickerType(mode: CalendarMode): 'month' | 'week' | 'date'
 
 function formatWeekLabel(date: Dayjs) {
   const { start, end } = getWeekRange(date);
-  const startMonth = MONTH_SHORT_ES[start.month()];
-  const endMonth = MONTH_SHORT_ES[end.month()];
-  if (start.year() !== end.year()) {
-    return `${start.date()} ${startMonth} ${start.year()} – ${end.date()} ${endMonth} ${end.year()}`;
-  }
-  if (start.month() !== end.month()) {
-    return `${start.date()} ${startMonth} – ${end.date()} ${endMonth} ${end.year()}`;
-  }
-  return `${start.date()} – ${end.date()} ${endMonth} ${end.year()}`;
+  const params = {
+    startDay: start.date(), startMonth: monthShort(start.month()), startYear: start.year(),
+    endDay: end.date(), endMonth: monthShort(end.month()), endYear: end.year(),
+  };
+  if (start.year() !== end.year()) return tr('workspace.calendar.week_cross_year', params);
+  if (start.month() !== end.month()) return tr('workspace.calendar.week_cross_month', params);
+  return tr('workspace.calendar.week_same_month', params);
 }
 
 /** Texto del periodo en la cabecera: «Diciembre de 2026», «21 – 27 dic 2026», «Martes 22 de diciembre», «2026». */
@@ -141,13 +141,13 @@ export function formatPeriodLabel(date: Dayjs, mode: CalendarMode): string {
 export function formatPeriodEventsLabel(date: Dayjs, mode: CalendarMode): string {
   switch (mode) {
     case 'week':
-      return `Eventos de la semana ${formatWeekLabel(date)}`;
+      return tr('workspace.calendar.events_week', { label: formatWeekLabel(date) });
     case 'day':
-      return `Eventos del ${formatLongDay(date).toLowerCase()}`;
+      return tr('workspace.calendar.events_day', { day: lowerForSentence(formatLongDay(date)) });
     case 'year':
-      return `Eventos de ${date.year()}`;
+      return tr('workspace.calendar.events_year', { year: date.year() });
     default:
-      return `Eventos de ${MONTH_NAMES_ES[date.month()]} de ${date.year()}`;
+      return tr('workspace.calendar.events_month', { month: monthName(date.month()), year: date.year() });
   }
 }
 

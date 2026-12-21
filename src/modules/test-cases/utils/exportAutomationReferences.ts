@@ -1,5 +1,6 @@
 import { AutomationStatus, deriveAutomationStatus, type TestCase, type Functionality } from '../../../types';
 import type { AutomationImportHistoryRecord } from '../../automation-import-history/types/model';
+import { tr } from '../../../i18n/format';
 
 const normalize = (value?: string) => (value || '').trim().toLowerCase();
 
@@ -30,21 +31,21 @@ export function buildAutomationReferenceRows(
     const duplicated = (referenceCounts.get(reference) || 0) > 1;
     const functionality = functionalityById.get(item.functionalityId);
     return {
-      'ID del caso': item.id,
-      'Módulo': functionality?.module || '',
-      'Funcionalidad': functionality?.name || item.functionalityId,
-      'Caso de prueba': item.title,
-      'Herramienta': item.automationTool || '',
-      'Referencia': item.automationReference || '',
-      'Responsable': item.automationOwner || '',
-      'Match': !reference ? 'Sin referencia' : match ? 'Match registrado' : 'Sin match registrado',
-      'Referencia duplicada': duplicated ? 'Sí' : 'No',
-      'Acción sugerida': !reference ? 'Registrar la referencia del test automatizado.'
-        : duplicated ? 'Revisar los casos que comparten esta referencia.'
-        : !match ? 'Comparar con el reporte automatizado y ajustar la referencia si corresponde.' : '',
-      'Fecha del último match': match?.date || '',
-      'Ejecución del último match': match?.run || '',
-      'Resultado del último match': match?.result || '',
+      [tr('planning.autoRefs.col.caseId')]: item.id,
+      [tr('planning.autoRefs.col.module')]: functionality?.module || '',
+      [tr('planning.autoRefs.col.functionality')]: functionality?.name || item.functionalityId,
+      [tr('planning.autoRefs.col.case')]: item.title,
+      [tr('planning.autoRefs.col.tool')]: item.automationTool || '',
+      [tr('planning.autoRefs.col.reference')]: item.automationReference || '',
+      [tr('planning.autoRefs.col.owner')]: item.automationOwner || '',
+      [tr('planning.autoRefs.col.match')]: !reference ? tr('planning.autoRefs.noReference') : match ? tr('planning.autoRefs.matchRecorded') : tr('planning.autoRefs.noMatchRecorded'),
+      [tr('planning.autoRefs.col.duplicated')]: duplicated ? tr('planning.autoRefs.yes') : tr('planning.autoRefs.no'),
+      [tr('planning.autoRefs.col.action')]: !reference ? tr('planning.autoRefs.action.register')
+        : duplicated ? tr('planning.autoRefs.action.review')
+        : !match ? tr('planning.autoRefs.action.compare') : '',
+      [tr('planning.autoRefs.col.lastDate')]: match?.date || '',
+      [tr('planning.autoRefs.col.lastRun')]: match?.run || '',
+      [tr('planning.autoRefs.col.lastResult')]: match?.result || '',
     };
   });
 }
@@ -62,16 +63,16 @@ export async function downloadAutomationReferences(
   const sheet = XLSX.utils.json_to_sheet(rows);
   sheet['!cols'] = [20, 25, 35, 55, 18, 80, 25, 25, 22, 80, 28, 40, 25].map(wch => ({ wch }));
   sheet['!autofilter'] = { ref: sheet['!ref'] || 'A1:M1' };
-  XLSX.utils.book_append_sheet(workbook, sheet, 'Referencias');
+  XLSX.utils.book_append_sheet(workbook, sheet, tr('planning.autoRefs.sheet.references'));
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-    ['Criterio', 'Descripción'],
-    ['Alcance', 'Todos los casos con estado Automatizada del alcance descargado, sin aplicar filtros de pantalla.'],
-    ['Match registrado', 'El historial contiene una coincidencia para este ID de caso y su referencia actual. No equivale a un resultado exitoso.'],
-    ['Sin match registrado', 'No existe una coincidencia guardada para la referencia actual. Puede faltar importar el reporte o ser necesario ajustar la referencia.'],
-    ['Sin referencia', 'El caso automatizado no tiene una referencia registrada.'],
-    ['Referencia duplicada', 'Varios casos del alcance descargado comparten la referencia. Revisar si el vínculo es intencional.'],
-    ['Fecha del último match', 'Fecha de importación del último match guardado; no verifica el catálogo actual del ejecutor.'],
-  ]), 'Criterios');
-  const safeName = scopeName.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').slice(0, 100) || 'proyecto';
-  XLSX.writeFile(workbook, `referencias-automatizadas-${safeName}.xlsx`);
+    [tr('planning.autoRefs.criteria.criterion'), tr('planning.autoRefs.criteria.description')],
+    [tr('planning.autoRefs.criteria.scope'), tr('planning.autoRefs.criteria.scopeText')],
+    [tr('planning.autoRefs.matchRecorded'), tr('planning.autoRefs.criteria.matchRecordedText')],
+    [tr('planning.autoRefs.noMatchRecorded'), tr('planning.autoRefs.criteria.noMatchText')],
+    [tr('planning.autoRefs.noReference'), tr('planning.autoRefs.criteria.noReferenceText')],
+    [tr('planning.autoRefs.col.duplicated'), tr('planning.autoRefs.criteria.duplicatedText')],
+    [tr('planning.autoRefs.col.lastDate'), tr('planning.autoRefs.criteria.lastDateText')],
+  ]), tr('planning.autoRefs.sheet.criteria'));
+  const safeName = scopeName.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/g, '').slice(0, 100) || tr('planning.autoRefs.defaultName');
+  XLSX.writeFile(workbook, tr('planning.autoRefs.fileName', { name: safeName }));
 }

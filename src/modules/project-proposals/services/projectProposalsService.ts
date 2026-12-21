@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import {
   ProjectProposalStatus,
   ProposalType,
@@ -46,7 +47,7 @@ function mapProposal(document: ProjectProposalDto): ProjectProposal {
     documentId: document.documentId,
     id: document.documentId,
     projectId: document.project?.key || '',
-    name: document.name || 'Propuesta sin nombre',
+    name: document.name || tr('apiErrors.service.unnamedProposal'),
     status: resolvedStatus,
     isPrimary: document.isPrimary === true,
     serviceBillingPhases: parseServiceBillingPhases(document.serviceBillingPhases),

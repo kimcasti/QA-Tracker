@@ -1,12 +1,15 @@
 import { jsPDF } from 'jspdf';
 import dayjs from 'dayjs';
 import { ExecutionStatus, Functionality, TestRun, TestType } from '../types';
+import i18n from '../i18n/i18n';
+import { labelEnvironment } from '../i18n/labels';
 import type { ExploratoryNote, ExploratoryNoteType } from '../modules/test-runs/types/exploratory';
 import {
-  emptyNotebook, NOTE_TYPES, notebookCounts, notebookSummary, safeReferenceUrl,
+  emptyNotebook, labelNoteType, NOTE_TYPES, notebookCounts, notebookSummary, safeReferenceUrl,
 } from '../modules/test-runs/components/exploratoryNotebookModel';
 import { hasMeaningfulEvidenceContent } from './evidenceRichText';
 import { PdfReportBlock, pdfReportBlocks, TestRunPdfLayout } from './testRunPdfLayout';
+import { datePattern, tr } from '../i18n/format';
 
 export interface ExploratoryRunPdfData {
   testRun: TestRun;
@@ -14,14 +17,8 @@ export interface ExploratoryRunPdfData {
 }
 
 const TYPE_ORDER = Object.keys(NOTE_TYPES) as ExploratoryNoteType[];
-const TYPE_LABELS: Record<ExploratoryNoteType, [string, string]> = {
-  'Observación': ['Observación', 'Observaciones'], Bug: ['Bug', 'Bugs'], Correcto: ['Correcto', 'Correctos'],
-  Mejora: ['Mejora', 'Mejoras'], Pregunta: ['Pregunta', 'Preguntas'],
-};
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const TITLE_LIMIT = 160;
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** DOM-free decoder: this model must also run where there is no DOMParser. */
 function decodeEntities(value: string) {
@@ -43,7 +40,7 @@ export function exploratoryNoteTitle(note: Pick<ExploratoryNote, 'title' | 'cont
   const lines = decodeEntities((note.contentHtml || '').replace(BLOCK_BOUNDARY, '\n').replace(/<[^>]*>/g, ' '))
     .replace(EMOJI, '').split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim());
   const text = lines.find(line => /[\p{L}\p{N}]/u.test(line));
-  if (!text) return 'Nota con evidencia';
+  if (!text) return tr('execution.exploratoryPdf.noteWithEvidence');
   if (text.length <= TITLE_LIMIT) return text;
   const cut = text.slice(0, TITLE_LIMIT - 1);
   const atWord = cut.lastIndexOf(' ');
@@ -52,7 +49,9 @@ export function exploratoryNoteTitle(note: Pick<ExploratoryNote, 'title' | 'cont
 
 function noteDate(value: string) {
   const date = dayjs(value);
-  return value && date.isValid() ? date.format('DD/MM/YYYY HH:mm') : 'N/A';
+  return value && date.isValid()
+    ? date.format(datePattern('shortTime'))
+    : tr('execution.exploratoryPdf.notAvailable');
 }
 
 /** Pure data model of the report: ordering, grouping and counts, no drawing. */
@@ -68,7 +67,9 @@ export function buildExploratoryRunModel({ testRun, functionalities }: Explorato
   const canonical = (id: string) => { const found = byKey.get(String(id)); return found ? String(found.id || found.documentId) : String(id); };
   const labelOf = (key: string) => {
     const found = byKey.get(key);
-    return found ? `${found.module || 'N/A'} / ${found.name || 'N/A'}` : `Funcionalidad ${key}`;
+    return found
+      ? `${found.module || tr('execution.exploratoryPdf.notAvailable')} / ${found.name || tr('execution.exploratoryPdf.notAvailable')}`
+      : tr('execution.exploratoryPdf.functionality', { key });
   };
   const normalized = { ...notebook, notes: notebook.notes.map(note => ({ ...note, functionalityId: canonical(note.functionalityId) })) };
   const summary = notebookSummary(normalized);
@@ -80,16 +81,20 @@ export function buildExploratoryRunModel({ testRun, functionalities }: Explorato
     const row = summary.functionalities.find(item => item.functionalityId === key);
     const notes = normalized.notes.filter(note => note.functionalityId === key)
       .sort((left, right) => (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0));
-    const distribution = TYPE_ORDER.filter(type => row?.types[type]).map(type => `${TYPE_LABELS[type][0]}: ${row!.types[type]}`).join(', ');
+    const distribution = TYPE_ORDER.filter(type => row?.types[type]).map(type => `${labelNoteType(type)}: ${row!.types[type]}`).join(', ');
     return { key, label: labelOf(key), notes, count: row?.notes ?? 0, distribution: distribution || '-', images: row?.images ?? 0 };
   });
   const counts = notebookCounts(normalized);
   const completed = notebook.state === 'completed' || testRun.status === ExecutionStatus.FINAL;
   return {
     notebook, groups, counts, typeCounts: summary.types,
-    stateLabel: completed ? 'Finalizada' : notebook.state === 'paused' ? 'Pausada' : 'En curso',
-    totalsLine: `Total: ${plural(counts.notes, 'nota', 'notas')} | ${plural(counts.images, 'imagen', 'imágenes')}`,
-    typesLine: TYPE_ORDER.map(type => plural(summary.types[type], TYPE_LABELS[type][0], TYPE_LABELS[type][1])).join(' | '),
+    stateLabel: completed ? tr('execution.exploratoryPdf.stateFinished')
+      : notebook.state === 'paused' ? tr('execution.exploratoryPdf.statePaused') : tr('execution.exploratoryPdf.stateInProgress'),
+    totalsLine: tr('execution.exploratoryPdf.totalsLine', {
+      notes: tr('execution.exploratoryPdf.notes', { count: counts.notes }),
+      images: tr('execution.exploratoryPdf.images', { count: counts.images }),
+    }),
+    typesLine: TYPE_ORDER.map(type => `${summary.types[type]} ${labelNoteType(type, summary.types[type])}`).join(' | '),
   };
 }
 
@@ -97,29 +102,30 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
   const { testRun } = data;
   const model = buildExploratoryRunModel(data);
   const pdf = new jsPDF('p', 'mm', 'a4');
-  const layout = new TestRunPdfLayout(pdf, testRun.title || 'Reporte de exploración');
-  layout.text('Reporte de exploración', 18, true);
+  const layout = new TestRunPdfLayout(pdf, testRun.title || tr('execution.exploratoryPdf.reportTitle'));
+  layout.text(tr('execution.exploratoryPdf.reportTitle'), 18, true);
   layout.y += 3;
-  layout.text(testRun.title || 'Exploración', 13, true);
+  layout.text(testRun.title || tr('execution.exploratoryPdf.exploration'), 13, true);
   layout.y += 4;
-  layout.text(`Fecha: ${testRun.executionDate || 'N/A'} | Sprint: ${testRun.sprint || 'N/A'} | Tester: ${testRun.tester || 'N/A'}`, 10);
-  layout.text(`Build: ${testRun.buildVersion || 'N/A'} | Ambiente: ${testRun.environment || 'N/A'} | Estado de la exploración: ${model.stateLabel}`, 10);
+  const na = tr('execution.exploratoryPdf.notAvailable');
+  layout.text(tr('execution.exploratoryPdf.metaLine1', { date: testRun.executionDate || na, sprint: testRun.sprint || na, tester: testRun.tester || na }), 10);
+  layout.text(tr('execution.exploratoryPdf.metaLine2', { build: testRun.buildVersion || na, environment: labelEnvironment(testRun.environment, i18n.t) || na, state: model.stateLabel }), 10);
   const description = String(testRun.description || '').trim();
-  if (description) layout.section('Descripción', description.split(/\r?\n/).filter(line => line.trim()));
+  if (description) layout.section(tr('execution.exploratoryPdf.description'), description.split(/\r?\n/).filter(line => line.trim()));
 
-  layout.section('Resumen', [model.totalsLine, model.typesLine]);
+  layout.section(tr('execution.exploratoryPdf.summary'), [model.totalsLine, model.typesLine]);
 
   const tableRows = model.groups.map(group => [group.label, String(group.count), group.distribution, String(group.images)]
     .map(text => ({ text, header: false })));
-  await layout.richSection('Resumen por funcionalidad', tableRows.length
-    ? [{ kind: 'table', rows: [['Funcionalidad', 'Notas', 'Distribución por tipo', 'Evidencias'].map(text => ({ text, header: true })), ...tableRows] }]
-    : [{ kind: 'text', text: 'Sin funcionalidades en el alcance.' }]);
+  await layout.richSection(tr('execution.exploratoryPdf.summaryByFunctionality'), tableRows.length
+    ? [{ kind: 'table', rows: [[tr('execution.exploratoryPdf.colFunctionality'), tr('execution.exploratoryPdf.colNotes'), tr('execution.exploratoryPdf.colDistribution'), tr('execution.exploratoryPdf.colEvidence')].map(text => ({ text, header: true })), ...tableRows] }]
+    : [{ kind: 'text', text: tr('execution.exploratoryPdf.noScope') }]);
 
   if (hasMeaningfulEvidenceContent(model.notebook.conclusionsHtml)) {
-    await layout.richSection('Conclusiones', pdfReportBlocks(model.notebook.conclusionsHtml, false, { keepIcons: true }));
-  } else layout.section('Conclusiones', ['Sin conclusiones registradas.']);
+    await layout.richSection(tr('execution.exploratoryPdf.conclusions'), pdfReportBlocks(model.notebook.conclusionsHtml, false, { keepIcons: true }));
+  } else layout.section(tr('execution.exploratoryPdf.conclusions'), [tr('execution.exploratoryPdf.noConclusions')]);
 
-  if (!model.counts.notes) layout.section('Notas', ['Sin notas registradas.']);
+  if (!model.counts.notes) layout.section(tr('execution.exploratoryPdf.notesSection'), [tr('execution.exploratoryPdf.noNotes')]);
   let number = 0;
   for (const group of model.groups) {
     if (!group.notes.length) continue;
@@ -131,13 +137,13 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
       number += 1;
       layout.startCase(
         `${number}. ${exploratoryNoteTitle(note)}`,
-        `Funcionalidad: ${group.label} | Fecha: ${noteDate(note.createdAt)}`,
-        note.type,
-        'Tipo',
+        tr('execution.exploratoryPdf.noteMeta', { functionality: group.label, date: noteDate(note.createdAt) }),
+        labelNoteType(note.type),
+        tr('execution.exploratoryPdf.type'),
       );
       if (hasMeaningfulEvidenceContent(note.contentHtml)) {
         const blocks: PdfReportBlock[] = pdfReportBlocks(note.contentHtml, false, { keepIcons: true });
-        await layout.richSection('Contenido', blocks);
+        await layout.richSection(tr('execution.exploratoryPdf.content'), blocks);
       }
       if (note.jiraIssueKey) {
         const url = safeReferenceUrl(note.jiraIssueUrl);
@@ -146,14 +152,15 @@ export const buildExploratoryRunPdf = async (data: ExploratoryRunPdfData) => {
       }
     }
   }
-  layout.finish('Reporte de exploración');
+  layout.finish(tr('execution.exploratoryPdf.reportTitle'));
   return pdf;
 };
 
 /** Same name for the download and for the copy attached elsewhere. */
 export const exploratoryRunPdfFileName = (testRun: Pick<TestRun, 'title'>) => {
-  const safeName = (testRun.title || 'Reporte_Exploracion').replace(/[\\/:*?"<>|]+/g, '_').trim();
-  return `${safeName || 'Reporte_Exploracion'}_${dayjs().format('YYYYMMDD')}.pdf`;
+  const defaultName = tr('execution.exploratoryPdf.fileNameDefault');
+  const safeName = (testRun.title || defaultName).replace(/[\\/:*?"<>|]+/g, '_').trim();
+  return `${safeName || defaultName}_${dayjs().format('YYYYMMDD')}.pdf`;
 };
 
 /**

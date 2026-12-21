@@ -1,15 +1,13 @@
 import Image from '@tiptap/extension-image';
-import i18n from 'i18next';
+import { tr } from '../i18n/format';
 
 /**
  * Imagen de las notas con la acción «Editar captura». Solo cambia la vista de edición (node view): el HTML que
  * emite el editor (`renderHTML`/`getHTML`) es el de `Image` sin cambios y el botón nunca llega al documento.
  */
 
-const LABELS = { es: 'Editar captura', en: 'Edit screenshot' } as const;
-
 export function editImageLabel() {
-  return String(i18n.language || '').toLowerCase().startsWith('en') ? LABELS.en : LABELS.es;
+  return tr('misc.evidence.edit_image');
 }
 
 const PENCIL =

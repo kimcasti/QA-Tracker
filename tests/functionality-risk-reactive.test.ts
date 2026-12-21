@@ -11,7 +11,7 @@ test('the calculated risk changes when impact or probability change', () => {
 
 test('the functionality form subscribes to impact and probability', () => {
   const source = readFileSync('src/components/FunctionalityList.tsx', 'utf8');
-  const start = source.indexOf('Riesgo calculado');
+  const start = source.indexOf('planning.fn.form.calculatedRisk');
   const block = source.slice(start - 200, start + 900);
   assert.match(block, /dependencies=\{\['impactLevel', 'probabilityLevel'\]\}/);
   assert.equal(/form\.getFieldValue\('(impactLevel|probabilityLevel)'\)/.test(block), false);

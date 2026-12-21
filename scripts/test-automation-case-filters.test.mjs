@@ -1,6 +1,7 @@
 // Offline real automation dialog/hooks/transport; synthetic intercepted HTTP only.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import { chromium, expect } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -29,7 +30,7 @@ const resetData = () => {
     ] } };
 };
 resetData();
-const bundle = await build({ stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
+const bundle = await build({ plugins: [i18nLocalesPlugin()], stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import {ConfigProvider} from 'antd';
 import {RunAutomationButton} from './src/modules/automation/components/RunAutomationButton';
@@ -43,7 +44,7 @@ const scanner = new Scanner({ sources: [{ base: resolve('src'), pattern: '**/*.{
 const css = compiler.build(scanner.scan());
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ locale: 'es-CO',  viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());

@@ -1,4 +1,5 @@
 import { Skeleton } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { PlanUsageMetric } from './PlanUsageCard';
 
 type MonthlyUsage = {
@@ -91,6 +92,7 @@ export function PlanUsageStrip({
   aiUsage,
   exportUsage,
 }: PlanUsageStripProps) {
+  const { t } = useTranslation();
   const planMeters: Meter[] = metrics.map(metric => ({
     key: metric.key,
     label: metric.label,
@@ -103,8 +105,8 @@ export function PlanUsageStrip({
   }));
   const meters: Meter[] = [
     ...planMeters,
-    buildMonthlyMeter('ai', 'Consultas de IA', aiUsage, effectivePlan),
-    buildMonthlyMeter('exports', 'Exportaciones', exportUsage, effectivePlan),
+    buildMonthlyMeter('ai', t('admin.plans.strip.aiRequests'), aiUsage, effectivePlan),
+    buildMonthlyMeter('exports', t('admin.plans.strip.exports'), exportUsage, effectivePlan),
   ];
 
   return (
@@ -114,9 +116,9 @@ export function PlanUsageStrip({
         const percent = getPercent(meter.current, meter.limit);
         const showBar = !meter.unlimited && !meter.unavailable && meter.limit !== null;
         const valueText = meter.unlimited
-          ? 'Sin límite'
+          ? t('admin.plans.strip.noLimit')
           : meter.unavailable
-            ? 'No incluido'
+            ? t('admin.plans.strip.notIncluded')
             : `${meter.current} / ${meter.limit ?? 0}`;
 
         return (
@@ -130,7 +132,11 @@ export function PlanUsageStrip({
                 {showBar ? (
                   <div
                     role="progressbar"
-                    aria-label={`${meter.label}: ${meter.current} de ${meter.limit}`}
+                    aria-label={t('admin.plans.strip.progressLabel', {
+                      label: meter.label,
+                      current: meter.current,
+                      limit: meter.limit,
+                    })}
                     aria-valuemin={0}
                     aria-valuemax={meter.limit ?? 0}
                     aria-valuenow={Math.min(meter.current, meter.limit ?? 0)}

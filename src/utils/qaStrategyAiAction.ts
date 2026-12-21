@@ -1,3 +1,5 @@
+import { tr } from '../i18n/format';
+
 /** Decisión del botón «Analizar candidatos con IA» de Estrategia QA (lógica pura, sin llamar a la IA). */
 
 export type CandidateAnalysisDecision =
@@ -26,6 +28,5 @@ export function decideCandidateAnalysisAction(input: {
 }
 
 export function buildCandidateAnalysisConfirmation(visibleCount: number): string {
-  const target = visibleCount === 1 ? 'la funcionalidad visible' : `las ${visibleCount} funcionalidades visibles`;
-  return `Se usará 1 consulta de IA de tu plan para analizar ${target}.`;
+  return tr('planning.aiAction.confirm', { count: visibleCount });
 }

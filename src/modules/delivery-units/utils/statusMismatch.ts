@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { DeliveryUnitStatus } from '../../../types';
 
 /**
@@ -15,16 +16,16 @@ export function getDeliveryUnitStatusMismatch(
   const progress = Math.round(Number(progressPercent) || 0);
 
   if (status === DeliveryUnitStatus.COMPLETED && progress < 100) {
-    return `La unidad está marcada como Completada, pero solo el ${progress} % de sus funcionalidades está completado.`;
+    return tr('project.units.mismatch_completed', { progress });
   }
   if (status === DeliveryUnitStatus.PLANNED && progress > 0 && progress < 100) {
-    return `La unidad sigue como Planeada, pero ya tiene un ${progress} % de funcionalidades completadas.`;
+    return tr('project.units.mismatch_planned', { progress });
   }
   if (
     progress >= 100 &&
     (status === DeliveryUnitStatus.PLANNED || status === DeliveryUnitStatus.IN_PROGRESS)
   ) {
-    return 'Todas sus funcionalidades están completadas; puedes marcar la unidad como Completada.';
+    return tr('project.units.mismatch_all_done');
   }
   return null;
 }

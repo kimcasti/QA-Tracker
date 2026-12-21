@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/format';
+
 /** Si el título ya trae su ordinal ("1. ", "2) ", "12. ") se respeta tal cual; si no, se antepone "N. " con N = step + 1. */
 export function formatWireframeScreenTitle(step: number, title: string): string {
   const trimmed = title.trim();
@@ -9,7 +11,7 @@ export function formatWireframeScreenTitle(step: number, title: string): string 
 export function compactFlowSummary(value?: string): string | undefined {
   if (!value?.trim()) return undefined;
   if (/```|[│┌└├┬┼─▼]|^\s*\[Escena\b/im.test(value)) {
-    return 'El usuario inicia sesión, accede al menú y consulta los registros. Desde el listado puede completar el formulario y después revisa la información antes de confirmar. El resultado se muestra al finalizar.';
+    return tr('project.about.wireframes.flow_fallback');
   }
   const text = value.replace(/^\s{0,3}#{1,6}\s+/gm, '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
   if (text.length <= 360) return text;

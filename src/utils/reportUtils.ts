@@ -16,6 +16,16 @@ import {
   Functionality,
 } from '../types';
 import dayjs from 'dayjs';
+import { formatDate, tr } from '../i18n/format';
+import {
+  labelAutomationStatus,
+  labelEnvironment,
+  labelExecutionStatus,
+  labelPriority,
+  labelSeverity,
+  labelTestResult,
+  labelTestType,
+} from '../i18n/labels';
 
 export interface TestRunPdfExportData {
   testRun: TestRun;
@@ -104,25 +114,25 @@ export interface QaStrategyCandidatesPdfData {
  */
 export const exportCycleToExcel = (cycle: RegressionCycle) => {
   const data = cycle.executions.map(ex => ({
-    'ID': ex.functionalityId,
-    'Módulo': ex.module,
-    'Funcionalidad': ex.functionalityName,
-    'Caso de Prueba': ex.testCaseTitle || 'N/A',
-    'Resultado': ex.result,
-    'Ejecutado': ex.executed ? 'SÍ' : 'NO',
-    'Fecha': ex.date || 'N/A',
-    'Bug ID': ex.bugId || '',
-    'Severidad': ex.severity || '',
-    'Evidencia': ex.evidence || ''
+    [tr('reports.utils.colId')]: ex.functionalityId,
+    [tr('reports.utils.colModule')]: ex.module,
+    [tr('reports.utils.colFunctionality')]: ex.functionalityName,
+    [tr('reports.utils.colTestCase')]: ex.testCaseTitle || 'N/A',
+    [tr('reports.utils.colResult')]: labelTestResult(ex.result, tr),
+    [tr('reports.utils.colExecuted')]: ex.executed ? tr('reports.utils.yes') : tr('reports.utils.no'),
+    [tr('reports.utils.colDate')]: ex.date || 'N/A',
+    [tr('reports.utils.colBugId')]: ex.bugId || '',
+    [tr('reports.utils.colSeverity')]: labelSeverity(ex.severity || '', tr),
+    [tr('reports.utils.colEvidence')]: ex.evidence || ''
   }));
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Resultados');
+  XLSX.utils.book_append_sheet(workbook, worksheet, tr('reports.utils.sheetResults'));
   
   const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  saveAs(blob, `Reporte_${cycle.cycleId}_${dayjs().format('YYYYMMDD')}.xlsx`);
+  saveAs(blob, `${tr('reports.utils.fileReport')}_${cycle.cycleId}_${dayjs().format('YYYYMMDD')}.xlsx`);
 };
 
 /**
@@ -132,17 +142,17 @@ export const exportCycleToDocx = async (cycle: RegressionCycle) => {
   const tableRows = [
     new TableRow({
       children: [
-        new TableCell({ children: [new Paragraph({ text: 'ID', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Funcionalidad / Caso', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Resultado', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Bug', style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colId'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colFunctionalityCase'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colResult'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colBug'), style: 'Strong' })] }),
       ],
     }),
     ...cycle.executions.map(ex => new TableRow({
       children: [
         new TableCell({ children: [new Paragraph(ex.functionalityId)] }),
         new TableCell({ children: [new Paragraph(`${ex.functionalityName}${ex.testCaseTitle ? ` - ${ex.testCaseTitle}` : ''}`)] }),
-        new TableCell({ children: [new Paragraph(ex.result)] }),
+        new TableCell({ children: [new Paragraph(labelTestResult(ex.result, tr))] }),
         new TableCell({ children: [new Paragraph(ex.bugId || '-')] }),
       ],
     })),
@@ -153,19 +163,19 @@ export const exportCycleToDocx = async (cycle: RegressionCycle) => {
       properties: {},
       children: [
         new Paragraph({
-          text: `Reporte de Pruebas: ${cycle.cycleId}`,
+          text: tr('reports.utils.testReportTitle', { id: cycle.cycleId }),
           heading: HeadingLevel.HEADING_1,
           alignment: AlignmentType.CENTER,
         }),
         new Paragraph({
           children: [
-            new TextRun({ text: `Fecha: ${dayjs(cycle.date).format('DD/MM/YYYY')}`, bold: true }),
+            new TextRun({ text: tr('reports.utils.dateLine', { date: formatDate(cycle.date, 'short') }), bold: true }),
             new TextRun({ text: ` | Sprint: ${cycle.sprint || 'N/A'}`, bold: true }),
           ],
           spacing: { before: 200, after: 400 },
         }),
         new Paragraph({
-          text: `Resumen: ${cycle.passed} Aprobados, ${cycle.failed} Fallidos, ${cycle.pending} Pendientes.`,
+          text: tr('reports.utils.cycleSummary', { passed: cycle.passed, failed: cycle.failed, pending: cycle.pending }),
           spacing: { after: 400 },
         }),
         new DocxTable({
@@ -177,21 +187,21 @@ export const exportCycleToDocx = async (cycle: RegressionCycle) => {
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `Reporte_${cycle.cycleId}_${dayjs().format('YYYYMMDD')}.docx`);
+  saveAs(blob, `${tr('reports.utils.fileReport')}_${cycle.cycleId}_${dayjs().format('YYYYMMDD')}.docx`);
 };
 
 export const exportDeliveryUnitProgressToDocx = async (
   report: DeliveryUnitProgressDocxData,
 ) => {
   const metricRows = [
-    ['Funcionalidades', String(report.metrics.totalFunctionalities)],
-    ['Completadas', String(report.metrics.completedCount)],
-    ['En progreso', String(report.metrics.inProgressCount)],
-    ['Pendientes / backlog', String(report.metrics.pendingCount)],
-    ['Fallidas / bloqueadas', String(report.metrics.failedCount)],
-    ['Bugs activos', String(report.metrics.activeBugsCount)],
-    ['Casos asociados', String(report.metrics.testCasesCount)],
-    ['Avance general', `${report.metrics.progressPercent}%`],
+    [tr('reports.utils.metricFunctionalities'), String(report.metrics.totalFunctionalities)],
+    [tr('reports.utils.metricCompleted'), String(report.metrics.completedCount)],
+    [tr('reports.common.inProgress'), String(report.metrics.inProgressCount)],
+    [tr('reports.utils.metricPending'), String(report.metrics.pendingCount)],
+    [tr('reports.utils.metricFailedBlocked'), String(report.metrics.failedCount)],
+    [tr('reports.utils.metricActiveBugs'), String(report.metrics.activeBugsCount)],
+    [tr('reports.utils.metricAssociatedCases'), String(report.metrics.testCasesCount)],
+    [tr('reports.utils.metricOverallProgress'), `${report.metrics.progressPercent}%`],
   ];
 
   const metricsTable = new DocxTable({
@@ -237,20 +247,20 @@ export const exportDeliveryUnitProgressToDocx = async (
             children: [new TextRun({ text: activity.name, bold: true })],
             spacing: { before: 140 },
           }),
-          new Paragraph(activity.category || 'Sin categoria asignada.'),
+          new Paragraph(activity.category || tr('reports.utils.noCategory')),
         ])
-      : [new Paragraph('No hay actividades operativas registradas en esta unidad.')];
+      : [new Paragraph(tr('reports.utils.noActivities'))];
 
   const functionalityRows = [
     new TableRow({
       children: [
-        new TableCell({ children: [new Paragraph({ text: 'Funcionalidad', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Módulo', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Estado', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Prioridad', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'QA status', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Bugs', style: 'Strong' })] }),
-        new TableCell({ children: [new Paragraph({ text: 'Observaciones', style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colFunctionality'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colModule'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colStatus'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colPriority'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colQaStatus'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colBugs'), style: 'Strong' })] }),
+        new TableCell({ children: [new Paragraph({ text: tr('reports.utils.colObservations'), style: 'Strong' })] }),
       ],
     }),
     ...(report.functionalities.length > 0
@@ -273,7 +283,7 @@ export const exportDeliveryUnitProgressToDocx = async (
               new TableCell({
                 columnSpan: 7,
                 children: [
-                  new Paragraph('No hay funcionalidades asociadas a esta unidad de entrega.'),
+                  new Paragraph(tr('reports.utils.noFunctionalities')),
                 ],
               }),
             ],
@@ -296,7 +306,7 @@ export const exportDeliveryUnitProgressToDocx = async (
               bullet: { level: 0 },
             }),
         )
-      : [new Paragraph('No se registraron objetivos asistidos por IA para este reporte.')];
+      : [new Paragraph(tr('reports.utils.noAiObjectives'))];
 
   const doc = new Document({
     sections: [
@@ -304,7 +314,7 @@ export const exportDeliveryUnitProgressToDocx = async (
         properties: {},
         children: [
           new Paragraph({
-            text: 'Reporte de progreso',
+            text: tr('reports.utils.progressReportTitle'),
             heading: HeadingLevel.HEADING_1,
             alignment: AlignmentType.CENTER,
           }),
@@ -315,86 +325,86 @@ export const exportDeliveryUnitProgressToDocx = async (
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Proyecto: ', bold: true }),
+              new TextRun({ text: tr('reports.utils.labelProject') + ' ', bold: true }),
               new TextRun(report.projectName),
             ],
             spacing: { before: 240 },
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Unidad: ', bold: true }),
+              new TextRun({ text: tr('reports.utils.labelUnit') + ' ', bold: true }),
               new TextRun(`${report.typeLabel} | ${report.statusLabel}`),
             ],
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Periodo: ', bold: true }),
+              new TextRun({ text: tr('reports.utils.labelPeriod') + ' ', bold: true }),
               new TextRun(report.periodLabel),
             ],
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Propuesta: ', bold: true }),
-              new TextRun(report.proposalName || 'No definida'),
+              new TextRun({ text: tr('reports.utils.labelProposal') + ' ', bold: true }),
+              new TextRun(report.proposalName || tr('reports.utils.notDefinedF')),
             ],
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Responsable: ', bold: true }),
+              new TextRun({ text: tr('reports.utils.labelOwner') + ' ', bold: true }),
               new TextRun(report.proposalOwner),
             ],
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: 'Fecha de generacion: ', bold: true }),
+              new TextRun({ text: tr('reports.utils.labelGeneratedAt') + ' ', bold: true }),
               new TextRun(report.generatedAtLabel),
             ],
             spacing: { after: 320 },
           }),
           new Paragraph({
-            text: 'Alcance de la unidad',
+            text: tr('reports.utils.unitScope'),
             heading: HeadingLevel.HEADING_3,
           }),
           new Paragraph(report.scopeDescription),
           new Paragraph({
-            text: 'Resumen ejecutivo',
+            text: tr('reports.utils.executiveSummary'),
             heading: HeadingLevel.HEADING_3,
             spacing: { before: 280 },
           }),
           new Paragraph(report.executiveSummary),
           new Paragraph({
-            text: 'Metricas principales',
+            text: tr('reports.utils.mainMetrics'),
             heading: HeadingLevel.HEADING_3,
             spacing: { before: 280 },
           }),
           metricsTable,
           new Paragraph({
-            text: 'Resumen asistido por IA',
+            text: tr('reports.utils.aiSummary'),
             heading: HeadingLevel.HEADING_3,
             spacing: { before: 280 },
           }),
           new Paragraph({
-            children: [new TextRun({ text: 'Introduccion', bold: true })],
+            children: [new TextRun({ text: tr('reports.utils.introduction'), bold: true })],
           }),
-          new Paragraph(report.aiIntroduction || 'No se genero introduccion para este reporte.'),
+          new Paragraph(report.aiIntroduction || tr('reports.utils.noIntroduction')),
           new Paragraph({
-            children: [new TextRun({ text: 'Objetivos', bold: true })],
+            children: [new TextRun({ text: tr('reports.utils.objectives'), bold: true })],
             spacing: { before: 180 },
           }),
           ...objectivesParagraphs,
           new Paragraph({
-            children: [new TextRun({ text: 'Conclusion', bold: true })],
+            children: [new TextRun({ text: tr('reports.utils.conclusion'), bold: true })],
             spacing: { before: 180 },
           }),
-          new Paragraph(report.aiConclusion || 'No se genero conclusion para este reporte.'),
+          new Paragraph(report.aiConclusion || tr('reports.utils.noConclusion')),
           new Paragraph({
-            text: 'Actividades realizadas',
+            text: tr('reports.utils.activitiesDone'),
             heading: HeadingLevel.HEADING_3,
             spacing: { before: 280 },
           }),
           ...activityParagraphs,
           new Paragraph({
-            text: 'Funcionalidades incluidas en esta unidad de entrega',
+            text: tr('reports.utils.includedFunctionalities'),
             heading: HeadingLevel.HEADING_3,
             spacing: { before: 280 },
           }),
@@ -408,8 +418,8 @@ export const exportDeliveryUnitProgressToDocx = async (
   });
 
   const blob = await Packer.toBlob(doc);
-  const safeName = report.deliveryUnitName.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'unidad';
-  saveAs(blob, `Reporte_Progreso_${safeName}_${dayjs().format('YYYYMMDD')}.docx`);
+  const safeName = report.deliveryUnitName.replace(/[\\/:*?"<>|]+/g, '_').trim() || tr('reports.utils.fileUnitFallback');
+  saveAs(blob, `${tr('reports.utils.fileProgressReport')}_${safeName}_${dayjs().format('YYYYMMDD')}.docx`);
 };
 
 /**
@@ -581,9 +591,9 @@ function stripLeadingEvidenceEmoji(value: string) {
 
 function normalizePdfEvidenceText(notes?: string | null) {
   return stripHtmlToText(notes || '')
-    .replace(/âœ…|✅/g, '[Verificado]')
-    .replace(/âš ï¸|⚠️|⚠/g, '[Advertencia]')
-    .replace(/âŒ|❌/g, '[Error]')
+    .replace(/âœ…|✅/g, `[${tr('reports.utils.pdfVerified')}]`)
+    .replace(/âš ï¸|⚠️|⚠/g, `[${tr('reports.utils.pdfWarning')}]`)
+    .replace(/âŒ|❌/g, `[${tr('reports.utils.pdfError')}]`)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -755,41 +765,41 @@ export const buildTestRunPdf = async ({
       testCaseById.set(item.documentId, item);
     }
   });
-  const layout = new TestRunPdfLayout(pdf, testRun.title || 'Reporte de pruebas');
-  layout.text(`Reporte de ejecución · ${testRun.testType || 'QA'}`, 18, true);
+  const layout = new TestRunPdfLayout(pdf, testRun.title || tr('reports.utils.pdfTestReport'));
+  layout.text(tr('reports.utils.pdfRunReport', { type: (testRun.testType ? labelTestType(testRun.testType, tr) : '') || 'QA' }), 18, true);
   layout.y += 3;
-  layout.text(testRun.title || 'Ejecución de pruebas', 13, true);
+  layout.text(testRun.title || tr('reports.utils.pdfTestRun'), 13, true);
   layout.y += 4;
-  layout.text(`Fecha: ${testRun.executionDate || 'N/A'} | Sprint: ${testRun.sprint || 'N/A'} | Tester: ${testRun.tester || 'N/A'}`, 10);
-  layout.text(`Build: ${testRun.buildVersion || 'N/A'} | Ambiente: ${testRun.environment || 'N/A'} | Estado: ${testRun.status}`, 10);
+  layout.text(tr('reports.utils.pdfMeta1', { date: testRun.executionDate || 'N/A', sprint: testRun.sprint || 'N/A', tester: testRun.tester || 'N/A' }), 10);
+  layout.text(tr('reports.utils.pdfMeta2', { build: testRun.buildVersion || 'N/A', environment: labelEnvironment(testRun.environment, tr) || 'N/A', status: labelExecutionStatus(testRun.status, tr) }), 10);
   if (publicUatSession) {
-    layout.text(`Sesión pública: ${publicUatSession.status} | Participante: ${publicUatSession.participant?.name || 'N/A'} | Correo: ${publicUatSession.participant?.email || 'N/A'}`, 10);
+    layout.text(tr('reports.utils.pdfPublicSession', { status: publicUatSession.status, name: publicUatSession.participant?.name || 'N/A', email: publicUatSession.participant?.email || 'N/A' }), 10);
   }
   const total = orderedResults.length;
   const passed = orderedResults.filter(result => result.result === TestResult.PASSED).length;
   const failed = orderedResults.filter(result => result.result === TestResult.FAILED).length;
   const blocked = orderedResults.filter(result => result.result === TestResult.BLOCKED).length;
   const pending = orderedResults.filter(result => result.result === TestResult.NOT_EXECUTED).length;
-  layout.section('Resumen de resultados', [
-    `Total: ${total} | Aprobados: ${passed} | Fallidos: ${failed} | Bloqueados: ${blocked} | No ejecutados: ${pending}`,
+  layout.section(tr('reports.utils.pdfResultsSummary'), [
+    tr('reports.utils.pdfResultsLine', { total, passed, failed, blocked, pending }),
   ]);
 
   for (const [index, result] of orderedResults.entries()) {
     const functionality = functionalityById.get(result.functionalityId);
     const testCase = testCaseById.get(result.testCaseId);
     layout.startCase(
-      `${index + 1}. ${result.testCaseTitle || testCase?.title || 'Caso de prueba'}`,
-      `Módulo: ${result.moduleName || functionality?.module || 'N/A'} | Funcionalidad: ${result.functionalityName || functionality?.name || 'N/A'}`,
+      `${index + 1}. ${result.testCaseTitle || testCase?.title || tr('reports.utils.pdfTestCaseFallback')}`,
+      tr('reports.utils.pdfCaseMeta', { module: result.moduleName || functionality?.module || 'N/A', functionality: result.functionalityName || functionality?.name || 'N/A' }),
       result.result,
     );
-    await layout.richSection('Precondiciones', pdfReportBlocks(testCase?.preconditions, false, { keepIcons: true }));
-    await layout.richSection('Pasos de prueba', pdfReportBlocks(testCase?.testSteps, true, { keepIcons: true }));
-    await layout.richSection('Resultado esperado', pdfReportBlocks(result.expectedResult || testCase?.expectedResult, false, { keepIcons: true }));
+    await layout.richSection(tr('reports.utils.pdfPreconditions'), pdfReportBlocks(testCase?.preconditions, false, { keepIcons: true }));
+    await layout.richSection(tr('reports.utils.pdfTestSteps'), pdfReportBlocks(testCase?.testSteps, true, { keepIcons: true }));
+    await layout.richSection(tr('reports.utils.pdfExpectedResult'), pdfReportBlocks(result.expectedResult || testCase?.expectedResult, false, { keepIcons: true }));
 
     const parsedNotes = parsePdfEvidenceNotesForExport(result.notes || '');
     if (parsedNotes.icon || parsedNotes.text) {
-      const iconLabel = parsedNotes.icon === 'verified' ? 'Verificado' : parsedNotes.icon === 'warning' ? 'Advertencia' : 'Error';
-      layout.section(`Notas / evidencia registrada${parsedNotes.icon ? ` · ${iconLabel}` : ''}`, pdfReportParagraphs(result.notes, false, { keepIcons: true }));
+      const iconLabel = parsedNotes.icon === 'verified' ? tr('reports.utils.pdfVerified') : parsedNotes.icon === 'warning' ? tr('reports.utils.pdfWarning') : tr('reports.utils.pdfError');
+      layout.section(`${tr('reports.utils.pdfNotesEvidence')}${parsedNotes.icon ? ` · ${iconLabel}` : ''}`, pdfReportParagraphs(result.notes, false, { keepIcons: true }));
     }
     if (result.evidenceImage) {
       try {
@@ -798,7 +808,7 @@ export const buildTestRunPdf = async ({
         const scale = Math.min(layout.width / dimensions.width, (layout.bottom - 45) / dimensions.height);
         const imageHeight = dimensions.height * scale;
         layout.ensure(imageHeight + 16);
-        layout.section('Evidencia adjunta', []);
+        layout.section(tr('reports.utils.pdfAttachedEvidence'), []);
         const fittedScale = Math.min(scale, (layout.bottom - layout.y) / dimensions.height);
         const fittedWidth = dimensions.width * fittedScale;
         const fittedHeight = dimensions.height * fittedScale;
@@ -806,7 +816,7 @@ export const buildTestRunPdf = async ({
         layout.y += fittedHeight + 4;
       } catch (error) {
         console.warn('Skipping PDF evidence image because it could not be embedded.', error);
-        layout.section('Evidencia adjunta (referencia)', pdfReportParagraphs(result.evidenceImage));
+        layout.section(tr('reports.utils.pdfAttachedEvidenceRef'), pdfReportParagraphs(result.evidenceImage));
       }
     }
   }
@@ -845,14 +855,14 @@ export const exportQaStrategyCandidatesToPdf = async ({
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(18);
-  pdf.text('Análisis de candidatos QA', margin, cursorY);
+  pdf.text(tr('reports.utils.candidatesTitle'), margin, cursorY);
   cursorY += 9;
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(11);
   cursorY = pdfText(
     pdf,
-    `Proyecto: ${projectName || 'Proyecto QA Tracker'} | Generado: ${generatedAt || dayjs().format('YYYY-MM-DD HH:mm')}`,
+    tr('reports.utils.candidatesMeta', { project: projectName || tr('reports.utils.candidatesProjectFallback'), generated: generatedAt || dayjs().format('YYYY-MM-DD HH:mm') }),
     margin,
     cursorY,
     contentWidth,
@@ -861,21 +871,21 @@ export const exportQaStrategyCandidatesToPdf = async ({
   cursorY += 4;
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(13);
-  pdf.text('Resumen', margin, cursorY);
+  pdf.text(tr('reports.utils.summary'), margin, cursorY);
   cursorY += 7;
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(11);
   cursorY = pdfText(
     pdf,
-    `Accionables: ${summary.actionableCount} | Alta prioridad: ${summary.highPriorityCount} | Ya cubiertas: ${summary.coveredCount} | Cobertura sugerida: ${summary.suggestedCoveragePercent}%`,
+    tr('reports.utils.candidatesSummary', { actionable: summary.actionableCount, high: summary.highPriorityCount, covered: summary.coveredCount, percent: summary.suggestedCoveragePercent }),
     margin,
     cursorY,
     contentWidth,
   );
   cursorY = pdfText(
     pdf,
-    `Distribución: UI ${summary.uiCount} | Postman ${summary.postmanCount} | k6 ${summary.k6Count} | Total analizado ${summary.total}`,
+    tr('reports.utils.candidatesDistribution', { ui: summary.uiCount, postman: summary.postmanCount, k6: summary.k6Count, total: summary.total }),
     margin,
     cursorY + 2,
     contentWidth,
@@ -896,7 +906,7 @@ export const exportQaStrategyCandidatesToPdf = async ({
     pdf.setFontSize(10);
     cursorY = pdfText(
       pdf,
-      `Módulo: ${item.module} | Recomendación: ${item.recommendedCategory} | Herramienta: ${item.recommendedTool} | Prioridad: ${item.priority} | Score: ${item.score}`,
+      tr('reports.utils.candidatesItemMeta', { module: item.module, category: item.recommendedCategory, tool: item.recommendedTool, priority: labelPriority(item.priority, tr), score: item.score }),
       margin + 4,
       cursorY + 13,
       contentWidth - 8,
@@ -904,7 +914,7 @@ export const exportQaStrategyCandidatesToPdf = async ({
 
     cursorY = pdfText(
       pdf,
-      `Cobertura actual: ${item.currentCoverage.totalCases} casos, ${item.currentCoverage.automatedCases} automatizados, ${item.currentCoverage.candidateCases} candidatas.`,
+      tr('reports.utils.candidatesCoverage', { total: item.currentCoverage.totalCases, automated: item.currentCoverage.automatedCases, candidates: item.currentCoverage.candidateCases }),
       margin + 4,
       cursorY + 1,
       contentWidth - 8,
@@ -913,7 +923,7 @@ export const exportQaStrategyCandidatesToPdf = async ({
     if (item.reasons.length > 0) {
       cursorY += 3;
       pdf.setFont('helvetica', 'bold');
-      pdf.text('Razones:', margin, cursorY);
+      pdf.text(tr('reports.utils.reasons'), margin, cursorY);
       pdf.setFont('helvetica', 'normal');
       cursorY = pdfText(pdf, item.reasons.join(' | '), margin + 2, cursorY + 5, contentWidth - 2);
     }
@@ -921,12 +931,12 @@ export const exportQaStrategyCandidatesToPdf = async ({
     if (item.relatedTestCases.length > 0) {
       cursorY += 2;
       pdf.setFont('helvetica', 'bold');
-      pdf.text('Casos relacionados:', margin, cursorY);
+      pdf.text(tr('reports.utils.relatedCases'), margin, cursorY);
       pdf.setFont('helvetica', 'normal');
       cursorY = pdfText(
         pdf,
         item.relatedTestCases
-          .map(testCase => `${testCase.title}${testCase.automationStatus ? ` (${testCase.automationStatus})` : ''}`)
+          .map(testCase => `${testCase.title}${testCase.automationStatus ? ` (${labelAutomationStatus(testCase.automationStatus, tr)})` : ''}`)
           .join(' | '),
         margin + 2,
         cursorY + 5,

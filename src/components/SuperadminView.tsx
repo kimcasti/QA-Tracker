@@ -30,6 +30,8 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { datePattern, tr } from '../i18n/format';
 import { useSuperadminBillingRequests } from '../modules/superadmin/hooks/useSuperadminBillingRequests';
 import { useSuperadminBillingRequestActions } from '../modules/superadmin/hooks/useSuperadminBillingRequestActions';
 import { useSuperadminOrganizations } from '../modules/superadmin/hooks/useSuperadminOrganizations';
@@ -68,17 +70,20 @@ function formatPlanLabel(plan?: string) {
 }
 
 function buildPendingRequestWarning(savedPlan?: string, requestedPlan?: string) {
-  return `La organización se guardó con el plan ${formatPlanLabel(savedPlan)}, pero la solicitud pedía ${formatPlanLabel(requestedPlan)}. La solicitud sigue pendiente.`;
+  return tr('admin.superadmin.pendingRequestWarning', {
+    saved: formatPlanLabel(savedPlan),
+    requested: formatPlanLabel(requestedPlan),
+  });
 }
 
 function formatOperationalStatusLabel(status?: string) {
-  return status === 'inactive' ? 'Inactiva' : 'Activa';
+  return status === 'inactive' ? tr('admin.superadmin.opInactive') : tr('admin.superadmin.opActive');
 }
 
 function formatPlanStatusLabel(planStatus?: string) {
-  if (planStatus === 'past_due') return 'Past due';
-  if (planStatus === 'canceled') return 'Cancelado';
-  return 'Activo';
+  if (planStatus === 'past_due') return tr('admin.superadmin.planPastDue');
+  if (planStatus === 'canceled') return tr('admin.superadmin.planCanceled');
+  return tr('admin.superadmin.planActive');
 }
 
 function getPlanStatusTagColor(planStatus?: string) {
@@ -112,11 +117,11 @@ function PlanExpiryTag({ organization }: { organization: SuperadminOrganizationS
 }
 
 function formatBillingRequestStatusLabel(status?: string) {
-  if (status === 'contacted') return 'Contactado';
-  if (status === 'approved') return 'Aprobado';
-  if (status === 'rejected') return 'Rechazado';
-  if (status === 'fulfilled') return 'Completado';
-  return 'Pendiente';
+  if (status === 'contacted') return tr('admin.superadmin.reqContacted');
+  if (status === 'approved') return tr('admin.superadmin.reqApproved');
+  if (status === 'rejected') return tr('admin.superadmin.reqRejected');
+  if (status === 'fulfilled') return tr('admin.superadmin.reqFulfilled');
+  return tr('admin.superadmin.reqPending');
 }
 
 function getBillingRequestStatusTagColor(status?: string) {
@@ -128,37 +133,37 @@ function getBillingRequestStatusTagColor(status?: string) {
 }
 
 function formatPaymentMethodLabel(value?: string | null) {
-  if (value === 'manual_transfer') return 'Transferencia';
+  if (value === 'manual_transfer') return tr('admin.superadmin.payTransfer');
   if (value === 'nequi') return 'Nequi';
   if (value === 'whatsapp') return 'WhatsApp';
   if (value === 'wompi') return 'Wompi';
   if (value === 'mercadopago') return 'Mercado Pago';
-  if (value === 'other') return 'Otro';
+  if (value === 'other') return tr('admin.superadmin.payOther');
   return '-';
 }
 
 function formatAuditActionLabel(action?: string) {
   switch (action) {
     case 'organization.updated':
-      return 'Organizacion actualizada';
+      return tr('admin.superadmin.auditOrgUpdated');
     case 'invitation.created':
-      return 'Invitacion creada';
+      return tr('admin.superadmin.auditInvCreated');
     case 'invitation.resent':
-      return 'Invitacion reenviada';
+      return tr('admin.superadmin.auditInvResent');
     case 'invitation.cancelled':
-      return 'Invitacion cancelada';
+      return tr('admin.superadmin.auditInvCancelled');
     case 'membership.role-updated':
-      return 'Rol de membresía actualizado';
+      return tr('admin.superadmin.auditRoleUpdated');
     case 'membership.deactivated':
-      return 'Membresia desactivada';
+      return tr('admin.superadmin.auditMemDeactivated');
     case 'membership.reactivated':
-      return 'Membresia reactivada';
+      return tr('admin.superadmin.auditMemReactivated');
     case 'membership.deleted':
-      return 'Membresia eliminada';
+      return tr('admin.superadmin.auditMemDeleted');
     case 'billing-request.updated':
-      return 'Solicitud comercial actualizada';
+      return tr('admin.superadmin.auditBillingUpdated');
     default:
-      return action || 'Accion registrada';
+      return action || tr('admin.superadmin.auditDefault');
   }
 }
 
@@ -169,20 +174,28 @@ function formatAuditSummary(record: SuperadminAuditLog) {
     const changes: string[] = [];
 
     if (details.previousPlan !== details.nextPlan && details.nextPlan) {
-      changes.push(`Plan: ${formatPlanLabel(String(details.nextPlan))}`);
+      changes.push(tr('admin.superadmin.summaryPlan', { plan: formatPlanLabel(String(details.nextPlan)) }));
     }
 
     if (details.previousStatus !== details.nextStatus && details.nextStatus) {
-      changes.push(`Estado operativo: ${formatOperationalStatusLabel(String(details.nextStatus))}`);
+      changes.push(
+        tr('admin.superadmin.summaryOpStatus', {
+          status: formatOperationalStatusLabel(String(details.nextStatus)),
+        }),
+      );
     }
 
     if (details.previousPlanStatus !== details.nextPlanStatus && details.nextPlanStatus) {
-      changes.push(`Estado del plan: ${formatPlanStatusLabel(String(details.nextPlanStatus))}`);
+      changes.push(
+        tr('admin.superadmin.summaryPlanStatus', {
+          status: formatPlanStatusLabel(String(details.nextPlanStatus)),
+        }),
+      );
     }
 
     return changes.length > 0
       ? changes.join(' · ')
-      : 'Se actualizaron datos generales de la organización.';
+      : tr('admin.superadmin.summaryOrgGeneral');
   }
 
   if (record.action === 'membership.role-updated') {
@@ -190,7 +203,7 @@ function formatAuditSummary(record: SuperadminAuditLog) {
       return `${String(details.previousRoleName)} -> ${String(details.nextRoleName)}`;
     }
     if (details.nextRoleName) {
-      return `Nuevo rol: ${String(details.nextRoleName)}`;
+      return tr('admin.superadmin.summaryNewRole', { role: String(details.nextRoleName) });
     }
   }
 
@@ -200,7 +213,7 @@ function formatAuditSummary(record: SuperadminAuditLog) {
     record.action === 'membership.deleted'
   ) {
     if (details.roleName) {
-      return `Rol asociado: ${String(details.roleName)}`;
+      return tr('admin.superadmin.summaryAssociatedRole', { role: String(details.roleName) });
     }
   }
 
@@ -210,7 +223,7 @@ function formatAuditSummary(record: SuperadminAuditLog) {
     record.action === 'invitation.cancelled'
   ) {
     if (details.roleName) {
-      return `Rol sugerido: ${String(details.roleName)}`;
+      return tr('admin.superadmin.summarySuggestedRole', { role: String(details.roleName) });
     }
   }
 
@@ -223,41 +236,46 @@ function formatAuditSummary(record: SuperadminAuditLog) {
   return null;
 }
 
-function formatDate(value?: string) {
-  return value ? dayjs(value).format('DD/MM/YYYY HH:mm') : '-';
+/** Formato de fecha y hora según el idioma activo. */
+function dateTimeFormat() {
+  return datePattern('shortTime');
 }
 
-function formatAuditDetailLabel(key: string) {
-  const labels: Record<string, string> = {
-    previousPlan: 'Plan anterior',
-    nextPlan: 'Plan nuevo',
-    previousStatus: 'Estado operativo anterior',
-    nextStatus: 'Estado operativo nuevo',
-    previousPlanStatus: 'Estado del plan anterior',
-    nextPlanStatus: 'Estado del plan nuevo',
-    previousRoleName: 'Rol anterior',
-    nextRoleName: 'Rol nuevo',
-    roleName: 'Rol',
-    previousStatusNotes: 'Notas anteriores',
-    nextStatusNotes: 'Notas nuevas',
-    previousPaymentMethod: 'Metodo de pago anterior',
-    nextPaymentMethod: 'Metodo de pago nuevo',
-    previousExternalReference: 'Referencia anterior',
-    nextExternalReference: 'Referencia nueva',
-    previousBillingNotes: 'Notas de billing anteriores',
-    nextBillingNotes: 'Notas de billing nuevas',
-    previousStatusLabel: 'Estado anterior',
-    nextStatusLabel: 'Estado nuevo',
-    nextPlanExpiresAt: 'Vencimiento del plan',
-    nextGracePeriodEndsAt: 'Fin del periodo de gracia',
-    nextAiLimit: 'Limite mensual de IA',
-    nextExportLimitMonthly: 'Limite mensual de exportaciones',
-    paymentMethod: 'Metodo de pago',
-    externalReference: 'Referencia externa',
-    billingNotes: 'Notas de billing',
-  };
+function formatDate(value?: string) {
+  return value ? dayjs(value).format(dateTimeFormat()) : '-';
+}
 
-  return labels[key] || key;
+const AUDIT_DETAIL_KEYS = new Set([
+  'previousPlan',
+  'nextPlan',
+  'previousStatus',
+  'nextStatus',
+  'previousPlanStatus',
+  'nextPlanStatus',
+  'previousRoleName',
+  'nextRoleName',
+  'roleName',
+  'previousStatusNotes',
+  'nextStatusNotes',
+  'previousPaymentMethod',
+  'nextPaymentMethod',
+  'previousExternalReference',
+  'nextExternalReference',
+  'previousBillingNotes',
+  'nextBillingNotes',
+  'previousStatusLabel',
+  'nextStatusLabel',
+  'nextPlanExpiresAt',
+  'nextGracePeriodEndsAt',
+  'nextAiLimit',
+  'nextExportLimitMonthly',
+  'paymentMethod',
+  'externalReference',
+  'billingNotes',
+]);
+
+function formatAuditDetailLabel(key: string) {
+  return AUDIT_DETAIL_KEYS.has(key) ? tr(`admin.superadmin.detail.${key}`) : key;
 }
 
 function formatAuditDetailValue(key: string, value: unknown) {
@@ -363,21 +381,20 @@ function getOrganizationAccessNotice(status?: string) {
   if (status === 'inactive') {
     return {
       type: 'warning' as const,
-      message: 'Organización inactiva',
-      description:
-        'La organización completa queda suspendida. Aunque una membresía siga marcada como activa, sus usuarios no podrán entrar ni operar hasta reactivar la organización.',
+      message: tr('admin.superadmin.noticeInactiveTitle'),
+      description: tr('admin.superadmin.noticeInactiveBody'),
     };
   }
 
   return {
     type: 'info' as const,
-    message: 'Organización activa',
-    description:
-      'Las membresías activas pueden acceder normalmente. Si una persona no puede entrar, revisa si su membresía individual está inactiva.',
+    message: tr('admin.superadmin.noticeActiveTitle'),
+    description: tr('admin.superadmin.noticeActiveBody'),
   };
 }
 
 export default function SuperadminView({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
   const { data: organizations = [], isLoading, isFetching } = useSuperadminOrganizations(true);
   const [inviteForm] = Form.useForm<{ email: string; roleDocumentId: string }>();
   const [organizationForm] = Form.useForm<{
@@ -501,7 +518,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
     );
 
     if (!organization) {
-      message.warning('No encontramos la organización asociada a esta solicitud.');
+      message.warning(t('admin.superadmin.orgNotFound'));
       return;
     }
 
@@ -523,7 +540,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const organizationColumns = [
     {
-      title: 'Organización',
+      title: t('admin.upgradeModal.organization'),
       dataIndex: 'name',
       key: 'name',
       render: (_: unknown, record: SuperadminOrganizationSummary) => (
@@ -536,13 +553,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       ),
     },
     {
-      title: 'Plan',
+      title: t('admin.superadmin.colPlan'),
       dataIndex: 'plan',
       key: 'plan',
       render: (value: string | undefined) => <Tag color="blue">{formatPlanLabel(value)}</Tag>,
     },
     {
-      title: 'Estado operativo',
+      title: t('admin.superadmin.colOpStatus'),
       dataIndex: 'status',
       key: 'status',
       render: (value: string | undefined) => (
@@ -552,7 +569,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       ),
     },
     {
-      title: 'Estado del plan',
+      title: t('admin.superadmin.colPlanStatus'),
       dataIndex: 'planStatus',
       key: 'planStatus',
       render: (value: string | undefined, record: SuperadminOrganizationSummary) => (
@@ -565,27 +582,27 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       ),
     },
     {
-      title: 'Miembros',
+      title: t('admin.superadmin.colMembers'),
       key: 'memberCount',
       render: (_: unknown, record: SuperadminOrganizationSummary) =>
         `${record.activeMemberCount}/${record.memberCount}`,
     },
     {
-      title: 'Invitaciones',
+      title: t('admin.superadmin.colInvitations'),
       dataIndex: 'pendingInvitationCount',
       key: 'pendingInvitationCount',
     },
     {
-      title: 'Proyectos',
+      title: t('admin.projects.metricProjects'),
       dataIndex: 'projectCount',
       key: 'projectCount',
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       render: (_: unknown, record: SuperadminOrganizationSummary) => (
         <Button icon={<EyeOutlined />} onClick={() => setSelectedOrganization(record)}>
-          Ver detalle
+          {t('admin.superadmin.viewDetail')}
         </Button>
       ),
     },
@@ -593,11 +610,11 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const billingRequestColumns = [
     {
-      title: 'Organizacion',
+      title: t('admin.superadmin.colOrganization'),
       key: 'organization',
       render: (_: unknown, record: SuperadminBillingRequest) => (
         <div className="flex flex-col">
-          <Text strong>{record.organization?.name || 'Sin organización'}</Text>
+          <Text strong>{record.organization?.name || t('admin.superadmin.noOrganization')}</Text>
           <Text type="secondary" className="text-xs">
             {record.organization?.slug || record.source || '-'}
           </Text>
@@ -605,13 +622,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       ),
     },
     {
-      title: 'Plan solicitado',
+      title: t('admin.superadmin.colRequestedPlan'),
       dataIndex: 'requestedPlan',
       key: 'requestedPlan',
       render: (value: string | undefined) => <Tag color="blue">{formatPlanLabel(value)}</Tag>,
     },
     {
-      title: 'Estado',
+      title: t('admin.team.colStatus'),
       dataIndex: 'status',
       key: 'status',
       render: (value: string | undefined) => (
@@ -621,7 +638,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       ),
     },
     {
-      title: 'Contexto',
+      title: t('admin.superadmin.colContext'),
       key: 'context',
       render: (_: unknown, record: SuperadminBillingRequest) => {
         if (
@@ -636,25 +653,25 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       },
     },
     {
-      title: 'Solicitado por',
+      title: t('admin.superadmin.colRequestedBy'),
       key: 'requestedBy',
       render: (_: unknown, record: SuperadminBillingRequest) =>
         record.requestedBy?.email || record.requestedBy?.username || '-',
     },
     {
-      title: 'Telefono',
+      title: t('admin.superadmin.colPhone'),
       key: 'requestedByPhone',
       render: (_: unknown, record: SuperadminBillingRequest) =>
         record.requestedBy?.contactNumber || '-',
     },
     {
-      title: 'Fecha',
+      title: t('admin.team.colDate'),
       dataIndex: 'requestedAt',
       key: 'requestedAt',
       render: (value: string | undefined) => formatDate(value),
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       render: (_: unknown, record: SuperadminBillingRequest) => (
         <Space wrap>
@@ -665,7 +682,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               setBillingRequestModalOpen(true);
             }}
           >
-            Gestionar
+            {t('admin.superadmin.manage')}
           </Button>
           {record.organization?.documentId ? (
             <Button
@@ -680,7 +697,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 }
               }}
             >
-              Abrir org
+              {t('admin.superadmin.openOrg')}
             </Button>
           ) : null}
           {record.organization?.documentId ? (
@@ -689,7 +706,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="primary"
               onClick={() => openOrganizationEditorFromBillingRequest(record)}
             >
-              Activar plan
+              {t('admin.superadmin.activatePlan')}
             </Button>
           ) : null}
         </Space>
@@ -699,47 +716,47 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const membershipColumns = [
     {
-      title: 'Usuario',
+      title: t('admin.superadmin.colUser'),
       key: 'user',
       render: (_: unknown, record: SuperadminMembership) => (
         <div className="flex flex-col">
-          <Text strong>{record.user?.username || 'Usuario sin nombre'}</Text>
+          <Text strong>{record.user?.username || t('admin.superadmin.userNoName')}</Text>
           <Text type="secondary" className="text-xs">
-            {record.user?.email || 'Sin email'}
+            {record.user?.email || t('admin.superadmin.noEmail')}
           </Text>
         </div>
       ),
     },
     {
-      title: 'Rol',
+      title: t('admin.team.colRole'),
       key: 'role',
       render: (_: unknown, record: SuperadminMembership) => (
         <Space size={6}>
           {record.user?.isSuperAdmin ? <Tag color="magenta">Superadmin</Tag> : null}
-          <Tag color="blue">{record.role?.name || 'Sin rol'}</Tag>
+          <Tag color="blue">{record.role?.name || t('admin.team.noRole')}</Tag>
         </Space>
       ),
     },
     {
-      title: 'Estado',
+      title: t('admin.team.colStatus'),
       key: 'status',
       render: (_: unknown, record: SuperadminMembership) => (
         <Space size={6}>
           <Tag color={record.isActive ? 'green' : 'default'}>
-            {record.isActive ? 'Activa' : 'Inactiva'}
+            {record.isActive ? t('admin.superadmin.opActive') : t('admin.superadmin.opInactive')}
           </Tag>
-          {record.user?.blocked ? <Tag color="red">Usuario bloqueado</Tag> : null}
+          {record.user?.blocked ? <Tag color="red">{t('admin.superadmin.blockedUser')}</Tag> : null}
         </Space>
       ),
     },
     {
-      title: 'Creada',
+      title: t('admin.superadmin.colCreated'),
       dataIndex: 'createdAt',
       key: 'createdAt',
       render: (value: string | undefined) => formatDate(value),
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       render: (_: unknown, record: SuperadminMembership) => (
         <Space wrap>
@@ -757,9 +774,9 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                   membershipDocumentId: record.documentId,
                   roleDocumentId,
                 });
-                message.success('Rol actualizado');
+                message.success(t('admin.superadmin.roleUpdatedOk'));
               } catch (error: any) {
-                message.error(error?.response?.data?.error?.message || 'No se pudo actualizar el rol');
+                message.error(error?.response?.data?.error?.message || t('admin.superadmin.roleUpdateFailed'));
               }
             }}
           />
@@ -769,15 +786,15 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               onClick={async () => {
                 try {
                   await membershipActions.deactivate.mutateAsync(record.documentId);
-                  message.success('Membresía desactivada');
+                  message.success(t('admin.superadmin.memDeactivatedOk'));
                 } catch (error: any) {
                   message.error(
-                    error?.response?.data?.error?.message || 'No se pudo desactivar la membresía',
+                    error?.response?.data?.error?.message || t('admin.superadmin.memDeactivateFailed'),
                   );
                 }
               }}
             >
-              Desactivar
+              {t('admin.team.deactivateOk')}
             </Button>
           ) : (
             <Button
@@ -785,26 +802,26 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               onClick={async () => {
                 try {
                   await membershipActions.reactivate.mutateAsync(record.documentId);
-                  message.success('Membresía reactivada');
+                  message.success(t('admin.superadmin.memReactivatedOk'));
                 } catch (error: any) {
                   message.error(
-                    error?.response?.data?.error?.message || 'No se pudo reactivar la membresía',
+                    error?.response?.data?.error?.message || t('admin.superadmin.memReactivateFailed'),
                   );
                 }
               }}
             >
-              Reactivar
+              {t('admin.team.reactivateOk')}
             </Button>
           )}
           <Popconfirm
-            title="¿Eliminar membresía?"
-            description="Esta acción removerá el acceso del usuario a la organización."
+            title={t('admin.superadmin.memRemoveTitle')}
+            description={t('admin.superadmin.memRemoveBody')}
             onConfirm={async () => {
               try {
                 await membershipActions.remove.mutateAsync(record.documentId);
-                message.success('Membresía eliminada');
+                message.success(t('admin.superadmin.memRemovedOk'));
               } catch (error: any) {
-                message.error(error?.response?.data?.error?.message || 'No se pudo eliminar la membresía');
+                message.error(error?.response?.data?.error?.message || t('admin.superadmin.memRemoveFailed'));
               }
             }}
           >
@@ -817,29 +834,29 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const invitationColumns = [
     {
-      title: 'Email',
+      title: t('admin.superadmin.colEmailEn'),
       dataIndex: 'email',
       key: 'email',
     },
     {
-      title: 'Rol sugerido',
+      title: t('admin.superadmin.colSuggestedRole'),
       key: 'role',
-      render: (_: unknown, record: SuperadminInvitation) => record.role?.name || 'Sin rol',
+      render: (_: unknown, record: SuperadminInvitation) => record.role?.name || t('admin.team.noRole'),
     },
     {
-      title: 'Invitada por',
+      title: t('admin.superadmin.colInvitedBy'),
       key: 'invitedBy',
       render: (_: unknown, record: SuperadminInvitation) =>
         record.invitedBy?.email || record.invitedBy?.username || '-',
     },
     {
-      title: 'Fecha',
+      title: t('admin.team.colDate'),
       dataIndex: 'invitedAt',
       key: 'invitedAt',
       render: (value: string | undefined) => formatDate(value),
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       render: (_: unknown, record: SuperadminInvitation) => (
         <Space wrap>
@@ -849,28 +866,28 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             onClick={async () => {
               try {
                 await invitationActions.resend.mutateAsync(record.documentId);
-                message.success(`Invitación reenviada a ${record.email}`);
+                message.success(t('admin.team.invitationResent', { email: record.email }));
               } catch (error: any) {
-                message.error(error?.response?.data?.error?.message || 'No se pudo reenviar la invitación');
+                message.error(error?.response?.data?.error?.message || t('admin.superadmin.resendFailed'));
               }
             }}
           >
-            Reenviar
+            {t('admin.team.resend')}
           </Button>
           <Popconfirm
-            title="Cancelar invitación"
-            description={`Se cancelará la invitación para ${record.email}.`}
+            title={t('admin.superadmin.cancelInvitation')}
+            description={t('admin.superadmin.cancelInvitationBody', { email: record.email })}
             onConfirm={async () => {
               try {
                 await invitationActions.cancel.mutateAsync(record.documentId);
-                message.success(`Invitación cancelada para ${record.email}`);
+                message.success(t('admin.team.invitationCancelledFor', { email: record.email }));
               } catch (error: any) {
-                message.error(error?.response?.data?.error?.message || 'No se pudo cancelar la invitación');
+                message.error(error?.response?.data?.error?.message || t('admin.superadmin.cancelInvitationFailed'));
               }
             }}
           >
             <Button size="small" icon={<StopOutlined />}>
-              Cancelar
+              {t('common.cancel')}
             </Button>
           </Popconfirm>
         </Space>
@@ -880,13 +897,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
 
   const auditLogColumns = [
     {
-      title: 'Fecha',
+      title: t('admin.team.colDate'),
       dataIndex: 'createdAt',
       key: 'createdAt',
       render: (value: string | undefined) => formatDate(value),
     },
     {
-      title: 'Acción',
+      title: t('admin.superadmin.colAction'),
       dataIndex: 'action',
       key: 'action',
       render: (_value: string, record: SuperadminAuditLog) => {
@@ -905,22 +922,22 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       },
     },
     {
-      title: 'Objetivo',
+      title: t('admin.superadmin.colTarget'),
       key: 'target',
       render: (_: unknown, record: SuperadminAuditLog) => record.targetLabel || record.targetType || '-',
     },
     {
-      title: 'Actor',
+      title: t('admin.superadmin.colActor'),
       key: 'actor',
       render: (_: unknown, record: SuperadminAuditLog) =>
         record.actor?.email || record.actor?.username || '-',
     },
     {
-      title: 'Detalle',
+      title: t('admin.superadmin.colDetail'),
       key: 'details',
       render: (_: unknown, record: SuperadminAuditLog) => (
         <Button size="small" icon={<EyeOutlined />} onClick={() => setSelectedAuditLog(record)}>
-          Ver detalle
+          {t('admin.superadmin.viewDetail')}
         </Button>
       ),
     },
@@ -931,14 +948,14 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 space-y-2">
           <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
-            Volver
+            {t('common.back')}
           </Button>
           <div>
             <Title level={2} className="!mb-1">
-              Panel Superadmin
+              {t('admin.superadmin.pageTitle')}
             </Title>
             <Paragraph type="secondary" className="!mb-0">
-              Consulta organizaciones, membresías e invitaciones globales del servicio.
+              {t('admin.superadmin.pageSubtitle')}
             </Paragraph>
           </div>
         </div>
@@ -946,7 +963,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           <Space>
             <SafetyCertificateOutlined className="text-fuchsia-600" />
             <Text strong>{organizations.length}</Text>
-            <Text type="secondary">organizaciones visibles</Text>
+            <Text type="secondary">{t('admin.superadmin.orgsVisible')}</Text>
           </Space>
         </Card>
       </div>
@@ -955,15 +972,17 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
         <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <Title level={4} className="!mb-1">
-              Solicitudes de upgrade
+              {t('admin.superadmin.requestsTitle')}
             </Title>
             <Paragraph type="secondary" className="!mb-0">
-              Gestiona solicitudes manuales de Growth y Enterprise antes de aplicar el cambio de plan.
+              {t('admin.superadmin.requestsSubtitle')}
             </Paragraph>
           </div>
           <Space>
             <Tag color="gold">
-              Pendientes: {(billingRequestsQuery.data || []).filter(item => item.status === 'pending').length}
+              {t('admin.superadmin.pendingCount', {
+                count: (billingRequestsQuery.data || []).filter(item => item.status === 'pending').length,
+              })}
             </Tag>
             {billingRequestsQuery.isFetching ? <Spin size="small" /> : null}
           </Space>
@@ -977,7 +996,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           pagination={{ pageSize: 6 }}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Empty description="No hay solicitudes comerciales registradas." />,
+            emptyText: <Empty description={t('admin.superadmin.requestsEmpty')} />,
           }}
         />
       </Card>
@@ -987,20 +1006,20 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           <Input
             allowClear
             prefix={<SearchOutlined />}
-            placeholder="Buscar por organización o slug"
+            placeholder={t('admin.superadmin.searchPlaceholder')}
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             className="w-full md:max-w-md"
           />
           <Select<ExpiryFilter>
-            aria-label="Filtrar por vencimiento del plan"
+            aria-label={t('admin.superadmin.expiryFilterAria')}
             value={expiryFilter}
             onChange={setExpiryFilter}
             className="w-full md:w-60"
             options={[
-              { label: 'Todos los vencimientos', value: 'all' },
-              { label: 'Por vencer (7 días)', value: 'expiring' },
-              { label: 'Vencidos', value: 'expired' },
+              { label: t('admin.superadmin.expiryAll'), value: 'all' },
+              { label: t('admin.superadmin.expiryExpiring'), value: 'expiring' },
+              { label: t('admin.superadmin.expiryExpired'), value: 'expired' },
             ]}
           />
           {isFetching ? <Spin size="small" /> : null}
@@ -1014,13 +1033,17 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
           pagination={{ pageSize: 8 }}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Empty description="No hay organizaciones para mostrar." />,
+            emptyText: <Empty description={t('admin.superadmin.orgsEmpty')} />,
           }}
         />
       </Card>
 
       <Drawer
-        title={selectedOrganization ? `Detalle: ${selectedOrganization.name}` : 'Detalle de organización'}
+        title={
+          selectedOrganization
+            ? t('admin.superadmin.detailOf', { name: selectedOrganization.name })
+            : t('admin.superadmin.detailTitle')
+        }
         open={Boolean(selectedOrganization)}
         onClose={() => setSelectedOrganization(null)}
         size="min(920px, 100vw)"
@@ -1042,83 +1065,83 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                     openOrganizationEditor(selectedOrganization);
                   }}
                 >
-                  Editar organización
+                  {t('admin.projects.editOrganization')}
                 </Button>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                 <div>
-                  <Text type="secondary">Slug</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldSlug')}</Text>
                   <div className="font-semibold">{selectedOrganization.slug}</div>
                 </div>
                 <div>
-                  <Text type="secondary">Plan</Text>
+                  <Text type="secondary">{t('admin.superadmin.colPlan')}</Text>
                   <div className="font-semibold">{formatPlanLabel(selectedOrganization.plan)}</div>
                 </div>
                 <div>
-                  <Text type="secondary">Estado operativo</Text>
+                  <Text type="secondary">{t('admin.superadmin.colOpStatus')}</Text>
                   <div className="font-semibold">
                     {formatOperationalStatusLabel(selectedOrganization.status)}
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Estado del plan</Text>
+                  <Text type="secondary">{t('admin.superadmin.colPlanStatus')}</Text>
                   <div className="font-semibold">
                     {formatPlanStatusLabel(selectedOrganization.planStatus)}
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Actualizada</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldUpdated')}</Text>
                   <div className="font-semibold">{formatDate(selectedOrganization.updatedAt)}</div>
                 </div>
                 <div>
-                  <Text type="secondary">Vence el plan</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldPlanExpires')}</Text>
                   <div className="flex flex-wrap items-center gap-2 font-semibold">
                     {formatDate(selectedOrganization.planExpiresAt || undefined)}
                     <PlanExpiryTag organization={selectedOrganization} />
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Fin de gracia</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldGraceEnd')}</Text>
                   <div className="font-semibold">
                     {formatDate(selectedOrganization.gracePeriodEndsAt || undefined)}
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Limite IA</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldAiLimit')}</Text>
                   <div className="font-semibold">
                     {typeof selectedOrganization.aiLimit === 'number'
                       ? selectedOrganization.aiLimit
-                      : 'Por plan'}
+                      : t('admin.superadmin.byPlan')}
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Uso IA mensual</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldAiUsage')}</Text>
                   <div className="font-semibold">{selectedOrganization.aiUsageThisMonth || 0}</div>
                 </div>
                 <div>
-                  <Text type="secondary">Limite exportaciones</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldExportLimit')}</Text>
                   <div className="font-semibold">
                     {typeof selectedOrganization.exportLimitMonthly === 'number'
                       ? selectedOrganization.exportLimitMonthly
-                      : 'Por plan'}
+                      : t('admin.superadmin.byPlan')}
                   </div>
                 </div>
                 <div>
-                  <Text type="secondary">Uso exportaciones</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldExportUsage')}</Text>
                   <div className="font-semibold">{selectedOrganization.exportUsageThisMonth || 0}</div>
                 </div>
                 <div>
-                  <Text type="secondary">Telefono</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldPhone')}</Text>
                   <div className="font-semibold">{selectedOrganization.contactNumber || '-'}</div>
                 </div>
                 <div className="md:col-span-3">
-                  <Text type="secondary">Notas de billing</Text>
+                  <Text type="secondary">{t('admin.superadmin.fieldBillingNotes')}</Text>
                   <div className="font-semibold">{selectedOrganization.billingNotes || '-'}</div>
                 </div>
               </div>
             </Card>
 
-            <Card title="Nueva invitación">
+            <Card title={t('admin.superadmin.newInvitation')}>
               <Form
                 form={inviteForm}
                 layout="vertical"
@@ -1128,27 +1151,27 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                       email: String(values.email || '').trim().toLowerCase(),
                       roleDocumentId: String(values.roleDocumentId || ''),
                     });
-                    message.success('Invitación creada');
+                    message.success(t('admin.team.invitationCreated'));
                     inviteForm.setFieldValue('email', '');
                   } catch (error: any) {
-                    message.error(error?.response?.data?.error?.message || 'No se pudo crear la invitación');
+                    message.error(error?.response?.data?.error?.message || t('admin.superadmin.inviteFailed'));
                   }
                 }}
               >
                 <div className="grid gap-4 md:grid-cols-[1fr_220px_auto]">
                   <Form.Item
-                    label="Correo"
+                    label={t('admin.team.colEmail')}
                     name="email"
                     className="mb-0"
-                    rules={[{ required: true, message: 'Ingresa un correo' }]}
+                    rules={[{ required: true, message: t('admin.superadmin.emailRequired') }]}
                   >
-                    <Input placeholder="usuario@correo.com" />
+                    <Input placeholder={t('admin.superadmin.emailPlaceholder')} />
                   </Form.Item>
                   <Form.Item
-                    label="Rol"
+                    label={t('admin.team.colRole')}
                     name="roleDocumentId"
                     className="mb-0"
-                    rules={[{ required: true, message: 'Selecciona un rol' }]}
+                    rules={[{ required: true, message: t('admin.superadmin.roleRequired') }]}
                   >
                     <Select
                       options={(membershipsQuery.data?.availableRoles || []).map((role) => ({
@@ -1159,19 +1182,19 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                   </Form.Item>
                   <Form.Item label=" " className="mb-0">
                     <Button type="primary" htmlType="submit" loading={invitationActions.invite.isPending}>
-                      Invitar
+                      {t('admin.team.invite')}
                     </Button>
                   </Form.Item>
                 </div>
               </Form>
             </Card>
 
-            <Card title="Membresías">
+            <Card title={t('admin.superadmin.membershipsTitle')}>
               <Alert
                 type="info"
                 showIcon
-                title="Como leer los estados"
-                description="Membresía inactiva: bloquea solo a ese usuario. Organización inactiva: suspende a todos los miembros de la organización hasta reactivarla."
+                title={t('admin.superadmin.statesHelpTitle')}
+                description={t('admin.superadmin.statesHelpBody')}
                 className="mb-4 rounded-2xl"
               />
               <Table
@@ -1182,12 +1205,12 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
-                  emptyText: <Empty description="No hay membresías en esta organización." />,
+                  emptyText: <Empty description={t('admin.superadmin.membershipsEmpty')} />,
                 }}
               />
             </Card>
 
-            <Card title="Invitaciones pendientes">
+            <Card title={t('admin.team.pendingInvites')}>
               <Table
                 rowKey="documentId"
                 columns={invitationColumns}
@@ -1196,12 +1219,12 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
-                  emptyText: <Empty description="No hay invitaciones pendientes." />,
+                  emptyText: <Empty description={t('admin.team.noInvites')} />,
                 }}
               />
             </Card>
 
-            <Card title="Auditoría reciente">
+            <Card title={t('admin.superadmin.auditTitle')}>
               <Table
                 rowKey="documentId"
                 columns={auditLogColumns}
@@ -1210,7 +1233,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 scroll={{ x: 'max-content' }}
                 pagination={false}
                 locale={{
-                  emptyText: <Empty description="No hay eventos de auditoría todavía." />,
+                  emptyText: <Empty description={t('admin.superadmin.auditEmpty')} />,
                 }}
               />
             </Card>
@@ -1219,7 +1242,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       </Drawer>
 
       <Modal
-        title="Detalle de auditoria"
+        title={t('admin.superadmin.auditDetailTitle')}
         open={Boolean(selectedAuditLog)}
         onCancel={() => setSelectedAuditLog(null)}
         footer={null}
@@ -1232,33 +1255,33 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               showIcon
               className="rounded-2xl"
               title={formatAuditActionLabel(selectedAuditLog.action)}
-              description={formatAuditSummary(selectedAuditLog) || 'Sin resumen adicional.'}
+              description={formatAuditSummary(selectedAuditLog) || t('admin.superadmin.noExtraSummary')}
             />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <Text type="secondary">Fecha</Text>
+                <Text type="secondary">{t('admin.team.colDate')}</Text>
                 <div className="font-semibold">{formatDate(selectedAuditLog.createdAt)}</div>
               </div>
               <div>
-                <Text type="secondary">Actor</Text>
+                <Text type="secondary">{t('admin.superadmin.colActor')}</Text>
                 <div className="font-semibold">
                   {selectedAuditLog.actor?.email || selectedAuditLog.actor?.username || '-'}
                 </div>
               </div>
               <div>
-                <Text type="secondary">Objetivo</Text>
+                <Text type="secondary">{t('admin.superadmin.colTarget')}</Text>
                 <div className="font-semibold">
                   {selectedAuditLog.targetLabel || selectedAuditLog.targetType || '-'}
                 </div>
               </div>
               <div>
-                <Text type="secondary">Tipo interno</Text>
+                <Text type="secondary">{t('admin.superadmin.fieldInternalType')}</Text>
                 <div className="font-semibold">{selectedAuditLog.action || '-'}</div>
               </div>
             </div>
 
-            <Card title="Campos registrados" size="small">
+            <Card title={t('admin.superadmin.recordedFields')} size="small">
               {selectedAuditLog.details && Object.keys(selectedAuditLog.details).length > 0 ? (
                 <div className="space-y-4">
                   {getAuditChangeGroups(selectedAuditLog.details).map((group, index) => {
@@ -1291,7 +1314,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                           <div className="mt-3 grid gap-3 md:grid-cols-2">
                             <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-3">
                               <Tag color="red" className="mb-2">
-                                Anterior
+                                {t('admin.superadmin.previous')}
                               </Tag>
                               {previousMultiline ? (
                                 <pre className="overflow-auto rounded-lg bg-white/80 p-3 text-xs text-slate-700">
@@ -1305,7 +1328,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                             </div>
                             <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
                               <Tag color="green" className="mb-2">
-                                Nuevo
+                                {t('admin.superadmin.next')}
                               </Tag>
                               {nextMultiline ? (
                                 <pre className="overflow-auto rounded-lg bg-white/80 p-3 text-xs text-slate-700">
@@ -1330,7 +1353,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                   })}
                 </div>
               ) : (
-                <Empty description="Este evento no tiene detalles adicionales." />
+                <Empty description={t('admin.superadmin.noEventDetails')} />
               )}
             </Card>
           </div>
@@ -1338,7 +1361,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       </Modal>
 
       <Modal
-        title="Gestionar solicitud comercial"
+        title={t('admin.superadmin.manageRequestTitle')}
         open={billingRequestModalOpen}
         onCancel={() => {
           setBillingRequestModalOpen(false);
@@ -1358,19 +1381,17 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               statusNotes: String(values.statusNotes || '').trim() || null,
             });
 
-            message.success('Solicitud comercial actualizada');
+            message.success(t('admin.superadmin.requestUpdatedOk'));
             setBillingRequestModalOpen(false);
             setSelectedBillingRequest(null);
             billingRequestForm.resetFields();
           } catch (error: any) {
             if (error?.response?.data?.error?.details?.code === 'BILLING_REQUEST_PLAN_NOT_APPLIED') {
-              message.error(
-                'No se puede completar la solicitud: la organización todavía no tiene el plan solicitado.',
-              );
+              message.error(t('admin.superadmin.requestPlanNotApplied'));
               return;
             }
             message.error(
-              error?.response?.data?.error?.message || error?.message || 'No se pudo actualizar la solicitud',
+              error?.response?.data?.error?.message || error?.message || t('admin.superadmin.requestUpdateFailed'),
             );
           }
         }}
@@ -1383,13 +1404,21 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="info"
               showIcon
               className="rounded-2xl"
-              title={`Solicitud para ${selectedBillingRequest.organization?.name || 'organización sin nombre'}`}
-              description={`Plan solicitado: ${formatPlanLabel(selectedBillingRequest.requestedPlan)}. Solicitado por ${selectedBillingRequest.requestedBy?.email || selectedBillingRequest.requestedBy?.username || 'usuario desconocido'}.`}
+              title={t('admin.superadmin.requestFor', {
+                name: selectedBillingRequest.organization?.name || t('admin.superadmin.unnamedOrg'),
+              })}
+              description={t('admin.superadmin.requestedBy', {
+                plan: formatPlanLabel(selectedBillingRequest.requestedPlan),
+                user:
+                  selectedBillingRequest.requestedBy?.email ||
+                  selectedBillingRequest.requestedBy?.username ||
+                  t('admin.superadmin.unknownUser'),
+              })}
             />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <Text type="secondary">Contexto de límite</Text>
+                <Text type="secondary">{t('admin.superadmin.limitContext')}</Text>
                 <div className="font-semibold">
                   {typeof selectedBillingRequest.currentCount === 'number' &&
                   typeof selectedBillingRequest.limitValue === 'number'
@@ -1398,13 +1427,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 </div>
               </div>
               <div>
-                <Text type="secondary">Precio estimado</Text>
+                <Text type="secondary">{t('admin.superadmin.estimatedPrice')}</Text>
                 <div className="font-semibold">
                   {formatBillingRequestPrice(selectedBillingRequest)}
                 </div>
               </div>
               <div className="md:col-span-2">
-                <Text type="secondary">Notas del usuario</Text>
+                <Text type="secondary">{t('admin.superadmin.userNotes')}</Text>
                 <div className="font-semibold">{selectedBillingRequest.notes || '-'}</div>
               </div>
             </div>
@@ -1413,63 +1442,63 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               type="warning"
               showIcon
               className="rounded-2xl"
-              title="Siguiente paso sugerido"
-              description="Cuando confirmes el pago, abre la organización para aplicar el plan solicitado, definir vencimiento y dejar el estado del plan en activo."
+              title={t('admin.superadmin.nextStepTitle')}
+              description={t('admin.superadmin.nextStepBody')}
             />
 
             <Form form={billingRequestForm} layout="vertical">
               <div className="grid gap-4 md:grid-cols-2">
                 <Form.Item
-                  label="Estado comercial"
+                  label={t('admin.superadmin.commercialStatus')}
                   name="status"
-                  rules={[{ required: true, message: 'Selecciona un estado' }]}
+                  rules={[{ required: true, message: t('admin.superadmin.selectStatus') }]}
                 >
                   <Select
                     options={[
-                      { label: 'Pendiente', value: 'pending' },
-                      { label: 'Contactado', value: 'contacted' },
-                      { label: 'Aprobado', value: 'approved' },
-                      { label: 'Rechazado', value: 'rejected' },
-                      { label: 'Completado', value: 'fulfilled' },
+                      { label: t('admin.superadmin.reqPending'), value: 'pending' },
+                      { label: t('admin.superadmin.reqContacted'), value: 'contacted' },
+                      { label: t('admin.superadmin.reqApproved'), value: 'approved' },
+                      { label: t('admin.superadmin.reqRejected'), value: 'rejected' },
+                      { label: t('admin.superadmin.reqFulfilled'), value: 'fulfilled' },
                     ]}
                   />
                 </Form.Item>
-                <Form.Item label="Metodo de pago" name="paymentMethod">
+                <Form.Item label={t('admin.superadmin.paymentMethod')} name="paymentMethod">
                   <Select
                     allowClear
                     options={[
-                      { label: 'Transferencia', value: 'manual_transfer' },
+                      { label: t('admin.superadmin.payTransfer'), value: 'manual_transfer' },
                       { label: 'Nequi', value: 'nequi' },
                       { label: 'WhatsApp', value: 'whatsapp' },
                       { label: 'Wompi', value: 'wompi' },
                       { label: 'Mercado Pago', value: 'mercadopago' },
-                      { label: 'Otro', value: 'other' },
+                      { label: t('admin.superadmin.payOther'), value: 'other' },
                     ]}
                   />
                 </Form.Item>
               </div>
 
-              <Form.Item label="Referencia externa" name="externalReference">
-                <Input placeholder="Numero de comprobante, id de pago o nota corta" />
+              <Form.Item label={t('admin.superadmin.externalReference')} name="externalReference">
+                <Input placeholder={t('admin.superadmin.externalReferencePlaceholder')} />
               </Form.Item>
 
-              <Form.Item label="Notas internas" name="statusNotes">
+              <Form.Item label={t('admin.superadmin.internalNotes')} name="statusNotes">
                 <VoiceTextArea voiceSessionKey={`${selectedOrganization?.documentId || ""}:${selectedBillingRequest?.documentId || ""}:${billingRequestModalOpen}:${organizationModalOpen}`}
                   rows={4}
-                  placeholder="Ej. Pago confirmado por Nequi, pendiente activar Growth y responder por WhatsApp."
+                  placeholder={t('admin.superadmin.internalNotesPlaceholder')}
                 />
               </Form.Item>
             </Form>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <Text type="secondary">Ultimo estado</Text>
+                <Text type="secondary">{t('admin.superadmin.lastStatus')}</Text>
                 <div className="font-semibold">
                   {formatBillingRequestStatusLabel(selectedBillingRequest.status)}
                 </div>
               </div>
               <div>
-                <Text type="secondary">Gestionado por</Text>
+                <Text type="secondary">{t('admin.superadmin.handledBy')}</Text>
                 <div className="font-semibold">
                   {selectedBillingRequest.handledBy?.email ||
                     selectedBillingRequest.handledBy?.username ||
@@ -1477,13 +1506,13 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 </div>
               </div>
               <div>
-                <Text type="secondary">Gestionado el</Text>
+                <Text type="secondary">{t('admin.superadmin.handledAt')}</Text>
                 <div className="font-semibold">
                   {formatDate(selectedBillingRequest.handledAt || undefined)}
                 </div>
               </div>
               <div>
-                <Text type="secondary">Metodo actual</Text>
+                <Text type="secondary">{t('admin.superadmin.currentMethod')}</Text>
                 <div className="font-semibold">
                   {formatPaymentMethodLabel(selectedBillingRequest.paymentMethod)}
                 </div>
@@ -1495,7 +1524,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 type="primary"
                 onClick={() => openOrganizationEditorFromBillingRequest(selectedBillingRequest)}
               >
-                Abrir organización y aplicar plan
+                {t('admin.superadmin.openOrgApply')}
               </Button>
             </div>
           </div>
@@ -1503,7 +1532,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
       </Modal>
 
       <Modal
-        title="Editar organización"
+        title={t('admin.projects.editOrganization')}
         open={organizationModalOpen}
         onCancel={closeOrganizationModal}
         footer={null}
@@ -1530,7 +1559,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                 paymentMethod: values.paymentMethod || null,
                 externalReference: String(values.externalReference || '').trim() || null,
               });
-              message.success('Organización actualizada');
+              message.success(t('admin.superadmin.orgUpdatedOk'));
               const savedPlan =
                 updatedOrganizations.find(
                   (organization) => organization.documentId === selectedOrganization?.documentId,
@@ -1564,7 +1593,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
                           billingRequestActivationContext.requestedPlan,
                         )
                       : billingRequestError?.response?.data?.error?.message ||
-                          'El plan se aplicó, pero no pudimos marcar la solicitud como completada.',
+                          t('admin.superadmin.planAppliedNotCompleted'),
                   );
                 }
               }
@@ -1575,7 +1604,7 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
               );
               closeOrganizationModal();
             } catch (error: any) {
-              message.error(error?.response?.data?.error?.message || 'No se pudo actualizar la organización');
+              message.error(error?.response?.data?.error?.message || t('admin.superadmin.orgUpdateFailed'));
             }
           }}
         >
@@ -1583,8 +1612,11 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             <Alert
               type="success"
               showIcon
-              title="Activación guiada desde una solicitud comercial"
-              description={`Plan solicitado: ${formatPlanLabel(billingRequestActivationContext.requestedPlan)}. Al guardar con ese plan o uno superior, también marcaremos la solicitud de ${billingRequestActivationContext.organization?.name || 'la organización'} como completada.`}
+              title={t('admin.superadmin.guidedTitle')}
+              description={t('admin.superadmin.guidedBody', {
+                plan: formatPlanLabel(billingRequestActivationContext.requestedPlan),
+                org: billingRequestActivationContext.organization?.name || t('admin.superadmin.theOrganization'),
+              })}
               className="mb-4 rounded-2xl"
             />
           ) : null}
@@ -1594,21 +1626,23 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             <Alert
               type="warning"
               showIcon
-              title={`El plan elegido no cubre el solicitado (${formatPlanLabel(billingRequestActivationContext.requestedPlan)}). Si guardas así, la solicitud seguirá pendiente.`}
+              title={t('admin.superadmin.planNotCovering', {
+                plan: formatPlanLabel(billingRequestActivationContext.requestedPlan),
+              })}
               className="mb-4 rounded-2xl"
             />
           ) : null}
           <Alert
             type="info"
             showIcon
-            title="Impacto del estado operativo"
-            description="Si marcas la organización como inactiva, se suspende el acceso de todos sus miembros. Al volverla a activa, recuperan sus funcionalidades sin restauraciones manuales."
+            title={t('admin.superadmin.impactTitle')}
+            description={t('admin.superadmin.impactBody')}
             className="mb-4 rounded-2xl"
           />
           <Form.Item
-            label="Plan"
+            label={t('admin.superadmin.colPlan')}
             name="plan"
-            rules={[{ required: true, message: 'Selecciona un plan' }]}
+            rules={[{ required: true, message: t('admin.superadmin.selectPlan') }]}
           >
             <Select
               options={[
@@ -1619,80 +1653,84 @@ export default function SuperadminView({ onBack }: { onBack: () => void }) {
             />
           </Form.Item>
           <Form.Item
-            label="Estado operativo"
+            label={t('admin.superadmin.colOpStatus')}
             name="status"
-            rules={[{ required: true, message: 'Selecciona un estado' }]}
+            rules={[{ required: true, message: t('admin.superadmin.selectStatus') }]}
           >
             <Select
               options={[
-                { label: 'Activa', value: 'active' },
-                { label: 'Inactiva', value: 'inactive' },
+                { label: t('admin.superadmin.opActive'), value: 'active' },
+                { label: t('admin.superadmin.opInactive'), value: 'inactive' },
               ]}
             />
           </Form.Item>
           <Form.Item
-            label="Estado del plan"
+            label={t('admin.superadmin.colPlanStatus')}
             name="planStatus"
-            rules={[{ required: true, message: 'Selecciona el estado del plan' }]}
+            rules={[{ required: true, message: t('admin.superadmin.selectPlanStatus') }]}
           >
             <Select
               options={[
-                { label: 'Activo', value: 'active' },
-                { label: 'Past due', value: 'past_due' },
-                { label: 'Cancelado', value: 'canceled' },
+                { label: t('admin.superadmin.planActive'), value: 'active' },
+                { label: t('admin.superadmin.planPastDue'), value: 'past_due' },
+                { label: t('admin.superadmin.planCanceled'), value: 'canceled' },
               ]}
             />
           </Form.Item>
           <Form.Item
-            label="Vencimiento del plan"
+            label={t('admin.superadmin.planExpiresLabel')}
             name="planExpiresAt"
-            extra="Al vencer, el plan no cambia solo: se avisa al Owner y tú decides."
+            extra={t('admin.superadmin.planExpiresExtra')}
           >
-            <DatePicker showTime className="w-full" format="DD/MM/YYYY HH:mm" />
+            <DatePicker showTime className="w-full" format={dateTimeFormat()} />
           </Form.Item>
-          <Form.Item label="Fin de período de gracia" name="gracePeriodEndsAt">
-            <DatePicker showTime className="w-full" format="DD/MM/YYYY HH:mm" />
+          <Form.Item label={t('admin.superadmin.graceEndLabel')} name="gracePeriodEndsAt">
+            <DatePicker showTime className="w-full" format={dateTimeFormat()} />
           </Form.Item>
-          <Form.Item label="Limite mensual IA" name="aiLimit" extra="Dejalo vacio para usar el cupo del plan.">
+          <Form.Item
+            label={t('admin.superadmin.aiLimitLabel')}
+            name="aiLimit"
+            extra={t('admin.superadmin.leaveEmpty')}
+          >
             <InputNumber min={0} precision={0} className="w-full" />
           </Form.Item>
           <Form.Item
-            label="Limite mensual de exportaciones"
+            label={t('admin.superadmin.exportLimitLabel')}
             name="exportLimitMonthly"
-            extra="Dejalo vacio para usar el cupo del plan."
+            extra={t('admin.superadmin.leaveEmpty')}
           >
             <InputNumber min={0} precision={0} className="w-full" />
           </Form.Item>
           <Form.Item
-            label="Telefono de contacto"
+            label={t('admin.superadmin.contactPhoneLabel')}
             name="contactNumber"
-            extra="Se actualiza sobre la cuenta owner de la organización."
+            extra={t('admin.superadmin.contactPhoneExtra')}
           >
             <Input placeholder="+57 300 123 4567" />
           </Form.Item>
-          <Form.Item label="Metodo de pago" name="paymentMethod">
+          <Form.Item label={t('admin.superadmin.paymentMethod')} name="paymentMethod">
             <Select
               allowClear
               options={[
-                { label: 'Transferencia manual', value: 'manual_transfer' },
+                { label: t('admin.superadmin.payManualTransfer'), value: 'manual_transfer' },
                 { label: 'Nequi', value: 'nequi' },
                 { label: 'WhatsApp', value: 'whatsapp' },
                 { label: 'Wompi', value: 'wompi' },
                 { label: 'MercadoPago', value: 'mercadopago' },
-                { label: 'Otro', value: 'other' },
+                { label: t('admin.superadmin.payOther'), value: 'other' },
               ]}
             />
           </Form.Item>
-          <Form.Item label="Referencia externa" name="externalReference">
-            <Input placeholder="Ej: pago mayo, recibo 001, conversacion WA" />
+          <Form.Item label={t('admin.superadmin.externalReference')} name="externalReference">
+            <Input placeholder={t('admin.superadmin.externalRefPlaceholder')} />
           </Form.Item>
-          <Form.Item label="Notas internas de billing" name="billingNotes">
-            <VoiceTextArea voiceSessionKey={`${selectedOrganization?.documentId || ""}:${selectedBillingRequest?.documentId || ""}:${billingRequestModalOpen}:${organizationModalOpen}`} rows={4} placeholder="Notas manuales sobre cobro, acuerdo, renovacion o seguimiento." />
+          <Form.Item label={t('admin.superadmin.billingNotesLabel')} name="billingNotes">
+            <VoiceTextArea voiceSessionKey={`${selectedOrganization?.documentId || ""}:${selectedBillingRequest?.documentId || ""}:${billingRequestModalOpen}:${organizationModalOpen}`} rows={4} placeholder={t('admin.superadmin.billingNotesPlaceholder')} />
           </Form.Item>
           <div className="flex justify-end gap-3">
-            <Button onClick={closeOrganizationModal}>Cancelar</Button>
+            <Button onClick={closeOrganizationModal}>{t('common.cancel')}</Button>
             <Button type="primary" htmlType="submit" loading={organizationActions.updateOrganization.isPending}>
-              Guardar
+              {t('common.save')}
             </Button>
           </div>
         </Form>

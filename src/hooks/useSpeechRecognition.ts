@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { currentLocale, tr } from '../i18n/format';
 
 type RecognitionResult = { isFinal: boolean; [index: number]: { transcript: string } };
 type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
@@ -30,27 +31,26 @@ const NO_RESULT_TIMEOUT_MS = 15000;
 function isEdge() {
   return typeof navigator !== 'undefined' && /\bEdg\//.test(navigator.userAgent);
 }
-const EDGE_NETWORK_HINT = ' En Microsoft Edge este servicio presenta fallos: prueba con Google Chrome.';
 function noResultMessage(heard: boolean, edge: boolean) {
   if (heard) {
     return edge
-      ? 'Se detectó tu voz, pero el navegador no devolvió texto. El dictado de Microsoft Edge presenta fallos: prueba con Google Chrome.'
-      : 'Se detectó tu voz, pero el navegador no devolvió texto. Inténtalo de nuevo.';
+      ? tr('execution.voice.heardEdge')
+      : tr('execution.voice.heard');
   }
   return edge
-    ? 'No llegó texto del dictado. Comprueba que el micrófono correcto esté seleccionado y sin silenciar. Si el micrófono funciona, el dictado de Microsoft Edge puede estar fallando: prueba con Google Chrome.'
-    : 'No llegó texto del dictado. Comprueba que el micrófono correcto esté seleccionado y sin silenciar e inténtalo de nuevo.';
+    ? tr('execution.voice.noTextEdge')
+    : tr('execution.voice.noText');
 }
 
 // Browser recognition is shared: a new field invalidates the previous session.
 let cancelActive: (() => void) | undefined;
-const errors: Record<string, string> = {
-  'not-allowed': 'Permiso denegado. Habilita el micrófono en los permisos del navegador.',
-  'service-not-allowed': 'El navegador no permite usar el servicio de dictado.',
-  'audio-capture': 'No se pudo acceder al micrófono. Comprueba que esté conectado y disponible.',
-  'no-speech': 'No se detectó voz. Pulsa el micrófono para intentarlo de nuevo.',
-  network: 'Falló la conexión con el servicio de dictado. Comprueba tu conexión e inténtalo de nuevo.',
-  'language-not-supported': 'El servicio no admite el idioma español seleccionado.',
+const ERROR_KEYS: Record<string, string> = {
+  'not-allowed': 'execution.voice.error.notAllowed',
+  'service-not-allowed': 'execution.voice.error.serviceNotAllowed',
+  'audio-capture': 'execution.voice.error.audioCapture',
+  'no-speech': 'execution.voice.error.noSpeech',
+  network: 'execution.voice.error.network',
+  'language-not-supported': 'execution.voice.error.languageNotSupported',
 };
 
 export function useSpeechRecognition({ onFinal, canListen, disabled, sessionKey }: {
@@ -97,14 +97,14 @@ export function useSpeechRecognition({ onFinal, canListen, disabled, sessionKey 
     const seen = new Set<number>();
     let instance: Recognition;
     try { instance = new Constructor(); } catch {
-      setError('No se pudo iniciar el servicio de dictado. Inténtalo de nuevo.');
+      setError(tr('execution.voice.error.constructor'));
       return;
     }
     current.current = instance;
     cancelActive = cancel;
     const valid = () => current.current === instance && !latest.current.disabled
       && latest.current.sessionKey === key && latest.current.canListen();
-    instance.lang = 'es-CO';
+    instance.lang = currentLocale();
     instance.continuous = true;
     instance.interimResults = true;
     let heard = false;
@@ -153,15 +153,15 @@ export function useSpeechRecognition({ onFinal, canListen, disabled, sessionKey 
     instance.onerror = event => {
       if (current.current !== instance) return;
       if (event.error !== 'aborted') {
-        const base = errors[event.error] || 'No se pudo transcribir. Inténtalo de nuevo.';
-        setError(event.error === 'network' && isEdge() ? base + EDGE_NETWORK_HINT : base);
+        const base = tr(ERROR_KEYS[event.error] ?? 'execution.voice.error.generic');
+        setError(event.error === 'network' && isEdge() ? base + tr('execution.voice.edgeHint') : base);
       }
       cancel();
     };
     instance.onend = () => { if (current.current === instance) cancel(); };
     setStatus('starting');
     try { instance.start(); } catch {
-      setError('No se pudo iniciar el micrófono. Comprueba los permisos e inténtalo de nuevo.');
+      setError(tr('execution.voice.error.start'));
       cancel();
       return;
     }
@@ -174,7 +174,7 @@ export function useSpeechRecognition({ onFinal, canListen, disabled, sessionKey 
     noResultTimer.current = undefined;
     setStatus('stopping');
     stopTimer.current = setTimeout(() => {
-      setError('El servicio no finalizó el dictado. Puedes volver a intentarlo.');
+      setError(tr('execution.voice.error.stopTimeout'));
       cancel();
     }, 8000);
     try { current.current.stop(); } catch { cancel(); }

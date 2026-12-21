@@ -104,12 +104,16 @@ import type {
   QaStrategyCandidateTool,
 } from '../services/geminiService';
 import {
+  labelAutomationResultStatus,
+  labelAutomationStatus,
+  labelAutomationTool,
   labelImpact,
   labelPriority,
   labelProbability,
   labelRisk,
   labelTestStatus,
 } from '../i18n/labels';
+import { tr } from '../i18n/format';
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
 import { runTrackedExport } from '../modules/plans/services/planAccessService';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -178,7 +182,7 @@ type RecommendationCardProps = {
 
 type PlanningColumnOption = {
   key: PlanningColumnKey;
-  label: string;
+  labelKey: string;
 };
 
 type ChipSelectOption<TValue extends string> = {
@@ -235,16 +239,16 @@ const INITIAL_BULK_EDIT_DRAFT: BulkEditDraft = {
 };
 
 const PLANNING_TABLE_COLUMN_OPTIONS: PlanningColumnOption[] = [
-  { key: 'id', label: 'ID' },
-  { key: 'module', label: 'Módulo' },
-  { key: 'name', label: 'Funcionalidad' },
-  { key: 'cases', label: 'Casos' },
-  { key: 'priority', label: 'Prioridad' },
-  { key: 'impactLevel', label: 'Impacto' },
-  { key: 'probabilityLevel', label: 'Probabilidad' },
-  { key: 'riskLevel', label: 'Riesgo' },
-  { key: 'coverage', label: 'Cobertura' },
-  { key: 'status', label: 'Estado de desarrollo' },
+  { key: 'id', labelKey: 'planning.qs.column.id' },
+  { key: 'module', labelKey: 'planning.qs.column.module' },
+  { key: 'name', labelKey: 'planning.qs.column.name' },
+  { key: 'cases', labelKey: 'planning.qs.column.cases' },
+  { key: 'priority', labelKey: 'planning.qs.column.priority' },
+  { key: 'impactLevel', labelKey: 'planning.qs.column.impact' },
+  { key: 'probabilityLevel', labelKey: 'planning.qs.column.probability' },
+  { key: 'riskLevel', labelKey: 'planning.qs.column.risk' },
+  { key: 'coverage', labelKey: 'planning.qs.column.coverage' },
+  { key: 'status', labelKey: 'planning.qs.column.status' },
 ];
 
 const RISK_BADGE_CLASSNAMES: Record<RiskLevel, string> = {
@@ -303,10 +307,10 @@ function getQaStrategyRecommendationLabel(category: QaStrategyCandidateCategory)
     case 'performance_k6':
       return 'k6';
     case 'already_covered':
-      return 'Ya cubierta';
+      return tr('planning.qs.category.alreadyCovered');
     case 'not_recommended':
     default:
-      return 'No prioritaria';
+      return tr('planning.qs.category.notRecommended');
   }
 }
 
@@ -341,12 +345,12 @@ function getQaStrategyPriorityBadgeClassName(priority: QaStrategyCandidatePriori
 function getQaStrategyPriorityLabel(priority: QaStrategyCandidatePriority) {
   switch (priority) {
     case 'high':
-      return 'Alta';
+      return tr('planning.qs.priority.high');
     case 'medium':
-      return 'Media';
+      return tr('planning.qs.priority.medium');
     case 'low':
     default:
-      return 'Baja';
+      return tr('planning.qs.priority.low');
   }
 }
 
@@ -360,7 +364,7 @@ function getQaStrategyToolLabel(tool: QaStrategyCandidateTool) {
       return 'k6';
     case 'none':
     default:
-      return 'Cobertura existente';
+      return tr('planning.qs.tool.existingCoverage');
   }
 }
 
@@ -453,11 +457,11 @@ function repairMojibakeText(text: string) {
 function getRiskImpactText(risk: RiskLevel) {
   switch (risk) {
     case RiskLevel.HIGH:
-      return 'Alto: resalta brechas sin cobertura y aumenta la atención en planificación.';
+      return tr('planning.qs.riskText.high');
     case RiskLevel.MEDIUM:
-      return 'Medio: mantiene seguimiento regular dentro del alcance QA.';
+      return tr('planning.qs.riskText.medium');
     case RiskLevel.LOW:
-      return 'Bajo: menor urgencia funcional, pero sigue visible en el inventario.';
+      return tr('planning.qs.riskText.low');
     default:
       return '';
   }
@@ -466,11 +470,11 @@ function getRiskImpactText(risk: RiskLevel) {
 function getImpactLevelText(impact: ImpactLevel) {
   switch (impact) {
     case ImpactLevel.HIGH:
-      return 'Alto: si falla, el impacto en negocio o usuarios es significativo.';
+      return tr('planning.qs.impactText.high');
     case ImpactLevel.MEDIUM:
-      return 'Medio: afecta el flujo, pero existe contención operativa.';
+      return tr('planning.qs.impactText.medium');
     case ImpactLevel.LOW:
-      return 'Bajo: el daño esperado es acotado.';
+      return tr('planning.qs.impactText.low');
     default:
       return '';
   }
@@ -479,11 +483,11 @@ function getImpactLevelText(impact: ImpactLevel) {
 function getProbabilityImpactText(probability: ProbabilityLevel) {
   switch (probability) {
     case ProbabilityLevel.HIGH:
-      return 'Alta: es más probable que falle por complejidad o cambios recientes.';
+      return tr('planning.qs.probabilityText.high');
     case ProbabilityLevel.MEDIUM:
-      return 'Media: requiere seguimiento normal.';
+      return tr('planning.qs.probabilityText.medium');
     case ProbabilityLevel.LOW:
-      return 'Baja: se espera estabilidad relativa.';
+      return tr('planning.qs.probabilityText.low');
     default:
       return '';
   }
@@ -492,13 +496,13 @@ function getProbabilityImpactText(probability: ProbabilityLevel) {
 function getPriorityImpactText(priority: Priority) {
   switch (priority) {
     case Priority.CRITICAL:
-      return 'Crítico: se prioriza en regresión y ejecución.';
+      return tr('planning.qs.priorityText.critical');
     case Priority.HIGH:
-      return 'Alto: gana peso para regresión y seguimiento de salida.';
+      return tr('planning.qs.priorityText.high');
     case Priority.MEDIUM:
-      return 'Medio: seguimiento normal dentro del flujo QA.';
+      return tr('planning.qs.priorityText.medium');
     case Priority.LOW:
-      return 'Bajo: menor urgencia frente a otras funcionalidades.';
+      return tr('planning.qs.priorityText.low');
     default:
       return '';
   }
@@ -507,11 +511,11 @@ function getPriorityImpactText(priority: Priority) {
 function getCoverageImpactText(type: 'isCore' | 'isRegression' | 'isSmoke') {
   switch (type) {
     case 'isCore':
-      return 'Core business: funcionalidad base o crítica para validar los flujos esenciales.';
+      return tr('planning.qs.coverageText.core');
     case 'isRegression':
-      return 'Regresión: se incluye dentro del alcance de validaciones de regresión.';
+      return tr('planning.qs.coverageText.regression');
     case 'isSmoke':
-      return 'Smoke: entra en la revisión rápida inicial para comprobar estabilidad básica.';
+      return tr('planning.qs.coverageText.smoke');
     default:
       return '';
   }
@@ -749,10 +753,9 @@ function formatRecentChangeBadge(value?: string) {
     (todayAtMidnight.getTime() - parsed.getTime()) / (1000 * 60 * 60 * 24),
   );
 
-  if (diffInDays <= 0) return 'Actualizado hoy';
-  if (diffInDays === 1) return 'Actualizado hace 1 día';
+  if (diffInDays <= 0) return tr('planning.cov.updatedToday');
 
-  return `Actualizado hace ${diffInDays} días`;
+  return tr('planning.cov.updatedDays', { count: diffInDays });
 }
 
 function getCoverageSummary(record: Functionality) {
@@ -760,7 +763,7 @@ function getCoverageSummary(record: Functionality) {
 
   if (record.isCore) coverageItems.push({ key: 'core', label: 'Core' });
   if (record.isSmoke) coverageItems.push({ key: 'smoke', label: 'Smoke' });
-  if (record.isRegression) coverageItems.push({ key: 'regression', label: 'Regresión' });
+  if (record.isRegression) coverageItems.push({ key: 'regression', label: tr('planning.cov.regression') });
 
   return coverageItems;
 }
@@ -810,22 +813,22 @@ function getPriorityVisualLabel(priority: Priority) {
     case Priority.CRITICAL:
       return {
         icon: <ChevronsUp size={15} strokeWidth={2.25} />,
-        label: 'Crítico',
+        label: tr('priority.critical'),
       };
     case Priority.HIGH:
       return {
         icon: <ChevronUp size={15} strokeWidth={2.5} />,
-        label: 'Alto',
+        label: tr('priority.high'),
       };
     case Priority.MEDIUM:
       return {
         icon: <ChevronRight size={15} strokeWidth={2.5} />,
-        label: 'Medio',
+        label: tr('priority.medium'),
       };
     case Priority.LOW:
       return {
         icon: <ChevronDown size={15} strokeWidth={2.5} />,
-        label: 'Bajo',
+        label: tr('priority.low'),
       };
     default:
       return {
@@ -1186,62 +1189,62 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     () => [
       {
         key: 'critical_outside_smoke' as RecommendationKey,
-        label: 'Críticas fuera de Smoke',
-        description: 'Funcionalidades críticas que todavía no entran en la validación rápida.',
+        label: t('planning.qs.rec.criticalOutsideSmoke.label'),
+        description: t('planning.qs.rec.criticalOutsideSmoke.description'),
         icon: <TriangleAlert size={12} className="text-red-500" />,
         outlineClassName: 'border-red-200 bg-red-50 text-red-600',
         toneClassName: 'bg-red-50 text-red-700',
       },
       {
         key: 'high_risk_without_cases' as RecommendationKey,
-        label: 'Alto riesgo sin casos',
-        description: 'Puntos sensibles que siguen sin casos de prueba asociados.',
+        label: t('planning.qs.rec.highRiskNoCases.label'),
+        description: t('planning.qs.rec.highRiskNoCases.description'),
         icon: <TriangleAlert size={12} className="text-amber-500" />,
         outlineClassName: 'border-amber-200 bg-amber-50 text-amber-600',
         toneClassName: 'bg-amber-50 text-amber-700',
       },
       {
         key: 'high_priority_without_regression' as RecommendationKey,
-        label: 'Alta prioridad fuera de Regresión',
-        description: 'Ítems de negocio relevantes que aún no quedaron cubiertos en regresión.',
+        label: t('planning.qs.rec.highPriorityOutsideRegression.label'),
+        description: t('planning.qs.rec.highPriorityOutsideRegression.description'),
         icon: <Star size={12} className="text-orange-500" />,
         outlineClassName: 'border-orange-200 bg-orange-50 text-orange-600',
         toneClassName: 'bg-orange-50 text-orange-700',
       },
       {
         key: 'without_coverage' as RecommendationKey,
-        label: 'Sin clasificación QA',
-        description: 'Funcionalidades sin marca en Core business, Smoke o Regresión.',
+        label: t('planning.qs.rec.withoutCoverage.label'),
+        description: t('planning.qs.rec.withoutCoverage.description'),
         icon: <Info size={12} className="text-qa-primary" />,
         outlineClassName: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
         toneClassName: 'bg-qa-bg text-qa-text',
       },
       {
         key: 'recent_changes' as RecommendationKey,
-        label: 'Cambios recientes',
-        description: 'Funcionalidades con actualización funcional reciente para revisar primero.',
+        label: t('planning.qs.rec.recentChanges.label'),
+        description: t('planning.qs.rec.recentChanges.description'),
         icon: <RefreshCw size={12} className="text-emerald-500" />,
         outlineClassName: 'border-emerald-200 bg-emerald-50 text-emerald-600',
         toneClassName: 'bg-qa-accent-soft text-qa-primary',
       },
       {
         key: 'automation_candidates' as RecommendationKey,
-        label: 'Candidatas a automatización',
-        description: 'Funcionalidades con al menos un caso marcado como candidata.',
+        label: t('planning.qs.rec.automationCandidates.label'),
+        description: t('planning.qs.rec.automationCandidates.description'),
         icon: <Info size={12} className="text-amber-500" />,
         outlineClassName: 'border-amber-200 bg-amber-50 text-amber-700',
         toneClassName: 'bg-amber-50 text-amber-700',
       },
       {
         key: 'with_automated_cases' as RecommendationKey,
-        label: 'Con casos automatizados',
-        description: 'Funcionalidades con al menos un caso automatizado registrado.',
+        label: t('planning.qs.rec.withAutomatedCases.label'),
+        description: t('planning.qs.rec.withAutomatedCases.description'),
         icon: <Check size={12} className="text-emerald-500" />,
         outlineClassName: 'border-emerald-200 bg-emerald-50 text-emerald-700',
         toneClassName: 'bg-emerald-50 text-emerald-700',
       },
     ],
-    [],
+    [t],
   );
 
   const recommendationFilteredFunctionalities = React.useMemo(() => {
@@ -1285,11 +1288,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
     const coverageByType = [
       {
-        name: 'Core business',
+        name: t('planning.qs.chart.coreBusiness'),
         value: visibleFunctionalities.filter(item => item.isCore).length,
       },
       {
-        name: 'Regresión',
+        name: t('planning.cov.regression'),
         value: visibleFunctionalities.filter(item => item.isRegression).length,
       },
       {
@@ -1297,7 +1300,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         value: visibleFunctionalities.filter(item => item.isSmoke).length,
       },
       {
-        name: 'Sin cobertura',
+        name: t('planning.cov.noCoverage'),
         value: visibleFunctionalities.filter(
           item => !item.isCore && !item.isRegression && !item.isSmoke,
         ).length,
@@ -1306,19 +1309,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
     const priorityDistribution = [
       {
-        name: 'Critica',
+        name: t('planning.qs.chart.critical'),
         value: visibleFunctionalities.filter(item => item.priority === Priority.CRITICAL).length,
       },
       {
-        name: 'Alta',
+        name: t('planning.qs.priority.high'),
         value: visibleFunctionalities.filter(item => item.priority === Priority.HIGH).length,
       },
       {
-        name: 'Media',
+        name: t('planning.qs.priority.medium'),
         value: visibleFunctionalities.filter(item => item.priority === Priority.MEDIUM).length,
       },
       {
-        name: 'Baja',
+        name: t('planning.qs.priority.low'),
         value: visibleFunctionalities.filter(item => item.priority === Priority.LOW).length,
       },
     ];
@@ -1375,7 +1378,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
     const riskCoverageMatrix = [
       {
-        risk: 'Alto',
+        risk: t('planning.qs.chart.riskHigh'),
         cells: [
           visibleFunctionalities.filter(
             item =>
@@ -1403,7 +1406,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ],
       },
       {
-        risk: 'Medio',
+        risk: t('planning.qs.chart.riskMedium'),
         cells: [
           visibleFunctionalities.filter(
             item =>
@@ -1431,7 +1434,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ],
       },
       {
-        risk: 'Bajo',
+        risk: t('planning.qs.chart.riskLow'),
         cells: [
           visibleFunctionalities.filter(
             item =>
@@ -1468,7 +1471,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       riskCoverageMatrix,
       totalVisible,
     };
-  }, [automatedCaseCountByFunctionality, testCaseCountByFunctionality, visibleFunctionalities]);
+  }, [automatedCaseCountByFunctionality, testCaseCountByFunctionality, visibleFunctionalities, t]);
 
   const qaStrategyAiInput = React.useMemo<QaStrategyCandidateInput[]>(() => {
     return visibleFunctionalities.map(functionality => {
@@ -1480,7 +1483,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       return {
         id: functionality.id,
         name: functionality.name,
-        module: functionality.module || 'Sin modulo',
+        module: functionality.module || tr('settings.templates.no_module'),
         priority: functionality.priority,
         riskLevel: functionality.riskLevel,
         status: functionality.status,
@@ -1650,19 +1653,17 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
   const runQaStrategyAiAnalysis = React.useCallback(async () => {
     if (!projectId) {
-      message.error('Selecciona un proyecto antes de ejecutar el análisis IA.');
+      message.error(t('planning.qs.ai.noProject'));
       return;
     }
 
     if (qaStrategyAiInput.length === 0) {
-      message.info('No hay funcionalidades visibles para analizar con los filtros actuales.');
+      message.info(t('planning.qs.ai.noFunctionalities'));
       return;
     }
 
     if (!canUseAi) {
-      message.warning(
-        'Tu plan no incluye análisis con IA o ya usaste todas las consultas de este periodo.',
-      );
+      message.warning(t('planning.qs.ai.blockedByPlan'));
       return;
     }
 
@@ -1681,7 +1682,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
       const isConfigured = await hasAiProviderConfigured();
       if (!isConfigured) {
-        throw new Error('Configura Gemini o Groq para usar este análisis.');
+        throw new Error(t('planning.qs.ai.notConfigured'));
       }
 
       const result = await analyzeQaStrategyCandidatesWithAI({
@@ -1700,7 +1701,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       const nextMessage =
         error instanceof Error && error.message
           ? error.message
-          : 'No pudimos completar el análisis IA en este momento.';
+          : t('planning.qs.ai.failed');
       message.error(nextMessage);
       // Sin resultado previo, la ventana quedaría vacía: se cierra y el motivo queda en el aviso.
       if (!hadPreviousResult) setIsAiAnalysisModalOpen(false);
@@ -1710,7 +1711,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         setIsAiAnalysisLoading(false);
       }
     }
-  }, [aiAnalysisResult, canUseAi, message, projectId, qaStrategyAiInput]);
+  }, [aiAnalysisResult, canUseAi, message, projectId, qaStrategyAiInput, t]);
 
   const handleAnalyzeCandidatesClick = () => {
     const decision = decideCandidateAnalysisAction({
@@ -1729,15 +1730,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         setIsAiConfirmOpen(true);
         break;
       case 'no-project':
-        message.error('Selecciona un proyecto antes de ejecutar el análisis IA.');
+        message.error(t('planning.qs.ai.noProject'));
         break;
       case 'no-functionalities':
-        message.info('No hay funcionalidades visibles para analizar con los filtros actuales.');
+        message.info(t('planning.qs.ai.noFunctionalities'));
         break;
       case 'blocked-by-plan':
-        message.warning(
-          'Tu plan no incluye análisis con IA o ya usaste todas las consultas de este periodo.',
-        );
+        message.warning(t('planning.qs.ai.blockedByPlan'));
         break;
       default:
         break;
@@ -1746,12 +1745,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
   const handleExportAiAnalysisPdf = React.useCallback(async () => {
     if (!projectId) {
-      message.warning('No se encontró el proyecto activo para exportar.');
+      message.warning(t('planning.qs.ai.exportNoProject'));
       return;
     }
 
     if (!aiAnalysisResult) {
-      message.info('Genera primero el análisis IA antes de exportarlo.');
+      message.info(t('planning.qs.ai.exportNoResult'));
       return;
     }
 
@@ -1779,15 +1778,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           }),
       });
 
-      message.success('PDF exportado correctamente');
+      message.success(t('planning.qs.ai.exportDone'));
     } catch (error) {
       const exportErrorMessage =
         error instanceof Error && error.message
           ? error.message
-          : 'No fue posible exportar el PDF del análisis.';
+          : t('planning.qs.ai.exportFailed');
       message.error(exportErrorMessage);
     }
-  }, [aiAnalysisResult, aiRecommendationMetrics, aiRecommendationRows, message, projectId]);
+  }, [aiAnalysisResult, aiRecommendationMetrics, aiRecommendationRows, message, projectId, t]);
 
   const visibleModuleCoverage = React.useMemo(() => {
     if (moduleCoverageFilter.length === 0) {
@@ -1878,21 +1877,21 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     const reasons: string[] = [];
 
     if (selectedFunctionality.priority === Priority.CRITICAL && !selectedFunctionality.isSmoke) {
-      recommendations.push('Debe permanecer en Smoke');
-      reasons.push('Funcionalidad crítica para validación rápida.');
+      recommendations.push(t('planning.qs.guidance.keepSmoke'));
+      reasons.push(t('planning.qs.guidance.keepSmokeReason'));
     }
 
     if (isHighPriorityFunctionality(selectedFunctionality) && !selectedFunctionality.isRegression) {
-      recommendations.push('Debe permanecer en Regresión');
-      reasons.push('Alta prioridad con necesidad de cobertura transversal.');
+      recommendations.push(t('planning.qs.guidance.keepRegression'));
+      reasons.push(t('planning.qs.guidance.keepRegressionReason'));
     }
 
     if (
       selectedFunctionality.riskLevel === RiskLevel.HIGH &&
       selectedFunctionalityCasesCount === 0
     ) {
-      recommendations.push('Necesita casos de prueba');
-      reasons.push('Alto riesgo sin casos asociados.');
+      recommendations.push(t('planning.qs.guidance.needsCases'));
+      reasons.push(t('planning.qs.guidance.needsCasesReason'));
     }
 
     if (
@@ -1900,21 +1899,21 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       !selectedFunctionality.isSmoke &&
       !selectedFunctionality.isRegression
     ) {
-      recommendations.push('Requiere clasificación QA');
-      reasons.push('Aún no tiene cobertura QA definida.');
+      recommendations.push(t('planning.qs.guidance.needsClassification'));
+      reasons.push(t('planning.qs.guidance.needsClassificationReason'));
     }
 
     if (isRecentlyChanged(selectedFunctionality)) {
-      recommendations.push('Conviene revisar cambio reciente');
-      reasons.push('Tuvo cambios funcionales recientes.');
+      recommendations.push(t('planning.qs.guidance.reviewRecent'));
+      reasons.push(t('planning.qs.guidance.reviewRecentReason'));
     }
 
     if (selectedFunctionality.isCore) {
-      reasons.push('Está marcada como funcionalidad core del negocio.');
+      reasons.push(t('planning.qs.guidance.isCoreReason'));
     }
 
     if (recommendations.length === 0) {
-      recommendations.push('Tiene cobertura suficiente');
+      recommendations.push(t('planning.qs.guidance.enough'));
     }
 
     return {
@@ -1926,7 +1925,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           !selectedFunctionality.isRegression) ||
         isRecentlyChanged(selectedFunctionality),
     };
-  }, [selectedFunctionality, selectedFunctionalityCasesCount]);
+  }, [selectedFunctionality, selectedFunctionalityCasesCount, t]);
 
   const selectedFunctionalityCoverageItems = React.useMemo(
     () => (selectedFunctionality ? getCoverageSummary(selectedFunctionality) : []),
@@ -1935,7 +1934,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
   const selectedFunctionalityQaScore = React.useMemo(() => {
     if (!selectedFunctionality) {
-      return { value: 0, label: 'Sin evaluar' };
+      return { value: 0, label: t('planning.qs.score.notEvaluated') };
     }
 
     const coveragePoints = selectedFunctionalityCoverageItems.length * 22;
@@ -1956,15 +1955,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
     const label =
       value >= 85
-        ? 'Muy bueno'
+        ? t('planning.qs.score.veryGood')
         : value >= 70
-          ? 'Bueno'
+          ? t('planning.qs.score.good')
           : value >= 50
-            ? 'Aceptable'
-            : 'Por reforzar';
+            ? t('planning.qs.score.acceptable')
+            : t('planning.qs.score.needsWork');
 
     return { value, label };
-  }, [selectedFunctionality, selectedFunctionalityCasesCount, selectedFunctionalityCoverageItems]);
+  }, [selectedFunctionality, selectedFunctionalityCasesCount, selectedFunctionalityCoverageItems, t]);
 
   const detailCalculatedRisk = React.useMemo(() => {
     if (!detailEditDraft) return RiskLevel.MEDIUM;
@@ -1980,8 +1979,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const bulkModuleOptions = React.useMemo(
     () => Array.from(new Set(functionalities.map(item => item.module || '')))
       .sort((left, right) => left.localeCompare(right))
-      .map(module => ({ label: module || 'Sin módulo', value: module })),
-    [functionalities],
+      .map(module => ({ label: module || t('planning.common.noModule'), value: module })),
+    [functionalities, t],
   );
   const filteredBulkFunctionalities = React.useMemo(
     () => selectedBulkFunctionalities.filter(item =>
@@ -2003,8 +2002,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     [bulkAvailableFunctionalities, bulkFunctionalitySearch],
   );
   const bulkTabs = bulkModuleFilter.length > 0
-    ? bulkModuleFilter.map(module => ({ key: `module:${module}`, module, label: module || 'Sin módulo' }))
-    : [{ key: 'all', module: null, label: 'Todas' }];
+    ? bulkModuleFilter.map(module => ({ key: `module:${module}`, module, label: module || t('planning.common.noModule') }))
+    : [{ key: 'all', module: null, label: t('planning.cov.preset.all') }];
   const resolvedBulkTab = bulkTabs.some(tab => tab.key === activeBulkTab)
     ? activeBulkTab
     : bulkTabs[0].key;
@@ -2024,7 +2023,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ),
         value: priority,
       })),
-    [],
+    [t],
   );
 
   const impactOptions = React.useMemo(
@@ -2033,7 +2032,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         label: labelImpact(impact),
         value: impact,
       })),
-    [],
+    [t],
   );
 
   const probabilityOptions = React.useMemo(
@@ -2042,7 +2041,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         label: labelProbability(probability),
         value: probability,
       })),
-    [],
+    [t],
   );
 
   const hasCoverageChanges =
@@ -2161,10 +2160,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       }
       setIsFunctionalityReorderModalOpen(false);
       setDraggedFunctionalityId(null);
-      message.success('Orden de funcionalidades actualizado');
+      message.success(t('planning.fn.msg.orderUpdated'));
     } catch (error) {
       console.error('Qa planning functionality reorder failed:', error);
-      message.error('No se pudo actualizar el orden de las funcionalidades.');
+      message.error(t('planning.qs.msg.orderError'));
     } finally {
       setIsFunctionalityReordering(false);
     }
@@ -2181,14 +2180,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
   const coverageFilters = React.useMemo(
     () => [
-      { text: 'Core business', value: 'core' },
-      { text: 'Regresión', value: 'regression' },
+      { text: t('planning.qs.chart.coreBusiness'), value: 'core' },
+      { text: t('planning.cov.regression'), value: 'regression' },
       { text: 'Smoke', value: 'smoke' },
-      { text: 'Con automatizacion', value: 'with-automation' },
-      { text: 'Sin automatizacion', value: 'without-automation' },
-      { text: 'Sin cobertura', value: 'without-coverage' },
+      { text: t('planning.cov.withAutomation'), value: 'with-automation' },
+      { text: t('planning.cov.withoutAutomation'), value: 'without-automation' },
+      { text: t('planning.cov.noCoverage'), value: 'without-coverage' },
     ],
-    [],
+    [t],
   );
 
   const isRowSaving = React.useCallback((id: string) => savingIds.includes(id), [savingIds]);
@@ -2208,12 +2207,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         }
       } catch (error) {
         console.error('Qa planning save failed:', error);
-        message.error('No se pudo guardar el cambio en la funcionalidad.');
+        message.error(t('planning.qs.msg.rowSaveError'));
       } finally {
         setSavingIds(current => current.filter(id => id !== rowId));
       }
     },
-    [save],
+    [save, t],
   );
 
   const saveBulkUpdate = React.useCallback(
@@ -2236,13 +2235,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         setSelectedRowKeys([]);
       } catch (error) {
         console.error('Qa planning bulk save failed:', error);
-        message.error('No se pudo aplicar la actualización masiva.');
+        message.error(t('planning.fn.msg.bulkError'));
       } finally {
         setIsBulkSaving(false);
         setSavingIds(current => current.filter(id => !currentSavingIds.includes(id)));
       }
     },
-    [bulkUpdate, isBulkSaving, selectedBulkFunctionalities, selectedRowKeys],
+    [bulkUpdate, isBulkSaving, selectedBulkFunctionalities, selectedRowKeys, t],
   );
 
   const applyBulkDraft = React.useCallback(async () => {
@@ -2252,7 +2251,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       bulkEditDraft.status === undefined &&
       !hasCoverageChanges && !bulkEditDraft.markAutomationCandidates
     ) {
-      message.info('Selecciona al menos un cambio antes de aplicar la edición masiva.');
+      message.info(t('planning.qs.msg.selectOneChange'));
       return;
     }
 
@@ -2277,7 +2276,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     }
 
     if (!bulkEditDraft.markAutomationCandidates) {
-      await saveBulkUpdate(updates, 'Cambios masivos aplicados correctamente.', filteredBulkFunctionalities);
+      await saveBulkUpdate(updates, t('planning.qs.msg.bulkApplied'), filteredBulkFunctionalities);
       return;
     }
     if (areTestCasesPending || hasTestCasesError || !filteredBulkFunctionalities.length) return;
@@ -2290,7 +2289,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       const result = await markManualCandidates(filteredBulkFunctionalities.map(item => item.id), selectedManualCandidateCases.map(item => item.id));
       confirmedCount = result.confirmed.length;
       if (result.failed) {
-        setCandidateSaveError(`${confirmedCount} casos guardados como candidatos. Quedaron ${result.pending.length} sin confirmar; se detuvo en «${result.pending[0]?.title}». ${result.failed.message} Los demás cambios de funcionalidad no se aplicaron. Puedes revisar y reintentar.`);
+        setCandidateSaveError(t('planning.qs.msg.candidatesPartial', { confirmed: confirmedCount, pending: result.pending.length, title: result.pending[0]?.title, message: result.failed.message }));
         return;
       }
       if (Object.keys(updates).length) {
@@ -2299,19 +2298,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           savedFunctionalities += 1;
         }
       }
-      message.success(`${confirmedCount} casos marcados como candidatos. Cambios aplicados.`);
+      message.success(t('planning.qs.msg.candidatesDone', { count: confirmedCount }));
       setIsBulkDrawerOpen(false);
       setBulkModuleFilter([]);
       setSelectedRowKeys([]);
     } catch {
       const pending = Object.keys(updates).length
-        ? ` ${savedFunctionalities} funcionalidades confirmadas; pendientes de confirmar: ${filteredBulkFunctionalities.slice(savedFunctionalities).map(item => item.name).join(', ')}.` : '';
-      setCandidateSaveError(`${confirmedCount} casos confirmados como candidatos.${pending} No se pudo completar la operación. Revisa los datos actualizados antes de reintentar.`);
+        ? ` ${t('planning.qs.msg.functionalitiesPending', { saved: savedFunctionalities, names: filteredBulkFunctionalities.slice(savedFunctionalities).map(item => item.name).join(', ') })}` : '';
+      setCandidateSaveError(t('planning.qs.msg.candidatesFailed', { confirmed: confirmedCount, pending }));
     } finally {
       setIsBulkSaving(false);
     }
   }, [bulkEditDraft, hasCoverageChanges, saveBulkUpdate, filteredBulkFunctionalities, isBulkSaving, isViewer,
-    areTestCasesPending, hasTestCasesError, markManualCandidates, save, selectedManualCandidateCases]);
+    areTestCasesPending, hasTestCasesError, markManualCandidates, save, selectedManualCandidateCases, t]);
 
   const detailPendingUpdates = React.useMemo<Partial<Functionality>>(() => {
     if (!selectedFunctionality || !detailEditDraft) return {};
@@ -2369,8 +2368,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const saveDetailChanges = React.useCallback(async () => {
     if (!selectedFunctionality || isViewer || !isClassificationExpanded || !hasDetailChanges) return;
 
-    await saveRowUpdate(selectedFunctionality, detailPendingUpdates, 'Funcionalidad actualizada correctamente.');
-  }, [detailPendingUpdates, hasDetailChanges, isClassificationExpanded, isViewer, saveRowUpdate, selectedFunctionality]);
+    await saveRowUpdate(selectedFunctionality, detailPendingUpdates, t('planning.fn.msg.updated'));
+  }, [detailPendingUpdates, hasDetailChanges, isClassificationExpanded, isViewer, saveRowUpdate, selectedFunctionality, t]);
 
   const applyDetailRecommendation = React.useCallback(() => {
     if (!selectedFunctionality || !detailEditDraft) return;
@@ -2394,14 +2393,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     }
 
     if (!changed) {
-      message.info('Esta funcionalidad ya refleja la recomendación actual.');
+      message.info(t('planning.qs.msg.alreadyReflects'));
       return;
     }
 
     setIsClassificationExpanded(true);
     setDetailEditDraft(nextDraft);
-    message.success('Recomendación aplicada al formulario. Recuerda guardar los cambios.');
-  }, [detailEditDraft, selectedFunctionality]);
+    message.success(t('planning.qs.msg.recommendationApplied'));
+  }, [detailEditDraft, selectedFunctionality, t]);
 
   const handleTableChange = React.useCallback((filters: Record<string, FilterValue | null>) => {
     setTableFilters({
@@ -2430,7 +2429,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Módulo
+            {t('planning.qs.column.module')}
           </span>
         ),
         dataIndex: 'module',
@@ -2446,7 +2445,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Funcionalidad
+            {t('planning.qs.column.name')}
           </span>
         ),
         dataIndex: 'name',
@@ -2470,8 +2469,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <Tooltip
                     title={
                       automationTools.length > 0
-                        ? `${automatedCount} caso(s) automatizado(s) - ${automationTools.join(', ')}`
-                        : `${automatedCount} caso(s) automatizado(s)`
+                        ? t('planning.qs.automatedTooltipTools', { count: automatedCount, tools: automationTools.join(', ') })
+                        : t('planning.qs.automatedTooltip', { count: automatedCount })
                     }
                   >
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-qa-accent-soft text-qa-primary ring-1 ring-qa-accent/30">
@@ -2481,7 +2480,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 ) : null}
               </div>
               {recentChangeLabel ? (
-                <Tooltip title={`Último cambio funcional: ${record.lastFunctionalChangeAt}`}>
+                <Tooltip title={t('planning.fn.lastChangeTooltip', { date: record.lastFunctionalChangeAt })}>
                   <span className="inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-2 py-0.5 text-[11px] font-medium text-qa-primary">
                     <Clock3 size={11} strokeWidth={2} />
                     <span className="truncate">{recentChangeLabel}</span>
@@ -2495,7 +2494,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Casos
+            {t('planning.qs.column.cases')}
           </span>
         ),
         key: 'cases',
@@ -2509,7 +2508,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               <Button
                 type="link"
                 size="small"
-                aria-label={`Ver ${count} casos de prueba de ${record.name}`}
+                aria-label={t('planning.qs.viewCases', { count, name: record.name })}
                 onClick={event => {
                   event.stopPropagation();
                   openTestCaseDrawer(record);
@@ -2527,7 +2526,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Cobertura
+            {t('planning.qs.column.coverage')}
           </span>
         ),
         key: 'coverage',
@@ -2546,10 +2545,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 coverageItems.map(item => (
                   <Tooltip key={item.key} title={
                       item.key === 'core'
-                        ? 'Core business: funcionalidades esenciales del negocio'
+                        ? t('planning.qs.coverageTip.core')
                         : item.key === 'smoke'
-                          ? 'Smoke: validar en cada release'
-                          : 'Regresión: revalidar ante cambios'
+                          ? t('planning.qs.coverageTip.smoke')
+                          : t('planning.qs.coverageTip.regression')
                     } placement="top">
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-qa-text">
                       {getCoverageChipIcon(item.key)}
@@ -2559,7 +2558,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 ))
               ) : (
                 <span className="inline-flex h-6 items-center rounded-full border border-qa-border bg-qa-bg px-2 text-[11px] font-semibold text-qa-secondary">
-                  Sin cobertura
+                  {t('planning.cov.noCoverage')}
                 </span>
               )}
             </div>
@@ -2569,7 +2568,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Prioridad
+            {t('planning.qs.column.priority')}
           </span>
         ),
         dataIndex: 'priority',
@@ -2584,7 +2583,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         onFilter: (value: boolean | React.Key, record: Functionality) => record.priority === value,
         render: (priority: Priority, record: Functionality) => (
           <Tooltip
-            title={`${getPriorityVisualLabel(priority).label}: definir orden de ejecución`}
+            title={t('planning.qs.priorityTooltip', { label: getPriorityVisualLabel(priority).label })}
             placement="top"
             styles={{ root: INFO_TOOLTIP_OVERLAY_STYLE, container: INFO_TOOLTIP_INNER_STYLE }}
           >
@@ -2631,7 +2630,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Impacto
+            {t('planning.qs.column.impact')}
           </span>
         ),
         dataIndex: 'impactLevel',
@@ -2660,7 +2659,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Probabilidad
+            {t('planning.qs.column.probability')}
           </span>
         ),
         dataIndex: 'probabilityLevel',
@@ -2689,7 +2688,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Riesgo
+            {t('planning.qs.column.risk')}
           </span>
         ),
         dataIndex: 'riskLevel',
@@ -2700,7 +2699,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         filteredValue: tableFilters.riskLevel,
         onFilter: (value: boolean | React.Key, record: Functionality) => record.riskLevel === value,
         render: (risk: RiskLevel) => (
-          <Tooltip title={`${labelRisk(risk, t)}: medir impacto`} placement="top">
+          <Tooltip title={t('planning.qs.riskTooltip', { label: labelRisk(risk, t) })} placement="top">
             <span
               className={`inline-flex h-3 w-3 rounded-full shadow-sm ring-1 ring-black/5 ${RISK_DOT_CLASSNAMES[risk]}`}
             />
@@ -2710,7 +2709,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-qa-secondary">
-            Estado
+            {t('planning.qs.column.statusShort')}
           </span>
         ),
         dataIndex: 'status',
@@ -2785,9 +2784,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
     () => (
       <div className="w-[min(260px,calc(100vw-4rem))] space-y-3">
         <div className="border-b border-qa-border pb-2">
-          <div className="text-sm font-semibold text-qa-text">Columnas visibles</div>
+          <div className="text-sm font-semibold text-qa-text">{t('planning.qs.columns.title')}</div>
           <div className="mt-1 text-xs leading-5 text-qa-secondary">
-            Elige qué columnas quieres ver en la tabla. Esta preferencia se guarda automáticamente.
+            {t('planning.qs.columns.help')}
           </div>
         </div>
         <div className="grid gap-2">
@@ -2807,20 +2806,20 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   disabled={disableToggle}
                   onChange={() => handleVisibleColumnToggle(option.key)}
                 />
-                <span className="text-sm text-qa-text">{option.label}</span>
+                <span className="text-sm text-qa-text">{t(option.labelKey)}</span>
               </label>
             );
           })}
         </div>
         <div className="flex items-center justify-between border-t border-qa-border pt-2">
-          <span className="text-xs text-qa-secondary">{visibleColumnCount} columnas activas</span>
+          <span className="text-xs text-qa-secondary">{t('planning.qs.columns.active', { count: visibleColumnCount })}</span>
           <Button type="link" size="small" className="px-0" onClick={restoreAllColumns}>
-            Mostrar todas
+            {t('planning.qs.columns.showAll')}
           </Button>
         </div>
       </div>
     ),
-    [handleVisibleColumnToggle, restoreAllColumns, visibleColumnCount, visibleColumnKeys],
+    [handleVisibleColumnToggle, restoreAllColumns, visibleColumnCount, visibleColumnKeys, t],
   );
 
   const tableColumns = React.useMemo<ColumnsType<Functionality>>(
@@ -2838,8 +2837,8 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               type="text"
               size="small"
               icon={<Settings2 size={16} />}
-              aria-label="Columnas visibles"
-              title="Columnas visibles"
+              aria-label={t('planning.qs.columns.title')}
+              title={t('planning.qs.columns.title')}
             />
           </Popover>
         ),
@@ -2854,7 +2853,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           >
             <Button
               size="small"
-              aria-label={`Ver detalle de ${record.name}`}
+              aria-label={t('planning.qs.viewDetail', { name: record.name })}
               className="rounded-full border-qa-border px-1.5 text-xs font-medium text-qa-text"
               onClick={() => setSelectedFunctionality(record)}
             >
@@ -2864,7 +2863,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ),
       },
     ],
-    [orderedColumns, columnSettingsContent],
+    [orderedColumns, columnSettingsContent, t],
   );
 
   const tableScrollWidth = tableColumns.reduce(
@@ -2879,7 +2878,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         <button
           type="button"
           aria-label={
-            expanded ? 'Ocultar detalle de la funcionalidad' : 'Ver detalle de la funcionalidad'
+            expanded ? t('planning.qs.hideDetail') : t('planning.qs.showDetail')
           }
           className="flex h-7 w-7 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition-colors hover:border-qa-accent/30 hover:text-qa-primary"
           onClick={event => onExpand(record, event)}
@@ -2895,11 +2894,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         <div className="rounded-2xl bg-qa-bg p-5">
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             <div>
-              <Text strong>Funcionalidad</Text>
+              <Text strong>{t('planning.qs.column.name')}</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">{record.name}</Paragraph>
             </div>
             <div>
-              <Text strong>Módulo</Text>
+              <Text strong>{t('planning.qs.column.module')}</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.module || 'N/A'}
               </Paragraph>
@@ -2911,31 +2910,31 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               </Paragraph>
             </div>
             <div>
-              <Text strong>Roles autorizados</Text>
+              <Text strong>{t('planning.qs.exp.roles')}</Text>
               <Paragraph className="!mb-0 !mt-2 whitespace-pre-wrap text-sm text-qa-text">
-                {record.roles.length > 0 ? record.roles.join(', ') : 'Sin roles registrados.'}
+                {record.roles.length > 0 ? record.roles.join(', ') : t('planning.qs.exp.noRoles')}
               </Paragraph>
             </div>
             <div>
               <Text strong>Jira</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
-                {record.jiraIssueKey || record.jiraTaskUrl || 'Sin vínculo Jira.'}
+                {record.jiraIssueKey || record.jiraTaskUrl || t('planning.qs.exp.noJira')}
               </Paragraph>
             </div>
             <div>
-              <Text strong>Último cambio funcional</Text>
+              <Text strong>{t('planning.qs.exp.lastChange')}</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
-                {record.lastFunctionalChangeAt || 'No marcado.'}
+                {record.lastFunctionalChangeAt || t('planning.qs.exp.notMarked')}
               </Paragraph>
             </div>
             <div>
-              <Text strong>Fecha de entrega</Text>
+              <Text strong>{t('planning.qs.exp.deliveryDate')}</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.deliveryDate || 'N/A'}
               </Paragraph>
             </div>
             <div>
-              <Text strong>Unidad de entrega</Text>
+              <Text strong>{t('planning.qs.exp.deliveryUnit')}</Text>
               <Paragraph className="!mb-0 !mt-2 text-sm text-qa-text">
                 {record.deliveryUnitName || 'N/A'}
               </Paragraph>
@@ -2944,7 +2943,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         </div>
       ),
     }),
-    [],
+    [t],
   );
 
   const sidePanelContent =
@@ -2955,35 +2954,35 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           className="relative rounded-[24px] border border-qa-border bg-white p-4 shadow-sm"
         >
             <Button type="text" className="!absolute right-3 top-3" onClick={() => setIsBulkDrawerOpen(false)}>
-              Cerrar
+              {t('planning.qs.bulk.close')}
             </Button>
 
           <div className="grid grid-cols-1 items-start gap-5 pt-1 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-2">
               <Title level={5} className="!mb-1 !mt-0 text-qa-text">
-                Alcance de la evaluación
+                {t('planning.qs.bulk.scope')}
               </Title>
-              <Tooltip title="Selecciona las funcionalidades para evaluar su cobertura, riesgo y prioridad.">
-                <button type="button" aria-label="Información sobre el alcance de la evaluación" className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
+              <Tooltip title={t('planning.qs.bulk.scopeTip')}>
+                <button type="button" aria-label={t('planning.qs.bulk.scopeInfo')} className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                   <InfoCircleOutlined aria-hidden="true" />
                 </button>
               </Tooltip>
             </div>
 
               <label htmlFor="qa-bulk-module-filter" className="block text-sm font-medium text-qa-text">
-                Filtrar por módulos
+                {t('planning.qs.bulk.filterModules')}
               </label>
               <Select
                 id="qa-bulk-module-filter"
-                aria-label="Filtrar por módulos en edición masiva"
+                aria-label={t('planning.qs.bulk.filterModulesAria')}
                 mode="multiple"
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 maxTagCount="responsive"
                 className="w-full"
-                placeholder="Seleccionar módulos del proyecto"
+                placeholder={t('planning.qs.bulk.modulesPlaceholder')}
                 options={bulkModuleOptions}
                 value={bulkModuleFilter}
                 onChange={modules => {
@@ -3008,7 +3007,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 disabled={isBulkSaving}
               />
               <Text type="secondary" className="block text-xs">
-                Al elegir módulos se seleccionan todas sus funcionalidades del proyecto. Puedes quitar las que no quieras editar en la lista.
+                {t('planning.qs.bulk.modulesHelp')}
               </Text>
             </div>
             <div
@@ -3018,33 +3017,33 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               <div className="grid grid-cols-1 items-start gap-3 pt-8 sm:pt-0 xl:grid-cols-[minmax(0,3fr)_minmax(180px,1fr)]">
                 <div className="min-w-0 space-y-2">
                   <div className="flex items-center gap-2">
-                    <Text strong className="block">Clasificación de cobertura</Text>
-                    <Tooltip title="Define qué categorías aplican a las funcionalidades seleccionadas. Una funcionalidad puede pertenecer a varias. Sin selección se conserva la clasificación actual. Pulsa de nuevo una opción para deshacerla; excluir solo quita esa categoría.">
-                      <button type="button" aria-label="Información sobre la clasificación de cobertura" className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
+                    <Text strong className="block">{t('planning.qs.bulk.coverageClass')}</Text>
+                    <Tooltip title={t('planning.qs.bulk.coverageClassTip')}>
+                      <button type="button" aria-label={t('planning.qs.bulk.coverageClassInfo')} className="inline-flex text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                         <InfoCircleOutlined aria-hidden="true" />
                       </button>
                     </Tooltip>
                   </div>
                   {filteredBulkFunctionalities.length === 0 ? (
                     <Text type="secondary" className="block text-sm">
-                      Selecciona funcionalidades para evaluar su cobertura
+                      {t('planning.qs.bulk.selectToEvaluate')}
                     </Text>
                   ) : null}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {[
                       {
-                        key: 'isCore' as const, label: 'Core business', icon: Building2,
-                        description: 'Funcionalidades esenciales del negocio.',
+                        key: 'isCore' as const, label: t('planning.qs.chart.coreBusiness'), icon: Building2,
+                        description: t('planning.qs.bulk.coreDesc'),
                         iconClassName: 'text-qa-primary',
                       },
                       {
                         key: 'isSmoke' as const, label: 'Smoke', icon: Flame,
-                        description: 'Validaciones básicas para comprobar que lo principal funciona.',
+                        description: t('planning.qs.bulk.smokeDesc'),
                         iconClassName: 'text-orange-600',
                       },
                       {
-                        key: 'isRegression' as const, label: 'Regresión', icon: RefreshCw,
-                        description: 'Validaciones para comprobar que los cambios no afectan lo existente.',
+                        key: 'isRegression' as const, label: t('planning.cov.regression'), icon: RefreshCw,
+                        description: t('planning.qs.bulk.regressionDesc'),
                         iconClassName: 'text-violet-600',
                       },
                     ].map(item => (
@@ -3059,8 +3058,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               <span id={`bulk-coverage-${item.key}`} className="text-sm font-medium text-qa-text">{item.label}</span>
                             </div>
                             <span className="mt-1 block text-xs font-normal text-qa-secondary">
-                              {filteredBulkFunctionalities.filter(functionality => functionality[item.key]).length} de{' '}
-                              {filteredBulkFunctionalities.length} incluidas
+                              {t('planning.qs.bulk.included', { count: filteredBulkFunctionalities.filter(functionality => functionality[item.key]).length, total: filteredBulkFunctionalities.length })}
                             </span>
                           </div>
                           <div
@@ -3070,14 +3068,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           >
                             {[
                               {
-                                label: 'Incluir', value: true, icon: <Check size={12} aria-hidden="true" />,
-                                tooltip: `Añade ${item.label} a las funcionalidades seleccionadas.`,
+                                label: t('planning.qs.bulk.include'), value: true, icon: <Check size={12} aria-hidden="true" />,
+                                tooltip: t('planning.qs.bulk.includeTip', { label: item.label }),
                                 activeClassName: '!border-emerald-600 !bg-emerald-600 !font-semibold !text-white hover:!border-emerald-600 hover:!bg-emerald-700 hover:!text-white',
                                 idleClassName: '!border-emerald-100 !text-emerald-700 hover:!bg-emerald-50',
                               },
                               {
-                                label: 'Excluir', value: false, icon: <MinusOutlined aria-hidden="true" />,
-                                tooltip: `Quita ${item.label} de las funcionalidades seleccionadas.`,
+                                label: t('planning.qs.bulk.exclude'), value: false, icon: <MinusOutlined aria-hidden="true" />,
+                                tooltip: t('planning.qs.bulk.excludeTip', { label: item.label }),
                                 activeClassName: '!border-rose-600 !bg-rose-600 !font-semibold !text-white hover:!border-rose-600 hover:!bg-rose-700 hover:!text-white',
                                 idleClassName: '!border-rose-100 !text-rose-600 hover:!bg-rose-50',
                               },
@@ -3107,9 +3105,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     data-testid="qa-bulk-summary"
                     className="px-4 py-3 text-sm text-qa-secondary"
                   >
-                    Se aplicarán {bulkChangesCount} cambios configurados a {filteredBulkFunctionalities.length} funcionalidades.
+                    {t('planning.qs.bulk.summary', { changes: bulkChangesCount, count: filteredBulkFunctionalities.length })}
                     {bulkEditDraft.markAutomationCandidates && <div className="mt-1">
-                      {selectedManualCandidateCases.length} de {manualCandidateCases.length} casos manuales seleccionados pasarán a Candidata.
+                      {t('planning.qs.bulk.candidateSummary', { selected: selectedManualCandidateCases.length, total: manualCandidateCases.length })}
                     </div>}
                   </div>
 
@@ -3118,19 +3116,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 xl:pt-7">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <Text strong>Prioridad</Text>
-                      <Tooltip title="Indica qué funcionalidades deben atenderse primero al planificar las pruebas. Una prioridad más alta ayuda a dar preferencia a su validación; no cambia su estado de desarrollo.">
-                        <button type="button" aria-label="Qué significa la prioridad" className="inline-flex items-center text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
+                      <Text strong>{t('planning.qs.column.priority')}</Text>
+                      <Tooltip title={t('planning.qs.bulk.priorityTip')}>
+                        <button type="button" aria-label={t('planning.qs.bulk.priorityInfo')} className="inline-flex items-center text-qa-muted hover:text-qa-primary focus-visible:outline-2 focus-visible:outline-qa-primary">
                           <InfoCircleOutlined aria-hidden="true" />
                         </button>
                       </Tooltip>
                     </div>
                     <Select
-                      aria-label="Prioridad"
+                      aria-label={t('planning.qs.column.priority')}
                       className="w-full"
                       value={bulkEditDraft.priority}
                       allowClear
-                      placeholder="Sin cambio"
+                      placeholder={t('planning.qs.bulk.noChange')}
                       options={priorityOptions}
                       onChange={value =>
                         setBulkEditDraft(current => ({ ...current, priority: value }))
@@ -3139,14 +3137,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   </div>
                   <div className="space-y-2">
                     <div>
-                      <Text strong>Estado de desarrollo</Text>
+                      <Text strong>{t('planning.qs.bulk.devStatus')}</Text>
                     </div>
                     <Select
-                      aria-label="Estado de desarrollo"
+                      aria-label={t('planning.qs.bulk.devStatus')}
                       className="w-full"
                       value={bulkEditDraft.status}
                       allowClear
-                      placeholder="Sin cambio"
+                      placeholder={t('planning.qs.bulk.noChange')}
                       options={FUNCTIONALITY_DEVELOPMENT_STATUSES.map(status => ({
                         label: labelTestStatus(status, t),
                         value: status,
@@ -3168,23 +3166,23 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <Checkbox checked={Boolean(bulkEditDraft.markAutomationCandidates)}
               disabled={isBulkSaving || areTestCasesPending || hasTestCasesError || !filteredBulkFunctionalities.length}
               onChange={event => { setCandidateSaveError(''); setBulkEditDraft(current => ({ ...current, markAutomationCandidates: event.target.checked })); }}>
-              Candidatas a automatización
+              {t('planning.qs.bulk.candidates')}
             </Checkbox>
             <Text type="secondary" className="mt-1 block text-xs">
-              Elige los casos manuales que quieras marcar como candidatos.
+              {t('planning.qs.bulk.candidatesHelp')}
             </Text>
             {bulkEditDraft.markAutomationCandidates && !areTestCasesPending && !hasTestCasesError &&
               <AutomationCandidatePicker functionalities={filteredBulkFunctionalities}
                 cases={testCases.filter(item => item.projectId === projectId)} selectedIds={selectedCandidateIds}
                 disabled={isBulkSaving} onChange={setSelectedCandidateIds} />}
-            {hasTestCasesError && <Alert type="error" title="No se pudieron cargar los casos."
-              action={<Button size="small" onClick={() => void refetchTestCases()}>Reintentar</Button>} />}
+            {hasTestCasesError && <Alert type="error" title={t('planning.qs.bulk.casesLoadError')}
+              action={<Button size="small" onClick={() => void refetchTestCases()}>{t('planning.qs.bulk.retry')}</Button>} />}
             {candidateSaveError && <Alert className="mt-2" type="warning" title={candidateSaveError} />}
           </div>
           {isBulkNoticeVisible && (
             <Alert
               type="info"
-              title="Los cambios solo se aplicarán a los campos que modifiques aquí."
+              title={t('planning.qs.bulk.notice')}
               closable
               onClose={() => setIsBulkNoticeVisible(false)}
               className="mt-4 rounded-2xl"
@@ -3197,14 +3195,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           className="rounded-[24px] border border-qa-border bg-white p-4 shadow-sm"
         >
           <div className="flex items-center justify-between gap-3">
-            <Text strong>Selecciona las funcionalidades candidatas</Text>
+            <Text strong>{t('planning.qs.bulk.selectCandidates')}</Text>
             <Text type="secondary" className="text-xs">
               {filteredBulkFunctionalities.length} de {bulkAvailableFunctionalities.length}
             </Text>
           </div>
           <Input
-            aria-label="Buscar funcionalidades en edición masiva"
-            placeholder="Buscar funcionalidades"
+            aria-label={t('planning.qs.bulk.searchAria')}
+            placeholder={t('planning.qs.bulk.searchPlaceholder')}
             allowClear
             className="mt-3"
             value={bulkFunctionalitySearch}
@@ -3243,14 +3241,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           );
                         }}
                       >
-                        {allRowsSelected ? 'Quitar las selecciones' : 'Seleccionar todo'}
+                        {allRowsSelected ? t('planning.qs.bulk.clearSelection') : t('planning.qs.bulk.selectAll')}
                       </Checkbox>
                       <Text type="secondary" className="ml-2 text-xs">
-                        {bulkFunctionalitySearch.trim() ? 'Resultados de esta pestaña' : 'Funcionalidades de esta pestaña'}
+                        {bulkFunctionalitySearch.trim() ? t('planning.qs.bulk.tabResults') : t('planning.qs.bulk.tabFunctionalities')}
                       </Text>
                     </div>
                     {rows.length === 0 && (
-                      <Text type="secondary" className="col-span-full">No hay funcionalidades que coincidan con los filtros.</Text>
+                      <Text type="secondary" className="col-span-full">{t('planning.qs.bulk.noMatches')}</Text>
                     )}
                     {rows.map(item => (
                       <div
@@ -3259,7 +3257,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       >
                         <Checkbox
                           checked={selectedRowKeys.includes(item.documentId || item.id)}
-                          aria-label={`Seleccionar ${item.name}`}
+                          aria-label={t('planning.qs.bulk.selectItem', { name: item.name })}
                           disabled={isBulkSaving}
                           className="mt-1"
                           onChange={event => {
@@ -3273,29 +3271,28 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         <div className="min-w-0 flex-1">
                           <div className="break-words text-sm font-semibold text-qa-text">{item.name}</div>
                           <div className="mt-1 text-xs text-qa-secondary">
-                            {item.id} · {item.module || 'Sin módulo'}
+                            {item.id} · {item.module || t('planning.common.noModule')}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-qa-secondary">
-                            {areTestCasesPending ? 'Cargando casos…' : hasTestCasesError ? (
-                              <span>No se pudieron consultar los casos</span>
+                            {areTestCasesPending ? t('planning.qs.bulk.loadingCases') : hasTestCasesError ? (
+                              <span>{t('planning.qs.bulk.casesQueryError')}</span>
                             ) : (testCaseCountByFunctionality.get(item.id) || 0) > 0 ? (
                               <span>
-                                {testCaseCountByFunctionality.get(item.id)}{' '}
-                                {testCaseCountByFunctionality.get(item.id) === 1 ? 'caso' : 'casos'} de prueba
+                                {t('planning.qs.bulk.testCases', { count: testCaseCountByFunctionality.get(item.id) || 0 })}
                               </span>
                             ) : (
                               <>
-                                <span>Sin casos</span>
+                                <span>{t('planning.qs.bulk.noCases')}</span>
                                 <span aria-hidden="true">·</span>
                                 <a
                                   href={`${location.pathname}?${new URLSearchParams({ testCasesFor: item.id })}`}
                                   target="_blank"
                                   // This same-origin tab inherits the app's sessionStorage login.
                                   rel="opener"
-                                  aria-label={`Crear caso para ${item.name} (abre otra pestaña)`}
+                                  aria-label={t('planning.qs.bulk.createCaseAria', { name: item.name })}
                                   className="font-medium text-qa-primary underline-offset-2 hover:underline focus-visible:underline"
                                 >
-                                  Crear caso ↗
+                                  {t('planning.qs.bulk.createCase')}
                                 </a>
                               </>
                             )}
@@ -3324,7 +3321,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 setSelectedRowKeys([]);
               }}
             >
-              Cancelar
+              {t('planning.qs.bulk.cancel')}
             </Button>
             <Button
               type="primary"
@@ -3333,7 +3330,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               disabled={bulkChangesCount === 0 || filteredBulkFunctionalities.length === 0 || (Boolean(bulkEditDraft.markAutomationCandidates) && (areTestCasesPending || hasTestCasesError || (!selectedManualCandidateCases.length && bulkChangesCount === 1)))}
               onClick={() => void applyBulkDraft()}
             >
-              Aplicar cambios
+              {t('planning.qs.bulk.apply')}
             </Button>
           </div>
         </div>
@@ -3354,7 +3351,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   {selectedFunctionality.name}
                 </Title>
                 <Text type="secondary">
-                  {selectedFunctionality.id} · {selectedFunctionality.module || 'Sin módulo'}
+                  {selectedFunctionality.id} · {selectedFunctionality.module || t('planning.common.noModule')}
                 </Text>
               </div>
             </div>
@@ -3378,7 +3375,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 {labelTestStatus(selectedFunctionality.status, t)}
               </span>
               <Button type="text" onClick={() => setSelectedFunctionality(null)}>
-                Cerrar
+                {t('planning.qs.bulk.close')}
               </Button>
             </div>
           </div>
@@ -3386,18 +3383,18 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Casos
+                {t('planning.qs.column.cases')}
               </div>
               <div className="mt-1.5 flex items-center gap-1.5">
                 <span className="text-base font-bold leading-none text-qa-text">
                   {selectedFunctionalityCasesCount}
                 </span>
-                <span className="text-[11px] text-qa-secondary">registrados</span>
+                <span className="text-[11px] text-qa-secondary">{t('planning.qs.detail.registered')}</span>
               </div>
             </div>
             <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Prioridad
+                {t('planning.qs.column.priority')}
               </div>
               <div
                 className={`mt-1.5 flex items-center gap-1.5 text-xs font-semibold ${PRIORITY_TEXT_CLASSNAMES[selectedFunctionality.priority]}`}
@@ -3410,7 +3407,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             </div>
             <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Riesgo
+                {t('planning.qs.column.risk')}
               </div>
               <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-qa-text">
                 <span
@@ -3421,11 +3418,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             </div>
             <div className="min-h-[68px] rounded-xl bg-qa-bg/80 px-2.5 py-2">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Score QA
+                {t('planning.qs.detail.score')}
               </div>
               <div
                 className="mt-1 flex items-center gap-2"
-                title="Basado en cobertura y casos"
+                title={t('planning.qs.detail.scoreTip')}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-qa-accent/30 text-sm font-bold text-qa-primary">
                   {selectedFunctionalityQaScore.value}
@@ -3450,7 +3447,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           items={[
             {
               key: 'coverage',
-              label: 'Cobertura QA',
+              label: t('planning.qs.detail.coverageTab'),
               children: (
                 <div className="space-y-5">
                   <div
@@ -3458,14 +3455,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     className="rounded-[20px] border border-qa-border bg-white p-3"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <Text strong>Cobertura QA</Text>
+                      <Text strong>{t('planning.qs.detail.coverageTab')}</Text>
                       {detailEditDraft ? (
                         <Button
                           type="text"
                           size="small"
                           icon={isClassificationExpanded ? <ChevronUp size={16} /> : <EditOutlined />}
-                          aria-label={isClassificationExpanded ? 'Contraer clasificación QA' : 'Ver y editar clasificación QA'}
-                          title={isClassificationExpanded ? 'Contraer clasificación QA' : 'Ver y editar clasificación QA'}
+                          aria-label={isClassificationExpanded ? t('planning.qs.detail.collapseClass') : t('planning.qs.detail.expandClass')}
+                          title={isClassificationExpanded ? t('planning.qs.detail.collapseClass') : t('planning.qs.detail.expandClass')}
                           aria-expanded={isClassificationExpanded}
                           aria-controls="qa-detail-classification"
                           onClick={() => setIsClassificationExpanded(expanded => !expanded)}
@@ -3485,7 +3482,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             </span>
                           ))
                         ) : (
-                          <span className="text-sm text-amber-700">Sin cobertura</span>
+                          <span className="text-sm text-amber-700">{t('planning.cov.noCoverage')}</span>
                         )}
                       </div>
                     ) : null}
@@ -3496,14 +3493,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         data-testid="qa-detail-classification"
                         className="mt-4 border-t border-qa-border pt-4"
                       >
-                        <div className="text-sm font-semibold text-qa-text">Clasificación QA</div>
+                        <div className="text-sm font-semibold text-qa-text">{t('planning.qs.detail.classification')}</div>
 
                         <div className="mt-4 space-y-4">
                           <div className="grid gap-3 md:grid-cols-2">
                             <div className="rounded-2xl border border-qa-border bg-qa-bg/70 p-4">
                               <div className="flex flex-col gap-3">
                                 <Text strong className="block">
-                                  Prioridad
+                                  {t('planning.qs.column.priority')}
                                 </Text>
 
                                 <Select
@@ -3542,7 +3539,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               className={`rounded-2xl border p-3 ${RISK_BADGE_CLASSNAMES[detailCalculatedRisk]}`}
                             >
                               <Text strong className="!text-current">
-                                Riesgo calculado
+                                {t('planning.qs.detail.calculatedRisk')}
                               </Text>
                               <div className="mt-2 flex items-center gap-2 text-sm font-semibold">
                                 <span
@@ -3560,7 +3557,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex flex-col gap-3">
                                 <Text strong className="block">
-                                  Impacto
+                                  {t('planning.qs.column.impact')}
                                 </Text>
 
                                 <Select
@@ -3586,7 +3583,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             </div>
                             <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex flex-col gap-3">
-                                <Text strong>Probabilidad</Text>
+                                <Text strong>{t('planning.qs.column.probability')}</Text>
 
                                 <Select
                                   value={detailEditDraft.probabilityLevel}
@@ -3612,7 +3609,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           </div>
 
                           <div className="rounded-2xl border border-qa-border bg-white p-3">
-                            <Text strong>Cobertura (editar)</Text>
+                            <Text strong>{t('planning.qs.detail.coverageEdit')}</Text>
                             <div className="mt-3 grid gap-3 sm:grid-cols-2">
                               <Checkbox
                                 checked={detailEditDraft.isCore}
@@ -3626,7 +3623,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   )
                                 }
                               >
-                                Core business
+                                {t('planning.qs.chart.coreBusiness')}
                               </Checkbox>
                               <Checkbox
                                 checked={detailEditDraft.isSmoke}
@@ -3654,7 +3651,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   )
                                 }
                               >
-                                Regresión
+                                {t('planning.cov.regression')}
                               </Checkbox>
                               <Checkbox
                                 checked={detailEditDraft.markRecentChange}
@@ -3670,7 +3667,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   )
                                 }
                               >
-                                Marcar cambio reciente
+                                {t('planning.qs.detail.markRecent')}
                               </Checkbox>
                             </div>
                           </div>
@@ -3679,7 +3676,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             <div className="rounded-2xl border border-qa-border bg-white p-4">
                               <div className="flex items-center gap-4">
                                 <Text strong className="whitespace-nowrap">
-                                  Estado
+                                  {t('planning.qs.column.status')}
                                 </Text>
 
                                 <Select
@@ -3713,21 +3710,21 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     data-testid="qa-detail-cases"
                     className="rounded-[20px] border border-qa-border bg-white p-3"
                   >
-                    <Text strong>Casos de prueba</Text>
+                    <Text strong>{t('planning.qs.detail.testCases')}</Text>
                     <div className="mt-2">
                       {selectedFunctionalityCasesCount > 0 ? (
                         <Text type="secondary" className="block text-sm">
-                          {selectedFunctionalityCasesCount} casos registrados para esta funcionalidad.
+                          {t('planning.qs.detail.casesRegistered', { count: selectedFunctionalityCasesCount })}
                         </Text>
                       ) : (
-                        <Text className="block text-sm text-amber-700">Sin casos asociados todavía.</Text>
+                        <Text className="block text-sm text-amber-700">{t('planning.qs.detail.noCasesYet')}</Text>
                       )}
                     </div>
                     <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                       <Button type="primary" onClick={() => openTestCaseDrawer(selectedFunctionality)}>
                         {selectedFunctionalityCasesCount > 0
-                          ? `Ver casos (${selectedFunctionalityCasesCount})`
-                          : 'Crear caso'}
+                          ? t('planning.qs.detail.viewCases', { count: selectedFunctionalityCasesCount })
+                          : t('planning.qs.detail.createCase')}
                       </Button>
                     </div>
                   </div>
@@ -3735,9 +3732,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <div className="rounded-[20px] border border-qa-accent/30 bg-[linear-gradient(180deg,rgba(239,246,255,0.95),rgba(255,255,255,1))] p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-sm font-semibold text-qa-text">Recomendación QA</div>
+                        <div className="text-sm font-semibold text-qa-text">{t('planning.qs.detail.recommendation')}</div>
                         <div className="mt-1 text-sm text-qa-secondary">
-                          Sugerencias basadas en cobertura, riesgo y cambios recientes.
+                          {t('planning.qs.detail.recommendationHelp')}
                         </div>
                       </div>
                     </div>
@@ -3758,13 +3755,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           !detailEditDraft || isViewer || !selectedFunctionalityGuidance.actionable
                         }
                       >
-                        Aplicar recomendación
+                        {t('planning.qs.detail.applyRecommendation')}
                       </Button>
                     </div>
                   </div>
 
                   <div className="rounded-[20px] border border-qa-border bg-white p-3">
-                    <div className="text-sm font-semibold text-qa-text">Motivo de clasificación</div>
+                    <div className="text-sm font-semibold text-qa-text">{t('planning.qs.detail.reason')}</div>
                     <div className="mt-3 space-y-2">
                       {selectedFunctionalityGuidance.reasons.length > 0 ? (
                         selectedFunctionalityGuidance.reasons.map(reason => (
@@ -3775,7 +3772,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         ))
                       ) : (
                         <div className="text-sm text-qa-secondary">
-                          No hay observaciones adicionales para esta clasificación.
+                          {t('planning.qs.detail.noReasons')}
                         </div>
                       )}
                     </div>
@@ -3786,19 +3783,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             },
             {
               key: 'automation',
-              label: 'Automatización',
+              label: t('planning.qs.detail.automationTab'),
               children: selectedFunctionalityAutomationSummary ? (
                 <div className="rounded-[20px] border border-qa-border bg-white p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-semibold text-qa-text">Automatización</div>
+                      <div className="text-sm font-semibold text-qa-text">{t('planning.qs.detail.automationTab')}</div>
                       <div className="text-xs text-qa-secondary">
-                        Resumen operativo de automatización para esta funcionalidad.
+                        {t('planning.qs.detail.automationSummary')}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="inline-flex rounded-full border border-qa-border bg-qa-bg px-3 py-1 text-xs font-semibold text-qa-text">
-                        {selectedFunctionalityAutomationSummary.automatedCoverage}% automatizada
+                        {t('planning.qs.detail.automatedPct', { value: selectedFunctionalityAutomationSummary.automatedCoverage })}
                       </span>
                     </div>
                   </div>
@@ -3806,7 +3803,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <div className="rounded-2xl border border-qa-border px-3 py-3">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Automatizadas
+                        {t('planning.qs.detail.automated')}
                       </div>
                       <div className="mt-1 text-lg font-semibold text-qa-text">
                         {selectedFunctionalityAutomationSummary.byStatus.automated}
@@ -3814,7 +3811,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </div>
                     <div className="rounded-2xl border border-qa-border px-3 py-3">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Candidatas
+                        {t('planning.qs.detail.candidates')}
                       </div>
                       <div className="mt-1 text-lg font-semibold text-qa-text">
                         {selectedFunctionalityAutomationSummary.byStatus.candidate}
@@ -3822,15 +3819,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </div>
                     <div className="rounded-2xl border border-qa-border px-3 py-3">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Herramienta líder
+                        {t('planning.qs.detail.leadingTool')}
                       </div>
                       <div className="mt-1 text-sm font-medium text-qa-text">
-                        {selectedFunctionalityAutomationSummary.leadingTool || 'Sin definir'}
+                        {labelAutomationTool(selectedFunctionalityAutomationSummary.leadingTool, t) || t('planning.qs.detail.undefined')}
                       </div>
                     </div>
                     <div className="rounded-2xl border border-qa-border px-3 py-3">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Último estado
+                        {t('planning.qs.detail.lastStatus')}
                       </div>
                       <div className="mt-1">
                         <span
@@ -3840,7 +3837,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               | undefined,
                           )}`}
                         >
-                          {selectedFunctionalityAutomationSummary.leadingResult || 'Sin datos'}
+                          {labelAutomationResultStatus(selectedFunctionalityAutomationSummary.leadingResult, t) || t('planning.qs.detail.noData')}
                         </span>
                       </div>
                     </div>
@@ -3852,28 +3849,28 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         AutomationStatus.AUTOMATED,
                       )}`}
                     >
-                      Automatizadas: {selectedFunctionalityAutomationSummary.byStatus.automated}
+                      {t('planning.qs.detail.automatedCount', { count: selectedFunctionalityAutomationSummary.byStatus.automated })}
                     </span>
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${getAutomationStatusBadgeClassName(
                         AutomationStatus.CANDIDATE,
                       )}`}
                     >
-                      Candidatas: {selectedFunctionalityAutomationSummary.byStatus.candidate}
+                      {t('planning.qs.detail.candidatesCount', { count: selectedFunctionalityAutomationSummary.byStatus.candidate })}
                     </span>
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${getAutomationStatusBadgeClassName(
                         AutomationStatus.OBSOLETE,
                       )}`}
                     >
-                      Obsoletas: {selectedFunctionalityAutomationSummary.byStatus.obsolete}
+                      {t('planning.qs.detail.obsoleteCount', { count: selectedFunctionalityAutomationSummary.byStatus.obsolete })}
                     </span>
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${getAutomationStatusBadgeClassName(
                         AutomationStatus.NOT_AUTOMATED,
                       )}`}
                     >
-                      Manuales: {selectedFunctionalityAutomationSummary.byStatus.manual}
+                      {t('planning.qs.detail.manualCount', { count: selectedFunctionalityAutomationSummary.byStatus.manual })}
                     </span>
                   </div>
 
@@ -3888,11 +3885,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                 deriveAutomationStatus(testCase),
                               )}`}
                             >
-                              {deriveAutomationStatus(testCase)}
+                              {labelAutomationStatus(deriveAutomationStatus(testCase), t)}
                             </span>
                             {testCase.automationTool ? (
                               <span className="inline-flex rounded-full border border-qa-border bg-qa-bg px-2 py-1 font-medium text-qa-secondary">
-                                {testCase.automationTool}
+                                {labelAutomationTool(testCase.automationTool, t)}
                               </span>
                             ) : null}
                             {testCase.lastAutomationStatus ? (
@@ -3901,19 +3898,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                   testCase.lastAutomationStatus,
                                 )}`}
                               >
-                                {testCase.lastAutomationStatus}
+                                {labelAutomationResultStatus(testCase.lastAutomationStatus, t)}
                               </span>
                             ) : null}
                           </div>
                           <div className="mt-1 text-xs text-qa-secondary">
-                            {testCase.automationReference || 'Sin referencia registrada'}
+                            {testCase.automationReference || t('planning.qs.detail.noReference')}
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="mt-4 text-sm text-qa-secondary">
-                      Aún no hay metadata de automatización destacada en los casos de esta funcionalidad.
+                      {t('planning.qs.detail.noAutomationMeta')}
                     </div>
                   )}
                 </div>
@@ -3921,36 +3918,36 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             },
             {
               key: 'additional',
-              label: 'Información adicional',
+              label: t('planning.qs.detail.additionalTab'),
               children: (
                 <div>
                   <div className="rounded-[20px] border border-qa-border bg-white p-3">
-                    <div className="text-sm font-semibold text-qa-text">Información adicional</div>
+                    <div className="text-sm font-semibold text-qa-text">{t('planning.qs.detail.additionalTab')}</div>
                     <div className="mt-4 grid gap-4 sm:grid-cols-2">
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Sprint
+                          {t('planning.qs.detail.sprint')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
-                          {selectedFunctionality.sprint || 'Sin sprint'}
+                          {selectedFunctionality.sprint || t('planning.qs.detail.noSprint')}
                         </div>
                       </div>
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Último cambio
+                          {t('planning.qs.detail.lastChange')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
-                          {selectedFunctionality.lastFunctionalChangeAt || 'No marcado'}
+                          {selectedFunctionality.lastFunctionalChangeAt || t('planning.qs.detail.notMarked')}
                         </div>
                       </div>
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Roles
+                          {t('planning.qs.detail.roles')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.roles.length > 0
                             ? selectedFunctionality.roles.join(', ')
-                            : 'Sin roles'}
+                            : t('planning.qs.detail.noRoles')}
                         </div>
                       </div>
                       <div className="min-w-0 rounded-2xl border border-qa-border px-3 py-3">
@@ -3969,14 +3966,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             </a>
                           ) : (
                             <span className="break-words">
-                              {selectedFunctionality.jiraIssueKey || 'Sin vínculo'}
+                              {selectedFunctionality.jiraIssueKey || t('planning.qs.detail.noLink')}
                             </span>
                           )}
                         </div>
                       </div>
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Unidad de entrega
+                          {t('planning.qs.exp.deliveryUnit')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.deliveryUnitName || 'N/A'}
@@ -3984,7 +3981,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       </div>
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Fecha de entrega
+                          {t('planning.qs.exp.deliveryDate')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
                           {selectedFunctionality.deliveryDate || 'N/A'}
@@ -3992,10 +3989,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       </div>
                       <div className="rounded-2xl border border-qa-border px-3 py-3">
                         <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                          Módulo
+                          {t('planning.qs.column.module')}
                         </div>
                         <div className="mt-1 text-sm font-medium text-qa-text">
-                          {selectedFunctionality.module || 'Sin módulo'}
+                          {selectedFunctionality.module || t('planning.common.noModule')}
                         </div>
                       </div>
                     </div>
@@ -4014,7 +4011,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="hidden flex-1 sm:block" />
               <Button className="sm:min-w-[140px]" onClick={() => setSelectedFunctionality(null)}>
-                Cancelar
+                {t('planning.qs.bulk.cancel')}
               </Button>
               <Button
                 type="primary"
@@ -4023,7 +4020,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 disabled={isViewer}
                 onClick={() => void saveDetailChanges()}
               >
-                Guardar cambios
+                {t('planning.qs.detail.save')}
               </Button>
             </div>
           </div>
@@ -4033,10 +4030,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
         <FileSearchOutlined className="text-3xl text-qa-muted" />
         <div className="mt-3 text-base font-semibold text-qa-text">
-          Selecciona una funcionalidad
+          {t('planning.qs.detail.selectOne')}
         </div>
         <div className="mt-1 max-w-[240px] text-sm text-qa-secondary">
-          Haz click en una fila para ver su resumen QA y acceder a los casos de prueba.
+          {t('planning.qs.detail.selectOneHelp')}
         </div>
       </div>
     );
@@ -4044,7 +4041,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
   const aiRecommendationColumns = React.useMemo<ColumnsType<QaStrategyCandidateRecommendation>>(
     () => [
       {
-        title: 'Funcionalidad',
+        title: t('planning.qs.column.name'),
         key: 'functionality',
         render: (_, record) => (
           <div className="min-w-[240px]">
@@ -4054,21 +4051,20 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ),
       },
       {
-        title: 'Cobertura actual',
+        title: t('planning.qs.ai.col.currentCoverage'),
         key: 'coverage',
         width: 180,
         render: (_, record) => (
           <div className="text-sm text-qa-text">
-            <div>{record.currentCoverage.totalCases} casos</div>
+            <div>{t('planning.qs.ai.col.casesCount', { count: record.currentCoverage.totalCases })}</div>
             <div className="text-xs text-qa-secondary">
-              {record.currentCoverage.automatedCases} auto · {record.currentCoverage.candidateCases}{' '}
-              candidatas
+              {t('planning.qs.ai.col.autoCandidates', { auto: record.currentCoverage.automatedCases, candidates: record.currentCoverage.candidateCases })}
             </div>
           </div>
         ),
       },
       {
-        title: 'Recomendación',
+        title: t('planning.qs.ai.col.recommendation'),
         key: 'recommendation',
         width: 170,
         render: (_, record) => (
@@ -4084,7 +4080,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ),
       },
       {
-        title: 'Herramienta',
+        title: t('planning.qs.ai.col.tool'),
         key: 'tool',
         width: 140,
         render: (_, record) => (
@@ -4094,7 +4090,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         ),
       },
       {
-        title: 'Prioridad',
+        title: t('planning.qs.column.priority'),
         key: 'priority',
         width: 120,
         render: (_, record) => (
@@ -4110,9 +4106,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       {
         title: (
           <span className="inline-flex items-center gap-1">
-            Score
+            {t('planning.qs.ai.col.score')}
             <Tooltip
-              title="Score IA de 0 a 100 que estima qué tan fuerte es la recomendación según riesgo, cobertura y contexto funcional."
+              title={t('planning.qs.ai.col.scoreTip')}
             >
               <InfoCircleOutlined className="text-qa-muted" />
             </Tooltip>
@@ -4124,7 +4120,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         render: value => <span className="font-semibold text-qa-text">{value}</span>,
       },
     ],
-    [],
+    [t],
   );
 
   return (
@@ -4132,10 +4128,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Title level={2} className="!m-0 text-qa-text">
-            Estrategia QA
+            {t('planning.qs.title')}
           </Title>
           <Text type="secondary">
-            Clasifica cobertura, riesgo y prioridad para organizar el alcance de smoke y regresión.
+            {t('planning.qs.subtitle')}
           </Text>
         </div>
         {canUseAiByRole ? (
@@ -4146,16 +4142,16 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             onClick={handleAnalyzeCandidatesClick}
             className="min-h-11 w-full sm:w-auto"
           >
-            Analizar candidatos con IA
+            {t('planning.qs.ai.analyzeButton')}
           </Button>
         ) : null}
       </div>
 
       <Modal
-        title="Analizar candidatos con IA"
+        title={t('planning.qs.ai.analyzeButton')}
         open={isAiConfirmOpen}
-        okText="Analizar"
-        cancelText="Cancelar"
+        okText={t('planning.qs.ai.analyze')}
+        cancelText={t('planning.qs.bulk.cancel')}
         centered
         onCancel={() => setIsAiConfirmOpen(false)}
         onOk={() => {
@@ -4167,17 +4163,17 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
       </Modal>
 
       <Row gutter={[20, 20]} wrap={!isMdUp} className="pb-1 md:overflow-x-auto">
-        <MetricCard label="Total visibles" value={metrics.total} valueClassName="text-qa-text" />
+        <MetricCard label={t('planning.qs.metric.totalVisible')} value={metrics.total} valueClassName="text-qa-text" />
         <MetricCard
-          label="Sin cobertura"
+          label={t('planning.cov.noCoverage')}
           value={metrics.withoutCoverage}
           valueClassName="text-qa-text"
         />
         <MetricCard label="Smoke" value={metrics.smoke} valueClassName="text-orange-600" />
-        <MetricCard label="Regresión" value={metrics.regression} valueClassName="text-violet-600" />
-        <MetricCard label="Alto riesgo" value={metrics.highRisk} valueClassName="text-red-600" />
+        <MetricCard label={t('planning.cov.regression')} value={metrics.regression} valueClassName="text-violet-600" />
+        <MetricCard label={t('planning.cov.preset.highRisk')} value={metrics.highRisk} valueClassName="text-red-600" />
         <MetricCard
-          label="Alta prioridad"
+          label={t('planning.cov.preset.highPriority')}
           value={metrics.highPriority}
           valueClassName="text-amber-600"
         />
@@ -4196,7 +4192,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <Select
                     mode="multiple"
                     allowClear
-                    placeholder="Filtrar por módulo"
+                    placeholder={t('planning.qs.filter.module')}
                     value={tableFilters.module?.map(String) ?? []}
                     options={moduleFilters.map(option => ({
                       label: String(option.text),
@@ -4215,7 +4211,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   />
                   <Input.Search
                     allowClear
-                    placeholder="Buscar por funcionalidad"
+                    placeholder={t('planning.qs.filter.search')}
                     value={searchTerm}
                     onChange={event => setSearchTerm(event.target.value)}
                     className="!w-full sm:!w-[220px]"
@@ -4225,7 +4221,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     disabled={!hasActiveTableFilters}
                     className="inline-flex h-10 items-center justify-center rounded-xl border-qa-border px-4 text-qa-secondary shadow-sm hover:!border-rose-300 hover:!text-rose-700 sm:w-auto"
                   >
-                    Limpiar filtros
+                    {t('planning.qs.filter.clear')}
                   </Button>
                 <Button
                   icon={isRecommendationsExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -4234,15 +4230,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   onClick={() => setIsRecommendationsExpanded(expanded => !expanded)}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
                 >
-                  Recomendaciones QA
+                  {t('planning.qs.recs.title')}
                 </Button>
                 <Button
                   icon={<CommentOutlined />}
                   onClick={() => setIsProjectCommentsOpen(true)}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
-                  aria-label="Abrir comentarios del proyecto"
+                  aria-label={t('planning.qs.comments.open')}
                 >
-                  Comentarios
+                  {t('planning.qs.comments.label')}
                   {projectComments.length > 0 ? (
                     <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-bold text-qa-primary">
                       {projectComments.length}
@@ -4253,7 +4249,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   <Tooltip
                     title={
                       isModuleReorderBlocked
-                        ? 'Limpia los demás filtros para ordenar el módulo completo'
+                        ? t('planning.qs.reorder.blocked')
                         : undefined
                     }
                   >
@@ -4264,7 +4260,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         onClick={openFunctionalityReorderModal}
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-qa-border px-3 text-qa-secondary shadow-sm hover:!border-qa-accent/30 hover:!text-qa-primary sm:w-auto"
                       >
-                        Ordenar funcionalidades
+                        {t('planning.qs.reorder.button')}
                       </Button>
                     </span>
                   </Tooltip>
@@ -4275,10 +4271,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <Title level={5} className="!mb-1 !mt-0 text-qa-text">
-                    Recomendaciones QA
+                    {t('planning.qs.recs.title')}
                   </Title>
                   <Text type="secondary" className="text-sm">
-                    Presiona cualquier tarjeta para filtrar por estas métricas.
+                    {t('planning.qs.recs.help')}
                   </Text>
                 </div>
               </div>
@@ -4311,11 +4307,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     }`}
                   >
                     {activeRecommendation
-                      ? `${visibleFunctionalities.length} funcionalidades filtradas por recomendación`
-                      : 'Sin recomendación aplicada'}
+                      ? t('planning.qs.recs.filtered', { count: visibleFunctionalities.length })
+                      : t('planning.qs.recs.none')}
                   </div>
                   <div className="rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1.5 text-xs font-semibold text-qa-primary">
-                    El filtro se aplica a la tabla y a las gráficas.
+                    {t('planning.qs.recs.appliesTo')}
                   </div>
                 </div>
               </div>
@@ -4326,7 +4322,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
         items={[
           {
             key: 'table',
-            label: 'Tabla de planificación',
+            label: t('planning.qs.tab.table'),
             children: (
               <div className="min-w-0 space-y-4">
                 {!isViewer && selectedRowKeys.length > 0 ? (
@@ -4338,7 +4334,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         </div>
                         <div className="text-sm font-semibold text-qa-text">
                           {formatSelectionSummary(
-                            `${selectedRowKeys.length} funcionalidades seleccionadas`,
+                            t('planning.qs.selection.count', { count: selectedRowKeys.length }),
                             selectedOutsideFilterCount,
                           )}
                         </div>
@@ -4348,19 +4344,19 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           disabled={isBulkSaving}
                           onClick={() => setSelectedRowKeys([])}
                         >
-                          Limpiar selección
+                          {t('planning.qs.selection.clear')}
                         </Button>
                         {isBulkSaving ? (
                           <div className="inline-flex items-center gap-2 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-xs font-semibold text-qa-primary">
                             <span className="h-2 w-2 animate-pulse rounded-full bg-qa-primary" />
-                            Guardando cambios...
+                            {t('planning.qs.selection.saving')}
                           </div>
                         ) : null}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         <Select
-                          placeholder="Prioridad"
+                          placeholder={t('planning.qs.column.priority')}
                           value={undefined}
                           disabled={isBulkSaving}
                           popupMatchSelectWidth={false}
@@ -4368,7 +4364,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           onChange={value =>
                             void saveBulkUpdate(
                               { priority: value },
-                              `Prioridad ${labelPriority(value, t).toLowerCase()} aplicada a la selección.`,
+                              t('planning.qs.selection.priorityApplied', { value: labelPriority(value, t).toLowerCase() }),
                             )
                           }
                           options={Object.values(Priority).map(priority => ({
@@ -4384,47 +4380,47 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             items: [
                               {
                                 key: 'core',
-                                label: 'Marcar Core business',
+                                label: t('planning.qs.selection.markCore'),
                               },
                               {
                                 key: 'smoke',
-                                label: 'Marcar Smoke',
+                                label: t('planning.qs.selection.markSmoke'),
                               },
                               {
                                 key: 'regression',
-                                label: 'Marcar Regresión',
+                                label: t('planning.qs.selection.markRegression'),
                               },
                               {
                                 type: 'divider',
                               },
                               {
                                 key: 'clear',
-                                label: 'Limpiar cobertura',
+                                label: t('planning.qs.selection.clearCoverage'),
                               },
                             ],
                             onClick: ({ key }) => {
                               if (key === 'core') {
                                 void saveBulkUpdate(
                                   { isCore: true },
-                                  'Core business aplicado a la selección.',
+                                  t('planning.qs.selection.coreApplied'),
                                 );
                               }
 
                               if (key === 'smoke') {
-                                void saveBulkUpdate({ isSmoke: true }, 'Smoke aplicado a la selección.');
+                                void saveBulkUpdate({ isSmoke: true }, t('planning.qs.selection.smokeApplied'));
                               }
 
                               if (key === 'regression') {
                                 void saveBulkUpdate(
                                   { isRegression: true },
-                                  'Regresión aplicada a la selección.',
+                                  t('planning.qs.selection.regressionApplied'),
                                 );
                               }
 
                               if (key === 'clear') {
                                 void saveBulkUpdate(
                                   { isCore: false, isRegression: false, isSmoke: false },
-                                  'Cobertura limpiada para la selección.',
+                                  t('planning.qs.selection.coverageCleared'),
                                 );
                               }
                             },
@@ -4435,13 +4431,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             className="inline-flex h-10 items-center gap-2 rounded-xl border-qa-border px-4 text-sm font-medium text-qa-text"
                             disabled={isBulkSaving}
                           >
-                            Cobertura
+                            {t('planning.qs.column.coverage')}
                             <ChevronDown size={14} strokeWidth={2} />
                           </Button>
                         </Dropdown>
 
                         <Select
-                          placeholder="Estado"
+                          placeholder={t('planning.qs.column.statusShort')}
                           value={undefined}
                           disabled={isBulkSaving}
                           popupMatchSelectWidth={false}
@@ -4449,7 +4445,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           onChange={value =>
                             void saveBulkUpdate(
                               { status: value },
-                              `Estado ${labelTestStatus(value, t).toLowerCase()} aplicado a la selección.`,
+                              t('planning.qs.selection.statusApplied', { value: labelTestStatus(value, t).toLowerCase() }),
                             )
                           }
                           options={FUNCTIONALITY_DEVELOPMENT_STATUSES.map(status => ({
@@ -4464,11 +4460,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           onClick={() =>
                             void saveBulkUpdate(
                               { lastFunctionalChangeAt: new Date().toISOString().split('T')[0] },
-                              'Cambio reciente aplicado a la selección.',
+                              t('planning.qs.selection.recentApplied'),
                             )
                           }
                         >
-                          Marcar cambio reciente
+                          {t('planning.qs.detail.markRecent')}
                         </Button>
                       </div>
                     </div>
@@ -4480,27 +4476,27 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <Title level={5} className="!mb-1 !mt-0 text-qa-text">
-                          Tabla de cobertura
+                          {t('planning.qs.table.title')}
                         </Title>
                         <Text type="secondary" className="text-sm">
-                          Clasifica cobertura, riesgo y prioridad directamente sobre cada funcionalidad.
+                          {t('planning.qs.table.subtitle')}
                         </Text>
                       </div>
                       <div className="flex max-w-full flex-wrap self-start items-center gap-2">
                         {canCompareReferences && projectId && (
                           <Button icon={<FileSearchOutlined />} onClick={() => setIsCatalogComparisonOpen(true)}>
-                            Comparar referencias
+                            {t('planning.qs.table.compare')}
                           </Button>
                         )}
                         <ExportAutomationReferencesButton
                           projectId={projectId}
                           cases={testCasesData}
                           functionalities={functionalities}
-                          scopeName={projectId || 'proyecto'}
+                          scopeName={projectId || t('planning.qs.table.projectFallback')}
                           disabled={areTestCasesPending || hasTestCasesError || isLoading}
                         />
                         {!isViewer ? (
-                          <Tooltip title="Evalúa la cobertura, el riesgo y la prioridad de las funcionalidades para definir el alcance de la planificación de pruebas.">
+                          <Tooltip title={t('planning.qs.table.evaluateTip')}>
                             <Button
                               icon={<FileSearchOutlined aria-hidden="true" />}
                               className="rounded-xl border-qa-accent/30 text-qa-primary"
@@ -4511,7 +4507,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                 setIsBulkDrawerOpen(true);
                               }}
                             >
-                              Evaluar candidatas
+                              {t('planning.qs.table.evaluate')}
                             </Button>
                           </Tooltip>
                         ) : null}
@@ -4522,9 +4518,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
                     {activeRecommendation ? (
                       <div className="mb-4 rounded-2xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-primary-deep shadow-sm">
-                        <div className="font-semibold">Vista filtrada por recomendación QA</div>
+                        <div className="font-semibold">{t('planning.qs.table.filteredView')}</div>
                         <div className="mt-1 text-qa-primary">
-                          Estás viendo solo funcionalidades priorizadas por la alerta activa.
+                          {t('planning.qs.table.filteredViewHelp')}
                         </div>
                       </div>
                     ) : null}
@@ -4563,17 +4559,17 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       sticky={{ offsetHeader: 0 }}
                       locale={{
                         emptyText: searchTerm.trim()
-                          ? 'No encontramos funcionalidades con esa búsqueda.'
+                          ? t('planning.qs.table.emptySearch')
                           : activeRecommendation
-                            ? 'No hay funcionalidades para esta recomendación en la vista actual. Prueba otra alerta o vuelve a mostrar todo.'
-                            : 'No hay funcionalidades registradas para este proyecto.',
+                            ? t('planning.qs.table.emptyRecommendation')
+                            : t('planning.qs.table.empty'),
                       }}
                       onChange={(_, filters) => handleTableChange(filters)}
                       className="[&_.ant-table-container]:rounded-2xl [&_.ant-table]:text-qa-text [&_.ant-table-thead>tr>th]:sticky [&_.ant-table-thead>tr>th]:top-0 [&_.ant-table-thead>tr>th]:z-10 [&_.ant-table-thead>tr>th]:bg-qa-accent-soft [&_.ant-table-thead>tr>th]:px-2.5 [&_.ant-table-thead>tr>th]:py-3 [&_.ant-table-tbody>tr:hover>td]:bg-qa-accent-soft/40 [&_.ant-table-tbody>tr>td]:px-2.5 [&_.ant-table-tbody>tr>td]:py-1.5 [&_.ant-table-tbody>tr>td]:align-middle [&_.ant-table-tbody>tr>td]:border-b-qa-border"
                     />
 
                     <Modal
-                      title={`Ordenar funcionalidades${selectedModuleForReorder ? ` - ${selectedModuleForReorder}` : ''}`}
+                      title={`${t('planning.qs.reorder.button')}${selectedModuleForReorder ? ` - ${selectedModuleForReorder}` : ''}`}
                       open={isFunctionalityReorderModalOpen}
                       onCancel={() => {
                         if (!isFunctionalityReordering) {
@@ -4591,7 +4587,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           disabled={isFunctionalityReordering}
                           onClick={() => setIsFunctionalityReorderModalOpen(false)}
                         >
-                          Cancelar
+                          {t('planning.qs.bulk.cancel')}
                         </Button>,
                         <Button
                           key="save"
@@ -4599,17 +4595,17 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                           loading={isFunctionalityReordering}
                           onClick={() => void handleSaveFunctionalityOrder()}
                         >
-                          Guardar orden
+                          {t('planning.qs.reorder.save')}
                         </Button>,
                       ]}
                     >
                       <Text type="secondary" className="mb-4 block text-sm">
-                        Arrastra las funcionalidades para definir la secuencia del módulo. El orden se aplicará al guardar.
+                        {t('planning.qs.reorder.help')}
                       </Text>
                       <List
                         className="max-h-[55vh] overflow-y-auto rounded-xl border border-qa-border"
                         dataSource={functionalityReorderDraft}
-                        locale={{ emptyText: 'No hay funcionalidades para ordenar.' }}
+                        locale={{ emptyText: t('planning.qs.reorder.empty') }}
                         renderItem={(functionality, index) => {
                           const isDragging = draggedFunctionalityId === functionality.id;
 
@@ -4646,7 +4642,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                 <MenuOutlined className="shrink-0 text-qa-muted" />
                                 <div className="min-w-0">
                                   <Text strong className="block truncate text-qa-text">
-                                    {functionality.name || 'Funcionalidad'}
+                                    {functionality.name || t('planning.qs.column.name')}
                                   </Text>
                                   <Text type="secondary" className="block truncate text-xs">
                                     {functionality.id}
@@ -4665,7 +4661,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     </Card>
                   ) : null}
                   <Drawer
-                    title={isBulkDrawerOpen ? 'Cobertura de QA' : 'Detalle QA'}
+                    title={isBulkDrawerOpen ? t('planning.qs.drawer.coverage') : t('planning.qs.drawer.detail')}
                     placement="right"
                     size={
                       isBulkDrawerOpen
@@ -4714,7 +4710,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         <React.Suspense
                           fallback={
                             <div className="py-6 text-center text-sm text-qa-secondary">
-                              Cargando casos de prueba...
+                              {t('planning.qs.drawer.loadingCases')}
                             </div>
                           }
                         >
@@ -4753,7 +4749,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       }}
                       className="rounded-lg"
                     >
-                      Limpiar selección
+                      {t('planning.qs.selection.clear')}
                     </Button>
                   </div>
                 ) : null}
@@ -4762,22 +4758,20 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           },
           {
             key: 'charts',
-            label: 'Gráficas QA',
+            label: t('planning.qs.tab.charts'),
             children: (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                       <Title level={5} className="!mb-1 !mt-0 text-qa-text">
-                        Visión analítica QA
+                        {t('planning.qs.charts.title')}
                       </Title>
                       <Text type="secondary" className="text-sm">
-                        Resumen ejecutivo de la vista actual. Sirve para validar panorama, no para reemplazar
-                        la tabla.
+                        {t('planning.qs.charts.subtitle')}
                       </Text>
                     </div>
                     <div className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                      Cobertura visible: {analytics.coveragePercent}% sobre {analytics.totalVisible}{' '}
-                      funcionalidades
+                      {t('planning.qs.charts.visibleCoverage', { percent: analytics.coveragePercent, count: analytics.totalVisible })}
                     </div>
                   </div>
 
@@ -4785,9 +4779,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4 flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-sm font-semibold text-qa-text">Cobertura por tipo</div>
+                          <div className="text-sm font-semibold text-qa-text">{t('planning.qs.charts.byType')}</div>
                           <div className="mt-1 text-sm text-qa-secondary">
-                            Distribución visible entre Core business, Regresión, Smoke y sin cobertura.
+                            {t('planning.qs.charts.byTypeHelp')}
                           </div>
                         </div>
                       </div>
@@ -4839,9 +4833,9 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
 
                     <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4">
-                        <div className="text-sm font-semibold text-qa-text">Distribución de prioridad</div>
+                        <div className="text-sm font-semibold text-qa-text">{t('planning.qs.charts.priorityDist')}</div>
                         <div className="mt-1 text-sm text-qa-secondary">
-                          Balance actual de prioridades dentro del alcance visible.
+                          {t('planning.qs.charts.priorityDistHelp')}
                         </div>
                       </div>
                       <div className="h-[220px]">
@@ -4870,15 +4864,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                          <div className="text-sm font-semibold text-qa-text">Pruebas y automatización por módulo</div>
+                          <div className="text-sm font-semibold text-qa-text">{t('planning.qs.charts.byModule')}</div>
                           <div className="mt-1 text-sm text-qa-secondary">
-                            Funcionalidades del alcance visible · Estado actual. Distingue funcionalidades con casos, clasificación QA y casos automatizados.
+                            {t('planning.qs.charts.byModuleHelp')}
                           </div>
                         </div>
                         <Select
                           mode="multiple"
                           allowClear
-                          placeholder="Filtrar módulos"
+                          placeholder={t('planning.qs.charts.filterModules')}
                           value={moduleCoverageFilter}
                           onChange={values => setModuleCoverageFilter(values)}
                           options={analytics.moduleCoverage.map(item => ({
@@ -4900,11 +4894,11 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                                 {item.module}
                               </span>
                               <span className="text-xs font-semibold text-qa-secondary">
-                                {item.total} funcionalidades
+                                {t('planning.qs.charts.functionalitiesCount', { count: item.total })}
                               </span>
                             </div>
                             <div className="mb-2 flex items-center justify-between gap-3 text-[11px]">
-                              <span className="font-semibold text-qa-secondary">Funcionalidades con casos</span>
+                              <span className="font-semibold text-qa-secondary">{t('planning.qs.charts.withCases')}</span>
                               <span className="font-semibold text-qa-text">
                                 {item.testedPercent}% ({item.tested}/{item.total})
                               </span>
@@ -4917,7 +4911,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             </div>
                             <div className="mb-2 mt-3 flex items-center justify-between gap-3 text-[11px]">
                               <span className="font-semibold text-qa-secondary">
-                                Funcionalidades con clasificación QA y casos
+                                {t('planning.qs.charts.classifiedAndTested')}
                               </span>
                               <span className="font-semibold text-qa-text">
                                 {item.classifiedAndTestedPercent}% ({item.classifiedAndTested}/{item.total})
@@ -4930,13 +4924,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               />
                             </div>
                             <div className="mb-2 mt-3 flex items-center justify-between gap-3 text-[11px]">
-                              <span className="font-semibold text-qa-secondary">Casos automatizados</span>
+                              <span className="font-semibold text-qa-secondary">{t('planning.qs.charts.automatedCases')}</span>
                               <span className="shrink-0 font-semibold text-qa-text">
-                                {item.totalCases === 0 ? 'Sin casos' : `${item.automatedPercent}% (${item.automatedCases}/${item.totalCases})`}
+                                {item.totalCases === 0 ? t('planning.qs.bulk.noCases') : `${item.automatedPercent}% (${item.automatedCases}/${item.totalCases})`}
                               </span>
                             </div>
                             <Progress
-                              aria-label={`Casos automatizados de ${item.module}: ${item.automatedCases} de ${item.totalCases}`}
+                              aria-label={t('planning.qs.charts.automatedAria', { module: item.module, automated: item.automatedCases, total: item.totalCases })}
                               percent={item.automatedPercent}
                               showInfo={false}
                               strokeColor={{ from: '#10b981', to: '#14b8a6' }}
@@ -4946,15 +4940,15 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                             />
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-qa-secondary">
                               <span>
-                                Clasificadas QA: {item.qaCovered} de {item.total}
+                                {t('planning.qs.charts.classified', { covered: item.qaCovered, total: item.total })}
                               </span>
-                              <span>Sin casos: {item.withoutCoverage}</span>
+                              <span>{t('planning.qs.charts.withoutCases', { count: item.withoutCoverage })}</span>
                             </div>
                           </div>
                         ))}
                         {visibleModuleCoverage.length === 0 ? (
                           <div className="rounded-2xl border border-dashed border-qa-border bg-qa-bg px-4 py-6 text-center text-sm text-qa-secondary">
-                            No hay módulos para el filtro seleccionado.
+                            {t('planning.qs.charts.noModules')}
                           </div>
                         ) : null}
                       </div>
@@ -4963,18 +4957,18 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     <Card className="rounded-2xl border-qa-border shadow-sm">
                       <div className="mb-4">
                         <div className="text-sm font-semibold text-qa-text">
-                          Mapa de riesgo vs. cobertura
+                          {t('planning.qs.charts.riskMap')}
                         </div>
                         <div className="mt-1 text-sm text-qa-secondary">
-                          Identifica rápido dónde siguen las mayores brechas QA.
+                          {t('planning.qs.charts.riskMapHelp')}
                         </div>
                       </div>
                       <div className="overflow-hidden rounded-2xl border border-qa-border">
                         <div className="grid grid-cols-[64px_repeat(3,minmax(0,1fr))] sm:grid-cols-[92px_repeat(3,1fr)] bg-qa-bg text-[11px] font-semibold text-qa-secondary">
-                          <div className="px-3 py-2">Riesgo</div>
-                          <div className="px-3 py-2 text-center">Sin cobertura</div>
-                          <div className="px-3 py-2 text-center">Cobertura simple</div>
-                          <div className="px-3 py-2 text-center">Cobertura amplia</div>
+                          <div className="px-3 py-2">{t('planning.qs.column.risk')}</div>
+                          <div className="px-3 py-2 text-center">{t('planning.cov.noCoverage')}</div>
+                          <div className="px-3 py-2 text-center">{t('planning.qs.charts.simpleCoverage')}</div>
+                          <div className="px-3 py-2 text-center">{t('planning.qs.charts.wideCoverage')}</div>
                         </div>
                         {analytics.riskCoverageMatrix.map(row => (
                           <div
@@ -5026,25 +5020,24 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="mb-2 inline-flex rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-qa-primary">
-                IA aplicada a estrategia QA
+                {t('planning.qs.ai.badge')}
               </div>
               <Title level={4} className="!mb-1 !mt-0 text-qa-text">
-                Análisis de candidatos
+                {t('planning.qs.ai.title')}
               </Title>
               <Text type="secondary">
-                Basado en funcionalidades, cobertura QA y casos de prueba visibles en la estrategia
-                actual.
+                {t('planning.qs.ai.subtitle')}
               </Text>
             </div>
             <div className="flex items-center gap-2">
-              <Button onClick={() => setIsAiAnalysisModalOpen(false)}>Cerrar</Button>
+              <Button onClick={() => setIsAiAnalysisModalOpen(false)}>{t('planning.qs.bulk.close')}</Button>
               {canExport ? (
                 <Button
                   icon={<DownloadOutlined />}
                   disabled={!aiAnalysisResult || isAiAnalysisLoading}
                   onClick={() => void handleExportAiAnalysisPdf()}
                 >
-                  Exportar PDF
+                  {t('planning.qs.ai.exportPdf')}
                 </Button>
               ) : null}
               {canUseAiByRole ? <Button
@@ -5053,7 +5046,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 loading={isAiAnalysisLoading}
                 onClick={() => void runQaStrategyAiAnalysis()}
               >
-                Reanalizar
+                {t('planning.qs.ai.reanalyze')}
               </Button> : null}
             </div>
           </div>
@@ -5062,11 +5055,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
             <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-3xl border border-qa-border bg-qa-bg">
               <Spin size="large" />
               <div className="text-sm font-medium text-qa-text">
-                Analizando funcionalidades candidatas...
+                {t('planning.qs.ai.loading')}
               </div>
               <div className="max-w-[420px] text-center text-sm text-qa-secondary">
-                La IA está revisando la cobertura actual para sugerir qué conviene llevar a UI,
-                Postman o k6.
+                {t('planning.qs.ai.loadingHelp')}
               </div>
             </div>
           ) : aiAnalysisResult ? (
@@ -5075,31 +5067,31 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                 {[
                   {
                     key: 'actionable' as AiMetricFilter,
-                    label: 'Candidatas accionables',
+                    label: t('planning.qs.ai.metric.actionable'),
                     value: aiRecommendationMetrics.actionableCount,
                     badge: 'border-qa-accent/30 bg-qa-accent-soft text-qa-primary',
                     helper: `${aiRecommendationMetrics.uiCount} UI · ${aiRecommendationMetrics.postmanCount} Postman · ${aiRecommendationMetrics.k6Count} k6`,
                   },
                   {
                     key: 'high_priority' as AiMetricFilter,
-                    label: 'Alta prioridad',
+                    label: t('planning.cov.preset.highPriority'),
                     value: aiRecommendationMetrics.highPriorityCount,
                     badge: 'border-red-200 bg-red-50 text-red-700',
-                    helper: 'requieren atención temprana',
+                    helper: t('planning.qs.ai.metric.earlyAttention'),
                   },
                   {
                     key: 'covered' as AiMetricFilter,
-                    label: 'Ya cubiertas',
+                    label: t('planning.qs.ai.metric.covered'),
                     value: aiRecommendationMetrics.coveredCount,
                     badge: 'border-qa-border bg-qa-bg text-qa-text',
-                    helper: 'sin acción inmediata',
+                    helper: t('planning.qs.ai.metric.noAction'),
                   },
                   {
                     key: 'coverage_suggested' as AiMetricFilter,
-                    label: 'Cobertura sugerida',
+                    label: t('planning.qs.ai.metric.suggested'),
                     value: `${aiRecommendationMetrics.suggestedCoveragePercent}%`,
                     badge: 'border-amber-200 bg-amber-50 text-amber-700',
-                    helper: `${aiRecommendationMetrics.actionableCount} de ${aiRecommendationMetrics.total} requieren automatización`,
+                    helper: t('planning.qs.ai.metric.needAutomation', { actionable: aiRecommendationMetrics.actionableCount, total: aiRecommendationMetrics.total }),
                   },
                 ].map(item => (
                   <Col xs={24} sm={12} lg={12} xl={6} key={item.label}>
@@ -5133,14 +5125,14 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     onClick={() => setAiMetricFilter('all')}
                     className="rounded-full border border-qa-border bg-white px-3 py-1.5 text-xs font-medium text-qa-secondary hover:border-qa-border"
                   >
-                    Mostrar todo
+                    {t('planning.qs.ai.showAll')}
                   </button>
                 </div>
               ) : null}
 
               <div className="flex flex-wrap gap-3">
                 <Input
-                  placeholder="Buscar funcionalidad o motivo"
+                  placeholder={t('planning.qs.ai.searchPlaceholder')}
                   value={aiSearchTerm}
                   onChange={event => setAiSearchTerm(event.target.value)}
                   className="min-w-[240px] flex-1"
@@ -5150,12 +5142,12 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   onChange={value => setAiRecommendationFilter(value)}
                   className="min-w-[220px]"
                   options={[
-                    { label: 'Todas las recomendaciones', value: 'all' },
+                    { label: t('planning.qs.ai.filter.allRecommendations'), value: 'all' },
                     { label: 'UI', value: 'ui_automation' },
                     { label: 'Postman', value: 'api_postman' },
                     { label: 'k6', value: 'performance_k6' },
-                    { label: 'Ya cubiertas', value: 'already_covered' },
-                    { label: 'No prioritarias', value: 'not_recommended' },
+                    { label: t('planning.qs.ai.metric.covered'), value: 'already_covered' },
+                    { label: t('planning.qs.ai.filter.notPriority'), value: 'not_recommended' },
                   ]}
                 />
                 <Select
@@ -5163,7 +5155,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                   onChange={value => setAiModuleFilter(value)}
                   className="min-w-[220px]"
                   options={[
-                    { label: 'Todos los módulos', value: 'all' },
+                    { label: t('planning.qs.ai.filter.allModules'), value: 'all' },
                     ...aiRecommendationModuleOptions,
                   ]}
                 />
@@ -5188,7 +5180,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                         type="button"
                         className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition hover:border-qa-accent/30 hover:text-qa-primary"
                         onClick={event => onExpand(record, event)}
-                        aria-label={expanded ? 'Ocultar detalle' : 'Ver detalle'}
+                        aria-label={expanded ? t('planning.qs.ai.hideDetail') : t('planning.qs.ai.showDetail')}
                       >
                         {expanded ? <MinusOutlined /> : <PlusOutlined />}
                       </button>
@@ -5197,7 +5189,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                       <div className="space-y-3">
                         <div>
                           <div className="text-sm font-semibold text-qa-text">
-                            Razones de la recomendación
+                            {t('planning.qs.ai.reasons')}
                           </div>
                           <div className="mt-2 space-y-2">
                             {record.reasons.length > 0 ? (
@@ -5211,13 +5203,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               ))
                             ) : (
                               <span className="text-xs text-qa-secondary">
-                                Sin explicación adicional.
+                                {t('planning.qs.ai.noExplanation')}
                               </span>
                             )}
                           </div>
                         </div>
                         <div className="text-sm font-semibold text-qa-text">
-                          Casos relacionados
+                          {t('planning.qs.ai.relatedCases')}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {record.relatedTestCases.length > 0 ? (
@@ -5228,13 +5220,13 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                               >
                                 <span className="font-semibold text-qa-text">{testCase.title}</span>
                                 {testCase.automationStatus
-                                  ? ` · ${testCase.automationStatus}`
+                                  ? ` · ${labelAutomationStatus(testCase.automationStatus, t)}`
                                   : ''}
                               </span>
                             ))
                           ) : (
                             <span className="text-xs text-qa-secondary">
-                              No se asociaron casos específicos en esta recomendación.
+                              {t('planning.qs.ai.noRelatedCases')}
                             </span>
                           )}
                         </div>
@@ -5242,8 +5234,7 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
                     ),
                   }}
                   locale={{
-                    emptyText:
-                      'No hay resultados para los filtros actuales del análisis IA.',
+                    emptyText: t('planning.qs.ai.noResults'),
                   }}
                   scroll={{ x: 980 }}
                 />
@@ -5252,11 +5243,10 @@ export default function QaPlanningPage({ projectId }: { projectId?: string }) {
           ) : (
             <div className="rounded-3xl border border-dashed border-qa-border bg-qa-bg px-6 py-12 text-center">
               <div className="text-base font-semibold text-qa-text">
-                Aún no hay resultados de IA para mostrar.
+                {t('planning.qs.ai.noAnalysis')}
               </div>
               <div className="mt-2 text-sm text-qa-secondary">
-                Ejecuta el análisis para clasificar funcionalidades candidatas a UI, Postman o
-                k6 según la cobertura actual.
+                {t('planning.qs.ai.noAnalysisHelp')}
               </div>
             </div>
           )}

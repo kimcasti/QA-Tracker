@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Alert, Button, Collapse, Descriptions, Divider, Drawer, Grid, Image, Skeleton, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
+import { datePattern } from '../../../i18n/format';
 import { useTranslation } from 'react-i18next';
 import { useAppLanguage } from '../../../i18n/LanguageProvider';
 import { findShortcutLabel } from '../embed/shortcuts';
@@ -11,7 +12,6 @@ import { conclusionBlock } from '../utils/observationRules';
 import ObservationDeleteButton from './ObservationDeleteButton';
 import ObservationStatusControl from './ObservationStatusControl';
 
-const DATE_FORMAT = 'DD/MM/YYYY HH:mm';
 
 /** Todo valor del contexto es dato no confiable: siempre se convierte a texto plano. */
 function asText(value: unknown): string {
@@ -138,7 +138,7 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
             items={[
               { key: 'name', label: t('observations.detail.name'), children: detail.reporterName },
               { key: 'email', label: t('observations.detail.email'), children: detail.reporterEmail },
-              { key: 'created', label: t('observations.detail.created'), children: dayjs(detail.createdAt).format(DATE_FORMAT) },
+              { key: 'created', label: t('observations.detail.created'), children: dayjs(detail.createdAt).format(datePattern('shortTime')) },
               {
                 key: 'result',
                 label: t('observations.detail.result'),
@@ -169,7 +169,7 @@ export default function ObservationDetailDrawer({ documentId, projectDocumentId,
               className="mt-2"
               items={[
                 { key: 'conclusion', label: t(block === 'previous' ? 'observations.detail.previous_conclusion' : 'observations.detail.conclusion'), children: <span className="whitespace-pre-wrap break-words">{detail.conclusion}</span> },
-                ...(detail.resolvedAt ? [{ key: 'at', label: t('observations.detail.resolved_at'), children: dayjs(detail.resolvedAt).format(DATE_FORMAT) }] : []),
+                ...(detail.resolvedAt ? [{ key: 'at', label: t('observations.detail.resolved_at'), children: dayjs(detail.resolvedAt).format(datePattern('shortTime')) }] : []),
                 ...(detail.resolvedByName ? [{ key: 'by', label: t('observations.detail.resolved_by'), children: detail.resolvedByName }] : []),
               ]}
             />

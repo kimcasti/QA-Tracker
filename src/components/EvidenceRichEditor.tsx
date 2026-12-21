@@ -17,7 +17,9 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { aiEvidenceParagraph, appendEvidenceInterpretation } from '../utils/aiEvidence';
+import { useTranslation } from 'react-i18next';
+import { tr as translate } from '../i18n/format';
+import { aiEvidenceHeading, aiEvidenceParagraph, appendEvidenceInterpretation } from '../utils/aiEvidence';
 import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
 import { createEditableImage } from './evidenceEditableImage';
 import { prepareEditedImage, replaceImageSrc } from '../utils/evidenceImageEdit';
@@ -116,7 +118,7 @@ async function insertImagesIntoEditor(
     } catch (error) {
       if ((error as Error)?.message !== 'INVALID_IMAGE') {
         console.error('Error inserting image into editor:', error);
-        message.error('No fue posible adjuntar la imagen. Intenta nuevamente.');
+        message.error(translate('execution.evidence.imageAttachFailed'));
       }
     }
   }
@@ -131,7 +133,7 @@ export default function EvidenceRichEditor({
   value,
   onChange,
   disabled = false,
-  placeholder = 'Escribe aqui las notas de la ejecucion...',
+  placeholder: placeholderProp,
   minHeightClassName = 'min-h-[180px]',
   autoSize = false,
   showMarkers = true,
@@ -149,6 +151,8 @@ export default function EvidenceRichEditor({
   inlineStatus,
   enableImageEditing = false,
 }: EvidenceRichEditorProps) {
+  const { t } = useTranslation();
+  const placeholder = placeholderProp ?? t('execution.evidence.placeholder');
   const [interpreting, setInterpreting] = useState(false);
   const [suggestion, setSuggestion] = useState('');
   const requestId = useRef(0);
@@ -174,7 +178,7 @@ export default function EvidenceRichEditor({
       TaskList,
       TableKit.configure({ table: { resizable: false } }),
       TaskItem.configure({
-        a11y: { checkboxLabel: node => `Completar tarea: ${node.textContent || 'Nueva tarea'}` },
+        a11y: { checkboxLabel: node => t('execution.evidence.taskCheckbox', { text: node.textContent || t('execution.evidence.newTask') }) },
       }),
       (enableImageEditing
         ? createEditableImage({ onEdit: (pos, trigger) => editImageRef.current(pos, trigger) })
@@ -319,11 +323,11 @@ export default function EvidenceRichEditor({
     if (!editor || disabled || !projectId || interpreting) return;
     const notes = editor.getText({ blockSeparator: '\n' }).trim();
     if (!notes) {
-      message.info('Pega el error de Playwright en las notas para interpretarlo.');
+      message.info(t('execution.evidence.pasteErrorFirst'));
       return;
     }
     if (notes.length > 20000) {
-      message.warning('Reduce las notas a 20000 caracteres para interpretar el error.');
+      message.warning(t('execution.evidence.notesTooLong'));
       return;
     }
     const id = ++requestId.current;
@@ -338,15 +342,15 @@ export default function EvidenceRichEditor({
       });
       if (id !== requestId.current || editor.isDestroyed) return;
       if (editor.getHTML() !== html) {
-        message.info('Las notas cambiaron durante el análisis. Vuelve a interpretar el error.');
+        message.info(t('execution.evidence.notesChangedDuringAnalysis'));
         return;
       }
-      if (!result?.paragraph?.trim()) throw new Error('La IA no devolvió una interpretación.');
+      if (!result?.paragraph?.trim()) throw new Error(t('execution.evidence.noInterpretation'));
       sourceHtml.current = html;
       setSuggestion(result.paragraph);
     } catch (error) {
       if (id === requestId.current) {
-        message.error(error instanceof Error ? error.message : 'No fue posible interpretar el error. Intenta nuevamente.');
+        message.error(error instanceof Error ? error.message : t('execution.evidence.interpretFailed'));
       }
     } finally {
       if (id === requestId.current) setInterpreting(false);
@@ -356,7 +360,7 @@ export default function EvidenceRichEditor({
   const applySuggestion = () => {
     if (!editor || disabled || !suggestion) return;
     if (editor.getHTML() !== sourceHtml.current) {
-      message.info('Las notas cambiaron. Vuelve a interpretar el error para usar la versión actual.');
+      message.info(t('execution.evidence.notesChanged'));
       setSuggestion('');
       return;
     }
@@ -364,7 +368,7 @@ export default function EvidenceRichEditor({
     // Mismo tope que se exige para interpretar (20000 caracteres de notas).
     const result = editor.schema.nodeFromJSON(document);
     if (result.textBetween(0, result.content.size, '\n').length > 20000) {
-      message.warning('Las notas más la interpretación superan los 20000 caracteres. Reduce las notas e inténtalo de nuevo.');
+      message.warning(t('execution.evidence.interpretationTooLong'));
       return;
     }
     editor.chain().focus().setContent(document.content || []).focus('end').run();
@@ -436,12 +440,12 @@ export default function EvidenceRichEditor({
         <div className="flex flex-wrap items-center justify-start gap-2">
           {!inlineDictation && !headerMode && dictation}
           {showFormatting && (
-          <div role="group" aria-label="Formato de texto" className="flex flex-wrap items-center gap-1">
+          <div role="group" aria-label={t('execution.evidence.textFormat')} className="flex flex-wrap items-center gap-1">
             {[
-              { label: 'Negrita', name: 'bold', icon: <BoldOutlined />, action: toggleBold },
-              { label: 'Cursiva', name: 'italic', icon: <ItalicOutlined />, action: toggleItalic },
-              { label: 'Viñetas', name: 'bulletList', icon: <UnorderedListOutlined />, action: toggleBulletList },
-              { label: 'Numeración', name: 'orderedList', icon: <OrderedListOutlined />, action: toggleOrderedList },
+              { label: t('execution.evidence.bold'), name: 'bold', icon: <BoldOutlined />, action: toggleBold },
+              { label: t('execution.evidence.italic'), name: 'italic', icon: <ItalicOutlined />, action: toggleItalic },
+              { label: t('execution.evidence.bullets'), name: 'bulletList', icon: <UnorderedListOutlined />, action: toggleBulletList },
+              { label: t('execution.evidence.numbering'), name: 'orderedList', icon: <OrderedListOutlined />, action: toggleOrderedList },
             ].map(({ label, name, icon, action }) => (
               <Tooltip key={name} title={label}>
                 <Button
@@ -459,7 +463,7 @@ export default function EvidenceRichEditor({
           )}
           {showFormatting && (
           <Button
-            aria-label="Checklist"
+            aria-label={t('execution.evidence.checklist')}
             aria-pressed={Boolean(checklistActive)}
             type={checklistActive ? 'primary' : 'default'}
             icon={<CheckSquareOutlined />}
@@ -467,7 +471,7 @@ export default function EvidenceRichEditor({
             onClick={() => editor?.chain().focus().toggleTaskList().run()}
             disabled={disabled || !editor}
           >
-            Checklist
+            {t('execution.evidence.checklist')}
           </Button>
           )}
           {showTables && <EditorTableToolbar editor={editor} disabled={disabled} />}
@@ -477,20 +481,20 @@ export default function EvidenceRichEditor({
               onClick={openFilePicker}
               disabled={disabled || !editor}
             >
-              Subir imagen
+              {t('execution.evidence.uploadImage')}
             </Button>
           )}
           {projectId && allowAi && (
-            <Tooltip title="Interpretar error con IA">
+            <Tooltip title={t('execution.evidence.interpretErrorWithAi')}>
               <Button
                 size="small"
-                aria-label="Interpretar error con IA"
+                aria-label={t('execution.evidence.interpretErrorWithAi')}
                 icon={<RobotOutlined />}
                 loading={interpreting}
                 disabled={disabled || !editor}
                 onClick={() => { void interpretError(); }}
               >
-                Interpretar con IA
+                {t('execution.evidence.interpretWithAi')}
               </Button>
             </Tooltip>
           )}
@@ -498,15 +502,15 @@ export default function EvidenceRichEditor({
 
         {showMarkers && (
           <div className="mt-3 border-t border-slate-200 pt-3">
-            <span className="mb-2 block text-xs font-medium text-slate-500">Insertar marcador</span>
-            <div role="group" aria-label="Insertar marcador en las notas" className="flex flex-wrap gap-2">
+            <span className="mb-2 block text-xs font-medium text-slate-500">{t('execution.evidence.insertMarker')}</span>
+            <div role="group" aria-label={t('execution.evidence.insertMarkerGroup')} className="flex flex-wrap gap-2">
               <Button
                 color="green"
                 variant="filled"
                 onClick={() => insertEmoji(VERIFIED_EMOJI)}
                 disabled={disabled || !editor}
               >
-                {VERIFIED_EMOJI} Verificado
+                {VERIFIED_EMOJI} {t('execution.evidence.markerVerified')}
               </Button>
               <Button
                 color="orange"
@@ -514,7 +518,7 @@ export default function EvidenceRichEditor({
                 onClick={() => insertEmoji(WARNING_EMOJI)}
                 disabled={disabled || !editor}
               >
-                {WARNING_EMOJI} Advertencia
+                {WARNING_EMOJI} {t('execution.evidence.markerWarning')}
               </Button>
               <Button
                 color="danger"
@@ -522,7 +526,7 @@ export default function EvidenceRichEditor({
                 onClick={() => insertEmoji(ERROR_EMOJI)}
                 disabled={disabled || !editor}
               >
-                {ERROR_EMOJI} Error
+                {ERROR_EMOJI} {t('execution.evidence.markerError')}
               </Button>
             </div>
           </div>
@@ -567,16 +571,16 @@ export default function EvidenceRichEditor({
       </div>
 
       <Modal
-        title="Interpretación del error"
+        title={t('execution.evidence.interpretationTitle')}
         open={Boolean(suggestion)}
         onCancel={() => setSuggestion('')}
         onOk={applySuggestion}
-        okText="Aplicar a las notas"
-        cancelText="Cancelar"
+        okText={t('execution.evidence.applyToNotes')}
+        cancelText={t('execution.evidence.cancel')}
         okButtonProps={{ disabled }}
       >
         <p className="mb-4 text-sm text-slate-500">
-          Revisa la interpretación antes de aplicarla. Se añadirá al final de las notas, bajo «Interpretación con IA», sin borrar lo que ya has escrito.
+          {t('execution.evidence.reviewHint', { heading: aiEvidenceHeading() })}
         </p>
         <p className="whitespace-pre-wrap break-words text-sm leading-6">
           {aiEvidenceParagraph(suggestion).content?.map((node, index) =>
@@ -604,8 +608,7 @@ export default function EvidenceRichEditor({
           />
 
           <p className="text-[11px] text-slate-500">
-            Puedes usar formato enriquecido, emojis, pegar una captura con `Ctrl + V` o arrastrar una
-            imagen al editor.
+            {t('execution.evidence.formatHint')}
           </p>
         </>
       )}

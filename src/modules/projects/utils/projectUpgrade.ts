@@ -3,9 +3,9 @@ import {
   formatGrowthPriceSentence,
   normalizeUsd,
 } from '../../plans/utils/growthPrice';
+import { tr } from '../../../i18n/format';
 
-export const PROJECT_CREATION_ROLE_MESSAGE =
-  'Solo Owner y QA Lead pueden crear proyectos nuevos.';
+export const projectCreationRoleMessage = () => tr('admin.upgrade.creationRole');
 
 export type OrganizationPlan = 'starter' | 'growth' | 'enterprise';
 
@@ -89,7 +89,11 @@ export function getProjectLimitReachedMessage({
   limit,
   upgradePriceMonthlyUsd,
 }: ProjectUpgradeMessageInput) {
-  return `Tu organización alcanzó el límite de ${limit} proyectos del plan Starter (${currentCount}/${limit}). Actualiza a Growth por ${formatGrowthPriceSentence(upgradePriceMonthlyUsd)} para seguir creando proyectos.`;
+  return tr('admin.upgrade.limitReached', {
+    limit,
+    current: currentCount,
+    price: formatGrowthPriceSentence(upgradePriceMonthlyUsd),
+  });
 }
 
 export function buildProjectUpgradeWhatsAppMessage({
@@ -100,26 +104,27 @@ export function buildProjectUpgradeWhatsAppMessage({
   currentPlan,
   requestedPlan = 'growth',
 }: ProjectUpgradeMessageInput) {
-  const organizationSegment = organizationName ? ` para ${organizationName}` : '';
+  const organizationSegment = organizationName ? tr('admin.upgrade.forOrg', { name: organizationName }) : '';
   const growthPrice = formatGrowthPriceSentence(upgradePriceMonthlyUsd);
 
   if (messageVariant === 'renewal') {
     const renewedPlan = PLAN_LABELS[currentPlan && currentPlan !== 'starter' ? currentPlan : 'growth'];
-    const priceSegment = renewedPlan === 'Growth' ? ` Growth cuesta ${growthPrice}.` : '';
-    return `Hola, quiero renovar el plan ${renewedPlan}${organizationSegment} en QA Tracker.${priceSegment} ¿Me ayudan con el pago para que el equipo siga sin interrupciones?`;
+    const priceSegment = renewedPlan === 'Growth' ? tr('admin.upgrade.renewalPrice', { price: growthPrice }) : '';
+    return tr('admin.upgrade.msgRenewal', { plan: renewedPlan, org: organizationSegment, price: priceSegment });
   }
 
   if (messageVariant === 'ai-access') {
-    return `Hola, quiero activar Growth${organizationSegment} en QA Tracker porque deseo usar las funciones de IA dentro de la app. Me interesa desbloquear sugerencias, generación de casos y otras capacidades de IA disponibles en Growth.`;
+    return tr('admin.upgrade.msgAi', { org: organizationSegment });
   }
 
   if (messageVariant === 'user-capacity') {
     const currentLabel = PLAN_LABELS[currentPlan ?? 'starter'];
-    const target = requestedPlan === 'enterprise' ? 'Enterprise' : `Growth de ${growthPrice}`;
-    return `Hola, quiero actualizar${organizationSegment} en QA Tracker del plan ${currentLabel} al plan ${target}. Ya alcanzamos el límite de ${limit} usuarios del plan ${currentLabel} y necesito sumar más personas al equipo.`;
+    const target =
+      requestedPlan === 'enterprise' ? 'Enterprise' : tr('admin.upgrade.growthOf', { price: growthPrice });
+    return tr('admin.upgrade.msgUsers', { org: organizationSegment, current: currentLabel, target, limit });
   }
 
-  return `Hola, quiero actualizar${organizationSegment} en QA Tracker al plan Growth de ${growthPrice}. Ya alcancé el límite de ${limit} proyectos del plan Starter y necesito habilitar más proyectos.`;
+  return tr('admin.upgrade.msgProjects', { org: organizationSegment, price: growthPrice, limit });
 }
 
 type UpgradeContactTargets = {

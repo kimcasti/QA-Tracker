@@ -1,4 +1,5 @@
 import { Button, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { BugitoFigure } from '../bugito/BugitoFigure';
 import type { BugitoPose } from '../bugito/poses';
 
@@ -9,20 +10,21 @@ interface AccessRestrictedScreenProps {
   onBackToLogin: () => void;
 }
 
-const COPY: Record<AccessRestrictedReason, { pose: BugitoPose; title: string; text: string }> = {
+const COPY: Record<AccessRestrictedReason, { pose: BugitoPose; titleKey: string; textKey: string }> = {
   inactive_organization: {
     pose: 'dormido',
-    title: 'Tu organización está en pausa',
-    text: 'El acceso de todo el equipo está suspendido por ahora. Tu información sigue guardada. Pide a la persona responsable de tu organización que contacte con soporte de QA Tracker para reactivarla.',
+    titleKey: 'workspace.system.org_paused_title',
+    textKey: 'workspace.system.org_paused_text',
   },
   inactive_membership: {
     pose: 'pensando',
-    title: 'Tu acceso está desactivado',
-    text: 'Tu cuenta existe, pero tu acceso fue desactivado. Pide al Owner de tu organización que lo reactive desde Gestionar equipo de trabajo.',
+    titleKey: 'workspace.system.membership_off_title',
+    textKey: 'workspace.system.membership_off_text',
   },
 };
 
 export function AccessRestrictedScreen({ reason, onBackToLogin }: AccessRestrictedScreenProps) {
+  const { t } = useTranslation();
   const copy = COPY[reason];
 
   return (
@@ -30,11 +32,11 @@ export function AccessRestrictedScreen({ reason, onBackToLogin }: AccessRestrict
       <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
         <BugitoFigure pose={copy.pose} size={168} />
         <Typography.Title level={1} className="!mb-0 !mt-3 !text-2xl">
-          {copy.title}
+          {t(copy.titleKey)}
         </Typography.Title>
-        <p className="m-0 text-qa-secondary">{copy.text}</p>
+        <p className="m-0 text-qa-secondary">{t(copy.textKey)}</p>
         <Button type="primary" size="large" className="mt-3 min-h-11" onClick={onBackToLogin}>
-          Volver al inicio de sesión
+          {t('workspace.system.back_to_login')}
         </Button>
       </div>
     </main>

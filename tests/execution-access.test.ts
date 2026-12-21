@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import './support/useLocale';
+import { mergedLocale } from './support/i18nFiles';
 import {
-  EXECUTIONS_EMPTY_CAN_PLAN,
-  EXECUTIONS_EMPTY_READ_ONLY,
+  executionsEmptyCanPlan,
+  executionsEmptyReadOnly,
   getExecutionReadOnlyBadge,
   getExecutionsEmptyDescription,
 } from '../src/modules/test-runs/utils/executionAccess';
@@ -36,17 +38,20 @@ test('SOLO LECTURA cuando es por el rol y la ejecución no está finalizada', ()
 });
 
 test('el estado vacío solo invita a crear a quien puede planificar', () => {
-  assert.equal(getExecutionsEmptyDescription(true), EXECUTIONS_EMPTY_CAN_PLAN);
-  assert.equal(getExecutionsEmptyDescription(false), EXECUTIONS_EMPTY_READ_ONLY);
-  assert.match(EXECUTIONS_EMPTY_CAN_PLAN, /Nueva planificación/);
-  assert.doesNotMatch(EXECUTIONS_EMPTY_READ_ONLY, /Crea|Nueva planificación/);
-  assert.equal(EXECUTIONS_EMPTY_READ_ONLY, 'Todavía no hay ejecuciones. Cuando el equipo de QA cree una, la verás aquí.');
+  assert.equal(getExecutionsEmptyDescription(true), executionsEmptyCanPlan());
+  assert.equal(getExecutionsEmptyDescription(false), executionsEmptyReadOnly());
+  assert.match(executionsEmptyCanPlan(), /Nueva planificación/);
+  assert.doesNotMatch(executionsEmptyReadOnly(), /Crea|Nueva planificación/);
+  assert.equal(executionsEmptyReadOnly(), 'Todavía no hay ejecuciones. Cuando el equipo de QA cree una, la verás aquí.');
 });
 
 test('AccessDeniedState usa a Bugito ninja de 140 px y el texto por defecto', () => {
   const source = readFileSync(new URL('../src/components/system/AccessDeniedState.tsx', import.meta.url), 'utf8');
   assert.match(source, /<BugitoFigure pose="ninja" size=\{140\}/);
-  assert.match(source, /Esta zona es de acceso restringido/);
-  assert.match(source, /pídeselo al Owner de tu organización/);
+  assert.match(source, /workspace\.system\.denied_title/);
+  assert.match(source, /workspace\.system\.denied_description/);
+  const es = mergedLocale('es');
+  assert.match(es['workspace.system.denied_title'], /Esta zona es de acceso restringido/);
+  assert.match(es['workspace.system.denied_description'], /pídeselo al Owner de tu organización/);
   assert.equal((source.match(/<BugitoFigure/g) || []).length, 1);
 });

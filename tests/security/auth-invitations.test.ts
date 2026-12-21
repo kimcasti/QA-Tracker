@@ -1,3 +1,5 @@
+import { prepareBundledLocale } from '../support/bundleLocale';
+import { localeFiles } from '../support/i18nFiles';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -12,13 +14,14 @@ const scratch = process.env.QA_SECURITY_SCRATCH || tmpdir();
 const directory = mkdtempSync(join(scratch, 'client-invitation-tests-'));
 const filename = join(directory, 'auth.cjs');
 const bundle = buildSync({
-  stdin: { contents: `export * from './src/modules/auth/services/authService'; export { PublicHttp } from './src/config/http';`,
+  stdin: { contents: `export * from './src/modules/auth/services/authService'; export { PublicHttp } from './src/config/http'; export { default as i18n } from './src/i18n/i18n';`,
     resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, platform: 'node', format: 'cjs', write: false,
   define: { 'import.meta.env': '{}' }, logLevel: 'silent',
 });
 writeFileSync(filename, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(filename);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(directory, { recursive: true, force: true }));
 const token = 'ab'.repeat(32);
 test('an invitation link remains actionable when the browser already has an authenticated session', () => {
@@ -56,8 +59,15 @@ test('same-tab recovery navigation preserves invitation ID and fragment proof wi
 });
 
 test('recovery UX says to reopen the invitation rather than promising cross-tab continuity', () => {
+  // Los textos viven en el JSON de la zona `admin`; la página solo debe usar esas claves.
   const source = readFileSync('src/modules/auth/components/AuthPage.tsx', 'utf8');
-  assert.match(source, /vuelve a abrir el enlace original de invitación/i);
+  const admin = localeFiles('es').admin;
+  const adminEn = localeFiles('en').admin;
+  for (const key of ['admin.auth.panel.forgotHelper', 'admin.auth.panel.resetHelper']) {
+    assert.match(source, new RegExp(key.replaceAll('.', '\\.')));
+    assert.match(admin[key], /vuelve a abrir el enlace original de invitación/i);
+    assert.match(adminEn[key], /open the original invitation link from the email again/i);
+  }
 });
 
 const user = { id: 55, username: 'qa', email: 'qa@example.com' };

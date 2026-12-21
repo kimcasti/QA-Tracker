@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { message } from 'antd';
 import { Http, toApiError } from '../../../config/http';
 
@@ -20,8 +21,8 @@ export function getUpgradeRequestNotice(source: string) {
     duration: UPGRADE_NOTICE_DURATION_SECONDS,
     content:
       source === RENEWAL_SOURCE
-        ? 'Solicitud de renovación enviada. Te contactaremos para renovar el plan.'
-        : 'Solicitud enviada. Te contactaremos para activar el plan.',
+        ? tr('apiErrors.service.renewalRequestSent')
+        : tr('apiErrors.service.upgradeRequestSent'),
   };
 }
 
@@ -42,9 +43,9 @@ function openPendingTab() {
 
   try {
     popup.opener = null;
-    popup.document.title = 'Abriendo WhatsApp...';
+    popup.document.title = tr('apiErrors.service.openingWhatsapp');
     popup.document.body.innerHTML =
-      '<div style="font-family: Arial, sans-serif; padding: 24px; color: #0f172a;">Conectando con WhatsApp...</div>';
+      `<div style="font-family: Arial, sans-serif; padding: 24px; color: #0f172a;">${tr('apiErrors.service.connectingWhatsapp')}</div>`;
   } catch {
     // If the browser restricts document access here, we still keep the popup handle.
   }

@@ -20,6 +20,9 @@ await build({
   define: { 'import.meta.env': '{}' },
 });
 const { JiraIssueButton } = await import(pathToFileURL(outfile).href);
+// El paquete trae su propia copia de src/i18n/i18n (que se inicia vacía sobre el mismo i18next):
+// los textos se cargan después de importarlo.
+await import('./support/spanishI18n');
 
 const KEY = 'project-a';
 const destination = {

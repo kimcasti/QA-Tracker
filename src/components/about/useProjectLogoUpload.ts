@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { message } from 'antd';
+import { tr } from '../../i18n/format';
 import { useProjects } from '../../modules/projects/hooks/useProjects';
 import type { Project } from '../../types';
 import { readFileAsDataUrl, validateInlineImageFile } from '../../utils/uploadValidation';
@@ -47,14 +48,14 @@ export function useProjectLogoUpload(project: Project) {
       const persisted = await persistProjectLogo(nextLogo);
       if (!persisted) {
         setLogoPreview(previousLogo);
-        message.error('No pudimos guardar el avatar del proyecto.');
+        message.error(tr('project.about.logo.save_failed'));
         return false;
       }
 
-      message.success('Avatar del proyecto actualizado.');
+      message.success(tr('project.about.logo.updated'));
     } catch (error) {
       console.error('Failed to read project logo:', error);
-      message.error('No pudimos cargar la imagen.');
+      message.error(tr('project.about.logo.load_failed'));
     }
 
     return false;
@@ -68,11 +69,11 @@ export function useProjectLogoUpload(project: Project) {
     const persisted = await persistProjectLogo(undefined);
     if (!persisted) {
       setLogoPreview(previousLogo);
-      message.error('No pudimos quitar el avatar del proyecto.');
+      message.error(tr('project.about.logo.remove_failed'));
       return false;
     }
 
-    message.success('Avatar del proyecto eliminado.');
+    message.success(tr('project.about.logo.removed'));
     return true;
   };
 

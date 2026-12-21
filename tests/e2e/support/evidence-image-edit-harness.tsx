@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import i18n from 'i18next';
+import i18n from '../../../src/i18n/i18n';
 import { Button, Modal } from 'antd';
 import EvidenceRichEditor from '../../../src/components/EvidenceRichEditor';
 import '../../../src/index.css';
@@ -15,7 +15,7 @@ type Win = Window & {
 };
 const win = window as Win;
 const params = new URLSearchParams(location.search);
-void i18n.init({ lng: params.get('lang') === 'en' ? 'en' : 'es', resources: {} });
+void i18n.changeLanguage(params.get('lang') === 'en' ? 'en' : 'es');
 win.__changes = [];
 win.__modalClosed = 0;
 win.__saves = 0;

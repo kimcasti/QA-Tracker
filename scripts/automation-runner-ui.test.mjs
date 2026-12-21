@@ -37,7 +37,7 @@ test('automation dialog selects across modules, blocks invalid/offline reference
   try {
     await server.listen();
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ locale: 'es-CO',  viewport: { width: 1440, height: 1000 } });
     page.setDefaultTimeout(15000);
     await page.addInitScript(() => sessionStorage.setItem('qa_tracker_api_jwt', 'fake-ui-test'));
     const refs = ['users/list.spec.ts::buscar', 'patients/list.spec.ts::crear'];

@@ -1,3 +1,4 @@
+import './support/spanishI18n';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +46,7 @@ test('failed manual refresh blocks every write until a successful fresh read res
   const gate = new CanvasWriteGate();
   let unavailable = true, pending = false, writes = 0, error = '', notices = 0;
   const context = {
-    gate, clearEditors() {}, setError(value: string) { error = value; },
+    gate, t: (key: string) => key, clearEditors() {}, setError(value: string) { error = value; },
     setPending(value: boolean) { pending = value; }, setNotice() { notices++; },
     async fresh() { if (unavailable) throw new Error('Synthetic unavailable'); },
   };

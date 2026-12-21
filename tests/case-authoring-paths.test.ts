@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './support/spanishI18n';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -261,7 +262,7 @@ test('template submit preserves absent-tool automated edits but rejects manual p
     const save = declaration('src/components/Settings.tsx', 'handleSave', {
       activeTab: 'templates', projectId: 'P', editingItem: originalStatus ? { id: 'persisted', automationStatus: originalStatus } : null,
       saveTemplate: async (v: any) => { payload = v; }, message: { success: () => {}, error: () => {} },
-      tabLabelMap: { templates: 'Plantilla' }, closeModal: () => {},
+      t: (key: string) => key, closeModal: () => {},
     });
     const input = { name: 'Edited title', description: 'Edited content', automationStatus: types.AutomationStatus.AUTOMATED };
     if (originalStatus === types.AutomationStatus.AUTOMATED) {

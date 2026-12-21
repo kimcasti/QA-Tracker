@@ -1,4 +1,5 @@
 import { Button, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { qaPalette, softSurface } from '../../../theme/palette';
 import { AIUsageCard } from './AIUsageCard';
 import { ExportUsageCard } from './ExportUsageCard';
@@ -55,8 +56,8 @@ type PlanCenterSectionProps = {
 
 export function PlanCenterSection({
   variant = 'full',
-  title = 'Plan Center',
-  description = 'Sigue de cerca el uso, el estado del plan y los siguientes pasos para crecer sin interrumpir la operación.',
+  title,
+  description,
   planLabel,
   metrics,
   metricsLoading = false,
@@ -72,6 +73,9 @@ export function PlanCenterSection({
   onRenewPlan,
   showBillingBanner = true,
 }: PlanCenterSectionProps) {
+  const { t } = useTranslation();
+  title ??= t('admin.plans.center.title');
+  description ??= t('admin.plans.center.description');
   const hideViewPlansButton = billing?.planStatus === 'past_due' && Boolean(billing?.inGracePeriod);
 
   if (variant === 'compact') {
@@ -109,7 +113,7 @@ export function PlanCenterSection({
               className="!h-11 w-full rounded-2xl px-5 font-semibold sm:!h-10 sm:w-auto"
               onClick={onViewPlans}
             >
-              Ver comparativa de planes
+              {t('admin.plans.center.comparePlans')}
             </Button>
           ) : null}
         </div>
@@ -170,7 +174,7 @@ export function PlanCenterSection({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
           <Text className="text-[11px] font-bold uppercase tracking-[0.24em] text-slate-400">
-            Crecimiento SaaS
+            {t('admin.plans.center.eyebrow')}
           </Text>
           <Title level={3} className="!mb-1 !mt-2 !text-slate-900">
             {title}
@@ -180,7 +184,7 @@ export function PlanCenterSection({
 
         {onViewPlans && !hideViewPlansButton ? (
           <Button className="rounded-2xl px-5 font-semibold" onClick={onViewPlans}>
-            Ver comparativa de planes
+            {t('admin.plans.center.comparePlans')}
           </Button>
         ) : null}
       </div>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import '../tests/support/spanishI18n';
 import { test } from 'node:test';
 import { AutomationStatus, AutomationResultStatus, AutomationTool, ExecutionStatus, TestType, type TestCase } from '../src/types';
 import type { AutomationImportHistoryRecord } from '../src/modules/automation-import-history/types/model';

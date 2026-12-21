@@ -1,6 +1,8 @@
 // Conversión de horas de eventos entre zonas IANA con Intl, sin plugins de dayjs.
 // Adaptado de api/src/utils/event-time.ts.
 
+import { tr } from '../../../i18n/format';
+
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MINUTE_MS = 60_000;
@@ -206,24 +208,28 @@ export function localizeEvent(event: EventTimeInput, viewerTimeZone?: string | n
 // Países de los equipos habituales; el resto se deriva de la ciudad de la zona IANA.
 const ZONE_PLACE_NAMES: Record<string, string> = {
   'America/Bogota': 'Colombia',
-  'America/Lima': 'Perú',
   'America/Caracas': 'Venezuela',
   'America/Puerto_Rico': 'Puerto Rico',
-  'America/Mexico_City': 'Ciudad de México',
   'America/Santiago': 'Chile',
   'America/Argentina/Buenos_Aires': 'Argentina',
-  'America/Sao_Paulo': 'Brasil (São Paulo)',
   'America/Guayaquil': 'Ecuador',
-  'America/Panama': 'Panamá',
-  'America/Santo_Domingo': 'República Dominicana',
   'America/Montevideo': 'Uruguay',
   'America/La_Paz': 'Bolivia',
   'America/Asuncion': 'Paraguay',
   'America/Costa_Rica': 'Costa Rica',
   'America/Guatemala': 'Guatemala',
-  'Europe/Madrid': 'España',
   UTC: 'UTC',
   'Etc/UTC': 'UTC',
+};
+
+// Países cuyo nombre cambia según el idioma; el resto de nombres es igual en ambos.
+const ZONE_PLACE_KEYS: Record<string, string> = {
+  'America/Lima': 'workspace.calendar.place_peru',
+  'America/Mexico_City': 'workspace.calendar.place_mexico_city',
+  'America/Sao_Paulo': 'workspace.calendar.place_brazil',
+  'America/Panama': 'workspace.calendar.place_panama',
+  'America/Santo_Domingo': 'workspace.calendar.place_dominican_republic',
+  'Europe/Madrid': 'workspace.calendar.place_spain',
 };
 
 export function formatUtcOffset(timeZone: string, at: Date = new Date()): string {
@@ -237,9 +243,10 @@ export function formatUtcOffset(timeZone: string, at: Date = new Date()): string
   return `UTC${sign}${hours}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`;
 }
 
-/** Etiqueta legible en español, p. ej. "hora de Colombia (UTC-5)". */
+/** Etiqueta legible, p. ej. "hora de Colombia (UTC-5)" / "Colombia time (UTC-5)". */
 export function formatTimeZoneLabel(timeZone: string, at: Date = new Date()): string {
-  const place =
-    ZONE_PLACE_NAMES[timeZone] ?? (timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ');
-  return `hora de ${place} (${formatUtcOffset(timeZone, at)})`;
+  const place = ZONE_PLACE_KEYS[timeZone]
+    ? tr(ZONE_PLACE_KEYS[timeZone])
+    : ZONE_PLACE_NAMES[timeZone] ?? (timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ');
+  return tr('workspace.calendar.zone_label', { place, offset: formatUtcOffset(timeZone, at) });
 }

@@ -1,6 +1,7 @@
+import '../tests/support/useLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyNotebook, newNote, saveNote, noteIsDirty, notebookCounts, safeReferenceUrl, splitByNotes, prepareExploratoryIssue, GENERAL_TEMPLATE } from '../src/modules/test-runs/components/exploratoryNotebookModel';
+import { emptyNotebook, newNote, saveNote, noteIsDirty, notebookCounts, safeReferenceUrl, splitByNotes, prepareExploratoryIssue, generalTemplate } from '../src/modules/test-runs/components/exploratoryNotebookModel';
 import * as notebookModel from '../src/modules/test-runs/components/exploratoryNotebookModel';
 
 test('new notes default to observation without inferring functionality progress', () => {
@@ -59,8 +60,8 @@ test('Jira uses note context and safe inline evidence; unsafe URLs rejected', ()
   for (const url of ['http://jira.test/browse/QA-1', 'javascript:alert(1)', 'data:text/html,x', '//evil.test', 'https://user:pass@jira.test']) assert.equal(safeReferenceUrl(url), undefined);
   assert.equal(safeReferenceUrl('https://jira.test/browse/QA-1'), 'https://jira.test/browse/QA-1');
   assert.throws(() => prepareExploratoryIssue('r', { ...note, title: '' }));
-  assert.equal((GENERAL_TEMPLATE.match(/<strong>/g) || []).length, 4);
-  assert.ok(GENERAL_TEMPLATE.includes('[Describe'));
+  assert.equal((generalTemplate().match(/<strong>/g) || []).length, 4);
+  assert.ok(generalTemplate().includes('[Describe'));
 });
 
 test('clearing optional references omits empty URL values accepted by neither transport nor server', () => {

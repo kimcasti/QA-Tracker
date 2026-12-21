@@ -2,6 +2,7 @@
 // Run from client: QA_SECURITY_SCRATCH=<owned scratch> node scripts/test-pdf-inline-images.test.mjs
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -10,11 +11,11 @@ const scratch = process.env.QA_SECURITY_SCRATCH;
 assert.ok(scratch, 'QA_SECURITY_SCRATCH must point outside the repository');
 assert.ok(!resolve(scratch).toLowerCase().startsWith(resolve('.').toLowerCase()), 'Artifacts must stay outside the repository');
 await mkdir(join(scratch, 'logs'), { recursive: true });
-const bundle = await build({ stdin: { contents: "export { buildTestRunPdf } from './src/utils/reportUtils'; export * from './src/utils/testRunPdfLayout'; export { jsPDF } from 'jspdf';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'PdfHarness', logLevel: 'silent' });
+const bundle = await build({ plugins: [i18nLocalesPlugin()], stdin: { contents: "export { buildTestRunPdf } from './src/utils/reportUtils'; export * from './src/utils/testRunPdfLayout'; export { jsPDF } from 'jspdf';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'PdfHarness', logLevel: 'silent' });
 await writeFile(join(scratch, 'pdf-inline-harness.js'), bundle.outputFiles[0].text);
 const browser = await chromium.launch({ headless: true });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: 'es-CO' });
   await page.route('**/*', route => route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Synthetic PDF test</title>' })
     : route.abort());

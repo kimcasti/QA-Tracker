@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './support/spanishI18n';
 import { test } from 'node:test';
 import {
   buildCandidateAnalysisConfirmation,

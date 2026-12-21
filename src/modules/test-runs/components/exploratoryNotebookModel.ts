@@ -1,8 +1,19 @@
 import type { ExploratoryNote, ExploratoryNotebookData } from '../types/exploratory';
 import { hasMeaningfulEvidenceContent, stripHtmlToText } from '../../../utils/evidenceRichText';
+import { tr } from '../../../i18n/format';
 
 export const NOTE_TYPES = { 'Observación': 'Observación', Bug: 'Bug', Correcto: 'Correcto', Mejora: 'Mejora', Pregunta: 'Pregunta' } as const;
-export const GENERAL_TEMPLATE = '<p><strong>Objetivo y alcance</strong></p><p>[Describe el objetivo y el alcance explorado.]</p><p><strong>Resultados relevantes</strong></p><p>[Describe lo observado y sus evidencias.]</p><p><strong>Pendientes y limitaciones</strong></p><p>[Describe pendientes y límites de la exploración.]</p><p><strong>Siguientes pasos</strong></p><p>[Describe las acciones propuestas.]</p>';
+const NOTE_TYPE_KEYS: Record<keyof typeof NOTE_TYPES, string> = {
+  'Observación': 'observation', Bug: 'bug', Correcto: 'correct', Mejora: 'improvement', Pregunta: 'question',
+};
+/** Etiqueta visible de un tipo de nota; el valor guardado no cambia. */
+export function labelNoteType(type: string, count = 1): string {
+  const key = NOTE_TYPE_KEYS[type as keyof typeof NOTE_TYPES];
+  return key ? tr(`execution.noteType.${key}`, { count }) : type;
+}
+export function generalTemplate(): string {
+  return `<p><strong>${tr('execution.exploratory.template.goalTitle')}</strong></p><p>${tr('execution.exploratory.template.goalHint')}</p><p><strong>${tr('execution.exploratory.template.resultsTitle')}</strong></p><p>${tr('execution.exploratory.template.resultsHint')}</p><p><strong>${tr('execution.exploratory.template.pendingTitle')}</strong></p><p>${tr('execution.exploratory.template.pendingHint')}</p><p><strong>${tr('execution.exploratory.template.nextTitle')}</strong></p><p>${tr('execution.exploratory.template.nextHint')}</p>`;
+}
 export function safeReferenceUrl(value?: string): string | undefined {
   if (!value) return undefined;
   try {
@@ -11,7 +22,7 @@ export function safeReferenceUrl(value?: string): string | undefined {
   } catch { return undefined; }
 }
 export function prepareExploratoryIssue(testRunId: string, note: ExploratoryNote) {
-  if (!note.title.trim()) throw new Error('Escribe el título del bug.');
+  if (!note.title.trim()) throw new Error(tr('execution.exploratory.titleRequired'));
   const images = [...note.contentHtml.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(match => match[1]);
   const evidenceImage = images.find(src => /^data:image\/(?:png|jpe?g|webp);base64,[a-z0-9+/]+=*$/i.test(src));
   return { testRunId, exploratoryNoteId: note.id, title: note.title.trim(),

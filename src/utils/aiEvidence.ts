@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
+import { tr } from '../i18n/format';
 
 // Build editor nodes instead of interpreting model output as HTML.
 export function aiEvidenceParagraph(text: string): JSONContent {
@@ -16,7 +17,7 @@ export function aiEvidenceParagraph(text: string): JSONContent {
   };
 }
 
-export const AI_EVIDENCE_HEADING = 'Interpretación con IA';
+export const aiEvidenceHeading = () => tr('misc.evidence.ai_heading');
 
 /** Un párrafo por bloque separado por línea en blanco; los saltos simples pasan a saltos de línea. */
 export function aiEvidenceParagraphs(text: string): JSONContent[] {
@@ -48,7 +49,7 @@ export function appendEvidenceInterpretation(document: JSONContent, text: string
   while (existing.length > 0 && isEmptyParagraph(existing[existing.length - 1])) existing.pop();
   const heading: JSONContent = {
     type: 'paragraph',
-    content: [{ type: 'text', text: AI_EVIDENCE_HEADING, marks: [{ type: 'bold' }] }],
+    content: [{ type: 'text', text: aiEvidenceHeading(), marks: [{ type: 'bold' }] }],
   };
   return { type: 'doc', content: [...existing, heading, ...aiEvidenceParagraphs(text)] };
 }

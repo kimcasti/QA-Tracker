@@ -1,14 +1,13 @@
 import axios from 'axios';
 import { message } from 'antd';
+import { tr } from '../i18n/format';
 
 export const MAX_INLINE_IMAGE_SIZE_MB = 4;
 export const MAX_INLINE_IMAGE_SIZE_BYTES = MAX_INLINE_IMAGE_SIZE_MB * 1024 * 1024;
 
 export function validateInlineImageFile(file: File) {
   if (file.size > MAX_INLINE_IMAGE_SIZE_BYTES) {
-    message.error(
-      `La imagen excede el tamaño máximo permitido de ${MAX_INLINE_IMAGE_SIZE_MB} MB. Comprímela o usa una más liviana antes de adjuntarla.`,
-    );
+    message.error(tr('admin.upload.imageTooLarge', { mb: MAX_INLINE_IMAGE_SIZE_MB }));
     return false;
   }
 
@@ -19,7 +18,7 @@ export function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = event => resolve((event.target?.result as string) || '');
-    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.onerror = () => reject(new Error(tr('admin.upload.readFailed')));
     reader.readAsDataURL(file);
   });
 }
@@ -29,7 +28,5 @@ export function isPayloadTooLargeError(error: unknown) {
 }
 
 export function showPayloadTooLargeMessage() {
-  message.error(
-    `La evidencia supera el límite permitido por el servidor. Usa una imagen de hasta ${MAX_INLINE_IMAGE_SIZE_MB} MB.`,
-  );
+  message.error(tr('admin.upload.payloadTooLarge', { mb: MAX_INLINE_IMAGE_SIZE_MB }));
 }

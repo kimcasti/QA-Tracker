@@ -6,6 +6,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { buildSync } from 'esbuild';
 import { createRequire } from 'node:module';
+import './support/useLocale';
+import { tr } from '../src/i18n/format';
 import { TestType, TestStatus, ExecutionStatus, Priority, TestResult } from '../src/types';
 
 const sourcePath = 'src/components/TestExecutionView.tsx';
@@ -28,6 +30,7 @@ function creation(type: TestType, cases: any[] = [], uncertain = false) {
   const pendingExploratoryCreationRef = { current: null as { documentId: string; projectId: string } | null };
   const recoveries: string[] = []; let active: any; let recoveryFails = false;
   const scope = {
+    t: (key: string, options?: Record<string, unknown>) => tr(key, options),
     TestType, TestResult, TestStatus, ExecutionStatus, Priority,
     form: { validateFields: async () => ({ title: 'Exploration', testType: type, executionDate: { format: () => '2026-01-01' }, priority: Priority.MEDIUM, tester: 'QA' }) },
     selectedTestType: type, selectedFuncIds: [functionality.id], selectedModules: ['Patients'], addedBySuggestionFunctionalities: [], selectedTestCaseCount: cases.length,

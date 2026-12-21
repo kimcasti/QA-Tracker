@@ -1,4 +1,5 @@
 import { Button, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -7,7 +8,7 @@ import type { Dayjs } from 'dayjs';
 import type { CalendarEntry, CalendarScope } from '../types';
 import { DATE_KEY_FORMAT } from '../utils/calendarViews';
 import { formatConflictSummary, type ConflictMap } from '../utils/conflicts';
-import { formatLongDay, formatTimeLabel, formatTimeRangeLabel, formatWeekdayShort } from '../utils/dateFormats';
+import { formatLongDay, lowerForSentence, formatTimeLabel, formatTimeRangeLabel, formatWeekdayShort } from '../utils/dateFormats';
 import { buildEventAriaLabel } from '../utils/eventLabels';
 import { minutesToTime } from '../utils/eventTime';
 import {
@@ -61,6 +62,7 @@ function EventBlock({
   narrow: boolean;
   onOpenEvent: (entry: CalendarEntry) => void;
 }) {
+  const { t } = useTranslation();
   const { entry } = item;
   const eventConflicts = conflicts?.get(entry.plan.id);
   const summary = eventConflicts ? formatConflictSummary(eventConflicts) : undefined;
@@ -111,7 +113,7 @@ function EventBlock({
             </span>
             <span className="truncate text-qa-secondary">
               {formatTimeRangeLabel(entry.local.time, item.assumed ? undefined : entry.local.endTime)}
-              {entry.local.timezoneUnconfirmed ? ' · zona sin confirmar' : ''}
+              {entry.local.timezoneUnconfirmed ? t('workspace.calendar.zone_unconfirmed_dot') : ''}
             </span>
             {showProject && <span className="truncate text-qa-secondary">{entry.project?.name}</span>}
           </>
@@ -141,6 +143,7 @@ export function TimeGrid({
   /** `time` es null si se pide desde el botón de la cabecera (sin hora). */
   onCreateAt: (date: Dayjs, time: string | null) => void;
 }) {
+  const { t } = useTranslation();
   const now = useNow();
   const todayKey = now.format(DATE_KEY_FORMAT);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -202,7 +205,7 @@ export function TimeGrid({
                   className={`flex size-7 items-center justify-center rounded-full text-sm font-semibold ${
                     isToday ? 'bg-qa-primary text-white' : 'text-qa-text'
                   }`}
-                  aria-label={isToday ? `Hoy, ${label}` : label}
+                  aria-label={isToday ? t('workspace.calendar.today_label', { label }) : label}
                 >
                   {day.date()}
                 </span>
@@ -210,7 +213,7 @@ export function TimeGrid({
                   <Button
                     type="text"
                     icon={<PlusOutlined />}
-                    aria-label={`Añadir evento el ${label.toLowerCase()}`}
+                    aria-label={t('workspace.calendar.add_event_on', { day: lowerForSentence(label) })}
                     className="!size-11"
                     onClick={() => onCreateAt(day, null)}
                   />
@@ -221,7 +224,7 @@ export function TimeGrid({
         </div>
 
         <div className={`${gridTemplate} border-b border-qa-border`}>
-          <div className="px-1 py-1 text-right text-[10px] leading-4 text-qa-secondary">Sin hora</div>
+          <div className="px-1 py-1 text-right text-[10px] leading-4 text-qa-secondary">{t('workspace.calendar.no_time')}</div>
           {columns.map(({ key, untimed }) => (
             <ul key={key} className="m-0 flex min-h-8 min-w-0 list-none flex-col gap-0.5 border-l border-qa-border p-0.5">
               {untimed.map(entry => {

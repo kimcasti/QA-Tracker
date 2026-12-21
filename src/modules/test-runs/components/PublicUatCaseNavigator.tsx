@@ -1,5 +1,6 @@
 import { Collapse, Tag } from 'antd';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TestRunResult } from '../../../types';
 
 type Props = {
@@ -9,22 +10,23 @@ type Props = {
 };
 
 export default function PublicUatCaseNavigator({ results, selectedCaseId, onSelectCase }: Props) {
+  const { t } = useTranslation();
   const groups = useMemo(() => {
     const modules = new Map<string, { result: TestRunResult; number: number }[]>();
     results.forEach((result, index) => {
-      const name = result.moduleName?.trim() || 'Sin módulo';
+      const name = result.moduleName?.trim() || t('execution.uatNavigator.noModule');
       const cases = modules.get(name) || [];
       cases.push({ result, number: index + 1 });
       modules.set(name, cases);
     });
     return [...modules.entries()];
-  }, [results]);
+  }, [results, t]);
 
   return (
-    <nav aria-label="Casos de prueba por módulo" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <nav aria-label={t('execution.uatNavigator.ariaLabel')} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold text-slate-800">Casos por módulo</h2>
-        <p className="mb-0 mt-1 text-xs text-slate-500">{results.length} casos · {groups.length} módulos</p>
+        <h2 className="m-0 text-sm font-semibold text-slate-800">{t('execution.uatNavigator.title')}</h2>
+        <p className="mb-0 mt-1 text-xs text-slate-500">{t('execution.uatNavigator.counts', { cases: t('execution.uatNavigator.cases', { count: results.length }), modules: t('execution.uatNavigator.modules', { count: groups.length }) })}</p>
       </div>
       <div className="max-h-72 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
         <Collapse
@@ -52,8 +54,8 @@ export default function PublicUatCaseNavigator({ results, selectedCaseId, onSele
                           : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
-                      <span className="block text-xs font-semibold">Caso {number}</span>
-                      <span className="mt-0.5 block break-words text-xs">{result.testCaseTitle || 'Caso de prueba'}</span>
+                      <span className="block text-xs font-semibold">{t('execution.uatNavigator.caseNumber', { number })}</span>
+                      <span className="mt-0.5 block break-words text-xs">{result.testCaseTitle || t('execution.uatNavigator.testCase')}</span>
                     </button>
                   </li>
                 ))}

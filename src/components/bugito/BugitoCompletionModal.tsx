@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Modal, Typography } from 'antd';
 import { BugitoFigure } from './BugitoFigure';
 import { summarizeCompletion } from './completionSummary';
@@ -10,6 +11,7 @@ interface BugitoCompletionModalProps {
 }
 
 export function BugitoCompletionModal({ summary, onClose }: BugitoCompletionModalProps) {
+  const { t } = useTranslation();
   const lastRef = useRef<CompletionSummary | null>(null);
   if (summary) {
     lastRef.current = summarizeCompletion(summary);
@@ -27,7 +29,7 @@ export function BugitoCompletionModal({ summary, onClose }: BugitoCompletionModa
       footer={
         <div className="flex justify-center">
           <Button type="primary" onClick={onClose}>
-            Listo
+            {t('workspace.bugito.done')}
           </Button>
         </div>
       }

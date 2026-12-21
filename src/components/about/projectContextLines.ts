@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/format';
+
 export const MAX_REQUIREMENTS = 50;
 export const MAX_LINE_LENGTH = 1000;
 export const MAX_RULES_TEXT_LENGTH = 12000;
@@ -69,79 +71,49 @@ export function mergeContextLines(
   return { lines, added, duplicates, overflow };
 }
 
-export const REQUIREMENT_BLOCKS: RequirementBlock[] = [
-  {
-    id: 'auth',
-    label: 'Autenticación',
-    requirement: 'Autenticación por correo y contraseña con control de acceso basado en roles',
-    rules: [
-      'Bloqueo por intentos fallidos: después de 5 intentos de inicio de sesión incorrectos, la cuenta se bloquea',
-      'Registro de actividad: el sistema registra cada intento de inicio de sesión (exitoso o fallido)',
-    ],
-  },
-  {
-    id: 'password-recovery',
-    label: 'Recuperar contraseña',
-    requirement: 'Recuperación de contraseña mediante enlace seguro con tiempo de expiración',
-    rules: [
-      'Recuperación de contraseña: el enlace expira tras un tiempo definido y solo puede usarse una vez',
-    ],
-  },
-  {
-    id: 'sign-up',
-    label: 'Registro de usuarios',
-    requirement: 'Registro de usuarios con verificación de correo electrónico',
-    rules: [
-      'Verificación de correo electrónico: la cuenta se activa solo después de que el usuario confirme su correo mediante un enlace enviado por email',
-    ],
-  },
-  {
-    id: 'roles',
-    label: 'Roles y permisos',
-    requirement: 'Gestión de roles y permisos por módulo',
-    rules: ['Permisos: cada usuario solo ve y modifica la información que su rol permite'],
-  },
-  {
-    id: 'audit',
-    label: 'Auditoría',
-    requirement: 'Registro de auditoría de las acciones de los usuarios',
-    rules: ['Auditoría: cada cambio guarda quién lo hizo, cuándo y qué valor cambió'],
-  },
-  {
-    id: 'notifications',
-    label: 'Notificaciones',
-    requirement: 'Notificaciones por correo ante eventos clave del flujo',
-    rules: [],
-  },
-  {
-    id: 'search',
-    label: 'Búsqueda y filtros',
-    requirement: 'Búsqueda y filtros en los listados principales',
-    rules: [],
-  },
-  {
-    id: 'reports',
-    label: 'Reportes',
-    requirement: 'Dashboard y reportes con exportación de datos',
-    rules: [],
-  },
-  {
-    id: 'uploads',
-    label: 'Carga de archivos',
-    requirement: 'Carga de archivos con validación de tipo y tamaño',
-    rules: ['Archivos: solo se aceptan los formatos permitidos y hasta el tamaño máximo definido'],
-  },
-  {
-    id: 'responsive',
-    label: 'Diseño responsive',
-    requirement: 'Diseño responsive para escritorio, tableta y móvil',
-    rules: [],
-  },
+// Los textos de los bloques se guardan en el proyecto como líneas normales (son datos de la
+// persona usuaria). Se insertan en el idioma activo, pero al reconocerlos se aceptan los dos
+// idiomas, para que las líneas ya guardadas en español sigan agrupándose como bloque común.
+const BLOCK_SPECS: ReadonlyArray<{ id: string; rules: number }> = [
+  { id: 'auth', rules: 2 },
+  { id: 'password-recovery', rules: 1 },
+  { id: 'sign-up', rules: 1 },
+  { id: 'roles', rules: 1 },
+  { id: 'audit', rules: 1 },
+  { id: 'notifications', rules: 0 },
+  { id: 'search', rules: 0 },
+  { id: 'reports', rules: 0 },
+  { id: 'uploads', rules: 1 },
+  { id: 'responsive', rules: 0 },
 ];
 
+const BLOCK_LANGUAGES = ['es', 'en'] as const;
+
+function blockText(id: string, suffix: string, lng?: string): string {
+  return tr(`project.context_blocks.${id}.${suffix}`, lng ? { lng } : undefined);
+}
+
+/** Claves de comparación de un texto de bloque en todos los idiomas disponibles. */
+function blockKeys(id: string, suffix: string): Set<string> {
+  return new Set(BLOCK_LANGUAGES.map(lng => lineKey(blockText(id, suffix, lng))));
+}
+
+export const REQUIREMENT_BLOCKS: RequirementBlock[] = BLOCK_SPECS.map(spec => ({
+  id: spec.id,
+  get label() {
+    return blockText(spec.id, 'label');
+  },
+  get requirement() {
+    return blockText(spec.id, 'requirement');
+  },
+  get rules() {
+    return Array.from({ length: spec.rules }, (_, index) => blockText(spec.id, `rule_${index + 1}`));
+  },
+}));
+
 export function isBlockActive(block: RequirementBlock, requirements: string[]): boolean {
-  const key = lineKey(block.requirement);
-  return requirements.some(item => lineKey(item) === key);
+  const keys = blockKeys(block.id, 'requirement');
+  return requirements.some(item => keys.has(lineKey(item)));
 }
 
 export interface GroupedRequirements {
@@ -154,7 +126,7 @@ export function groupRequirements(requirements: string[]): GroupedRequirements {
   const specific: string[] = [];
   for (const text of requirements) {
     const key = lineKey(text);
-    const block = REQUIREMENT_BLOCKS.find(item => lineKey(item.requirement) === key);
+    const block = REQUIREMENT_BLOCKS.find(item => blockKeys(item.id, 'requirement').has(key));
     if (block) common.push({ blockId: block.id, blockLabel: block.label, text });
     else specific.push(text);
   }
@@ -185,8 +157,8 @@ export function splitRuleTitle(rule: string): { title: string | null; detail: st
 
 export function toggleBlock(block: RequirementBlock, requirements: string[]): string[] {
   if (isBlockActive(block, requirements)) {
-    const key = lineKey(block.requirement);
-    return requirements.filter(item => lineKey(item) !== key);
+    const keys = blockKeys(block.id, 'requirement');
+    return requirements.filter(item => !keys.has(lineKey(item)));
   }
   return mergeContextLines(requirements, [block.requirement], MAX_REQUIREMENTS).lines;
 }
@@ -196,12 +168,12 @@ export function pendingRuleSuggestions(requirements: string[], rules: string[]):
   const result: RuleSuggestion[] = [];
   for (const block of REQUIREMENT_BLOCKS) {
     if (!isBlockActive(block, requirements)) continue;
-    for (const rule of block.rules) {
-      const key = lineKey(rule);
-      if (existing.has(key)) continue;
-      existing.add(key);
+    block.rules.forEach((rule, index) => {
+      const keys = blockKeys(block.id, `rule_${index + 1}`);
+      if ([...keys].some(key => existing.has(key))) return;
+      keys.forEach(key => existing.add(key));
       result.push({ blockId: block.id, blockLabel: block.label, rule });
-    }
+    });
   }
   return result;
 }

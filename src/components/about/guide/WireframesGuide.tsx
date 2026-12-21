@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ConfigProvider, Tour, type TourProps } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { BugitoFigure } from '../../bugito/BugitoFigure';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import type { IaSectionKey } from '../iaSections';
@@ -102,6 +103,7 @@ function StepTitle({ step }: { step: WireframesGuideStep }) {
 }
 
 export function WireframesGuide({ canUseAi, onExpandSections, onReleaseSections }: WireframesGuideProps) {
+  const { t } = useTranslation();
   const [seen, setSeen] = useState(hasSeenWireframesGuide);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -169,10 +171,10 @@ export function WireframesGuide({ canUseAi, onExpandSections, onReleaseSections 
         style: { width: step.target ? ANCHORED_WIDTH : CENTERED_WIDTH },
         description: <StepBody step={step} isSmUp={isSmUp} />,
         target: step.target ? () => findTarget(step.target as string) : null,
-        prevButtonProps: { children: 'Anterior', className: '!h-11' },
-        nextButtonProps: { children: index === steps.length - 1 ? 'Terminar' : 'Siguiente', className: '!h-11' },
+        prevButtonProps: { children: t('project.about.guide.previous'), className: '!h-11' },
+        nextButtonProps: { children: index === steps.length - 1 ? t('project.about.guide.finish') : t('project.about.guide.next'), className: '!h-11' },
       })),
-    [steps, isSmUp],
+    [steps, isSmUp, t],
   );
 
   return (
@@ -186,26 +188,26 @@ export function WireframesGuide({ canUseAi, onExpandSections, onReleaseSections 
             loading={preparing}
             onClick={() => void start()}
           >
-            Guía paso a paso
+            {t('project.about.guide.step_by_step')}
           </Button>
         </div>
       ) : (
         <section
-          aria-label="Invitación a la guía paso a paso"
+          aria-label={t('project.about.guide.invitation_label')}
           className="flex flex-col items-center gap-4 rounded-2xl border border-qa-border bg-qa-accent-soft px-4 py-3 sm:flex-row"
         >
           <span className="shrink-0">
             <BugitoFigure pose="disenador" size={72} animated={false} />
           </span>
           <p className="m-0 min-w-0 flex-1 text-center text-[15px] leading-6 text-qa-text sm:text-left">
-            ¿Primera vez por aquí? Te enseño en qué orden usar esta sección.
+            {t('project.about.guide.invitation')}
           </p>
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
             <Button type="primary" className="!min-h-11" loading={preparing} onClick={() => void start()}>
-              Empezar guía
+              {t('project.about.guide.start')}
             </Button>
             <Button className="!min-h-11" onClick={markSeen}>
-              Ahora no
+              {t('project.about.guide.not_now')}
             </Button>
           </div>
         </section>

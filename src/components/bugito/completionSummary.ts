@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/format';
 import type { BugitoPose } from './poses';
 
 export interface CompletionInput {
@@ -21,18 +22,18 @@ export function summarizeCompletion(input: CompletionInput): CompletionSummary {
   if (total > 0 && passed === total) {
     return {
       pose: 'reconocimiento',
-      title: '¡Todo aprobado!',
-      detail: total === 1 ? 'El único caso quedó aprobado.' : `Los ${total} casos quedaron aprobados.`,
+      title: tr('workspace.bugito.all_passed'),
+      detail: total === 1 ? tr('workspace.bugito.single_passed') : tr('workspace.bugito.many_passed', { count: total }),
       extras: [],
     };
   }
 
   const extras: string[] = [];
-  if (failed > 0) extras.push(failed === 1 ? '1 fallido' : `${failed} fallidos`);
-  if (blocked > 0) extras.push(blocked === 1 ? '1 bloqueado' : `${blocked} bloqueados`);
+  if (failed > 0) extras.push(tr('workspace.bugito.failed', { count: failed }));
+  if (blocked > 0) extras.push(tr('workspace.bugito.blocked', { count: blocked }));
 
-  const title = kind === 'ciclo' ? 'Ciclo finalizado' : 'Ejecución finalizada';
-  const detail = total === 0 ? 'Sin casos ejecutados.' : `${passed} de ${total} casos aprobados.`;
+  const title = kind === 'ciclo' ? tr('workspace.bugito.cycle_done') : tr('workspace.bugito.run_done');
+  const detail = total === 0 ? tr('workspace.bugito.none_run') : tr('workspace.bugito.passed_of', { passed, total });
   const pose: BugitoPose = total > 0 && passed * 2 >= total ? 'celebrando' : 'casos-de-prueba';
 
   return { pose, title, detail, extras };

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import i18n from './support/spanishI18n';
 import { File } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -86,7 +87,7 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
     return created;
   };
   const handleImport = runInNewContext(code, {
-    FileReader: Reader, projectId: 'project-synthetic',
+    FileReader: Reader, projectId: 'project-synthetic', t: i18n.t.bind(i18n), tr: (key: string, options?: Record<string, unknown>) => i18n.t(key, options),
     useSprints: (projectId: string) => {
       assert.equal(projectId, 'project-synthetic');
       return { data: [], refetch, save };

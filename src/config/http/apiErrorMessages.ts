@@ -5,7 +5,13 @@
  * Contrato de la API: en casos conocidos manda `error.details.code`. Si el código no
  * llega (la API y el cliente se despliegan por separado), todo cae en los textos
  * de siempre.
+ *
+ * Idioma: con la interfaz en español todo se comporta como siempre (los mensajes de la API,
+ * escritos en español, se muestran tal cual). Con la interfaz en inglés cada código conocido
+ * se muestra con su texto en inglés, usando los datos de `details` cuando existen; un código
+ * desconocido o sin código cae en el texto de la API.
  */
+import { currentLanguage, currentLocale, formatNumber, tr } from '../../i18n/format';
 
 export const API_ERROR_CODES = {
   ORGANIZATION_INACTIVE: 'ORGANIZATION_INACTIVE',
@@ -20,6 +26,14 @@ export const API_ERROR_CODES = {
   INVITATION_EMAIL_FAILED: 'INVITATION_EMAIL_FAILED',
   PROJECT_ARCHIVED: 'PROJECT_ARCHIVED',
   PROJECT_HAS_RUNNING_JOB: 'PROJECT_HAS_RUNNING_JOB',
+  FUNCTIONALITY_HAS_TEST_CASES: 'FUNCTIONALITY_HAS_TEST_CASES',
+  SPRINT_IN_USE: 'SPRINT_IN_USE',
+  PUBLIC_UAT_SESSION_ACTIVE: 'PUBLIC_UAT_SESSION_ACTIVE',
+  OBSERVATIONS_CLOSED: 'OBSERVATIONS_CLOSED',
+  JIRA_SEND_UNCERTAIN: 'JIRA_SEND_UNCERTAIN',
+  JIRA_SEND_IN_PROGRESS: 'JIRA_SEND_IN_PROGRESS',
+  JIRA_SEND_REJECTED: 'JIRA_SEND_REJECTED',
+  BILLING_REQUEST_PLAN_NOT_APPLIED: 'BILLING_REQUEST_PLAN_NOT_APPLIED',
 } as const;
 
 export const ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE =
@@ -27,12 +41,16 @@ export const ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE =
 export const INACTIVE_MEMBERSHIP_MESSAGE = 'Your organization membership is inactive.';
 export const INACTIVE_ORGANIZATION_MESSAGE = 'Your organization is inactive.';
 
-export const ROLE_NOT_ALLOWED_TEXT = 'Tu rol no tiene permiso para realizar esta acción.';
-export const PROJECT_NOT_ASSIGNED_TEXT = 'Este proyecto no está asignado a tu usuario.';
-export const GENERIC_FORBIDDEN_TEXT = 'No tienes permiso para realizar esta acción.';
-export const PROJECT_ARCHIVED_TEXT =
-  'Este proyecto está archivado y solo se puede consultar. Recupéralo para volver a editarlo.';
-export const SERVER_FAILURE_TEXT = 'Algo falló en el servidor. Inténtalo de nuevo en unos minutos.';
+/**
+ * Textos para la persona usuaria: funciones, no constantes, para que se calculen en el
+ * momento de uso (y no en el idioma del arranque).
+ */
+export const roleNotAllowedText = () => tr('apiErrors.roleNotAllowed');
+export const projectNotAssignedText = () => tr('apiErrors.projectNotAssigned');
+export const genericForbiddenText = () => tr('apiErrors.genericForbidden');
+export const projectArchivedText = () => tr('apiErrors.projectArchived');
+export const serverFailureText = () => tr('apiErrors.serverFailure');
+export const unexpectedApiErrorText = () => tr('apiErrors.unexpected');
 
 export type AccessRestrictionReason = 'inactive_organization' | 'inactive_membership';
 
@@ -72,10 +90,117 @@ export function readApiErrorMessage(data: unknown): string | undefined {
   return typeof flat === 'string' && flat ? flat : undefined;
 }
 
+/** Lee `error.details` (datos que acompañan al código) o `undefined` si no hay. */
+export function readApiErrorDetails(data: unknown): Record<string, unknown> | undefined {
+  return asRecord(asRecord(asRecord(data)?.error)?.details) ?? undefined;
+}
+
 export interface ApiErrorInfo {
   status?: number;
   code?: string;
   message?: string;
+  /** `error.details` de la respuesta: límites, contadores, plan… según el código. */
+  details?: Record<string, unknown>;
+}
+
+const PLAN_NAMES: Record<string, string> = { starter: 'Starter', growth: 'Growth', enterprise: 'Enterprise' };
+const UPGRADE_PLAN_NAMES: Record<string, string | undefined> = { starter: 'Growth', growth: 'Enterprise' };
+const PLAN_RESOURCE_KEYS: Record<string, string> = {
+  projects: 'apiErrors.planResource.projects',
+  users: 'apiErrors.planResource.users',
+  features: 'apiErrors.planResource.features',
+  testCases: 'apiErrors.planResource.testCases',
+};
+const SPRINT_USAGE_KEYS: Array<[string, string]> = [
+  ['functionalityCount', 'apiErrors.sprintUsage.functionality'],
+  ['executionCount', 'apiErrors.sprintUsage.execution'],
+  ['cycleCount', 'apiErrors.sprintUsage.cycle'],
+  ['planEventCount', 'apiErrors.sprintUsage.planEvent'],
+  ['bugCount', 'apiErrors.sprintUsage.bug'],
+];
+
+function planKey(details?: Record<string, unknown>) {
+  const plan = typeof details?.plan === 'string' ? details.plan.toLowerCase() : '';
+  return plan in PLAN_NAMES ? plan : undefined;
+}
+
+function countValue(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function planMessage(key: string, upgradeKey: string, plan: string, extra: Record<string, unknown> = {}) {
+  const upgradePlan = UPGRADE_PLAN_NAMES[plan];
+  return upgradePlan
+    ? tr(upgradeKey, { ...extra, plan: PLAN_NAMES[plan], upgradePlan })
+    : tr(key, { ...extra, plan: PLAN_NAMES[plan] });
+}
+
+function monthlyLimitMessage(base: string, withLimit: string, details?: Record<string, unknown>) {
+  const limit = countValue(details?.limit);
+  return limit === undefined ? tr(base) : tr(withLimit, { count: limit, limit: formatNumber(limit) });
+}
+
+function sprintUsageList(details?: Record<string, unknown>) {
+  const parts = SPRINT_USAGE_KEYS.flatMap(([field, key]) => {
+    const count = countValue(details?.[field]);
+    return count ? [tr(key, { count })] : [];
+  });
+  if (!parts.length) return undefined;
+  return new Intl.ListFormat(currentLocale(), { style: 'long', type: 'conjunction' }).format(parts);
+}
+
+/**
+ * Texto en inglés de un código conocido, o `undefined` si el código no se conoce o faltan
+ * los datos necesarios (entonces se usa el texto de la API).
+ */
+function englishTextForCode(code: string, details?: Record<string, unknown>): string | undefined {
+  switch (code) {
+    case API_ERROR_CODES.PLAN_LIMIT_REACHED: {
+      const plan = planKey(details);
+      const limit = countValue(details?.limit);
+      const resourceKey = typeof details?.limitKey === 'string' ? PLAN_RESOURCE_KEYS[details.limitKey] : undefined;
+      if (!plan || limit === undefined || !resourceKey) return undefined;
+      return planMessage('apiErrors.code.planLimit', 'apiErrors.code.planLimitUpgrade', plan, {
+        limit: formatNumber(limit),
+        resource: tr(resourceKey, { count: limit }),
+      });
+    }
+    case API_ERROR_CODES.PLAN_FEATURE_UNAVAILABLE: {
+      const plan = planKey(details);
+      return plan ? planMessage('apiErrors.code.planFeature', 'apiErrors.code.planFeatureUpgrade', plan) : undefined;
+    }
+    case API_ERROR_CODES.AI_LIMIT_REACHED:
+      return monthlyLimitMessage('apiErrors.code.aiLimit', 'apiErrors.code.aiLimitCount', details);
+    case API_ERROR_CODES.EXPORT_LIMIT_REACHED:
+      return monthlyLimitMessage('apiErrors.code.exportLimit', 'apiErrors.code.exportLimitCount', details);
+    case API_ERROR_CODES.INVITATION_EMAIL_FAILED:
+      return tr('apiErrors.code.invitationEmailFailed');
+    case API_ERROR_CODES.PROJECT_ARCHIVED:
+      return tr('apiErrors.code.projectArchived');
+    case API_ERROR_CODES.PROJECT_HAS_RUNNING_JOB:
+      return tr('apiErrors.code.projectHasRunningJob');
+    case API_ERROR_CODES.FUNCTIONALITY_HAS_TEST_CASES: {
+      const count = countValue(details?.caseCount);
+      return count ? tr('apiErrors.code.functionalityHasTestCasesCount', { count }) : tr('apiErrors.code.functionalityHasTestCases');
+    }
+    case API_ERROR_CODES.SPRINT_IN_USE: {
+      const list = sprintUsageList(details);
+      return list ? tr('apiErrors.code.sprintInUse', { list }) : undefined;
+    }
+    case API_ERROR_CODES.PUBLIC_UAT_SESSION_ACTIVE:
+      return tr('apiErrors.code.publicUatSessionActive');
+    case API_ERROR_CODES.OBSERVATIONS_CLOSED:
+      return tr('apiErrors.code.observationsClosed');
+    case API_ERROR_CODES.JIRA_SEND_IN_PROGRESS:
+      return tr('apiErrors.code.jiraSendInProgress');
+    case API_ERROR_CODES.JIRA_SEND_UNCERTAIN:
+      return tr('apiErrors.code.jiraSendUncertain');
+    case API_ERROR_CODES.BILLING_REQUEST_PLAN_NOT_APPLIED:
+      return tr('apiErrors.code.billingRequestPlanNotApplied');
+    default:
+      // JIRA_SEND_REJECTED lleva el motivo de Jira dentro del texto: se muestra el de la API.
+      return undefined;
+  }
 }
 
 /**
@@ -116,17 +241,22 @@ export function isBlockedAccountError({ status, message }: ApiErrorInfo): boolea
 }
 
 /** Texto para mostrar. Lo que no se reconoce se devuelve igual que llegó. */
-export function translateApiErrorMessage({ status, code, message }: ApiErrorInfo): string {
+export function translateApiErrorMessage({ status, code, message, details }: ApiErrorInfo): string {
   const text = message ?? '';
 
-  if (code === API_ERROR_CODES.ROLE_NOT_ALLOWED) return ROLE_NOT_ALLOWED_TEXT;
-  if (code === API_ERROR_CODES.PROJECT_NOT_ASSIGNED) return PROJECT_NOT_ASSIGNED_TEXT;
+  if (code === API_ERROR_CODES.ROLE_NOT_ALLOWED) return roleNotAllowedText();
+  if (code === API_ERROR_CODES.PROJECT_NOT_ASSIGNED) return projectNotAssignedText();
+
+  if (code && currentLanguage() === 'en') {
+    const known = englishTextForCode(code, details);
+    if (known) return known;
+  }
 
   if (
     code === API_ERROR_CODES.PROJECT_ARCHIVED &&
     (!text.trim() || isRawAxiosStatusMessage(text, status ?? 0))
   ) {
-    return PROJECT_ARCHIVED_TEXT;
+    return projectArchivedText();
   }
 
   if (code && PASS_THROUGH_CODES.has(code) && text.trim()) return text;
@@ -134,7 +264,7 @@ export function translateApiErrorMessage({ status, code, message }: ApiErrorInfo
   if (status === 403) {
     const normalized = text.trim();
     if (!normalized || normalized === 'Forbidden' || isRawAxiosStatusMessage(normalized, 403)) {
-      return GENERIC_FORBIDDEN_TEXT;
+      return genericForbiddenText();
     }
     return text;
   }
@@ -146,7 +276,7 @@ export function translateApiErrorMessage({ status, code, message }: ApiErrorInfo
       normalized === 'Internal Server Error' ||
       isRawAxiosStatusMessage(normalized, status)
     ) {
-      return SERVER_FAILURE_TEXT;
+      return serverFailureText();
     }
   }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { localeFiles } from './support/i18nFiles';
 import { canManageCanvas } from '../src/modules/canvas/hooks/canvasUiModel';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -20,7 +21,8 @@ test('en solo lectura el Canvas no crea, mueve, ordena, edita ni guarda', () => 
   const canvas = read('modules/canvas/CanvasWorkspace.tsx');
   assert.match(canvas, /const canEdit = !access\.isError && !access\.isArchivedProject && canManageCanvas\(/);
   // Toda escritura pasa por runWrite, que se niega sin permiso antes de tocar la red.
-  assert.match(canvas, /async function runWrite<T,>[^]*?if \(!canEdit\) throw new Error\('No tienes permisos para modificar este proyecto\.'\)/);
+  assert.match(canvas, /async function runWrite<T,>[^]*?if \(!canEdit\) throw new Error\(t\('workspace\.canvas\.no_permission'\)\)/);
+  assert.equal(localeFiles('es').workspace['workspace.canvas.no_permission'], 'No tienes permisos para modificar este proyecto.');
   for (const guard of [
     /function askArrange\(\) \{\s+if \(!canEdit/,
     /async function confirmArrange\(\) \{\s+if \(!catalog \|\| busy \|\| !canEdit\)/,
@@ -48,8 +50,9 @@ test('en solo lectura el tablero no arrastra, no suelta herramientas y los casos
   assert.match(board, /if \(!count && !canEdit\) return null/);
   // Desplazamiento y zoom no dependen del permiso.
   const workspace = read('modules/canvas/CanvasWorkspace.tsx');
-  assert.match(workspace, /aria-label="Zoom del Canvas"/);
-  assert.doesNotMatch(workspace.match(/aria-label="Alejar"[^>]*>/)?.[0] ?? '', /canEdit/);
+  assert.match(workspace, /aria-label=\{t\('workspace\.canvas\.zoom\.group'\)\}/);
+  assert.doesNotMatch(workspace.match(/aria-label=\{t\('workspace\.canvas\.zoom\.out'\)\}[^>]*>/)?.[0] ?? '', /canEdit/);
+  assert.equal(localeFiles('es').workspace['workspace.canvas.zoom.group'], 'Zoom del Canvas');
 });
 
 test('abrir un caso desde el Canvas no pide las plantillas, que dan 403 a Developer y Designer', () => {
@@ -68,7 +71,7 @@ test('abrir un caso desde el Canvas no pide las plantillas, que dan 403 a Develo
 
 test('TestCaseManagement oculta a colaboradores el aviso de plantillas y las exportaciones', () => {
   const management = read('components/TestCaseManagement.tsx');
-  assert.match(management, /\{!isCollaborator && \(\s*<div className="mb-4">\s*<Alert[\s\S]*?Utiliza plantillas/);
+  assert.match(management, /\{!isCollaborator && \(\s*<div className="mb-4">\s*<Alert[\s\S]*?planning\.cases\.templatesTip\.title/);
   assert.match(management, /!isCaseFormVisible && !isCollaborator && \(isViewer \|\| visibleTestCases\.length <= 5\)/);
   assert.match(management, /!isCaseFormVisible && !isCollaborator && \(\s*<ExportAutomationReferencesButton/);
 });

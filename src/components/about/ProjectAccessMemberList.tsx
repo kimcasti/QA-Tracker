@@ -1,5 +1,6 @@
 import React from 'react';
 import { Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { qaPalette, softSurface } from '../../theme/palette';
 import { getInitials } from './projectAccessText';
 
@@ -13,8 +14,9 @@ const avatarTints = [
 ];
 
 export function ProjectAccessMemberList({ members }: { members: Array<{ documentId?: string; name?: string | null }> }) {
+  const { t } = useTranslation();
   if (!members.length) {
-    return <Typography.Text className="text-qa-secondary">Aún no hay miembros con acceso.</Typography.Text>;
+    return <Typography.Text className="text-qa-secondary">{t('project.about.access.no_members')}</Typography.Text>;
   }
   return (
     <div className="@container">

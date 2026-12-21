@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/format';
+
 export type ProjectSetupItemKey = 'context' | 'sprints' | 'modules' | 'roles' | 'functionalities';
 
 export interface ProjectSetupItem {
@@ -33,36 +35,36 @@ export function buildProjectSetupChecklist(input: ProjectSetupInput): ProjectSet
   const items: ProjectSetupItem[] = [
     {
       key: 'context',
-      label: 'Contexto del proyecto',
-      description: 'Objetivo, requisitos y normas, en Acerca de.',
+      label: tr('settings.checklist.context.label'),
+      description: tr('settings.checklist.context.description'),
       required: true,
       done: input.hasContext,
     },
     {
       key: 'sprints',
-      label: 'Sprints',
-      description: 'Cada funcionalidad necesita uno.',
+      label: tr('settings.checklist.sprints.label'),
+      description: tr('settings.checklist.sprints.description'),
       required: true,
       done: input.sprintCount > 0,
     },
     {
       key: 'modules',
-      label: 'Módulos',
-      description: 'Agrupan las funcionalidades por parte del sistema.',
+      label: tr('settings.checklist.modules.label'),
+      description: tr('settings.checklist.modules.description'),
       required: true,
       done: input.moduleCount > 0,
     },
     {
       key: 'roles',
-      label: 'Roles',
-      description: 'Los tipos de usuario del sistema que pruebas.',
+      label: tr('settings.checklist.roles.label'),
+      description: tr('settings.checklist.roles.description'),
       required: false,
       done: input.roleCount > 0,
     },
     {
       key: 'functionalities',
-      label: 'Funcionalidades',
-      description: 'Registra al menos una para empezar con los casos de prueba.',
+      label: tr('settings.checklist.functionalities.label'),
+      description: tr('settings.checklist.functionalities.description'),
       required: true,
       done: input.functionalityCount > 0,
     },

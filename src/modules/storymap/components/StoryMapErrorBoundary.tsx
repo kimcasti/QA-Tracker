@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { Alert, Button, Result, Space, Typography } from 'antd';
 import { reportAppError } from '../../../utils/errorMonitoring';
+import { tr } from '../../../i18n/format';
 
 type StoryMapErrorBoundaryProps = {
   children: ReactNode;
@@ -53,12 +54,12 @@ export class StoryMapErrorBoundary extends React.Component<
       <Result
         status="warning"
         icon={<BugitoFigure pose="sorpresa" size={140} />}
-        title="No pudimos renderizar el Story Map"
-        subTitle="La vista falló al procesar una tarjeta o una relación. Puedes reintentar sin perder el resto del proyecto."
+        title={tr('planning.storymap.renderFailedTitle')}
+        subTitle={tr('planning.storymap.renderFailedBody')}
         extra={
           <Space>
             <Button type="primary" onClick={this.handleRetry}>
-              Reintentar
+              {tr('planning.storymap.retry')}
             </Button>
           </Space>
         }
@@ -67,7 +68,7 @@ export class StoryMapErrorBoundary extends React.Component<
           <Alert
             type="warning"
             showIcon
-            title="Detalle técnico"
+            title={tr('planning.storymap.technicalDetail')}
             description={
               <Typography.Text code>{this.state.errorMessage || 'Unknown error'}</Typography.Text>
             }

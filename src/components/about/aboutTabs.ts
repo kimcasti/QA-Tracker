@@ -1,3 +1,5 @@
+import { tr } from '../../i18n/format';
+
 export const ABOUT_TAB_KEYS = ['contexto', 'ia', 'cuentas', 'acceso'] as const;
 
 export type AboutTabKey = (typeof ABOUT_TAB_KEYS)[number];
@@ -17,7 +19,7 @@ export function getAvailableAboutTabs(options: { showAccountsTab: boolean }): Ab
 
 /** Etiqueta de la pestaña «ia»: los colaboradores solo ven los wireframes. */
 export function getIaTabLabel(isCollaborator: boolean): string {
-  return isCollaborator ? 'Wireframes' : 'IA y wireframes';
+  return isCollaborator ? tr('project.about.tabs.wireframes') : tr('project.about.tabs.ai_wireframes');
 }
 
 /**

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './support/spanishI18n';
 import { test } from 'node:test';
 import { AxiosError } from 'axios';
 import { Priority, TestType } from '../src/types';
@@ -156,4 +157,19 @@ test('network and server errors are ambiguous and never retried automatically', 
   assert.equal(result.failed?.ambiguous, true);
   assert.equal(calls, 1);
   assert.equal(result.pending.length, 1);
+});
+
+test('recognizes English headings, type and priority aliases', () => {
+  const { drafts } = parseBulkPaste(
+    'Title: Login works\nDescription: Valid user\nPreconditions: Registered account\nTest steps:\n1. Open the page\n2. Sign in\nExpected result: Home is shown\nTest type: UAT\nPriority: High',
+  );
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].title, 'Login works');
+  assert.equal(drafts[0].description, 'Valid user');
+  assert.equal(drafts[0].preconditions, 'Registered account');
+  assert.match(drafts[0].testSteps, /Open the page/);
+  assert.equal(drafts[0].expectedResult, 'Home is shown');
+  assert.equal(drafts[0].testType, TestType.UAT);
+  assert.equal(drafts[0].priority, Priority.HIGH);
+  assert.equal(drafts[0].warnings.length, 0);
 });

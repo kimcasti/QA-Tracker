@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Modal } from 'antd';
 import { useBlocker } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 type NavigationAction = () => void;
 interface ExploratoryNavigationContextValue {
@@ -18,6 +19,7 @@ export const useExploratoryNavigationGuard = () => useContext(NavigationContext)
 
 /** Must be mounted within the application's data router. No drafts or evidence enter storage. */
 export function ExploratoryNavigationGuardProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const dirtyRef = useRef(false);
   const [pendingAction, setPendingAction] = useState<NavigationAction | null>(null);
   const setDirty = useCallback((value: boolean) => { dirtyRef.current = value; }, []);
@@ -44,16 +46,16 @@ export function ExploratoryNavigationGuardProvider({ children }: { children: Rea
   return <NavigationContext.Provider value={value}>
     {children}
     <Modal
-      title="¿Salir sin guardar los borradores?"
+      title={t('execution.navGuard.title')}
       open={Boolean(pendingAction) || blocker.state === 'blocked'}
-      okText="Salir sin guardar"
+      okText={t('execution.navGuard.ok')}
       okButtonProps={{ className: 'en-confirm-primary' }}
-      cancelText="Seguir escribiendo"
+      cancelText={t('execution.navGuard.cancel')}
       onOk={proceed}
       onCancel={cancel}
       destroyOnHidden
     >
-      <p>Las notas guardadas se conservan. Los borradores sin guardar se perderán al salir de la bitácora.</p>
+      <p>{t('execution.navGuard.body')}</p>
     </Modal>
   </NavigationContext.Provider>;
 }

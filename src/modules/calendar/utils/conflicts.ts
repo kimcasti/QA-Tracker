@@ -1,4 +1,5 @@
 import { CalendarEventType } from '../../../types';
+import { localeFor, tr } from '../../../i18n/format';
 import type { ParticipantDirectoryMember } from '../../participant-directory/types/model';
 import type { CalendarEntry } from '../types';
 import { filterEntriesByRange, type DateRange } from './calendarViews';
@@ -62,7 +63,7 @@ export function computeEventConflicts(
   const add = (target: Interval, other: Interval, personId: string) => {
     const conflict: EventConflict = {
       personId,
-      personName: names.get(personId) ?? 'Una persona',
+      personName: names.get(personId) ?? tr('workspace.calendar.someone'),
       otherPlanId: other.entry.plan.id,
       otherTitle: other.entry.plan.title,
       otherProjectName: other.entry.project?.name,
@@ -88,16 +89,16 @@ export function computeEventConflicts(
   result.forEach(list =>
     list.sort(
       (a, b) =>
-        a.personName.localeCompare(b.personName, 'es') ||
-        a.otherTitle.localeCompare(b.otherTitle, 'es') ||
+        a.personName.localeCompare(b.personName, localeFor('es')) ||
+        a.otherTitle.localeCompare(b.otherTitle, localeFor('es')) ||
         a.otherPlanId.localeCompare(b.otherPlanId),
     ),
   );
   return result;
 }
 
-export const CONFLICT_ICON_LABEL = 'Cruce de horario';
-export const CONFLICT_HELP_TEXT = 'Los cruces se calculan con los eventos que puedes ver.';
+export const conflictIconLabel = () => tr('workspace.calendar.conflict_label');
+export const conflictHelpText = () => tr('workspace.calendar.conflict_help');
 const MAX_LISTED_CONFLICTS = 2;
 
 /** «Cruce: Luis Rojas · Demo de rutas (App Repartos)»; con varios, los dos primeros y «y N más». */
@@ -107,7 +108,7 @@ export function formatConflictSummary(conflicts: readonly EventConflict[], max =
     `${conflict.personName} · ${conflict.otherTitle}${conflict.otherProjectName ? ` (${conflict.otherProjectName})` : ''}`;
   const listed = conflicts.slice(0, max).map(describe).join('; ');
   const rest = conflicts.length - max;
-  return `Cruce: ${listed}${rest > 0 ? ` y ${rest} más` : ''}`;
+  return rest > 0 ? tr('workspace.calendar.conflict_summary_more', { list: listed, count: rest }) : tr('workspace.calendar.conflict_summary', { list: listed });
 }
 
 /** Eventos con cruce dentro del periodo visible. */

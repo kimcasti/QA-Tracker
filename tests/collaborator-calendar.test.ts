@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { localeFiles } from './support/i18nFiles';
 import { getAccessPermissions } from '../src/modules/workspace/utils/accessPermissions';
 import { applyArchivedProjectAccess } from '../src/modules/workspace/utils/archivedProjectAccess';
 import { getCalendarAccessNote, isEventModalReadOnly } from '../src/modules/workspace/utils/calendarAccess';
@@ -73,7 +74,11 @@ test('TestPlanView pasa al calendario del proyecto los permisos de crear y de ed
 
 test('el modal de eventos se titula «Detalle del evento» y solo ofrece «Cerrar» en solo lectura', () => {
   const modal = readSource('modules/calendar/components/EventFormModal.tsx');
-  assert.match(modal, /access\.readOnly \? 'Detalle del evento' : editingPlan \? 'Editar evento' : 'Crear nuevo evento'/);
+  assert.match(modal, /access\.readOnly \? t\('workspace\.calendar\.form\.title_detail'\) : editingPlan \? t\('workspace\.calendar\.form\.title_edit'\) : t\('workspace\.calendar\.form\.title_create'\)/);
+  const es = localeFiles('es').workspace;
+  assert.equal(es['workspace.calendar.form.title_detail'], 'Detalle del evento');
+  assert.equal(es['workspace.calendar.form.title_edit'], 'Editar evento');
+  assert.equal(es['workspace.calendar.form.title_create'], 'Crear nuevo evento');
   assert.match(modal, /access\.readOnly\s+\? \[\s+<Button key="close"/);
 });
 
@@ -104,13 +109,18 @@ test('en el calendario global, quien solo consulta ve «Solo lectura»; en un pr
   assert.equal(getCalendarAccessNote({ isViewer: true, ...project }), 'create-only');
   const note = readSource('modules/calendar/components/ReadOnlyNote.tsx');
   assert.match(note, /getCalendarAccessNote/);
-  assert.match(note, /'Solo crear'/);
-  assert.match(note, /'Solo lectura'/);
+  assert.match(note, /workspace\.calendar\.note\.create_only'/);
+  assert.match(note, /workspace\.calendar\.note\.read_only'/);
+  const es = localeFiles('es').workspace;
+  assert.equal(es['workspace.calendar.note.create_only'], 'Solo crear');
+  assert.equal(es['workspace.calendar.note.read_only'], 'Solo lectura');
 });
 
 test('el botón «Calendario global» lo ven todos los roles y la ruta /calendar solo se oculta a las notas', () => {
   const management = readSource('components/ProjectManagement.tsx');
-  const button = management.slice(management.indexOf('Calendario global') - 250, management.indexOf('Calendario global'));
+  const labelKey = "t('admin.app.globalCalendar')";
+  assert.equal(localeFiles('es').admin['admin.app.globalCalendar'], 'Calendario global');
+  const button = management.slice(management.indexOf(labelKey) - 250, management.indexOf(labelKey));
   assert.match(button, /navigate\('\/calendar'\)/);
   assert.doesNotMatch(button, /isCollaborator|isViewer/);
   const app = readSource('App.tsx');

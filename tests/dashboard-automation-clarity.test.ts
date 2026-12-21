@@ -6,6 +6,16 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { AutomationStatus, type Functionality, type TestCase } from '../src/types';
+import i18n from './support/spanishI18n';
+import * as labels from '../src/i18n/labels';
+import * as format from '../src/i18n/format';
+
+const i18nModules = (id: string) => {
+  if (id === 'react-i18next') return { useTranslation: () => ({ t: i18n.t.bind(i18n), i18n }) };
+  if (id === '../i18n/labels') return labels;
+  if (id === '../i18n/format') return format;
+  return null;
+};
 
 const helperUrl = new URL('../src/utils/moduleAutomationCoverage.ts', import.meta.url);
 const functionality = (id: string, module: string) => ({ id, documentId: `doc-${id}`, projectId: 'project', module, name: id } as Functionality);
@@ -54,6 +64,7 @@ test('module bars expose all denominators and readonly module-specific case dril
   new Function('require', 'exports', compiled)((id: string) => {
     if (id === 'react') return { ...React, useMemo: (fn: any) => fn(), useState: () => [selected, (value: any) => { selected = value; }] };
     if (id === 'antd') return { Modal: portal };
+    if (i18nModules(id)) return i18nModules(id);
     if (id.includes('moduleAutomationCoverage')) return helper;
     if (id === '../types') return types;
     return require(id);
@@ -130,6 +141,7 @@ test('Dashboard uses project module bars, precise functionality meaning and meta
   new Function('require', 'exports', compiled)((id: string) => {
     if (id === 'react') return { ...React, useMemo: (fn: any) => fn(), useState: (initial: any) => [initial, () => {}] };
     if (id === 'antd') return antd;
+    if (i18nModules(id)) return i18nModules(id);
     if (id === '@ant-design/icons') return new Proxy({}, { get: () => primitive });
     if (id === 'recharts') return { PieChart: primitive, Pie: primitive, Cell: () => null, Tooltip: () => null };
     if (id === '../types') return types;

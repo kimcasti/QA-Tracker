@@ -1,5 +1,6 @@
 import type { Dayjs } from 'dayjs';
 import type { CalendarEntry } from '../types';
+import { tr } from '../../../i18n/format';
 import { formatLongDay } from './dateFormats';
 import { toDateKey } from './calendarViews';
 import dayjs from 'dayjs';
@@ -44,5 +45,5 @@ export function splitPastGroups(groups: readonly DayGroup[], today: string, mont
 /** Encabezado de un día: «Hoy · Martes 22 de diciembre» cuando es hoy. */
 export function formatDayHeading(date: string, today: string) {
   const label = formatLongDay(dayjs(date));
-  return date === today ? `Hoy · ${label}` : label;
+  return date === today ? tr('workspace.calendar.today_heading', { label }) : label;
 }

@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Button, Card, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   CheckCircleOutlined,
   CheckOutlined,
@@ -43,6 +44,7 @@ function Collapsible({
   noun: string;
   children: (limit: number) => React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
   const canCollapse = total > COLLAPSED_COUNT;
@@ -61,7 +63,7 @@ function Collapsible({
           iconPlacement="end"
           className={`mt-4 ${TOUCH_BUTTON}`}
         >
-          {expanded ? 'Ver menos' : `Ver ${total - COLLAPSED_COUNT} más`}
+          {expanded ? t('project.about.summary.show_less') : t('project.about.summary.show_more', { count: total - COLLAPSED_COUNT })}
           <span className="sr-only"> {noun}</span>
         </Button>
       ) : null}
@@ -88,6 +90,7 @@ function ColumnHeader({
   onEdit: () => void;
   editLabel: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
       <span
@@ -103,7 +106,7 @@ function ColumnHeader({
         {title}
         <span
           className="ml-2 inline-flex rounded-full bg-qa-accent-soft px-2 py-0.5 align-middle text-xs font-semibold text-qa-primary"
-          aria-label={`${count} en total`}
+          aria-label={t('project.about.summary.total', { count })}
         >
           {count}
         </span>
@@ -133,12 +136,13 @@ function EmptyState({
   onAdd: () => void;
   addLabel: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="m-0 text-sm text-qa-secondary">{text}</p>
       {canEdit ? (
         <Button icon={<PlusOutlined />} onClick={onAdd} aria-label={addLabel} className={TOUCH_BUTTON}>
-          Añadir
+          {t('project.about.lines.add')}
         </Button>
       ) : null}
     </div>
@@ -146,6 +150,7 @@ function EmptyState({
 }
 
 export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
+  const { t } = useTranslation();
   const uid = useId();
   const titleId = `${uid}-title`;
   const typeId = `${uid}-type`;
@@ -212,16 +217,16 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
             </div>
             <div className="min-w-0">
               <h3 id={titleId} className="m-0 text-lg font-semibold text-qa-text">
-                Contexto del proyecto
+                {t('project.about.summary.title')}
               </h3>
               <p className="m-0 text-sm text-qa-secondary">
-                Con estos datos la IA genera el análisis y el brief de wireframe.
+                {t('project.about.summary.subtitle')}
               </p>
             </div>
           </div>
           {canEdit ? (
             <Button icon={<EditOutlined />} onClick={() => onEdit('context')} className={TOUCH_BUTTON}>
-              Editar contexto
+              {t('project.about.summary.edit_context')}
             </Button>
           ) : null}
         </div>
@@ -230,7 +235,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
           <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
             <div className="min-w-0">
               <h4 id={typeId} className="m-0 mb-2 text-sm font-semibold text-qa-text">
-                Tipo de aplicación
+                {t('project.about.summary.application_type')}
               </h4>
               {typeLabel ? (
                 <p
@@ -242,12 +247,12 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                 </p>
               ) : (
                 <p aria-labelledby={typeId} className="m-0 text-sm text-qa-secondary">
-                  Sin definir
+                  {t('project.about.app_type.undefined')}
                 </p>
               )}
               <div className="mt-4">
                 <h4 id={designSystemId} className="m-0 mb-2 text-sm font-semibold text-qa-text">
-                  Sistema de diseño
+                  {t('project.about.summary.design_system')}
                 </h4>
                 {project.designSystem ? (
                   <p aria-labelledby={designSystemId} className="m-0 break-words text-sm font-medium text-qa-text">
@@ -255,7 +260,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                   </p>
                 ) : (
                   <p aria-labelledby={designSystemId} className="m-0 text-sm text-qa-secondary">
-                    Sin librería definida
+                    {t('project.about.design_system.none_defined')}
                   </p>
                 )}
               </div>
@@ -263,14 +268,14 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
 
             <div className="min-w-0">
               <h4 id={purposeId} className="m-0 mb-2 text-sm font-semibold text-qa-text">
-                Objetivo
+                {t('project.about.summary.purpose')}
               </h4>
               {purpose ? (
                 <p className="m-0 whitespace-pre-line break-words text-[15px] leading-7 text-qa-text">
                   {purpose}
                 </p>
               ) : (
-                <p className="m-0 text-sm text-qa-secondary">Aún no hay objetivo definido.</p>
+                <p className="m-0 text-sm text-qa-secondary">{t('project.about.summary.no_purpose')}</p>
               )}
             </div>
           </div>
@@ -279,23 +284,23 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
             <div className="min-w-0 lg:pr-8" role="group" aria-labelledby={requirementsId}>
               <ColumnHeader
                 id={requirementsId}
-                title="Requisitos básicos"
+                title={t('project.about.health.core_requirements')}
                 count={requirements.length}
                 icon={<CheckCircleOutlined />}
                 iconClassName="bg-qa-accent-soft text-qa-primary"
                 canEdit={canEdit}
                 onEdit={() => onEdit('requirements')}
-                editLabel="Editar requisitos básicos"
+                editLabel={t('project.about.summary.edit_requirements')}
               />
               {requirements.length === 0 ? (
                 <EmptyState
-                  text="Aún no hay requisitos."
+                  text={t('project.about.summary.no_requirements')}
                   canEdit={canEdit}
                   onAdd={() => onEdit('requirements')}
-                  addLabel="Añadir requisitos básicos"
+                  addLabel={t('project.about.summary.add_requirements')}
                 />
               ) : (
-                <Collapsible total={requirements.length} noun="requisitos">
+                <Collapsible total={requirements.length} noun={t('project.about.summary.requirements_noun')}>
                   {limit => {
                     if (!hasCommon) {
                       return (
@@ -313,7 +318,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                         {common.length > 0 ? (
                           <div>
                             <h5 id={`${requirementsId}-common`} className="m-0 mb-2 text-xs font-semibold text-qa-secondary">
-                              Bloques comunes
+                              {t('project.about.summary.common_blocks')}
                             </h5>
                             <ul
                               aria-labelledby={`${requirementsId}-common`}
@@ -328,7 +333,7 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                         {specific.length > 0 ? (
                           <div className="mt-4">
                             <h5 id={`${requirementsId}-specific`} className="m-0 mb-2 text-xs font-semibold text-qa-secondary">
-                              Específicos del proyecto
+                              {t('project.about.summary.project_specific')}
                             </h5>
                             <ul
                               aria-labelledby={`${requirementsId}-specific`}
@@ -348,23 +353,23 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
             <div className="min-w-0 border-t border-qa-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0" role="group" aria-labelledby={rulesId}>
               <ColumnHeader
                 id={rulesId}
-                title="Normas empresariales"
+                title={t('project.about.health.business_rules')}
                 count={rules.length}
                 icon={<SafetyCertificateOutlined />}
                 iconClassName="bg-qa-primary text-white"
                 canEdit={canEdit}
                 onEdit={() => onEdit('rules')}
-                editLabel="Editar normas empresariales"
+                editLabel={t('project.about.summary.edit_rules')}
               />
               {rules.length === 0 ? (
                 <EmptyState
-                  text="Aún no hay normas."
+                  text={t('project.about.summary.no_rules')}
                   canEdit={canEdit}
                   onAdd={() => onEdit('rules')}
-                  addLabel="Añadir normas empresariales"
+                  addLabel={t('project.about.summary.add_rules')}
                 />
               ) : (
-                <Collapsible total={rules.length} noun="normas">
+                <Collapsible total={rules.length} noun={t('project.about.summary.rules_noun')}>
                   {limit => <ul className="m-0 list-none space-y-4 p-0">{ruleNodes.slice(0, limit)}</ul>}
                 </Collapsible>
               )}

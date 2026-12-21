@@ -1,38 +1,61 @@
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
+import { currentLanguage, tr } from '../../../i18n/format';
 
-// Los textos de la vista son literales en español; no dependen del idioma activo de dayjs.
-export const MONTH_NAMES_ES = Array.from({ length: 12 }, (_, month) =>
-  new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date(2024, month, 1)),
-);
-export const MONTH_SHORT_ES = Array.from({ length: 12 }, (_, month) =>
-  new Intl.DateTimeFormat('es', { month: 'short' })
-    .format(new Date(2024, month, 1))
-    .replace('.', ''),
-);
-const WEEKDAY_NAMES_ES = Array.from({ length: 7 }, (_, day) =>
-  new Intl.DateTimeFormat('es', { weekday: 'long' }).format(new Date(2024, 0, 7 + day)),
-);
+// Los nombres de meses y días salen de Intl con el idioma activo de la app (no del de dayjs) y se
+// calculan al usarse, para que cambien al cambiar de idioma.
+const nameCache = new Map<string, string[]>();
+function intlNames(count: number, options: Intl.DateTimeFormatOptions, dateFor: (index: number) => Date, stripDot: boolean) {
+  const locale = currentLanguage();
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let names = nameCache.get(key);
+  if (!names) {
+    names = Array.from({ length: count }, (_, index) => {
+      const name = new Intl.DateTimeFormat(locale, options).format(dateFor(index));
+      return stripDot ? name.replace('.', '') : name;
+    });
+    nameCache.set(key, names);
+  }
+  return names;
+}
+
+export function monthName(month: number) {
+  return intlNames(12, { month: 'long' }, index => new Date(2024, index, 1), false)[month];
+}
+export function monthShort(month: number) {
+  return intlNames(12, { month: 'short' }, index => new Date(2024, index, 1), true)[month];
+}
+function weekdayName(day: number) {
+  return intlNames(7, { weekday: 'long' }, index => new Date(2024, 0, 7 + index), false)[day];
+}
+function weekdayShort(day: number) {
+  return intlNames(7, { weekday: 'short' }, index => new Date(2024, 0, 7 + index), true)[day];
+}
 
 export function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+/** En español las frases «Eventos del martes…» llevan el día en minúscula; en inglés no. */
+export function lowerForSentence(value: string) {
+  return currentLanguage() === 'es' ? value.toLowerCase() : value;
+}
+
 export function formatMonthYear(date: Dayjs) {
-  return `${MONTH_NAMES_ES[date.month()]} de ${date.year()}`;
+  return tr('workspace.calendar.month_year', { month: monthName(date.month()), year: date.year() });
 }
 
 export function formatLongDay(date: Dayjs) {
-  return capitalize(`${WEEKDAY_NAMES_ES[date.day()]} ${date.date()} de ${MONTH_NAMES_ES[date.month()]}`);
+  return capitalize(tr('workspace.calendar.long_day', { weekday: weekdayName(date.day()), day: date.date(), month: monthName(date.month()) }));
 }
 
 export function formatShortDay(value: string) {
   const parsed = dayjs(value);
-  return `${parsed.date()} ${MONTH_SHORT_ES[parsed.month()]}`;
+  return tr('workspace.calendar.short_day', { day: parsed.date(), month: monthShort(parsed.month()) });
 }
 
 export function formatEventCount(count: number) {
-  return `${count} ${count === 1 ? 'evento' : 'eventos'}`;
+  return tr('workspace.calendar.event_count', { count });
 }
 
 /** "HH:mm" -> "hh:mm A" (10:30 AM). Cualquier otro valor se devuelve tal cual. */
@@ -52,11 +75,7 @@ export function formatTimeRangeLabel(time?: string, endTime?: string) {
   return endTime ? `${formatTimeLabel(time)} – ${formatTimeLabel(endTime)}` : formatTimeLabel(time);
 }
 
-const WEEKDAY_SHORT_ES = Array.from({ length: 7 }, (_, day) =>
-  new Intl.DateTimeFormat('es', { weekday: 'short' }).format(new Date(2024, 0, 7 + day)).replace('.', ''),
-);
-
-/** «lun», «mar»… */
+/** «lun», «mar»… / «Mon», «Tue»… */
 export function formatWeekdayShort(date: Dayjs) {
-  return WEEKDAY_SHORT_ES[date.day()];
+  return weekdayShort(date.day());
 }

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Avatar, Select, Tag } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { DefaultOptionType, SelectProps } from 'antd/es/select';
 import { UserOutlined } from '@ant-design/icons';
 import type { ParticipantDirectoryMember } from '../types/model';
@@ -52,6 +53,7 @@ export function ParticipantSelect({
   getOptionNote,
   ...props
 }: ParticipantSelectProps) {
+  const { t } = useTranslation();
   const options = useMemo<ParticipantDirectoryOption[]>(
     () => buildParticipantOptions(members, valueField, extraOptions),
     [extraOptions, members, valueField],
@@ -105,7 +107,7 @@ export function ParticipantSelect({
 
     const option = optionsByValue.get(normalizeParticipantKey(value));
     const isExternalOption = option?.member?.isExternal || option?.isManual || !option?.member;
-    const sourceLabel = isExternalOption ? 'Externo' : 'Miembro';
+    const sourceLabel = isExternalOption ? t('project.participants.external') : t('project.participants.member');
     const sourceColor = isExternalOption ? 'gold' : 'blue';
 
     return (
@@ -137,7 +139,7 @@ export function ParticipantSelect({
       tokenSeparators={allowCustomOptions ? [','] : undefined}
       notFoundContent={
         allowCustomOptions
-          ? 'Escribe un nombre y presiona Enter para agregar un participante externo.'
+          ? t('project.participants.add_external_hint')
           : undefined
       }
       filterOption={(input, option) =>
@@ -147,7 +149,7 @@ export function ParticipantSelect({
         const typedOption = option.data as ParticipantDirectoryOption;
         const isExternalOption =
           typedOption.member?.isExternal || typedOption.isManual || !typedOption.member;
-        const sourceLabel = isExternalOption ? 'Externo' : 'Miembro';
+        const sourceLabel = isExternalOption ? t('project.participants.external') : t('project.participants.member');
         const sourceColor = isExternalOption ? 'gold' : 'blue';
         const note = getOptionNote?.(typedOption);
 
@@ -165,7 +167,7 @@ export function ParticipantSelect({
               </div>
               <div className="truncate text-xs text-slate-500">
                 {typedOption.member?.isExternal
-                  ? typedOption.member?.title || 'Participante externo'
+                  ? typedOption.member?.title || t('project.participants.external_participant')
                   : typedOption.member?.username
                     ? `@${typedOption.member.username}`
                     : typedOption.member?.title || ''}

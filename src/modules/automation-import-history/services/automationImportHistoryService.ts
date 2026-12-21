@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import {
   AutomationResultStatus,
   AutomationTool,
@@ -88,7 +89,7 @@ function mapAutomationImportHistory(document: AutomationImportHistoryDto): Autom
     id: document.documentId,
     projectId: document.project?.key || '',
     testRunId: document.testRun?.documentId || '',
-    testRunTitle: document.testRun?.title || 'Ejecución sin título',
+    testRunTitle: document.testRun?.title || tr('apiErrors.service.untitledRun'),
     testRunStatus: executionStatusFromApi(document.testRun?.status) || ExecutionStatus.DRAFT,
     testRunType: testTypeFromApi(document.testRun?.testType) || TestType.FUNCTIONAL,
     tool: automationToolFromApi(document.tool),

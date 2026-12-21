@@ -1,3 +1,5 @@
+import { tr } from '../../../i18n/format';
+
 export type RoleLimitNote = { tag: string; text: string };
 
 /**
@@ -17,21 +19,17 @@ export function getRoleLimitNote(input: {
     const isDesigner = activeRoleCode === 'designer';
     const roleName = activeRoleName || (isDesigner ? 'Designer' : 'Developer');
     return {
-      tag: 'Acceso acotado',
-      text: `Tu rol ${roleName} puede abrir todos los proyectos de la organización, consultar su contexto, ${
-        isDesigner
-          ? 'canvas, cuentas de prueba y acceso, crear eventos y minutas, y generar y editar wireframes, bocetos y el brief'
-          : 'wireframes, canvas, cuentas de prueba y acceso, y crear eventos y minutas'
-      }. No puede crear ni editar proyectos.`,
+      tag: tr('admin.roleNote.limitedTag'),
+      text: tr(isDesigner ? 'admin.roleNote.designer' : 'admin.roleNote.developer', { role: roleName }),
     };
   }
   if (isViewer) {
-    return { tag: 'Solo lectura', text: 'Tu rol Viewer puede consultar proyectos y métricas, pero no crear ni editar.' };
+    return { tag: tr('admin.roleNote.viewerTag'), text: tr('admin.roleNote.viewer') };
   }
   if (activeRoleCode && !canEditProject) {
     return {
-      tag: 'Edición limitada',
-      text: 'Tu rol puede abrir los proyectos y trabajar en ellos, pero la configuración del proyecto la edita el Owner o el QA Lead.',
+      tag: tr('admin.roleNote.editLimitedTag'),
+      text: tr('admin.roleNote.editLimited'),
     };
   }
   return null;

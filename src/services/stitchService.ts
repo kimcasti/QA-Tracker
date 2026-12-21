@@ -1,4 +1,5 @@
 import { Http, toApiError } from '../config/http';
+import { tr } from '../i18n/format';
 import { parseDesignSystem, type DesignSystem } from './designSystem';
 
 export type { DesignSystem } from './designSystem';
@@ -23,7 +24,7 @@ export function safeWireframeImage(value?: string) {
   return typeof value === 'string' && value.length <= 4_000_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : undefined;
 }
 function parseVersion(value: unknown): WireframeVersion {
-  const invalid = () => new Error('Respuesta de wireframes inválida.');
+  const invalid = () => new Error(tr('project.services.invalid_wireframes_response'));
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid();
   const row = value as Record<string, unknown>;
   if (typeof row.id !== 'string' || !row.id ||
@@ -50,7 +51,7 @@ function parseVersion(value: unknown): WireframeVersion {
 export async function loadWireframes(projectId: string): Promise<WireframeGallery> {
   const response = await Http.get('/api/ai/project/wireframes', { params: { projectId } });
   const data = response.data?.data;
-  if (typeof data?.configured !== 'boolean' || !Array.isArray(data.versions)) throw new Error('Respuesta de wireframes inválida.');
+  if (typeof data?.configured !== 'boolean' || !Array.isArray(data.versions)) throw new Error(tr('project.services.invalid_wireframes_response'));
   return { configured: data.configured, versions: data.versions.map(parseVersion) };
 }
 /** Elimina una versión de Stitch (204). El servidor responde 409 si aún se genera o quedó sin confirmar. */

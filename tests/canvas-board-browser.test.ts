@@ -9,6 +9,9 @@ const fixture = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {CanvasBoard} from './src/modules/canvas/components/CanvasBoard';
+import i18n from './src/i18n/i18n';
+import workspaceEs from './src/i18n/locales/es/workspace.json';
+i18n.addResourceBundle('es','translation',workspaceEs,true,true); i18n.changeLanguage('es');
 const catalog={modules:[{documentId:'m1',name:'Accounts'}],functionalities:[{documentId:'f1',code:'F-1',name:'Register',moduleDocumentId:'m1'},{documentId:'f2',code:'F-2',name:'Unlinked'}],cases:[{documentId:'c1',title:'Exact case',functionalityDocumentId:'f1',functionalityCode:'F-1',testCase:{testType:'Funcional'}}],sprints:[]};
 const state={version:1,newElementColor:'default',nodes:{},notes:[{id:'free',html:'<p><strong>Free body</strong></p><img src="https://blocked.invalid/image"><script>window.pwned=true</script>'},{id:'related',anchorId:'case:c1',html:'<p>Secret related body</p>'}]};
 window.events=[]; window.original=JSON.stringify(state);

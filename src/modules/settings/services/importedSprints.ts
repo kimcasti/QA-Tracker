@@ -1,4 +1,5 @@
 import type { Sprint } from '../../../types';
+import { tr } from '../../../i18n/format';
 
 type SprintImportIO = {
   list: () => Promise<Sprint[]>;
@@ -27,7 +28,7 @@ export async function syncImportedSprints(
     if (names.has(key)) continue;
     await io.save({
       id: '', projectId, name, startDate: '', endDate: '', status: 'Planeado',
-      objective: 'Creado automáticamente durante la importación. Fechas pendientes de configurar.',
+      objective: tr('misc.sprints.auto_objective'),
     });
     names.set(key, name);
     createdSprintNames.push(name);

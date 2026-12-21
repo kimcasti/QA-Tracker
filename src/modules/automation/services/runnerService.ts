@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { Http } from '../../../config/http';
 
 export interface RunnerCase { resultId: string; caseId: string; reference: string; title: string; module?: string }
@@ -28,10 +29,10 @@ export const runnerService = {
     (await Http.post<{ data: AutomationJob }>(`/api/automation-runs/${encodeURIComponent(runId)}/jobs`, { data })).data.data,
 };
 export function runnerReferenceProblem(reference: string, runner?: AutomationRunner, duplicates: string[] = []) {
-  if (!reference) return 'Falta la referencia';
-  if (!runner) return 'Selecciona un ejecutor';
+  if (!reference) return tr('apiErrors.service.runnerMissingReference');
+  if (!runner) return tr('apiErrors.service.runnerSelectRunner');
   const matches = runner.catalog.filter(item => item === reference).length;
-  if (!matches) return 'Referencia inexistente';
-  if (matches > 1 || duplicates.includes(reference)) return 'Referencia ambigua';
+  if (!matches) return tr('apiErrors.service.runnerUnknownReference');
+  if (matches > 1 || duplicates.includes(reference)) return tr('apiErrors.service.runnerAmbiguousReference');
   return null;
 }

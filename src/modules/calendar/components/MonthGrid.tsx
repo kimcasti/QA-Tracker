@@ -1,9 +1,10 @@
 import { Calendar, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import type { CalendarEntry, CalendarScope } from '../types';
-import { formatConflictSummary, type ConflictMap } from '../utils/conflicts';
-import { MONTH_SHORT_ES, formatEventCount, formatTimeLabel } from '../utils/dateFormats';
+import { conflictIconLabel, formatConflictSummary, type ConflictMap } from '../utils/conflicts';
+import { monthShort, formatEventCount, formatTimeLabel } from '../utils/dateFormats';
 import { buildEventAriaLabel } from '../utils/eventLabels';
 import { distinctMarkEntries } from '../utils/workspaceCalendar';
 import { EventMark } from './AgendaPanel';
@@ -37,6 +38,7 @@ export function MonthGrid({
   onOpenEvent: (entry: CalendarEntry) => void;
   onShowMore: (date: Dayjs) => void;
 }) {
+  const { t } = useTranslation();
   const renderDesktopDateCell = (date: Dayjs) => {
     const listData = getDayEvents(date);
 
@@ -83,7 +85,7 @@ export function MonthGrid({
                 onShowMore(date);
               }}
             >
-              +{listData.length - visibleCount} más
+              {t('workspace.calendar.more_events', { count: listData.length - visibleCount })}
             </button>
           </li>
         )}
@@ -129,7 +131,7 @@ export function MonthGrid({
       <div
         className={`mx-auto flex h-11 w-full max-w-11 flex-col items-center justify-center rounded-full text-sm ${stateClass}`}
       >
-        <span className="leading-none">{isMonthCell ? MONTH_SHORT_ES[date.month()] : date.date()}</span>
+        <span className="leading-none">{isMonthCell ? monthShort(date.month()) : date.date()}</span>
         <span className="mt-0.5 flex h-1.5 items-center justify-center gap-0.5">
           {isMonthCell
             ? listData.length > 0 && (
@@ -144,7 +146,7 @@ export function MonthGrid({
                 );
               })}
         </span>
-        {hasConflict && <span className="sr-only">Cruce de horario</span>}
+        {hasConflict && <span className="sr-only">{conflictIconLabel()}</span>}
       </div>
     );
   };

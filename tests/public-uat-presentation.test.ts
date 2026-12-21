@@ -1,3 +1,4 @@
+import './support/useLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as lifecycle from '../src/modules/test-runs/utils/publicUatSessionLifecycle';

@@ -1,6 +1,7 @@
 import { AutomationStatus, Priority, TestType, type TestCase } from '../../../types';
 import { normalizeCaseType } from './caseAuthoring';
 import { stripHtmlToText } from '../../../utils/evidenceRichText';
+import { tr } from '../../../i18n/format';
 
 export type RichDraftField = 'description' | 'preconditions' | 'testSteps' | 'expectedResult';
 
@@ -34,7 +35,20 @@ const fields = {
   'resultado esperado': 'expectedResult',
   'tipo de prueba': 'testType',
   prioridad: 'priority',
+  title: 'title',
+  description: 'description',
+  preconditions: 'preconditions',
+  'test steps': 'testSteps',
+  'expected result': 'expectedResult',
+  'test type': 'testType',
+  priority: 'priority',
 } as const;
+const englishTypeAliases: Record<string, TestType> = {
+  integration: TestType.INTEGRATION,
+  functional: TestType.FUNCTIONAL,
+  regression: TestType.REGRESSION,
+  exploratory: TestType.EXPLORATORY,
+};
 type Field = (typeof fields)[keyof typeof fields];
 
 export function parseBulkPaste(text: string): { drafts: Draft[]; warnings: string[] } {
@@ -46,14 +60,19 @@ export function parseBulkPaste(text: string): { drafts: Draft[]; warnings: strin
   let caseWarnings: string[] = [];
   const finish = () => {
     if (!current) return;
-    const type = Object.values(TestType).find(
-      value => normalize(value) === normalize(current!.testType || ''),
-    );
+    const type =
+      Object.values(TestType).find(
+        value => normalize(value) === normalize(current!.testType || ''),
+      ) || englishTypeAliases[normalize(current.testType || '')];
     const priorityAliases: Record<string, Priority> = {
       critica: Priority.CRITICAL,
       alta: Priority.HIGH,
       media: Priority.MEDIUM,
       baja: Priority.LOW,
+      critical: Priority.CRITICAL,
+      high: Priority.HIGH,
+      medium: Priority.MEDIUM,
+      low: Priority.LOW,
     };
     const priority =
       Object.values(Priority).find(
@@ -61,14 +80,14 @@ export function parseBulkPaste(text: string): { drafts: Draft[]; warnings: strin
       ) || priorityAliases[normalize(current.priority || '')];
     if (current.testType?.trim() && !type)
       caseWarnings.push(
-        `Tipo de prueba no reconocido: ${current.testType}. Revisa el valor Funcional asignado.`,
+        tr('planning.bulkPaste.warning.unknownType', { value: current.testType }),
       );
     if (current.priority?.trim() && !priority)
       caseWarnings.push(
-        `Prioridad no reconocida: ${current.priority}. Revisa el valor Media asignado.`,
+        tr('planning.bulkPaste.warning.unknownPriority', { value: current.priority }),
       );
     if (type && normalizeCaseType(type) !== type)
-      caseWarnings.push(`Tipo histórico ${type}: se asignó Funcional para el caso nuevo.`);
+      caseWarnings.push(tr('planning.bulkPaste.warning.legacyType', { type }));
     drafts.push({
       id: `TC-PASTE-${crypto.randomUUID()}`,
       number: drafts.length + 1,
@@ -99,12 +118,12 @@ export function parseBulkPaste(text: string): { drafts: Draft[]; warnings: strin
     }
     if (!current) {
       if (line.trim() && !warnings.length)
-        warnings.push('Hay contenido antes del primer Título:; revísalo en el texto original.');
+        warnings.push(tr('planning.bulkPaste.warning.contentBeforeTitle'));
       continue;
     }
     if (field && match) {
       if (seen.has(field))
-        caseWarnings.push(`Encabezado repetido: ${match[1]}. Se conservaron ambos contenidos.`);
+        caseWarnings.push(tr('planning.bulkPaste.warning.repeatedHeading', { heading: match[1] }));
       seen.add(field);
       active = field;
       const marker = line.trimStart().match(/^(\*\*|__)/)?.[1];

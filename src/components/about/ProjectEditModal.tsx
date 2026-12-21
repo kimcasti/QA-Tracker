@@ -19,6 +19,9 @@ import {
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { datePattern, tr } from '../../i18n/format';
+import { labelProjectStatus } from '../../i18n/labels';
 import { ParticipantSelect } from '../../modules/participant-directory/components/ParticipantSelect';
 import { useParticipantDirectoryMembers } from '../../modules/participant-directory/hooks/useParticipantDirectoryMembers';
 import {
@@ -81,9 +84,6 @@ const SECTION_TARGET_IDS: Record<ContextSection, string> = {
   designSystem: 'project-design-system-label',
 };
 
-const ENVIRONMENT_URL_ERROR =
-  'Escribe un dominio o una URL válida, por ejemplo https://test.midominio.com';
-
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
 
@@ -100,9 +100,6 @@ const isEmptyRow = (row: EnvironmentRow) =>
   (!Array.isArray(row?.accounts) || row.accounts.every(account => isEmptyAccountRow(account)));
 
 type RuleContext = { getFieldValue: (name: string | Array<string | number>) => unknown };
-
-const ACCOUNT_ROLE_REQUIRED = 'Escribe el rol de la cuenta';
-const ACCOUNT_USERNAME_REQUIRED = 'Escribe el usuario de la cuenta';
 
 // En una fila de cuenta con algún dato, el rol y el usuario son obligatorios.
 // Una fila totalmente vacía no bloquea: se descarta al guardar.
@@ -130,7 +127,7 @@ const environmentNameRule =
 
       const name = normalizeEnvironmentName(value);
       if (!name || CONTROL_CHARACTERS.test(name)) {
-        return Promise.reject(new Error('Escribe el nombre del entorno'));
+        return Promise.reject(new Error(tr('project.about.edit.environment_name_required')));
       }
 
       const key = name.toLocaleLowerCase('es');
@@ -139,7 +136,7 @@ const environmentNameRule =
           rowIndex !== index && normalizeEnvironmentName(row?.name).toLocaleLowerCase('es') === key,
       );
       return isDuplicated
-        ? Promise.reject(new Error('Ya hay un entorno con ese nombre'))
+        ? Promise.reject(new Error(tr('project.about.edit.environment_duplicate')))
         : Promise.resolve();
     },
   });
@@ -154,7 +151,7 @@ const environmentUrlRule =
       const url = normalizeEnvironmentUrl(value);
       return url.ok && url.value
         ? Promise.resolve()
-        : Promise.reject(new Error(ENVIRONMENT_URL_ERROR));
+        : Promise.reject(new Error(tr('project.about.edit.environment_url_invalid')));
     },
   });
 
@@ -196,6 +193,7 @@ export default function ProjectEditModal({
   initialSection,
   contextOnly = false,
 }: ProjectEditModalProps) {
+  const { t } = useTranslation();
   const { canEditProject, canEditProjectContext } = useWorkspaceAccess();
   // Guardar el proyecto y las cuentas de entorno son rutas de Owner y QA Lead; el resto solo consulta.
   // En modo contexto basta con poder editar el contexto.
@@ -298,12 +296,12 @@ export default function ProjectEditModal({
   const handleSaveContext = async () => {
     try {
       const values = await projectForm.validateFields();
-      if (!project.documentId) throw new Error('No se encontró el proyecto.');
+      if (!project.documentId) throw new Error(t('project.about.edit.project_not_found'));
       await saveContext({
         documentId: project.documentId,
         fields: buildProjectContextFields(values),
       });
-      message.success('Contexto del proyecto actualizado');
+      message.success(t('project.about.edit.context_updated'));
       onClose();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) {
@@ -316,7 +314,7 @@ export default function ProjectEditModal({
         return;
       }
       console.error('Failed to save project context:', error);
-      message.error('No pudimos guardar el contexto del proyecto.');
+      message.error(t('project.about.edit.context_save_failed'));
     }
   };
 
@@ -381,7 +379,7 @@ export default function ProjectEditModal({
           // Sin console.*: el error de la petición arrastra el cuerpo (contraseñas) en `config.data`.
           const detail = serverErrorMessage(saveError);
           message.error(
-            `El proyecto se guardó, pero no pudimos guardar las cuentas de prueba.${detail ? ` ${detail}` : ''}`,
+            `${t('project.about.edit.accounts_save_failed')}${detail ? ` ${detail}` : ''}`,
           );
           return;
         } finally {
@@ -389,7 +387,7 @@ export default function ProjectEditModal({
         }
       }
 
-      message.success('Información del proyecto actualizada');
+      message.success(t('project.about.edit.project_updated'));
       onClose();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) {
@@ -407,7 +405,7 @@ export default function ProjectEditModal({
         return;
       }
       console.error('Failed to save project:', error);
-      message.error('No pudimos guardar los cambios del proyecto.');
+      message.error(t('project.about.edit.project_save_failed'));
     }
   };
 
@@ -415,7 +413,7 @@ export default function ProjectEditModal({
     <Modal
       title={
         <span className="text-lg font-bold text-slate-800">
-          {contextOnly ? 'Editar contexto del proyecto' : 'Editar información del proyecto'}
+          {contextOnly ? t('project.about.edit.title_context') : t('project.about.edit.title')}
         </span>
       }
       open={open}
@@ -424,8 +422,8 @@ export default function ProjectEditModal({
       onCancel={handleClose}
       width={920}
       centered
-      okText="Guardar cambios"
-      cancelText="Cancelar"
+      okText={t('project.about.edit.save_changes')}
+      cancelText={t('common.cancel')}
       destroyOnHidden
       okButtonProps={{
         loading: contextOnly ? isSavingContext : isSaving || isSavingLogo || isSavingAccounts,
@@ -435,7 +433,7 @@ export default function ProjectEditModal({
     >
       <Form form={projectForm} layout="vertical" className="mt-4" disabled={isViewer}>
         {contextOnly ? null : <>
-        <h3 className="mb-3 mt-0 text-base font-semibold text-qa-text">Ficha del proyecto</h3>
+        <h3 className="mb-3 mt-0 text-base font-semibold text-qa-text">{t('project.about.edit.profile')}</h3>
         <div className="mb-5 flex items-center gap-4 rounded-[24px] border border-slate-100 bg-slate-50/80 p-4">
           <Avatar
             size={72}
@@ -454,9 +452,9 @@ export default function ProjectEditModal({
             {!logoPreview ? getInitials(project.name) : null}
           </Avatar>
           <div className="flex-1">
-            <Text className="block text-sm font-semibold text-slate-700">Avatar del proyecto</Text>
+            <Text className="block text-sm font-semibold text-slate-700">{t('project.about.edit.avatar')}</Text>
             <Text className="block text-slate-400">
-              Sube un logo en PNG, JPG, WEBP o SVG para personalizar esta vista.
+              {t('project.about.edit.avatar_hint')}
             </Text>
           </div>
           {!isViewer ? (
@@ -467,19 +465,19 @@ export default function ProjectEditModal({
                 accept=".png,.jpg,.jpeg,.webp,.svg"
               >
                 <Button icon={<UploadOutlined />} className="rounded-2xl" loading={isSavingLogo}>
-                  Subir avatar
+                  {t('project.about.edit.upload_avatar')}
                 </Button>
               </Upload>
               {logoPreview ? (
                 <Popconfirm
-                  title="¿Quitar el avatar?"
-                  description="Se volverán a mostrar las iniciales del proyecto."
-                  okText="Quitar"
-                  cancelText="Cancelar"
+                  title={t('project.about.edit.remove_avatar_confirm')}
+                  description={t('project.about.edit.remove_avatar_hint')}
+                  okText={t('project.about.edit.remove')}
+                  cancelText={t('common.cancel')}
                   onConfirm={() => handleLogoRemove()}
                 >
                   <Button danger icon={<DeleteOutlined />} className="rounded-2xl" disabled={isSavingLogo}>
-                    Quitar avatar
+                    {t('project.about.edit.remove_avatar')}
                   </Button>
                 </Popconfirm>
               ) : null}
@@ -489,12 +487,12 @@ export default function ProjectEditModal({
 
         <Row gutter={16}>
           <Col xs={24} md={12}>
-            <Form.Item name="name" label="Nombre del proyecto" rules={[{ required: true }]}>
+            <Form.Item name="name" label={t('project.about.edit.name')} rules={[{ required: true }]}>
               <Input size="large" />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
-            <Form.Item name="description" label="Descripción general">
+            <Form.Item name="description" label={t('project.about.edit.description')}>
               <Input size="large" />
             </Form.Item>
           </Col>
@@ -502,18 +500,18 @@ export default function ProjectEditModal({
 
         <Row gutter={16}>
           <Col xs={24} md={12}>
-            <Form.Item name="version" label="Versión" rules={[{ required: true }]}>
+            <Form.Item name="version" label={t('project.about.edit.version')} rules={[{ required: true }]}>
               <Input size="large" />
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
-            <Form.Item name="status" label="Estado del proyecto" rules={[{ required: true }]}>
+            <Form.Item name="status" label={t('project.about.edit.status')} rules={[{ required: true }]}>
               <Select
                 size="large"
                 options={[
-                  { label: 'Activo', value: ProjectStatus.ACTIVE },
-                  { label: 'Pausado', value: ProjectStatus.PAUSED },
-                  { label: 'Completado', value: ProjectStatus.COMPLETED },
+                  { label: labelProjectStatus(ProjectStatus.ACTIVE, t), value: ProjectStatus.ACTIVE },
+                  { label: labelProjectStatus(ProjectStatus.PAUSED, t), value: ProjectStatus.PAUSED },
+                  { label: labelProjectStatus(ProjectStatus.COMPLETED, t), value: ProjectStatus.COMPLETED },
                 ]}
               />
             </Form.Item>
@@ -524,15 +522,15 @@ export default function ProjectEditModal({
           <Col xs={24} sm={12}>
             <Form.Item
               name="applicationCreatedAt"
-              label="Inicio de desarrollo"
-              extra="Opcional. Es la fecha en que empezó el desarrollo de la aplicación que vas a probar."
+              label={t('project.about.edit.dev_start')}
+              extra={t('project.about.edit.dev_start_hint')}
             >
               <DatePicker
                 size="large"
-                format="DD/MM/YYYY"
+                format={datePattern('short')}
                 allowClear
                 className="w-full"
-                placeholder="Selecciona la fecha"
+                placeholder={t('project.about.edit.select_date')}
                 disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
               />
             </Form.Item>
@@ -545,21 +543,20 @@ export default function ProjectEditModal({
           className="mb-6 min-w-0"
         >
           <span id="project-environments-label" className="text-sm font-medium text-qa-text">
-            Entornos
+            {t('project.about.edit.environments')}
           </span>
           <p className="mb-3 mt-1 text-sm text-qa-secondary">
-            Opcional. Añade los ambientes de la aplicación (test, producción, staging…) y, si
-            quieres, sus cuentas de prueba. Las contraseñas se guardan cifradas.
+            {t('project.about.edit.environments_hint')}
           </p>
           {accountsError ? (
             <Alert
               type="warning"
               showIcon
               className="mb-3"
-              title="No pudimos cargar las cuentas de prueba."
+              title={t('project.about.accounts.load_error')}
               action={
                 <Button size="small" onClick={() => void accountsQuery.refetch()}>
-                  Reintentar
+                  {t('project.about.retry')}
                 </Button>
               }
             />
@@ -583,8 +580,8 @@ export default function ProjectEditModal({
                           size="large"
                           maxLength={PROJECT_ENVIRONMENT_NAME_MAX}
                           autoComplete="off"
-                          placeholder="Test"
-                          aria-label="Nombre del entorno"
+                          placeholder={t('project.about.edit.environment_name_placeholder')}
+                          aria-label={t('project.about.edit.environment_name')}
                         />
                       </Form.Item>
                       <Form.Item
@@ -598,8 +595,8 @@ export default function ProjectEditModal({
                           maxLength={ENVIRONMENT_URL_MAX_LENGTH}
                           inputMode="url"
                           autoComplete="off"
-                          placeholder="https://test.midominio.com"
-                          aria-label="URL del entorno"
+                          placeholder={t('project.about.edit.environment_url_placeholder')}
+                          aria-label={t('project.about.edit.environment_url')}
                         />
                       </Form.Item>
                       {!isViewer ? (
@@ -607,21 +604,21 @@ export default function ProjectEditModal({
                           type="text"
                           icon={<DeleteOutlined />}
                           onClick={() => remove(field.name)}
-                          aria-label="Quitar entorno"
+                          aria-label={t('project.about.edit.remove_environment')}
                           className="!h-11 !w-11 !text-qa-secondary md:!h-10 md:!w-10"
                         />
                       ) : null}
                     </div>
 
                     <div className="mt-3 min-w-0 border-t border-qa-border pt-3">
-                      <span className="text-sm font-medium text-qa-text">Cuentas de prueba</span>
+                      <span className="text-sm font-medium text-qa-text">{t('project.about.accounts.title')}</span>
                       {accountsLoading ? (
                         <div
                           role="status"
                           className="mt-2 flex items-center gap-2 text-sm text-qa-secondary"
                         >
                           <Spin size="small" />
-                          Cargando cuentas de prueba…
+                          {t('project.about.edit.accounts_loading')}
                         </div>
                       ) : null}
                       {accountsReady ? (
@@ -653,15 +650,15 @@ export default function ProjectEditModal({
                                         accountRequiredRule(
                                           field.name,
                                           accountField.name,
-                                          ACCOUNT_ROLE_REQUIRED,
+                                          t('project.about.edit.account_role_required'),
                                         ),
                                       ]}
                                     >
                                       <Input
                                         maxLength={ENVIRONMENT_ACCOUNT_ROLE_MAX}
                                         autoComplete="off"
-                                        placeholder="Administrador"
-                                        aria-label="Rol de la cuenta"
+                                        placeholder={t('project.about.edit.account_role_placeholder')}
+                                        aria-label={t('project.about.edit.account_role')}
                                       />
                                     </Form.Item>
                                     <Form.Item
@@ -675,15 +672,15 @@ export default function ProjectEditModal({
                                         accountRequiredRule(
                                           field.name,
                                           accountField.name,
-                                          ACCOUNT_USERNAME_REQUIRED,
+                                          t('project.about.edit.account_username_required'),
                                         ),
                                       ]}
                                     >
                                       <Input
                                         maxLength={ENVIRONMENT_ACCOUNT_USERNAME_MAX}
                                         autoComplete="off"
-                                        placeholder="admin@ejemplo.com"
-                                        aria-label="Usuario de la cuenta"
+                                        placeholder={t('project.about.edit.account_username_placeholder')}
+                                        aria-label={t('project.about.edit.account_username')}
                                       />
                                     </Form.Item>
                                     <Form.Item
@@ -695,10 +692,10 @@ export default function ProjectEditModal({
                                         autoComplete="new-password"
                                         placeholder={
                                           hasStoredPassword
-                                            ? 'Guardada'
-                                            : 'Opcional'
+                                            ? t('project.about.edit.password_saved')
+                                            : t('project.about.edit.password_optional')
                                         }
-                                        aria-label="Contraseña de la cuenta"
+                                        aria-label={t('project.about.edit.account_password')}
                                       />
                                     </Form.Item>
                                     {!isViewer ? (
@@ -706,7 +703,7 @@ export default function ProjectEditModal({
                                         type="text"
                                         icon={<DeleteOutlined />}
                                         onClick={() => removeAccount(accountField.name)}
-                                        aria-label="Quitar cuenta"
+                                        aria-label={t('project.about.edit.remove_account')}
                                         className="!h-11 !w-11 !text-qa-secondary md:!h-8 md:!w-8"
                                       />
                                     ) : null}
@@ -724,7 +721,7 @@ export default function ProjectEditModal({
                                   ]) === true,
                               ) ? (
                                 <p className="m-0 text-sm text-qa-secondary">
-                                  Deja la contraseña en blanco para conservar la guardada.
+                                  {t('project.about.edit.password_keep_hint')}
                                 </p>
                               ) : null}
                               {!isViewer && accountFields.length < ENVIRONMENT_ACCOUNTS_MAX ? (
@@ -741,7 +738,7 @@ export default function ProjectEditModal({
                                   }
                                   className="!h-11 self-start !px-0 !text-qa-primary hover:!text-qa-primary-hover sm:!h-8"
                                 >
-                                  Añadir cuenta
+                                  {t('project.about.edit.add_account')}
                                 </Button>
                               ) : null}
                             </div>
@@ -760,7 +757,7 @@ export default function ProjectEditModal({
                     }
                     className="self-start"
                   >
-                    Añadir entorno
+                    {t('project.about.edit.add_environment')}
                   </Button>
                 ) : null}
               </div>
@@ -768,12 +765,12 @@ export default function ProjectEditModal({
           </Form.List>
         </section>
 
-        <Form.Item name="teamMembers" label="Participantes base del proyecto">
+        <Form.Item name="teamMembers" label={t('project.about.edit.base_participants')}>
           <ParticipantSelect
             size="large"
             members={participantDirectoryMembers}
             valueField="fullName"
-            placeholder="Selecciona participantes base del proyecto"
+            placeholder={t('project.about.edit.base_participants_placeholder')}
             loading={isParticipantDirectoryLoading}
           />
         </Form.Item>

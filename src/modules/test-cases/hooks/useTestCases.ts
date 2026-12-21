@@ -11,6 +11,7 @@ import {
 import type { TestCase } from '../../../types';
 import { invalidateWorkspaceCache } from '../../workspace/services/workspaceService';
 import { saveBatch } from '../utils/saveBatch';
+import { tr } from '../../../i18n/format';
 
 export function useTestCases(projectId?: string, functionalityId?: string, functionalityDocumentId?: string, assertWriteActive?: () => void) {
   const queryClient = useQueryClient();
@@ -29,15 +30,15 @@ export function useTestCases(projectId?: string, functionalityId?: string, funct
     return () => { localGate.active = false; };
   }, [localGate]);
   const assertScopedActive = () => {
-    if (!localGate.active) throw new Error('El editor está cerrado o ya no está activo.');
+    if (!localGate.active) throw new Error(tr('planning.testCases.editorClosed'));
     assertWriteActive?.();
   };
   const [writePending, setWritePending] = useState(false);
   const [writeBlocked, setWriteBlocked] = useState(false);
   const runScoped = async <T,>(operation: () => Promise<T>): Promise<T> => {
     if (!functionalityDocumentId) return operation();
-    if (localGate.pending) throw new Error('Hay una escritura pendiente.');
-    if (localGate.blocked) throw new Error('Recarga para reconciliar el resultado antes de guardar.');
+    if (localGate.pending) throw new Error(tr('planning.testCases.writePending'));
+    if (localGate.blocked) throw new Error(tr('planning.testCases.reloadFirst'));
     assertScopedActive();
     localGate.pending = true;
     setWritePending(true);
@@ -77,7 +78,7 @@ export function useTestCases(projectId?: string, functionalityId?: string, funct
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => {
-      if (functionalityDocumentId) return Promise.reject(new Error('Elimina casos desde la vista de casos, fuera de Canvas.'));
+      if (functionalityDocumentId) return Promise.reject(new Error(tr('planning.testCases.deleteOutsideCanvas')));
       return removeTestCase(id);
     },
     onSuccess: async () => {
@@ -92,7 +93,7 @@ export function useTestCases(projectId?: string, functionalityId?: string, funct
 
   const reorderMutation = useMutation({
     mutationFn: (items: Array<{ documentId: string; sortOrder: number }>) =>
-      functionalityDocumentId ? Promise.reject(new Error('Ordena casos desde la vista de casos, fuera de Canvas.')) : reorderTestCases(items),
+      functionalityDocumentId ? Promise.reject(new Error(tr('planning.testCases.reorderOutsideCanvas'))) : reorderTestCases(items),
     onSuccess: async reorderedTestCases => {
       invalidateWorkspaceCache();
       queryClient.setQueryData<TestCase[] | undefined>(queryKey, previous => {
@@ -119,7 +120,7 @@ export function useTestCases(projectId?: string, functionalityId?: string, funct
     writeBlocked,
     reconcileWrites: async () => {
       if (!functionalityDocumentId) return query.refetch();
-      if (localGate.pending) throw new Error('Hay una escritura pendiente.');
+      if (localGate.pending) throw new Error(tr('planning.testCases.writePending'));
       localGate.pending = true;
       setWritePending(true);
       try {

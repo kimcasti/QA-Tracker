@@ -1,3 +1,5 @@
+import { currentLocale } from '../../../i18n/format';
+
 export const DEFAULT_CURRENCY = 'USD';
 
 type ProposalCurrencyInfo = {
@@ -38,11 +40,11 @@ export function resolveDeliveryUnitCurrency(
   );
 }
 
-/** Importe con el código de moneda delante (p. ej. `COP 1.200.000`), formato es-CO. Nunca lanza. */
+/** Importe con el código de moneda delante (p. ej. `COP 1.200.000`), formato del idioma activo (es-CO en español). Nunca lanza. */
 export function formatAmountWithCurrencyCode(value: number, currency?: string | null): string {
   const code = normalizeCurrencyCode(currency) || DEFAULT_CURRENCY;
   try {
-    return new Intl.NumberFormat('es-CO', {
+    return new Intl.NumberFormat(currentLocale(), {
       style: 'currency',
       currency: code,
       currencyDisplay: 'code',
@@ -52,6 +54,6 @@ export function formatAmountWithCurrencyCode(value: number, currency?: string | 
       .format(value)
       .replace(/ /g, ' ');
   } catch {
-    return `${code} ${value.toLocaleString('es-CO')}`;
+    return `${code} ${value.toLocaleString(currentLocale())}`;
   }
 }

@@ -59,7 +59,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
         throw new Error('Invalid protocol');
       }
     } catch {
-      throw new Error('Ingresa una URL valida de Jira.');
+      throw new Error(t('planning.fn.jiraUrlInvalid'));
     }
   };
   const {
@@ -152,7 +152,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
       message.success(t('storymap.assign_success', { id: func.id }));
     } catch (error) {
       console.error('Story Map assign functionality error:', error);
-      message.error('No se pudo asociar la funcionalidad a la historia.');
+      message.error(t('planning.storymap.assignFailed'));
     }
   };
 
@@ -177,7 +177,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
       message.success(t('storymap.unassign_success', { id: func.id }));
     } catch (error) {
       console.error('Story Map unassign functionality error:', error);
-      message.error('No se pudo desasociar la funcionalidad de la historia.');
+      message.error(t('planning.storymap.unassignFailed'));
     }
   };
 
@@ -290,10 +290,10 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
           {isViewer && (
             <Space size={[8, 8]} wrap>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-600">
-                Solo lectura
+                {t('planning.storymap.readOnlyTag')}
               </span>
               <Text type="secondary">
-                Puedes explorar el Story Map, pero no crear, editar ni reorganizar elementos.
+                {t('planning.storymap.readOnlyHint')}
               </Text>
             </Space>
           )}
@@ -377,7 +377,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
           </div>
         ) : (
           <StoryMapErrorBoundary onRetry={reload}>
-            <Suspense fallback={<div className="py-8 text-center text-sm text-slate-400">Cargando Story Map...</div>}>
+            <Suspense fallback={<div className="py-8 text-center text-sm text-slate-400">{t('planning.storymap.loading')}</div>}>
               <StoryMapBoard
                 projectId={projectId}
                 roles={fullMap}
@@ -452,8 +452,8 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
             console.error('Story Map create functionality error:', error);
             const errorMessage =
               error instanceof Error && error.message.includes('already exists')
-                ? 'Ya existe una funcionalidad con ese ID en este proyecto. Intenta de nuevo para generar el siguiente consecutivo.'
-                : 'No se pudo crear la funcionalidad. Revisa que el ID generado no esté repetido y que el módulo y sprint sean válidos.';
+                ? t('planning.storymap.createDuplicateId')
+                : t('planning.storymap.createFailed');
             message.error(errorMessage);
           }
         } : undefined}
@@ -472,10 +472,10 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
             <Col span={24}>
               <Form.Item
                 name="jiraTaskUrl"
-                label="Link de tarea Jira"
+                label={t('planning.fn.jiraLink')}
                 rules={[{ validator: validateOptionalUrl }]}
               >
-                <Input placeholder="Opcional: https://tuempresa.atlassian.net/browse/PROJ-123" />
+                <Input placeholder={t('planning.fn.jiraLinkPlaceholder')} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -520,7 +520,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
             <Col span={12}>
               <Form.Item
                 name="impactLevel"
-                label="Impacto"
+                label={t('planning.fn.impact')}
                 rules={[{ required: true }]}
               >
                 <Select
@@ -534,7 +534,7 @@ export default function StoryMapPage({ projectId }: { projectId?: string }) {
             <Col span={12}>
               <Form.Item
                 name="probabilityLevel"
-                label="Probabilidad"
+                label={t('planning.fn.probability')}
                 rules={[{ required: true }]}
               >
                 <Select

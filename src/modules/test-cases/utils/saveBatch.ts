@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import type { TestCase } from '../../../types';
+import { tr } from '../../../i18n/format';
 
 export type BatchResult = {
   confirmed: Array<{ localId: string; testCase: TestCase }>;
@@ -28,7 +29,7 @@ export async function saveBatch(
             ? error.response?.data?.error?.message || error.message
             : error instanceof Error
               ? error.message
-              : 'No se pudo guardar el caso.',
+              : tr('planning.saveBatch.failed'),
           ambiguous: !status || status >= 500 || status === 408,
         },
       };

@@ -1,3 +1,4 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildVersionSummary, clip, joinScreenNames, summaryText } from '../src/components/about/sketch/versionSummary';

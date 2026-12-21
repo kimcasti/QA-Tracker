@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -14,9 +15,10 @@ const message = { success: (_notice: { content: string; duration: number; key: s
 (globalThis as any).__qaTestMessage = message;
 writeFileSync(antdStub, 'exports.message = globalThis.__qaTestMessage;');
 const filename = join(dir, 'billing.cjs');
-writeFileSync(filename, buildSync({ stdin: { contents: `export { Http } from './src/config/http'; export * from './src/modules/plans/services/billingService';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', alias: { antd: antdStub }, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://upgrade-notice.invalid' }) } }).outputFiles[0].text);
+writeFileSync(filename, buildSync({ stdin: { contents: `export { Http } from './src/config/http'; export * from './src/modules/plans/services/billingService'; export { default as i18n } from './src/i18n/i18n';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', alias: { antd: antdStub }, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://upgrade-notice.invalid' }) } }).outputFiles[0].text);
 const require = createRequire(import.meta.url);
 const billing = require(filename);
+prepareBundledLocale(billing.i18n);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 const popup = { opener: 'x', document: { title: '', body: { innerHTML: '' } }, location: { replace: mock.fn() }, close: mock.fn() };

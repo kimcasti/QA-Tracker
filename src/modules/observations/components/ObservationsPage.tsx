@@ -3,6 +3,7 @@ import { Alert, Button, Card, Empty, Input, Select, Table, Tag, Tooltip, Typogra
 import type { ColumnsType } from 'antd/es/table';
 import { EyeOutlined, LinkOutlined, PictureOutlined, SearchOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { datePattern } from '../../../i18n/format';
 import { useTranslation } from 'react-i18next';
 import { useProjects } from '../../projects/hooks/useProjects';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
@@ -121,7 +122,7 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 150,
-      render: (value: string) => <span className="whitespace-nowrap">{dayjs(value).format('DD/MM/YYYY HH:mm')}</span>,
+      render: (value: string) => <span className="whitespace-nowrap">{dayjs(value).format(datePattern('shortTime'))}</span>,
     },
     {
       title: t('observations.col.actions'),

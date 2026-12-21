@@ -5,6 +5,7 @@ import {
   ThunderboltFilled,
 } from '@ant-design/icons';
 import { Button, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { softSurface } from '../../../theme/palette';
 
 const { Text, Title } = Typography;
@@ -24,18 +25,23 @@ type PlanUpgradeCardProps = {
 };
 
 export function PlanUpgradeCard({
-  eyebrow = 'Disponible en Growth',
+  eyebrow,
   title,
   description,
   benefits = [],
   ctaHref,
   onCtaClick,
-  ctaText = 'Actualizar a Growth',
+  ctaText,
   onSecondaryAction,
-  secondaryActionText = 'Ver planes',
+  secondaryActionText,
   className = '',
   variant = 'default',
 }: PlanUpgradeCardProps) {
+  const { t } = useTranslation();
+  eyebrow ??= t('admin.plans.upgradeCard.eyebrow');
+  ctaText ??= t('admin.plans.upgradeToGrowth');
+  secondaryActionText ??= t('admin.plans.viewPlans');
+
   if (variant === 'inline-banner') {
     return (
       <div
@@ -124,7 +130,7 @@ export function PlanUpgradeCard({
                 >
                   {eyebrow}
                 </Tag>
-                <Text className="text-xs font-medium text-slate-500">Bloqueado en tu plan actual</Text>
+                <Text className="text-xs font-medium text-slate-500">{t('admin.plans.upgradeCard.locked')}</Text>
               </div>
 
               <Title level={4} className="!mb-1 !mt-3 !text-slate-900">
@@ -137,7 +143,7 @@ export function PlanUpgradeCard({
           {benefits.length ? (
             <div className="rounded-2xl border border-amber-100 bg-white/80 px-4 py-4">
               <Text className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-                Lo que desbloqueas con Growth
+                {t('admin.plans.upgradeCard.unlocks')}
               </Text>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {benefits.map(benefit => (
@@ -154,10 +160,10 @@ export function PlanUpgradeCard({
         <div className="flex w-full flex-col gap-3 lg:max-w-[260px] lg:items-stretch">
           <div className="rounded-2xl border border-white/80 bg-white/90 p-4">
             <Text className="block text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Siguiente paso
+              {t('admin.plans.upgradeCard.nextStep')}
             </Text>
             <Text className="mt-2 block text-sm leading-6 text-slate-600">
-              Activa Growth para usar IA en este flujo sin salir del proyecto.
+              {t('admin.plans.upgradeCard.nextStepBody')}
             </Text>
           </div>
 
@@ -186,7 +192,7 @@ export function PlanUpgradeCard({
           </div>
 
           <Text className="text-xs leading-5 text-slate-500">
-            Puedes seguir documentando manualmente mientras tanto.
+            {t('admin.plans.upgradeCard.manual')}
           </Text>
         </div>
       </div>

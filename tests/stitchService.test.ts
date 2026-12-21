@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -9,9 +10,10 @@ assert.ok(process.env.QA_SECURITY_SCRATCH);
 mkdirSync(process.env.QA_SECURITY_SCRATCH, { recursive: true });
 const directory = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH, 'stitch-service-'));
 const file = join(directory, 'service.cjs');
-const bundle = buildSync({ stdin: { contents: `export {Http} from './src/config/http'; export * from './src/services/stitchService';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://stitch-fixture.invalid' }) }, logLevel: 'silent' });
+const bundle = buildSync({ stdin: { contents: `export {Http} from './src/config/http'; export * from './src/services/stitchService'; export { default as i18n } from './src/i18n/i18n';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://stitch-fixture.invalid' }) }, logLevel: 'silent' });
 writeFileSync(file, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(file);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(directory, { recursive: true, force: true }));
 const version = { id: 'version-a', status: 'completed', createdAt: '2026-01-01T12:00:00Z', screens: [{ id: 'screen-a', title: 'Inicio' }] };
 function response(data: unknown) {

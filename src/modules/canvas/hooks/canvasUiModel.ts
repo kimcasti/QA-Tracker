@@ -1,5 +1,6 @@
 import type { CanvasCatalog, CanvasState, CanvasNodeVisual } from '../types';
 import { canvasKey } from '../utils/canvasState';
+import { tr } from '../../../i18n/format';
 
 /** One explicit mutation at a time: never queue a stale UI intent. */
 export class CanvasWriteGate {
@@ -8,11 +9,11 @@ export class CanvasWriteGate {
   active = true;
   reset() { if (!this.pending) this.blocked = false; }
   dispose() { this.active = false; }
-  assertActive() { if (!this.active) throw new Error('El proyecto cambió; abre de nuevo el editor.'); }
+  assertActive() { if (!this.active) throw new Error(tr('workspace.canvas.gate.project_changed')); }
   async run<T>(operation: () => Promise<T>): Promise<T> {
     this.assertActive();
-    if (this.blocked) throw new Error('Recarga el proyecto antes de volver a guardar.');
-    if (this.pending) throw new Error('Hay un guardado en curso.');
+    if (this.blocked) throw new Error(tr('workspace.canvas.gate.reload_first'));
+    if (this.pending) throw new Error(tr('workspace.canvas.gate.saving'));
     this.pending = true;
     try { return await operation(); }
     catch (error) {
@@ -29,8 +30,15 @@ export function canManageCanvas(organizationDocumentId: string | undefined, memb
   return !!organizationDocumentId && memberships.some(item => item.organization?.documentId === organizationDocumentId && ['owner', 'qa-lead', 'qa-engineer', 'manager'].includes(item.role?.code || ''));
 }
 
+/** `label` es un getter: se resuelve al leerse, con el idioma activo en ese momento. */
 export const canvasColors = {
-  default: { label: 'Predeterminado', value: '#ffffff' }, blue: { label: 'Azul', value: '#e9f2ff' }, green: { label: 'Verde', value: '#e9f6ed' }, yellow: { label: 'Amarillo', value: '#fff7d9' }, orange: { label: 'Naranja', value: '#fff0e3' }, violet: { label: 'Violeta', value: '#f2ecfc' }, pink: { label: 'Rosa', value: '#fcecf3' },
+  default: { get label() { return tr('workspace.canvas.colors.default'); }, value: '#ffffff' },
+  blue: { get label() { return tr('workspace.canvas.colors.blue'); }, value: '#e9f2ff' },
+  green: { get label() { return tr('workspace.canvas.colors.green'); }, value: '#e9f6ed' },
+  yellow: { get label() { return tr('workspace.canvas.colors.yellow'); }, value: '#fff7d9' },
+  orange: { get label() { return tr('workspace.canvas.colors.orange'); }, value: '#fff0e3' },
+  violet: { get label() { return tr('workspace.canvas.colors.violet'); }, value: '#f2ecfc' },
+  pink: { get label() { return tr('workspace.canvas.colors.pink'); }, value: '#fcecf3' },
 };
 
 export function arrangeCanvas(catalog: CanvasCatalog, state: CanvasState, heights: Record<string, number> = {}): Record<string, CanvasNodeVisual> {

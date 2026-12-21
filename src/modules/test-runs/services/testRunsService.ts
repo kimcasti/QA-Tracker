@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { effectivePublicUatSessionStatus } from '../utils/publicUatSessionLifecycle';
 import { buildTestRunDetailParams, resolvePublicUatParticipant } from '../utils/testRunDetailParams';
 import type { TestRun, TestRunResult } from '../../../types';
@@ -321,12 +322,12 @@ export async function removeTestRunResult(id: string) {
 /** A failed readback is not a confirmed save. Callers must refresh before retrying. */
 export class ExploratoryWriteUncertainError extends Error {
   readonly uncertain = true;
-  constructor(readonly documentId?: string) { super('El cambio pudo guardarse, pero no se pudo verificar. Recarga la bitácora antes de reintentar.'); }
+  constructor(readonly documentId?: string) { super(tr('apiErrors.service.exploratoryWriteUncertain')); }
 }
 
 type Notebook = import('../types/exploratory').ExploratoryNotebookData;
 export function parseExploratoryNotebook(raw: unknown): Notebook {
-  const fail = (): never => { throw new Error('La bitácora recibida no tiene un formato válido.'); };
+  const fail = (): never => { throw new Error(tr('apiErrors.service.notebookInvalid')); };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail();
   const value = raw as Record<string, any>;
   if (value.schemaVersion !== 1 || !Number.isSafeInteger(value.revision) || value.revision < 0 ||
@@ -363,7 +364,7 @@ export function parseExploratoryNotebook(raw: unknown): Notebook {
 
 export async function saveExploratoryNotebook(documentId: string, notebook: Notebook, expectedRevision: number): Promise<Notebook> {
   if (!documentId || documentId.startsWith('TR-') || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || notebook.revision !== expectedRevision) {
-    throw new Error('Guarda la ejecución y recarga su revisión antes de guardar la bitácora.');
+    throw new Error(tr('apiErrors.service.notebookSaveFirst'));
   }
   const payload = parseExploratoryNotebook(notebook);
   let response: { data: { data: unknown } };

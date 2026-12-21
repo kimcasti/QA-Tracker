@@ -1,5 +1,6 @@
 import { Button, Card, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Dayjs } from 'dayjs';
@@ -7,6 +8,8 @@ import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { CalendarEventType } from '../../../types';
+import { labelCalendarEventType } from '../../../i18n/labels';
+import { tr } from '../../../i18n/format';
 import type { TestPlan } from '../../../types';
 import type { CalendarEntry, CalendarScope, WorkspaceBoardContext } from '../types';
 import { groupEntriesForDays } from '../utils/agenda';
@@ -24,7 +27,7 @@ import {
   type DateRange,
 } from '../utils/calendarViews';
 import type { ConflictMap } from '../utils/conflicts';
-import { MONTH_NAMES_ES, capitalize, formatEventCount, formatLongDay, formatMonthYear } from '../utils/dateFormats';
+import { capitalize, monthName, formatEventCount, formatLongDay, formatMonthYear } from '../utils/dateFormats';
 import { getViewerTimeZone } from '../utils/eventTime';
 import { filterEntriesTouchingRange } from '../utils/timeGrid';
 import { AgendaPanel, EventDot } from './AgendaPanel';
@@ -77,11 +80,11 @@ export interface CalendarBoardProps {
   onVisibleYearChange?: (year: number) => void;
 }
 
-const DEFAULT_EMPTY_TEXTS: CalendarEmptyTexts = {
-  day: 'Sin eventos este día.',
-  week: 'Sin eventos esta semana.',
-  month: 'Sin eventos este mes.',
-};
+const defaultEmptyTexts = (): CalendarEmptyTexts => ({
+  day: tr('workspace.calendar.empty_day'),
+  week: tr('workspace.calendar.empty_week'),
+  month: tr('workspace.calendar.empty_month'),
+});
 
 /** Cabecera de vistas, cuadrículas, paneles de agenda y formulario: los comparten el calendario de un proyecto y el del workspace. */
 export function CalendarBoard({
@@ -98,10 +101,11 @@ export function CalendarBoard({
   toolbar,
   agendaTitle,
   agendaSubtitle,
-  emptyTexts = DEFAULT_EMPTY_TEXTS,
+  emptyTexts = defaultEmptyTexts(),
   conflicts,
   onVisibleYearChange,
 }: CalendarBoardProps) {
+  const { t } = useTranslation();
   const viewerTimeZone = useMemo(() => getViewerTimeZone(), []);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -211,7 +215,7 @@ export function CalendarBoard({
                 scope={scope}
                 today={today}
                 conflicts={conflicts}
-                emptyDayText="Sin eventos."
+                emptyDayText={t('workspace.calendar.empty_day_short')}
                 onOpenEvent={openEditEventModal}
                 onAddEvent={canCreateEvents ? date => openNewEventModal(dayjs(date)) : undefined}
               />
@@ -267,7 +271,7 @@ export function CalendarBoard({
               {!isMdUp && !isYearMode && (
                 <AgendaPanel
                   scope={scope}
-                  title={`Todos los eventos de ${MONTH_NAMES_ES[selectedDate.month()]}`}
+                  title={t('workspace.calendar.all_events_of', { month: monthName(selectedDate.month()) })}
                   entries={selectedMonthEvents}
                   showDate
                   emptyText={emptyTexts.month}
@@ -294,7 +298,7 @@ export function CalendarBoard({
               onClick={() => openNewEventModal()}
               className="rounded-lg h-10 px-6"
             >
-              Nuevo evento
+              {t('workspace.calendar.new_event')}
             </Button>
           )}
         </div>
@@ -331,7 +335,7 @@ export function CalendarBoard({
                         }`}
                       >
                         <EventDot type={type} />
-                        <span>{type}</span>
+                        <span>{labelCalendarEventType(type)}</span>
                         <span className="font-semibold">{count}</span>
                       </span>
                     );

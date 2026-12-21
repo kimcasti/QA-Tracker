@@ -1,5 +1,6 @@
 import { Button, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { KeyboardEvent } from 'react';
 import { BugitoFigure } from '../bugito/BugitoFigure';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -15,6 +16,7 @@ interface GuideModalProps {
 
 /** Ventana de la guía: Bugito a la izquierda (arriba en móvil) y un paso cada vez. */
 export function GuideModal({ guide, open, onClose }: GuideModalProps) {
+  const { t } = useTranslation();
   const [stepIndex, setStepIndex] = useState(0);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(0);
@@ -91,7 +93,7 @@ export function GuideModal({ guide, open, onClose }: GuideModalProps) {
         <div className="flex min-w-0 flex-col gap-3 border-t border-qa-border pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-center gap-3 sm:justify-start">
             <span className="text-sm font-semibold text-qa-secondary">
-              Paso {stepIndex + 1} de {total}
+              {t('settings.guide_modal.step', { current: stepIndex + 1, total })}
             </span>
             <span aria-hidden="true" className="flex items-center gap-1.5">
               {guide.steps.map((item, index) => (
@@ -106,15 +108,15 @@ export function GuideModal({ guide, open, onClose }: GuideModalProps) {
           </div>
           <div className="flex gap-2">
             <Button className="!h-11 flex-1 sm:flex-none" disabled={isFirst} onClick={goPrevious}>
-              Anterior
+              {t('settings.guide_modal.back')}
             </Button>
             {isLast ? (
               <Button type="primary" className="!h-11 flex-1 sm:flex-none" onClick={onClose}>
-                Entendido
+                {t('settings.guide_modal.done')}
               </Button>
             ) : (
               <Button type="primary" className="!h-11 flex-1 sm:flex-none" onClick={goNext}>
-                Siguiente
+                {t('settings.guide_modal.next')}
               </Button>
             )}
           </div>

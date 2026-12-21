@@ -1,4 +1,5 @@
 import { Card, Progress, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { buildProjectUpgradeWhatsAppUrl } from '../../projects/utils/projectUpgrade';
 import { useGrowthPricing } from '../hooks/useGrowthPricing';
 import { qaPalette, softBorder, softSurface } from '../../../theme/palette';
@@ -38,6 +39,7 @@ export function AIUsageCard({
   onUpgradeClick,
   onViewPlansClick,
 }: AIUsageCardProps) {
+  const { t } = useTranslation();
   const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const used = Math.max(0, aiUsage?.usedThisMonth ?? 0);
   const limit = aiUsage?.limit ?? null;
@@ -64,10 +66,10 @@ export function AIUsageCard({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Consumo IA
+              {t('admin.plans.ai.eyebrow')}
             </Text>
             <Title level={4} className="!mb-0 !mt-1 !text-slate-900">
-              IA disponible en Growth
+              {t('admin.plans.ai.availableInGrowthTitle')}
             </Title>
             </div>
             <Tag
@@ -78,12 +80,12 @@ export function AIUsageCard({
                 backgroundColor: softSurface(qaPalette.functionalityStatus.inProgress),
               }}
             >
-              Disponible en Growth
+              {t('admin.plans.ai.availableInGrowth')}
             </Tag>
           </div>
 
           <Text className="text-sm leading-6 text-slate-500">
-            Sigue creciendo sin interrupciones con IA para generar casos, sugerencias e insights.
+            {t('admin.plans.ai.growOnDescription')}
           </Text>
 
           <div
@@ -96,10 +98,10 @@ export function AIUsageCard({
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <Text className="block text-sm font-semibold text-slate-700">
-                  Activa IA con Growth
+                  {t('admin.plans.ai.activate')}
                 </Text>
                 <Text className="text-xs text-slate-500">
-                  Genera casos más rápido y opera con funciones avanzadas.
+                  {t('admin.plans.ai.activateHint')}
                 </Text>
               </div>
               <div className="flex flex-col gap-2">
@@ -110,7 +112,7 @@ export function AIUsageCard({
                   onClick={onUpgradeClick}
                   className="rounded-full bg-[#123F68] px-4 py-2 text-sm font-semibold text-white no-underline transition hover:bg-[#0F3558]"
                 >
-                  Actualizar a Growth
+                  {t('admin.plans.upgradeToGrowth')}
                 </a>
                 {onViewPlansClick ? (
                   <button
@@ -118,7 +120,7 @@ export function AIUsageCard({
                     onClick={onViewPlansClick}
                     className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
-                    Ver planes
+                    {t('admin.plans.viewPlans')}
                   </button>
                 ) : null}
               </div>
@@ -145,12 +147,12 @@ export function AIUsageCard({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Consumo IA
+              {t('admin.plans.ai.eyebrow')}
             </Text>
             <Title level={4} className="!mb-0 !mt-1 !text-slate-900">
               {isUnlimited
-                ? 'Uso de IA ilimitado'
-                : `Has usado ${used} / ${limit ?? 0} solicitudes este mes`}
+                ? t('admin.plans.ai.unlimitedTitle')
+                : t('admin.plans.ai.usedOfRequests', { used, limit: limit ?? 0 })}
             </Title>
           </div>
           <Tag
@@ -164,10 +166,10 @@ export function AIUsageCard({
             {isUnlimited
               ? 'Enterprise'
               : hasReachedLimit
-                ? 'Limite alcanzado'
+                ? t('admin.plans.usage.reached')
                 : isNearLimit
-                  ? 'Cerca del limite'
-                  : 'Disponible'}
+                  ? t('admin.plans.usage.nearLimit')
+                  : t('admin.plans.usage.available')}
           </Tag>
         </div>
 
@@ -188,10 +190,10 @@ export function AIUsageCard({
                   </Title>
                   <Text className="text-sm text-slate-500">
                     {remaining === 1
-                      ? 'Te queda 1 solicitud de IA disponible.'
+                      ? t('admin.plans.ai.oneLeft')
                       : typeof remaining === 'number'
-                        ? `Te quedan ${remaining} solicitudes disponibles.`
-                        : 'Cupo mensual de IA del plan actual.'}
+                        ? t('admin.plans.ai.manyLeft', { count: remaining })
+                        : t('admin.plans.ai.monthlyQuota')}
                   </Text>
                 </div>
                 <Text
@@ -219,15 +221,14 @@ export function AIUsageCard({
             }}
           >
             <Text className="text-sm leading-6 text-slate-600">
-              Tu organización tiene acceso amplio a funciones de IA. El consumo no esta limitado
-              por cuota mensual visible en este plan.
+              {t('admin.plans.ai.unlimitedBody')}
             </Text>
           </div>
         )}
 
         {contractedPlan !== effectivePlan ? (
           <Text className="text-xs font-medium text-slate-500">
-            Tu plan contratado es {contractedPlan}, pero actualmente se aplica {effectivePlan}.
+            {t('admin.plans.contractedVsApplied', { contracted: contractedPlan, effective: effectivePlan })}
           </Text>
         ) : null}
       </div>

@@ -80,7 +80,14 @@ import {
   Functionality,
   OperatingSystem,
 } from '../types';
-import { labelTestResult } from '../i18n/labels';
+import {
+  labelDeviceType,
+  labelEnvironment,
+  labelExecutionMode,
+  labelSeverity,
+  labelTestResult,
+} from '../i18n/labels';
+import { datePattern, tr } from '../i18n/format';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
 import { BugitoCompletionModal } from './bugito/BugitoCompletionModal';
 import type { CompletionInput } from './bugito/completionSummary';
@@ -100,32 +107,33 @@ const { RangePicker } = DatePicker;
 const RECENT_CHANGE_WINDOW_DAYS = 14;
 const EvidenceRichEditor = lazy(() => import('./EvidenceRichEditor'));
 const browserOptions = Object.values(Browser).map(value => ({ label: value, value }));
-const deviceTypeOptions = Object.values(DeviceType).map(value => ({ label: value, value }));
+
 const operatingSystemOptions = Object.values(OperatingSystem).map(value => ({
   label: value,
   value,
 }));
-const CYCLE_RISK_OPTIONS = [
-  { label: 'Cambios en base de datos', value: 'database-changes' },
-  { label: 'Cambios de autenticacion', value: 'auth-changes' },
-  { label: 'Integraciones externas', value: 'external-integrations' },
-  { label: 'Cambios UI/UX', value: 'ui-ux-changes' },
-  { label: 'APIs modificadas', value: 'api-changes' },
-  { label: 'Riesgo alto de regresion', value: 'high-regression-risk' },
-  { label: 'Otro', value: 'other' },
+const getCycleRiskOptions = () => [
+  { label: tr('reports.cycles.riskDatabase'), value: 'database-changes' },
+  { label: tr('reports.cycles.riskAuth'), value: 'auth-changes' },
+  { label: tr('reports.cycles.riskIntegrations'), value: 'external-integrations' },
+  { label: tr('reports.cycles.riskUi'), value: 'ui-ux-changes' },
+  { label: tr('reports.cycles.riskApi'), value: 'api-changes' },
+  { label: tr('reports.cycles.riskRegression'), value: 'high-regression-risk' },
+  { label: tr('reports.cycles.riskOther'), value: 'other' },
 ];
-const CYCLE_EXIT_CRITERIA_OPTIONS = [
-  { label: '100% de casos ejecutados', value: 'all-executed' },
-  { label: 'Sin bugs criticos', value: 'no-critical-bugs' },
-  { label: 'Sin bloqueos activos', value: 'no-active-blockers' },
-  { label: 'Pass Rate >= 90%', value: 'pass-rate-90' },
-  { label: 'Todos los bugs corregidos', value: 'all-bugs-fixed' },
-  { label: 'Aprobacion del Product Owner', value: 'po-approval' },
+const getCycleExitCriteriaOptions = () => [
+  { label: tr('reports.cycles.exitAllExecuted'), value: 'all-executed' },
+  { label: tr('reports.cycles.exitNoCritical'), value: 'no-critical-bugs' },
+  { label: tr('reports.cycles.exitNoBlockers'), value: 'no-active-blockers' },
+  { label: tr('reports.cycles.exitPassRate'), value: 'pass-rate-90' },
+  { label: tr('reports.cycles.exitBugsFixed'), value: 'all-bugs-fixed' },
+  { label: tr('reports.cycles.exitPoApproval'), value: 'po-approval' },
 ];
 
 function EvidenceRichEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
+  const { t } = useTranslation();
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">{t('reports.cycles.loadingEditor')}</div>}>
       <EvidenceRichEditor {...props} />
     </Suspense>
   );
@@ -196,7 +204,7 @@ function summarizeTesterValue(value?: string) {
   }
 
   return {
-    label: `${testers.length} testers`,
+    label: tr('reports.cycles.testersCount', { count: testers.length }),
     tooltip: testers.join(', '),
   };
 }
@@ -427,16 +435,16 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     const sections = [
       {
         key: 'general',
-        label: 'General',
+        label: t('reports.cycles.general'),
         complete: Boolean(
           watchedCycleId && watchedSprint && watchedDate && selectedTesterValues.length,
         ),
       },
-      { key: 'scope', label: 'Alcance', complete: planningScopeItems.length > 0 },
-      { key: 'environment', label: 'Ambiente', complete: Boolean(watchedEnvironment) },
-      { key: 'risks', label: 'Riesgos', complete: watchedIdentifiedRisks.length > 0 },
-      { key: 'criteria', label: 'Criterios', complete: watchedExitCriteria.length > 0 },
-      { key: 'create', label: 'Guardar', complete: false },
+      { key: 'scope', label: t('reports.cycles.stepScope'), complete: planningScopeItems.length > 0 },
+      { key: 'environment', label: t('reports.cycles.stepEnvironment'), complete: Boolean(watchedEnvironment) },
+      { key: 'risks', label: t('reports.cycles.stepRisks'), complete: watchedIdentifiedRisks.length > 0 },
+      { key: 'criteria', label: t('reports.cycles.stepCriteria'), complete: watchedExitCriteria.length > 0 },
+      { key: 'create', label: t('reports.cycles.save'), complete: false },
     ];
     const currentIndex = sections.findIndex(section => !section.complete);
     return {
@@ -453,6 +461,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     watchedExitCriteria.length,
     watchedIdentifiedRisks.length,
     watchedSprint,
+    t,
   ]);
 
   const resetCycleModal = () => {
@@ -500,13 +509,13 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
     if (functionality.isCore) tags.push({ label: 'Core', color: 'blue' });
     if (functionality.priority === Priority.CRITICAL || functionality.priority === Priority.HIGH) {
-      tags.push({ label: 'Alta prioridad', color: 'gold' });
+      tags.push({ label: t('reports.cycles.tagHighPriority'), color: 'gold' });
     }
     if (functionality.riskLevel === RiskLevel.HIGH) {
-      tags.push({ label: 'Riesgo alto', color: 'red' });
+      tags.push({ label: t('reports.cycles.tagHighRisk'), color: 'red' });
     }
     if (isRecentlyChanged(functionality)) {
-      tags.push({ label: 'Cambio reciente', color: 'green' });
+      tags.push({ label: t('reports.cycles.tagRecentChange'), color: 'green' });
     }
 
     return (
@@ -534,14 +543,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     }));
 
   const nativeStatusFilters = [
-    { text: 'Finalizado', value: 'FINALIZADA' },
-    { text: 'En progreso', value: 'EN_PROGRESO' },
+    { text: t('reports.common.completed'), value: 'FINALIZADA' },
+    { text: t('reports.common.inProgress'), value: 'EN_PROGRESO' },
   ];
 
   const columns: ColumnsType<RegressionCycle> = [
     {
       title: (
-        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">CICLO</span>
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">{t('reports.cycles.colCycle')}</span>
       ),
       dataIndex: 'cycleId',
       key: 'cycleId',
@@ -551,7 +560,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         <div className="w-[min(16rem,calc(100vw-3rem))] p-3" onKeyDown={event => event.stopPropagation()}>
           <Input
             autoFocus
-            placeholder="Buscar ciclo..."
+            placeholder={t('reports.cycles.searchCycle')}
             value={(props.selectedKeys[0] as string) || ''}
             onChange={event =>
               props.setSelectedKeys(event.target.value ? [event.target.value] : [])
@@ -561,7 +570,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           />
           <div className="mt-2 flex items-center gap-2">
             <Button type="primary" size="small" onClick={() => props.confirm()}>
-              Aplicar
+              {t('reports.cycles.apply')}
             </Button>
             <Button
               size="small"
@@ -570,7 +579,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 props.confirm();
               }}
             >
-              Limpiar
+              {t('reports.cycles.clear')}
             </Button>
           </div>
         </div>
@@ -592,7 +601,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     },
     {
       title: (
-        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">FECHA</span>
+        <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">{t('reports.cycles.colDate')}</span>
       ),
       dataIndex: 'date',
       key: 'date',
@@ -621,7 +630,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             />
             <div className="mt-2 flex items-center gap-2">
               <Button type="primary" size="small" onClick={() => props.confirm()}>
-                Aplicar
+                {t('reports.cycles.apply')}
               </Button>
               <Button
                 size="small"
@@ -630,7 +639,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   props.confirm();
                 }}
               >
-                Limpiar
+                {t('reports.cycles.clear')}
               </Button>
             </div>
           </div>
@@ -649,7 +658,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       },
       render: (date: string) => (
         <div className="flex flex-col">
-          <span className="text-qa-text font-medium">{dayjs(date).format('DD MMM')}</span>
+          <span className="text-qa-text font-medium">{dayjs(date).format(datePattern('dayMonthShort'))}</span>
           <span className="text-qa-secondary text-xs">{dayjs(date).format('YYYY')}</span>
         </div>
       ),
@@ -671,7 +680,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          ESTADO
+          {t('reports.cycles.colStatus')}
         </span>
       ),
       dataIndex: 'status',
@@ -685,14 +694,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           color={status === 'FINALIZADA' ? 'green' : 'blue'}
           className="rounded-full px-3 py-[2px] font-semibold border-0"
         >
-          {status === 'FINALIZADA' ? 'Finalizado' : 'En progreso'}
+          {status === 'FINALIZADA' ? t('reports.common.completed') : t('reports.common.inProgress')}
         </Tag>
       ),
     },
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          TOTAL TEST
+          {t('reports.cycles.colTotalTest')}
         </span>
       ),
       dataIndex: 'totalTests',
@@ -702,7 +711,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          APROBADOS
+          {t('reports.cycles.colPassed')}
         </span>
       ),
       dataIndex: 'passed',
@@ -716,7 +725,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          FALLIDOS
+          {t('reports.cycles.colFailed')}
         </span>
       ),
       dataIndex: 'failed',
@@ -730,7 +739,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          PENDIENTES
+          {t('reports.cycles.colPending')}
         </span>
       ),
       dataIndex: 'pending',
@@ -744,7 +753,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          % APROB.
+          {t('reports.cycles.colPassRate')}
         </span>
       ),
       dataIndex: 'passRate',
@@ -765,7 +774,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          ACCIONES
+          {t('reports.cycles.colActions')}
         </span>
       ),
       key: 'actions',
@@ -776,7 +785,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             onClick={() => setSelectedCycleId(record.id)}
             className="rounded-lg border-qa-border text-qa-secondary"
           >
-            Ver Detalle
+            {t('reports.cycles.viewDetail')}
           </Button>
           {canManageCycleConfig && !isViewer ? (
             <Button
@@ -784,7 +793,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               onClick={() => handleEdit(record)}
               className="rounded-lg border-qa-border text-qa-secondary"
             >
-              Editar
+              {t('reports.cycles.edit')}
             </Button>
           ) : null}
         </Space>
@@ -825,7 +834,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
           if (!selectedAssignment) {
             throw new Error(
-              `Completa la asignación manual para "${execution.functionalityName}" antes de guardar el ciclo.`,
+              t('reports.cycles.completeManualAssignment', { name: execution.functionalityName }),
             );
           }
 
@@ -846,7 +855,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         };
         const savedCycle = await save(updatedCycle);
         setSelectedCycleId(savedCycle.id);
-        message.success('Ciclo actualizado correctamente');
+        message.success(t('reports.cycles.updatedOk'));
       }
 
       resetCycleModal();
@@ -860,7 +869,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       }
 
       console.error('Failed to save regression cycle:', error);
-      message.error('No pudimos guardar el ciclo. Intenta nuevamente.');
+      message.error(t('reports.cycles.saveCycleError'));
     }
   };
 
@@ -882,7 +891,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       )
     ) {
       message.warning(
-        'Esta prueba esta asignada a otra QA. Solo la persona asignada o QA Lead/Owner puede guardarla.',
+        t('reports.cycles.assignedToOther'),
       );
       return false;
     }
@@ -947,13 +956,13 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       void queryClient.invalidateQueries({ queryKey: testCyclesQueryKey });
       if (isExecutionConflictError(error)) {
         message.warning(
-          'Otra QA actualizó esta prueba antes que tú. Recargamos el ciclo para mostrar la versión más reciente.',
+          t('reports.cycles.conflict'),
         );
         return false;
       }
 
       console.error('Failed to update regression execution:', error);
-      message.error('No pudimos guardar este cambio. Intenta nuevamente.');
+      message.error(t('reports.cycles.saveChangeError'));
       return false;
     }
   };
@@ -984,12 +993,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
   const handleFinalizeCycle = async (cycle: RegressionCycle) => {
     if (!isOwner) {
-      message.error('Solo Owner puede finalizar ciclos.');
+      message.error(t('reports.cycles.onlyOwnerFinalize'));
       return;
     }
 
     if (cycle.pending > 0) {
-      message.warning('Aún hay casos pendientes por ejecutar');
+      message.warning(t('reports.cycles.pendingCases'));
       return;
     }
 
@@ -1011,7 +1020,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
   const handleReopenCycle = async (cycle: RegressionCycle) => {
     if (!isOwner) {
-      message.error('Solo el admin de la organización puede reabrir ciclos.');
+      message.error(t('reports.cycles.onlyAdminReopen'));
       return;
     }
 
@@ -1022,7 +1031,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
     const savedCycle = await save(updatedCycle);
     setSelectedCycleId(savedCycle.id);
-    message.success('Ciclo reabierto (EN PROGRESO)');
+    message.success(t('reports.cycles.reopened'));
   };
 
   const hasActiveNativeTableFilters = Object.values(tableFilters).some(
@@ -1101,7 +1110,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
   const saveExecutionDraft = async (record: RegressionExecution) => {
     if (!canEditExecutionRecord(record)) {
       message.warning(
-        'Esta prueba esta asignada a otra QA. Solo la persona asignada o QA Lead/Owner puede guardarla.',
+        t('reports.cycles.assignedToOther'),
       );
       return;
     }
@@ -1116,7 +1125,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       setCurrentExecution(mergedExecution);
       setEvidenceModalOpen(true);
       message.warning(
-        'Completa las notas, el título del bug y la severidad antes de guardar una prueba fallida.',
+        t('reports.cycles.completeFailedFields'),
       );
       return;
     }
@@ -1142,7 +1151,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       const didSave = await updateExecution(selectedCycle.id, record.id, updates);
       if (didSave) {
         clearExecutionDraft(record.id);
-        message.success('Ejecución guardada correctamente.');
+        message.success(t('reports.cycles.executionSaved'));
       }
     } finally {
       setSavingExecutionIds(previous => previous.filter(item => item !== record.id));
@@ -1174,10 +1183,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         : undefined
                     }
                   >
-                    {selectedCycle.status === 'FINALIZADA' ? 'Finalizada' : 'En Progreso'}
+                    {selectedCycle.status === 'FINALIZADA' ? t('reports.cycles.tagFinalized') : t('reports.cycles.tagInProgress')}
                   </Tag>
                   <span className="text-qa-secondary text-sm">
-                    • {selectedCycle.sprint || 'Sin Sprint'}
+                    • {selectedCycle.sprint || t('reports.cycles.noSprint')}
                   </span>
                   {selectedCycle.tester && (
                     <span className="text-qa-secondary text-sm">• {selectedCycle.tester}</span>
@@ -1199,8 +1208,8 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 </Paragraph>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                    <span className="font-semibold text-qa-secondary">Sprint:</span>{' '}
-                    {selectedCycle.sprint || 'Sin Sprint'}
+                    <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelSprint')}</span>{' '}
+                    {selectedCycle.sprint || t('reports.cycles.noSprint')}
                   </Tag>
                   {(() => {
                     const testerSummary = summarizeTesterValue(selectedCycle.tester);
@@ -1209,7 +1218,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                     return (
                       <Tooltip title={testerSummary.tooltip}>
                         <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                          <span className="font-semibold text-qa-secondary">Tester:</span>{' '}
+                          <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelTester')}</span>{' '}
                           {testerSummary.label}
                         </Tag>
                       </Tooltip>
@@ -1217,31 +1226,31 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   })()}
                   {selectedCycle.environment && (
                     <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Entorno:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelEnvironment')}</span>{' '}
                       {selectedCycle.environment}
                     </Tag>
                   )}
                   {selectedCycle.buildVersion && (
                     <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Build:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelBuild')}</span>{' '}
                       {selectedCycle.buildVersion}
                     </Tag>
                   )}
                   {selectedCycle.browser && (
                     <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Navegador:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelBrowser')}</span>{' '}
                       {selectedCycle.browser}
                     </Tag>
                   )}
                   {selectedCycle.deviceType && (
                     <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Dispositivo:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelDevice')}</span>{' '}
                       {selectedCycle.deviceType}
                     </Tag>
                   )}
                   {selectedCycle.operatingSystem && (
                     <Tag className="rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Sistema operativo:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.labelOs')}</span>{' '}
                       {selectedCycle.operatingSystem}
                     </Tag>
                   )}
@@ -1255,7 +1264,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   onClick={() => void handleReopenCycle(selectedCycle)}
                   className="rounded-xl h-11 px-4 border-qa-border text-qa-secondary font-semibold"
                 >
-                  Reabrir Ciclo
+                  {t('reports.cycles.reopenCycle')}
                 </Button>
               )}
               {!isReadOnly && canManageCycleConfig && !isViewer && (
@@ -1264,7 +1273,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   onClick={() => handleEdit(selectedCycle)}
                   className="rounded-xl h-11 px-4 border-qa-border text-qa-secondary font-semibold"
                 >
-                  Editar Info
+                  {t('reports.cycles.editInfo')}
                 </Button>
               )}
               {canExport && (
@@ -1276,17 +1285,17 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       projectId: projectId || '',
                       action: () => exportCycleToCSV(selectedCycle),
                     }).catch(() => {
-                      message.error('No fue posible exportar el reporte del ciclo.');
+                      message.error(t('reports.cycles.exportError'));
                     })
                   }
                 >
-                  Export Report
+                  {t('reports.cycles.exportReport')}
                 </Button>
               )}
               {!isReadOnly && !isViewer && isOwner && (
                 <Tooltip
                   title={
-                    selectedCycle.pending > 0 ? 'Ejecute todos los casos antes de finalizar' : ''
+                    selectedCycle.pending > 0 ? t('reports.cycles.runAllFirst') : ''
                   }
                 >
                   <span>
@@ -1302,7 +1311,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       }`}
                       onClick={() => void handleFinalizeCycle(selectedCycle)}
                     >
-                      Finalizar Ciclo
+                      {t('reports.cycles.finalizeCycle')}
                     </Button>
                   </span>
                 </Tooltip>
@@ -1310,14 +1319,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               {selectedCycle.totalTests > 0 && (
                 <div className="ml-2 flex items-center gap-2 rounded-2xl border border-qa-border bg-white/80 px-3 py-2">
                   <Tag color="blue" className="m-0 rounded-full px-3 py-1 font-semibold">
-                    Automatizadas {automatedExecutionsCount}/{selectedCycle.totalTests}
+                    {t('reports.cycles.automatedCount', { automated: automatedExecutionsCount, total: selectedCycle.totalTests })}
                   </Tag>
                   <Tag className="m-0 rounded-full px-3 py-1 font-semibold">
-                    Manuales {manualExecutionsCount}
+                    {t('reports.cycles.manualCount', { count: manualExecutionsCount })}
                   </Tag>
                   {automationRate === 100 && (
                     <Tag color="green" className="m-0 rounded-full px-3 py-1 font-semibold">
-                      Todo automatizado
+                      {t('reports.cycles.allAutomated')}
                     </Tag>
                   )}
                 </div>
@@ -1337,7 +1346,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       type="secondary"
                       className="text-[11px] font-bold uppercase tracking-wider"
                     >
-                      Total de pruebas
+                      {t('reports.cycles.totalTestsLabel')}
                     </Text>
                     <div className="text-2xl font-bold text-qa-text leading-none mt-1">
                       {selectedCycle.totalTests}
@@ -1357,7 +1366,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       type="secondary"
                       className="text-[11px] font-bold uppercase tracking-wider"
                     >
-                      Aprobadas
+                      {t('reports.cycles.passedFem')}
                     </Text>
                     <div className="flex items-baseline gap-2 mt-1">
                       <span className="text-2xl font-bold text-emerald-600 leading-none">
@@ -1386,7 +1395,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       type="secondary"
                       className="text-[11px] font-bold uppercase tracking-wider"
                     >
-                      Fallidas
+                      {t('reports.cycles.failedFem')}
                     </Text>
                     <div className="text-2xl font-bold text-red-600 leading-none mt-1">
                       {selectedCycle.failed}
@@ -1406,7 +1415,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       type="secondary"
                       className="text-[11px] font-bold uppercase tracking-wider"
                     >
-                      Pendientes
+                      {t('reports.cycles.pendingFem')}
                     </Text>
                     <div className="text-2xl font-bold text-amber-600 leading-none mt-1">
                       {selectedCycle.pending}
@@ -1430,10 +1439,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         type="secondary"
                         className="text-[11px] font-bold uppercase tracking-wider"
                       >
-                        Riesgos del ciclo
+                        {t('reports.cycles.cycleRisks')}
                       </Text>
                       <div className="mt-1 text-sm text-qa-secondary">
-                        Contexto que justifica esta regresion antes de ejecutar.
+                        {t('reports.regression.riskContext')}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {(selectedCycle.identifiedRisks || []).length > 0 ? (
@@ -1442,12 +1451,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                               key={risk}
                               className="m-0 rounded-full border-amber-200 bg-amber-50 px-3 py-1 text-amber-700"
                             >
-                              {getOptionLabel(CYCLE_RISK_OPTIONS, risk)}
+                              {getOptionLabel(getCycleRiskOptions(), risk)}
                             </Tag>
                           ))
                         ) : (
                           <Text type="secondary" className="text-xs">
-                            Sin riesgos documentados.
+                            {t('reports.cycles.noRisksDocumented')}
                           </Text>
                         )}
                       </div>
@@ -1466,10 +1475,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         type="secondary"
                         className="text-[11px] font-bold uppercase tracking-wider"
                       >
-                        Criterios de salida
+                        {t('reports.cycles.exitCriteria')}
                       </Text>
                       <div className="mt-1 text-sm text-qa-secondary">
-                        La vara minima para cerrar este ciclo con confianza.
+                        {t('reports.cycles.exitCriteriaHint')}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {(selectedCycle.exitCriteria || []).length > 0 ? (
@@ -1478,12 +1487,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                               key={criteria}
                               className="m-0 rounded-full border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700"
                             >
-                              {getOptionLabel(CYCLE_EXIT_CRITERIA_OPTIONS, criteria)}
+                              {getOptionLabel(getCycleExitCriteriaOptions(), criteria)}
                             </Tag>
                           ))
                         ) : (
                           <Text type="secondary" className="text-xs">
-                            Sin criterios definidos.
+                            {t('reports.cycles.noCriteriaDefined')}
                           </Text>
                         )}
                       </div>
@@ -1499,7 +1508,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               <div className="flex w-full min-w-0 items-center gap-4 md:max-w-md md:flex-1">
                 <Input
                   prefix={<SearchOutlined className="text-qa-muted" />}
-                  placeholder="Buscar por módulo, funcionalidad o tester..."
+                  placeholder={t('reports.cycles.searchDetail')}
                   className="h-11 rounded-xl bg-qa-bg border-none"
                   value={detailSearch}
                   onChange={e => setDetailSearch(e.target.value)}
@@ -1511,21 +1520,21 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   className="rounded-lg h-9"
                   onClick={() => setDetailFilter('ALL')}
                 >
-                  Todas
+                  {t('reports.cycles.filterAll')}
                 </Button>
                 <Button
                   type={detailFilter === 'FAILED' ? 'primary' : 'default'}
                   className="rounded-lg h-9"
                   onClick={() => setDetailFilter('FAILED')}
                 >
-                  Solo fallidas
+                  {t('reports.cycles.filterFailed')}
                 </Button>
                 <Button
                   type={detailFilter === 'PENDING' ? 'primary' : 'default'}
                   className="rounded-lg h-9"
                   onClick={() => setDetailFilter('PENDING')}
                 >
-                  Solo pendientes
+                  {t('reports.cycles.filterPending')}
                 </Button>
               </div>
             </div>
@@ -1539,7 +1548,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               columns={[
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-qa-secondary uppercase">MODULO</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">{t('reports.cycles.colModule')}</span>
                   ),
                   dataIndex: 'module',
                   key: 'module',
@@ -1548,7 +1557,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 {
                   title: (
                     <span className="text-[11px] font-bold text-qa-secondary uppercase">
-                      FUNCIONALIDAD
+                      {t('reports.cycles.colFunctionality')}
                     </span>
                   ),
                   dataIndex: 'functionalityName',
@@ -1566,7 +1575,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         {assignmentLabel && (
                           <div className="mt-2">
                             <Tag className="m-0 rounded-full border-qa-border bg-qa-bg text-qa-secondary">
-                              Asignada a {assignmentLabel}
+                              {t('reports.cycles.assignedTo', { name: assignmentLabel })}
                             </Tag>
                           </div>
                         )}
@@ -1577,7 +1586,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 {
                   title: (
                     <span className="text-[11px] font-bold text-qa-secondary uppercase">
-                      EJECUCIÓN
+                      {t('reports.cycles.colExecution')}
                     </span>
                   ),
                   dataIndex: 'executionMode',
@@ -1598,8 +1607,8 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         variant="borderless"
                         disabled={rowReadOnly}
                         options={[
-                          { label: ExecutionMode.AUTOMATED, value: ExecutionMode.AUTOMATED },
-                          { label: ExecutionMode.MANUAL, value: ExecutionMode.MANUAL },
+                          { label: labelExecutionMode(ExecutionMode.AUTOMATED, t), value: ExecutionMode.AUTOMATED },
+                          { label: labelExecutionMode(ExecutionMode.MANUAL, t), value: ExecutionMode.MANUAL },
                         ]}
                       />
                     );
@@ -1608,7 +1617,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 {
                   title: (
                     <span className="text-[11px] font-bold text-qa-secondary uppercase">
-                      EJECUTADO
+                      {t('reports.cycles.colExecuted')}
                     </span>
                   ),
                   dataIndex: 'executed',
@@ -1637,7 +1646,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-qa-secondary uppercase">FECHA</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">{t('reports.cycles.colDate')}</span>
                   ),
                   dataIndex: 'date',
                   key: 'date',
@@ -1646,7 +1655,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
                     return (
                       <span className="text-qa-secondary">
-                        {draftRecord.date ? dayjs(draftRecord.date).format('DD MMM, YYYY') : '—'}
+                        {draftRecord.date ? dayjs(draftRecord.date).format(datePattern('mediumComma')) : '—'}
                       </span>
                     );
                   },
@@ -1654,7 +1663,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 {
                   title: (
                     <span className="text-[11px] font-bold text-qa-secondary uppercase">
-                      RESULTADO
+                      {t('reports.cycles.colResult')}
                     </span>
                   ),
                   dataIndex: 'result',
@@ -1688,7 +1697,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                               setCurrentExecution(nextExecution);
                               setEvidenceModalOpen(true);
                               message.info(
-                                'Adjunta evidencia y registra el bug para completar la prueba fallida.',
+                                t('reports.cycles.attachEvidenceInfo'),
                               );
                             }
                           }}
@@ -1769,7 +1778,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 {
                   title: (
                     <span className="text-[11px] font-bold text-qa-secondary uppercase">
-                      EVIDENCIA
+                      {t('reports.cycles.colEvidence')}
                     </span>
                   ),
                   dataIndex: 'evidence',
@@ -1792,11 +1801,11 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                               setEvidenceModalOpen(true);
                             }}
                           >
-                            <EyeOutlined /> <span>Ver</span>
+                            <EyeOutlined /> <span>{t('reports.cycles.evidenceView')}</span>
                           </div>
                         ) : rowReadOnly ? (
                           <div className="flex items-center gap-1">
-                            <PlusOutlined /> <span>Asignada</span>
+                            <PlusOutlined /> <span>{t('reports.cycles.evidenceAssigned')}</span>
                           </div>
                         ) : (
                           <div
@@ -1809,7 +1818,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           >
                             <PlusOutlined />{' '}
                             <span>
-                              {draftRecord.result === TestResult.FAILED ? 'Requerida' : 'Note'}
+                              {draftRecord.result === TestResult.FAILED ? t('reports.cycles.evidenceRequired') : t('reports.cycles.evidenceNote')}
                             </span>
                           </div>
                         )}
@@ -1819,7 +1828,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 },
                 {
                   title: (
-                    <span className="text-[11px] font-bold text-qa-secondary uppercase">ACCIÓN</span>
+                    <span className="text-[11px] font-bold text-qa-secondary uppercase">{t('reports.cycles.colAction')}</span>
                   ),
                   key: 'save',
                   align: 'center',
@@ -1840,7 +1849,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           void saveExecutionDraft(record);
                         }}
                       >
-                        Guardar
+                        {t('reports.cycles.save')}
                       </Button>
                     );
                   },
@@ -1854,26 +1863,26 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0">
               <Title level={2} className="!mb-1">
-                Control de Regresión
+                {t('reports.regression.title')}
               </Title>
               <Paragraph type="secondary">
-                Consulta histórica de ciclos de regresión ya ejecutados.
+                {t('reports.regression.subtitle')}
               </Paragraph>
               <Space size={[8, 8]} wrap className="mb-2">
                 <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                  Legacy
+                  {t('reports.cycles.legacyTag')}
                 </Tag>
                 <Tag color="blue" className="rounded-full px-3 py-1 font-semibold">
-                  Solo consulta
+                  {t('reports.cycles.queryOnly')}
                 </Tag>
               </Space>
               {activeRoleCode && !canRunTests && (
                 <Space size={[8, 8]} wrap>
                   <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                    Solo lectura
+                    {t('reports.cycles.readOnlyTag')}
                   </Tag>
                   <Text type="secondary">
-                    Puedes consultar ciclos y resultados, pero no registrar resultados ni ejecutar acciones.
+                    {t('reports.cycles.readOnlyHint')}
                   </Text>
                 </Space>
               )}
@@ -1884,7 +1893,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               className="rounded-xl h-12 px-6"
               onClick={goToTestExecution}
             >
-              Ir a Ejecución de Pruebas
+              {t('reports.cycles.goToExecution')}
             </Button>
           </div>
 
@@ -1892,12 +1901,11 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             showIcon
             type="info"
             className="rounded-2xl border-qa-accent/30 bg-qa-accent-soft/70 shadow-sm"
-            title="Historial y compatibilidad"
+            title={t('reports.cycles.historyCompat')}
             description={
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <span>
-                  Esta vista queda disponible solo para consultar ciclos anteriores. Las nuevas
-                  corridas de regresión deben crearse desde Ejecución de Pruebas.
+                  {t('reports.regression.historyNote')}
                 </span>
                 {canRunTests ? (
                   <Button
@@ -1905,7 +1913,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                     className="w-fit shrink-0 rounded-lg"
                     onClick={goToTestExecution}
                   >
-                    Crear ejecución nueva
+                    {t('reports.cycles.createNewRun')}
                   </Button>
                 ) : null}
               </div>
@@ -1919,13 +1927,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-qa-text">
-                  Los ciclos de regresión se construyen a partir de las funcionalidades registradas
-                  en el proyecto.
+                  {t('reports.regression.infoTitle')}
                 </div>
                 <div className="mt-1 text-sm text-qa-secondary">
-                  QA Tracker toma esas funcionalidades para definir el alcance del ciclo y ordenar
-                  la validación sobre los cambios con mayor impacto. Los resultados se registran
-                  dentro del ciclo como evidencia consolidada de la regresión.
+                  {t('reports.regression.infoBody')}
                 </div>
               </div>
             </div>
@@ -1939,7 +1944,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <div className="w-8 h-8 bg-qa-primary rounded-lg flex items-center justify-center">
                   <BarChartOutlined className="text-white" />
                 </div>
-                <span className="font-bold text-qa-text text-lg">Última Regresión</span>
+                <span className="font-bold text-qa-text text-lg">{t('reports.regression.latest')}</span>
                 <Tag
                   color={getCycleStatusPresentation(latestCycle.status).color}
                   className="rounded-full px-3 font-bold border-0"
@@ -1957,7 +1962,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           type="secondary"
                           className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
-                          Total de pruebas
+                          {t('reports.cycles.totalTestsLabel')}
                         </Text>
                         <div className="text-3xl font-bold text-qa-text mt-1">
                           {latestCycle.totalTests}
@@ -1967,7 +1972,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                         color="blue"
                         className="m-0 border-none bg-qa-accent-soft text-qa-primary font-bold rounded-full px-3"
                       >
-                        Total
+                        {t('reports.cycles.totalTag')}
                       </Tag>
                     </div>
                   </Card>
@@ -1980,7 +1985,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           type="secondary"
                           className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
-                          Aprobados
+                          {t('reports.cycles.passedMasc')}
                         </Text>
                         <div className="flex items-baseline gap-2 mt-1">
                           <span className="text-3xl font-bold text-emerald-600">
@@ -2008,7 +2013,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           type="secondary"
                           className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
-                          Fallidos
+                          {t('reports.cycles.failedMasc')}
                         </Text>
                         <div className="text-3xl font-bold text-red-600 mt-1">
                           {latestCycle.failed}
@@ -2034,7 +2039,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           type="secondary"
                           className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
-                          Bloqueados
+                          {t('reports.cycles.blockedMasc')}
                         </Text>
                         <div className="text-3xl font-bold text-amber-600 mt-1">
                           {latestCycle.blocked || 0}
@@ -2060,7 +2065,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           type="secondary"
                           className="text-[11px] font-bold uppercase tracking-wider text-qa-secondary"
                         >
-                          Aprobación
+                          {t('reports.cycles.approvalLabel')}
                         </Text>
                         <div className="text-3xl font-bold text-qa-primary mt-1">
                           {latestCycle.passRate}%
@@ -2080,9 +2085,9 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             className="rounded-2xl border-qa-border shadow-sm"
             title={
               <div className="flex flex-col gap-1">
-                <span className="text-qa-text font-bold">Historial de Ciclos</span>
+                <span className="text-qa-text font-bold">{t('reports.cycles.cycleHistory')}</span>
                 <span className="text-xs text-qa-secondary">
-                  Usa los filtros nativos en ciclo, fecha, sprint y estado.
+                  {t('reports.cycles.nativeFiltersHint')}
                 </span>
               </div>
             }
@@ -2092,7 +2097,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 disabled={!hasActiveNativeTableFilters}
                 className="rounded-lg h-9 px-4 text-qa-secondary"
               >
-                Limpiar filtros tabla
+                {t('reports.cycles.clearTableFilters')}
               </Button>
             }
           >
@@ -2104,7 +2109,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               pagination={{
                 pageSize: 5,
                 showTotal: (total, range) =>
-                  `Mostrando ${range[0]}-${range[1]} de ${total} registros`,
+                  t('reports.cycles.showingRecords', { from: range[0], to: range[1], total }),
               }}
               className="executive-table"
               onChange={(_, filters) => handleNativeTableChange(filters)}
@@ -2114,19 +2119,18 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           ) : (
             <Card className="rounded-2xl border-qa-border shadow-sm">
               <div className="py-6">
-                <BugitoEmpty pose="dormido" description="No hay ciclos históricos de regresión para este proyecto." />
+                <BugitoEmpty pose="dormido" description={t('reports.regression.emptyHistory')} />
                 <div className="mt-4 flex justify-center">
                   <Button
                     type="primary"
                     className="rounded-xl h-11 px-6 shadow-lg shadow-qa-primary/20"
                     onClick={goToTestExecution}
                   >
-                    Crear ejecución desde Ejecución de Pruebas
+                    {t('reports.cycles.createFromExecution')}
                   </Button>
                 </div>
                 <div className="mt-4 text-center text-sm text-qa-secondary">
-                  Cuando este proyecto tenga ciclos legacy, se mostrarán aquí para consulta y
-                  compatibilidad histórica.
+                  {t('reports.cycles.legacyHint')}
                 </div>
               </div>
             </Card>
@@ -2137,7 +2141,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       <Modal
         title={
           <span className="text-lg font-bold text-qa-text">
-            Editar Ciclo de Regresión
+            {t('reports.regression.editTitle')}
           </span>
         }
         open={isModalOpen}
@@ -2149,8 +2153,8 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
         width={800}
         centered
         confirmLoading={isSaving}
-        okText="Guardar Cambios"
-        cancelText="Cancelar"
+        okText={t('reports.cycles.saveChanges')}
+        cancelText={t('reports.common.cancel')}
         className="executive-modal"
         okButtonProps={{
           style: { display: isViewer ? 'none' : undefined },
@@ -2195,7 +2199,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       {index + 1}
                     </span>
                     <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
-                      {isComplete ? 'Listo' : isCurrent ? 'Actual' : 'Pendiente'}
+                      {isComplete ? t('reports.cycles.stepDone') : isCurrent ? t('reports.cycles.stepCurrent') : t('reports.cycles.stepPending')}
                     </span>
                   </div>
                   <div className="text-xs font-semibold text-qa-text">{section.label}</div>
@@ -2207,15 +2211,15 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
           <div className="space-y-5">
             <PlanningSectionCard
               step="01"
-              title="Informacion general y ambiente"
-              subtitle="Completa el contexto del ciclo y la base tecnica de la regresion."
+              title={t('reports.cycles.generalInfoTitle')}
+              subtitle={t('reports.regression.generalSubtitle')}
             >
               <Row gutter={16}>
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="cycleId"
-                    label={<span className="font-semibold text-qa-secondary">ID del Ciclo</span>}
-                    rules={[{ required: true, message: 'Ingresa el ID del ciclo.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.cycleIdLabel')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.cycleIdRequired') }]}
                   >
                     <Input placeholder="Ej: C-49" className="h-10 rounded-lg" />
                   </Form.Item>
@@ -2223,19 +2227,19 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="status"
-                    label={<span className="font-semibold text-qa-secondary">Estado</span>}
-                    rules={[{ required: true, message: 'Selecciona el estado.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.statusLabel')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.statusRequired') }]}
                   >
                     <Select className="h-10 rounded-lg">
-                      <Select.Option value="EN_PROGRESO">EN PROGRESO</Select.Option>
+                      <Select.Option value="EN_PROGRESO">{t('reports.cycles.statusInProgressOption')}</Select.Option>
                     </Select>
                   </Form.Item>
                 </Col>
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="date"
-                    label={<span className="font-semibold text-qa-secondary">Fecha de Inicio</span>}
-                    rules={[{ required: true, message: 'Ingresa la fecha de inicio.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.startDate')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.startDateRequired') }]}
                   >
                     <DatePicker className="w-full h-10 rounded-lg" />
                   </Form.Item>
@@ -2246,11 +2250,11 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12}>
                   <Form.Item
                     name="sprint"
-                    label={<span className="font-semibold text-qa-secondary">Sprint</span>}
-                    rules={[{ required: true, message: 'Selecciona el sprint.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.sprintLabel')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.sprintRequired') }]}
                   >
                     <Select
-                      placeholder="Selecciona Sprint"
+                      placeholder={t('reports.cycles.selectSprint')}
                       className="h-10 rounded-lg"
                       options={sprintsData.map(s => ({ label: s.name, value: s.name }))}
                     />
@@ -2260,7 +2264,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     label={
                       <span className="font-semibold text-qa-secondary">
-                        Funcionalidades a Incluir
+                        {t('reports.cycles.functionalitiesToInclude')}
                       </span>
                     }
                   >
@@ -2268,9 +2272,9 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                       <span className="text-qa-primary font-bold">
                         {selectedCycle?.executions?.length || 0}
                       </span>{' '}
-                      funcionalidades sugeridas/seleccionadas para
+                      {t('reports.cycles.suggestedFunctionalitiesFor')}
                       <Tag color="blue" className="m-0 ml-1">
-                        Regresión
+                        {t('reports.regression.tagRegression')}
                       </Tag>
                       .
                     </div>
@@ -2282,14 +2286,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="tester"
-                    label={<span className="font-semibold text-qa-secondary">Tester</span>}
-                    rules={[{ required: true, message: 'Selecciona al menos un tester.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.testerLabel')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.testerRequired') }]}
                   >
                     <ParticipantSelect
                       members={participantDirectoryMembers}
                       valueField="fullName"
                       multiple
-                      placeholder="Selecciona uno o más testers del workspace"
+                      placeholder={t('reports.cycles.testersPlaceholder')}
                       className="h-10 rounded-lg"
                       loading={isParticipantDirectoryLoading}
                     />
@@ -2298,16 +2302,16 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="environment"
-                    label={<span className="font-semibold text-qa-secondary">Environment</span>}
-                    rules={[{ required: true, message: 'Selecciona el environment.' }]}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.environmentLabel')}</span>}
+                    rules={[{ required: true, message: t('reports.cycles.environmentRequired') }]}
                   >
                     <Select
-                      placeholder="Selecciona Environment"
+                      placeholder={t('reports.cycles.selectEnvironment')}
                       className="h-10 rounded-lg"
                       options={[
-                        { label: Environment.TEST, value: Environment.TEST },
-                        { label: Environment.LOCAL, value: Environment.LOCAL },
-                        { label: Environment.PRODUCTION, value: Environment.PRODUCTION },
+                        { label: labelEnvironment(Environment.TEST, t), value: Environment.TEST },
+                        { label: labelEnvironment(Environment.LOCAL, t), value: Environment.LOCAL },
+                        { label: labelEnvironment(Environment.PRODUCTION, t), value: Environment.PRODUCTION },
                       ]}
                     />
                   </Form.Item>
@@ -2315,9 +2319,9 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="buildVersion"
-                    label={<span className="font-semibold text-qa-secondary">Build version</span>}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.buildVersion')}</span>}
                   >
-                    <Input placeholder="Ej: v1.2.3 (1234)" className="h-10 rounded-lg" />
+                    <Input placeholder={t('reports.cycles.buildVersionPlaceholder')} className="h-10 rounded-lg" />
                   </Form.Item>
                 </Col>
               </Row>
@@ -2326,11 +2330,11 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="browser"
-                    label={<span className="font-semibold text-qa-secondary">Navegador</span>}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.browser')}</span>}
                   >
                     <Select
                       allowClear
-                      placeholder="Selecciona navegador"
+                      placeholder={t('reports.cycles.selectBrowser')}
                       className="h-10 rounded-lg"
                       options={browserOptions}
                     />
@@ -2340,25 +2344,25 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="deviceType"
                     label={
-                      <span className="font-semibold text-qa-secondary">Tipo de dispositivo</span>
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.deviceType')}</span>
                     }
                   >
                     <Select
                       allowClear
-                      placeholder="Selecciona dispositivo"
+                      placeholder={t('reports.cycles.selectDevice')}
                       className="h-10 rounded-lg"
-                      options={deviceTypeOptions}
+                      options={Object.values(DeviceType).map(value => ({ label: labelDeviceType(value, t), value }))}
                     />
                   </Form.Item>
                 </Col>
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="operatingSystem"
-                    label={<span className="font-semibold text-qa-secondary">Sistema operativo</span>}
+                    label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.operatingSystem')}</span>}
                   >
                     <Select
                       allowClear
-                      placeholder="Selecciona sistema operativo"
+                      placeholder={t('reports.cycles.selectOs')}
                       className="h-10 rounded-lg"
                       options={operatingSystemOptions}
                     />
@@ -2371,10 +2375,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                   <Form.Item
                     name="browserVersion"
                     label={
-                      <span className="font-semibold text-qa-secondary">Versión del navegador</span>
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.browserVersion')}</span>
                     }
                   >
-                    <Input placeholder="Ej: Chrome 122" className="h-10 rounded-lg" />
+                    <Input placeholder={t('reports.cycles.browserVersionPlaceholder')} className="h-10 rounded-lg" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} sm={12} md={8}>
@@ -2382,21 +2386,21 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                     name="osVersion"
                     label={
                       <span className="font-semibold text-qa-secondary">
-                        Versión del sistema operativo
+                        {t('reports.cycles.osVersion')}
                       </span>
                     }
                   >
-                    <Input placeholder="Ej: iOS 17" className="h-10 rounded-lg" />
+                    <Input placeholder={t('reports.cycles.osVersionPlaceholder')} className="h-10 rounded-lg" />
                   </Form.Item>
                 </Col>
                 <Col xs={24} sm={12} md={8}>
                   <Form.Item
                     name="resolution"
                     label={
-                      <span className="font-semibold text-qa-secondary">Resolución de pantalla</span>
+                      <span className="font-semibold text-qa-secondary">{t('reports.cycles.resolution')}</span>
                     }
                   >
-                    <Input placeholder="Ej: 1920x1080" className="h-10 rounded-lg" />
+                    <Input placeholder={t('reports.cycles.resolutionPlaceholder')} className="h-10 rounded-lg" />
                   </Form.Item>
                 </Col>
               </Row>
@@ -2404,12 +2408,12 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               <Form.Item
                 name="note"
                 label={
-                  <span className="font-semibold text-qa-secondary">Objetivo de la Regresión</span>
+                  <span className="font-semibold text-qa-secondary">{t('reports.regression.objective')}</span>
                 }
               >
                 <VoiceTextArea voiceSessionKey={`${editingCycle?.id || 'new'}:${isModalOpen}`}
                   rows={3}
-                  placeholder="Ej: Asegurar estabilidad de módulos core antes de despliegue..."
+                  placeholder={t('reports.regression.objectivePlaceholder')}
                   className="rounded-lg"
                 />
               </Form.Item>
@@ -2417,14 +2421,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
             <PlanningSectionCard
               step="02"
-              title="Alcance de la prueba"
-              subtitle="Revisa cobertura, modulos implicados y selecciona las funcionalidades que entran en la regresion."
+              title={t('reports.cycles.scopeTitle')}
+              subtitle={t('reports.regression.scopeSubtitle')}
             >
               <Row gutter={16} className="mb-4">
                 <Col xs={24} sm={12} md={8}>
                   <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
                     <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
-                      Modulos relacionados
+                      {t('reports.cycles.relatedModules')}
                     </div>
                     <div className="mt-2 text-2xl font-bold text-qa-text">
                       {selectedModuleCount}
@@ -2434,7 +2438,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <div className="rounded-2xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3">
                     <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
-                      Funcionalidades
+                      {t('reports.cycles.functionalitiesLabel')}
                     </div>
                     <div className="mt-2 text-2xl font-bold text-qa-primary">
                       {planningScopeItems.length}
@@ -2444,7 +2448,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Col xs={24} sm={12} md={8}>
                   <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
                     <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-secondary">
-                      Casos incluidos
+                      {t('reports.cycles.casesIncluded')}
                     </div>
                     <div className="mt-2 text-2xl font-bold text-qa-text">
                       {selectedTestCaseCount}
@@ -2455,7 +2459,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
               <div className="mt-4">
                 <span className="text-[11px] font-bold text-qa-secondary uppercase block mb-3">
-                  Vista Previa de Funcionalidades
+                  {t('reports.cycles.functionalitiesPreview')}
                 </span>
                 <Space orientation="vertical" size={12} className="w-full mb-3">
                   {editingExecutionGroups.map(group => (
@@ -2469,16 +2473,15 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                             {group.module}
                           </Tag>
                           <span className="text-xs text-qa-secondary">
-                            {group.items.length} funcionalidades
+                            {t('reports.cycles.functionalitiesCount', { count: group.items.length })}
                           </span>
                         </div>
                         <div className="mt-1 text-[11px] text-qa-secondary">
-                          La asignación del módulo se puede sobrescribir por funcionalidad en la
-                          tabla.
+                          {t('reports.cycles.moduleAssignmentHint')}
                         </div>
                       </div>
                       <Select
-                        placeholder="Asignar tester al módulo"
+                        placeholder={t('reports.cycles.assignTesterToModule')}
                         className="w-full sm:w-auto sm:min-w-[240px]"
                         value={moduleAssignmentSelections[group.module]}
                         options={availableTesterOptions}
@@ -2503,19 +2506,19 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                     size="small"
                     columns={[
                       {
-                        title: 'Módulo',
+                        title: t('reports.cycles.moduleCol'),
                         dataIndex: 'module',
                         key: 'module',
                         render: m => <span className="text-xs font-medium">{m}</span>,
                       },
                       {
-                        title: 'Funcionalidad',
+                        title: t('reports.cycles.functionalityCol'),
                         dataIndex: 'name',
                         key: 'name',
                         render: n => <span className="text-xs text-qa-secondary">{n}</span>,
                       },
                       {
-                        title: 'Tester asignado',
+                        title: t('reports.cycles.assignedTesterCol'),
                         key: 'assignedTester',
                         render: (
                           _,
@@ -2529,8 +2532,8 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                           <Select
                             placeholder={
                               moduleAssignmentSelections[row.module]
-                                ? 'Hereda del módulo'
-                                : 'Asignar tester'
+                                ? t('reports.cycles.inheritsFromModule')
+                                : t('reports.cycles.assignTester')
                             }
                             className="min-w-[220px]"
                             value={getEffectiveAssignmentSelection(
@@ -2554,26 +2557,26 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
 
             <PlanningSectionCard
               step="03"
-              title="Riesgos identificados"
-              subtitle="Aterriza el riesgo que justifica la regresion antes de ejecutarla."
+              title={t('reports.cycles.risksIdentified')}
+              subtitle={t('reports.regression.risksSubtitle')}
             >
-              <Form.Item name="identifiedRisks" label="Riesgos de este ciclo">
+              <Form.Item name="identifiedRisks" label={t('reports.cycles.risksOfCycle')}>
                 <Checkbox.Group
                   className="grid gap-3 md:grid-cols-2"
-                  options={CYCLE_RISK_OPTIONS}
+                  options={getCycleRiskOptions()}
                 />
               </Form.Item>
             </PlanningSectionCard>
 
             <PlanningSectionCard
               step="04"
-              title="Criterios de salida"
-              subtitle="Define la vara minima para cerrar la regresion con confianza."
+              title={t('reports.cycles.exitCriteria')}
+              subtitle={t('reports.regression.criteriaSubtitle')}
             >
-              <Form.Item name="exitCriteria" label="Checklist de cierre">
+              <Form.Item name="exitCriteria" label={t('reports.cycles.closingChecklist')}>
                 <Checkbox.Group
                   className="grid gap-3 md:grid-cols-2"
-                  options={CYCLE_EXIT_CRITERIA_OPTIONS}
+                  options={getCycleExitCriteriaOptions()}
                 />
               </Form.Item>
             </PlanningSectionCard>
@@ -2582,14 +2585,14 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       </Modal>
 
       <Modal
-        title={<span className="text-lg font-bold text-qa-text">Evidencia de Ejecución</span>}
+        title={<span className="text-lg font-bold text-qa-text">{t('reports.cycles.evidenceModalTitle')}</span>}
         open={evidenceModalOpen}
         onCancel={handleCloseEvidenceModal}
         closeIcon={<CloseOutlined onClick={handleCloseEvidenceModal} />}
         onOk={async () => {
           try {
             if (!selectedCycle || !currentExecution) {
-              message.error('No se pudo identificar la ejecución actual');
+              message.error(t('reports.cycles.cannotIdentifyRun'));
               return;
             }
             if (isCurrentExecutionReadOnly) {
@@ -2615,13 +2618,13 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               mergedExecution.result === TestResult.FAILED &&
               !hasMeaningfulEvidenceContent(evidenceHtml)
             ) {
-              message.error('Las notas de ejecución son obligatorias para pruebas fallidas.');
+              message.error(t('reports.cycles.failedNotesRequired'));
               return;
             }
 
             if (mergedExecution.result === TestResult.FAILED && !derivedEvidenceImage?.trim()) {
               message.error(
-                'Para pruebas fallidas son obligatorias las notas de ejecución, el título del bug, la severidad y una imagen pegada o subida dentro del editor.',
+                t('reports.cycles.failedAllRequired'),
               );
               return;
             }
@@ -2667,25 +2670,25 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             if (!didSave) return;
             clearExecutionDraft(mergedExecution.id);
             handleCloseEvidenceModal();
-            message.success('Evidencia guardada correctamente');
+            message.success(t('reports.cycles.evidenceSaved'));
           } catch (error) {
             console.error('Error saving evidence:', error);
             if (isPayloadTooLargeError(error)) {
               showPayloadTooLargeMessage();
               return;
             }
-            message.error('Error al guardar la evidencia. Por favor revisa los campos.');
+            message.error(t('reports.cycles.evidenceSaveError'));
           }
         }}
         width={600}
         centered
-        okText="Guardar Evidencia"
-        cancelText="Cerrar"
+        okText={t('reports.cycles.saveEvidence')}
+        cancelText={t('reports.cycles.close')}
         footer={
           isCurrentExecutionReadOnly
             ? [
                 <Button key="close" onClick={handleCloseEvidenceModal}>
-                  Cerrar
+                  {t('reports.cycles.close')}
                 </Button>,
               ]
             : undefined
@@ -2693,7 +2696,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
       >
         <div className="space-y-4 mt-4">
           <div className="bg-qa-bg p-3 rounded-lg border border-qa-border">
-            <div className="text-[11px] uppercase font-bold text-qa-secondary mb-1">Funcionalidad</div>
+            <div className="text-[11px] uppercase font-bold text-qa-secondary mb-1">{t('reports.cycles.functionalityCol')}</div>
             <div className="font-bold text-qa-text">
               {currentExecution?.functionalityId} - {currentExecution?.functionalityName}
             </div>
@@ -2703,10 +2706,10 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
             <Form.Item
               name="evidence"
               required={isFailureEvidenceRequired}
-              label={<span className="font-semibold text-qa-secondary">Notas de Ejecución</span>}
+              label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.executionNotes')}</span>}
               rules={
                 isFailureEvidenceRequired
-                  ? [{ required: true, message: 'Las notas de ejecución son obligatorias.' }]
+                  ? [{ required: true, message: t('reports.cycles.notesRequired') }]
                   : undefined
               }
             >
@@ -2714,7 +2717,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 projectId={evidenceModalOpen ? selectedCycle?.projectId || projectId : undefined}
                 aiRecordId={currentExecution?.id}
                 aiContext={currentExecution?.functionalityName}
-                placeholder="Describe los hallazgos, errores encontrados o pasos realizados. Puedes usar emojis, pegar una captura o subir una imagen."
+                placeholder={t('reports.cycles.evidenceEditorPlaceholder')}
                 disabled={isCurrentExecutionReadOnly}
               />
             </Form.Item>
@@ -2727,18 +2730,18 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
               <>
                 <Divider titlePlacement="left" className="!m-0 !mb-4">
                   <span className="text-xs font-bold text-qa-secondary uppercase tracking-widest">
-                    Reporte de Bug
+                    {t('reports.cycles.bugReport')}
                   </span>
                 </Divider>
 
                 <Form.Item
                   name="bugTitle"
                   required
-                  label={<span className="font-semibold text-qa-secondary">Título del bug</span>}
-                  rules={[{ required: true, message: 'El título del bug es obligatorio.' }]}
+                  label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.bugTitle')}</span>}
+                  rules={[{ required: true, message: t('reports.cycles.bugTitleRequired') }]}
                 >
                   <Input
-                    placeholder="Resume el error detectado"
+                    placeholder={t('reports.cycles.bugTitlePlaceholder')}
                     className="rounded-lg"
                     disabled={isCurrentExecutionReadOnly}
                   />
@@ -2747,20 +2750,20 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 <Form.Item
                   name="severity"
                   required
-                  label={<span className="font-semibold text-qa-secondary">Severidad</span>}
-                  rules={[{ required: true, message: 'La severidad es obligatoria.' }]}
+                  label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.severity')}</span>}
+                  rules={[{ required: true, message: t('reports.cycles.severityRequired') }]}
                 >
                   <Select
-                    placeholder="Selecciona severidad"
+                    placeholder={t('reports.cycles.selectSeverity')}
                     className="rounded-lg"
                     disabled={isCurrentExecutionReadOnly}
-                    options={Object.values(Severity).map(s => ({ label: s, value: s }))}
+                    options={Object.values(Severity).map(s => ({ label: labelSeverity(s, t), value: s }))}
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="bugLink"
-                  label={<span className="font-semibold text-qa-secondary">Link al Bug</span>}
+                  label={<span className="font-semibold text-qa-secondary">{t('reports.cycles.bugLink')}</span>}
                 >
                   <Input
                     placeholder="https://..."
@@ -2770,8 +2773,7 @@ export default function RegressionCycles({ projectId }: { projectId?: string }) 
                 </Form.Item>
 
                 <Text type="secondary" className="text-[11px] block -mt-2 mb-3">
-                  Al guardar una prueba fallida, este bug también se registrará automáticamente en
-                  el Historial de Bugs con estado Pendiente.
+                  {t('reports.cycles.bugSyncedNote')}
                 </Text>
               </>
             )}

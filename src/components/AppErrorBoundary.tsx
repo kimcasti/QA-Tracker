@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import { Alert, Button, Result, Space, Typography } from 'antd';
 import { BugitoFigure } from './bugito/BugitoFigure';
 import { reportAppError } from '../utils/errorMonitoring';
+import { tr } from '../i18n/format';
 
 type AppErrorBoundaryProps = {
   children: ReactNode;
@@ -55,12 +56,12 @@ export class AppErrorBoundary extends React.Component<
           <Result
             status="error"
             icon={<BugitoFigure pose="sorpresa" size={160} />}
-            title="No pudimos seguir cargando QA Tracker"
-            subTitle="La aplicacion encontro un error inesperado. Puedes recargar la pagina para reintentar."
+            title={tr('admin.errorBoundary.title')}
+            subTitle={tr('admin.errorBoundary.description')}
             extra={
               <Space>
                 <Button type="primary" onClick={this.handleReload}>
-                  Recargar
+                  {tr('admin.errorBoundary.reload')}
                 </Button>
               </Space>
             }
@@ -68,7 +69,7 @@ export class AppErrorBoundary extends React.Component<
             <Alert
               type="error"
               showIcon
-              title="Detalle tecnico"
+              title={tr('admin.errorBoundary.detail')}
               description={
                 <Typography.Text code>
                   {this.state.errorMessage || 'Unexpected application error.'}

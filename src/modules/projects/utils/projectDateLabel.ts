@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import type { Project } from '../../../types';
+import { datePattern, tr } from '../../../i18n/format';
 
 export interface ProjectDateLabel {
   label: string;
@@ -12,16 +13,15 @@ export function projectDateLabel(
   const developmentStart = dayjs(project.applicationCreatedAt || '');
   if (developmentStart.isValid()) {
     return {
-      label: `Inicio de desarrollo ${developmentStart.format('DD MMM YYYY')}`,
-      title: 'Fecha en que empezó el desarrollo de la aplicación',
+      label: tr('admin.projectDate.developmentStart', { date: developmentStart.format(datePattern('medium')) }),
+      title: tr('admin.projectDate.developmentStartTitle'),
     };
   }
   const registeredAt = dayjs(project.createdAt || '');
   if (registeredAt.isValid()) {
     return {
-      label: `Registrado ${registeredAt.format('DD MMM YYYY')}`,
-      title:
-        'Fecha de registro en QA Tracker. Indica el inicio de desarrollo al editar el proyecto.',
+      label: tr('admin.projectDate.registered', { date: registeredAt.format(datePattern('medium')) }),
+      title: tr('admin.projectDate.registeredTitle'),
     };
   }
   return null;

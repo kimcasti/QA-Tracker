@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTestLanguage } from './support/useLocale';
 import { translateAuthError } from '../src/modules/auth/utils/authErrorMessages';
 
 test('traduce un mensaje conocido de Strapi', () => {
@@ -29,4 +30,13 @@ test('devuelve sin cambios un mensaje desconocido o ya en español', () => {
   assert.equal(translateAuthError('La invitación ya fue usada.'), 'La invitación ya fue usada.');
   assert.equal(translateAuthError('Something unexpected'), 'Something unexpected');
   assert.equal(translateAuthError(''), '');
+});
+
+test('con la interfaz en inglés se muestra el texto en inglés', (t) => {
+  setTestLanguage('en');
+  t.after(() => setTestLanguage('es'));
+  assert.equal(translateAuthError('Invalid identifier or password'), 'Incorrect email, username or password.');
+  assert.equal(translateAuthError('Too many requests'), 'Too many attempts. Wait a moment and try again.');
+  assert.equal(translateAuthError('Failed to fetch'), "Couldn't connect to the server. Try again.");
+  assert.equal(translateAuthError('Something unexpected'), 'Something unexpected');
 });

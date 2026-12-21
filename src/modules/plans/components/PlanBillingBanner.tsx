@@ -1,6 +1,8 @@
 import { CalendarOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { Alert, Button, Typography, message } from 'antd';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { datePattern } from '../../../i18n/format';
 import { buildProjectUpgradeWhatsAppUrl } from '../../projects/utils/projectUpgrade';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { useGrowthPricing } from '../hooks/useGrowthPricing';
@@ -34,7 +36,7 @@ function formatDate(value?: string | null) {
   if (!value) return null;
   const parsed = dayjs(value);
   if (!parsed.isValid()) return null;
-  return parsed.format('DD/MM/YYYY');
+  return parsed.format(datePattern('short'));
 }
 
 function formatPlanLabel(plan: 'starter' | 'growth' | 'enterprise') {
@@ -51,6 +53,7 @@ export function PlanBillingBanner({
   onRenewClick,
   className,
 }: PlanBillingBannerProps) {
+  const { t } = useTranslation();
   const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const { isOwner } = useWorkspaceAccess();
 
@@ -86,7 +89,7 @@ export function PlanBillingBanner({
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de renovación.',
+        error instanceof Error ? error.message : t('admin.billing.renewFailed'),
       );
     }
   };
@@ -116,11 +119,12 @@ export function PlanBillingBanner({
 
             <div className="space-y-2">
               <Title level={3} className="!mb-0 !text-slate-900">
-                Pago pendiente ({formatPlanLabel(contractedPlan)})
+                {t('admin.billing.pastDueTitle', { plan: formatPlanLabel(contractedPlan) })}
               </Title>
               <Paragraph className="!mb-0 text-[15px] leading-7 text-slate-600">
-                Tu plan sigue activo
-                {graceEndsAtLabel ? ` hasta el ${graceEndsAtLabel}` : ' durante el periodo de gracia'}.
+                {graceEndsAtLabel
+                  ? t('admin.billing.activeUntil', { date: graceEndsAtLabel })
+                  : t('admin.billing.activeGrace')}
               </Paragraph>
 
               <div className="flex items-start gap-3 pt-1">
@@ -129,8 +133,7 @@ export function PlanBillingBanner({
                   style={{ color: qaPalette.functionalityStatus.inProgress }}
                 />
                 <Text className="text-sm leading-7 text-slate-500">
-                  Si renuevas antes de esa fecha, tu equipo puede seguir creciendo sin
-                  interrupciones.
+                  {t('admin.billing.renewBefore')}
                 </Text>
               </div>
             </div>
@@ -149,7 +152,7 @@ export function PlanBillingBanner({
                 border: 'none',
               }}
             >
-              Renovar plan
+              {t('admin.billing.renewPlan')}
             </Button>
           </div>
         </div>
@@ -164,20 +167,22 @@ export function PlanBillingBanner({
           showIcon
           type="error"
           className="rounded-[24px]"
-          title="Tu plan volvio a Starter."
+          title={t('admin.billing.downgradedTitle')}
           description={
             <div className="flex flex-col gap-3">
               <Text className="text-sm text-slate-600">
-                Tus datos siguen seguros, pero algunas funciones avanzadas quedaron pausadas
-                {planExpiresAtLabel ? ` desde ${planExpiresAtLabel}` : ''}.
+                {planExpiresAtLabel
+                  ? t('admin.billing.downgradedSince', { date: planExpiresAtLabel })
+                  : t('admin.billing.downgradedNoDate')}
               </Text>
               <Text className="text-sm text-slate-600">
-                Plan contratado: {formatPlanLabel(contractedPlan)}. Plan aplicado:{" "}
-                {formatPlanLabel(effectivePlan)}.
+                {t('admin.billing.contractedApplied', {
+                  contracted: formatPlanLabel(contractedPlan),
+                  effective: formatPlanLabel(effectivePlan),
+                })}
               </Text>
               <Text className="text-sm text-slate-600">
-                Puedes seguir consultando tu informacion actual, pero algunas creaciones, la IA y los
-                reportes avanzados dependen de reactivar el plan.
+                {t('admin.billing.downgradedBody')}
               </Text>
               <div>
                 <Button
@@ -188,7 +193,7 @@ export function PlanBillingBanner({
                   onClick={onRenewClick}
                   className="rounded-full"
                 >
-                  Reactivar Growth
+                  {t('admin.billing.reactivateGrowth')}
                 </Button>
               </div>
             </div>
@@ -212,22 +217,25 @@ export function PlanBillingBanner({
           className="rounded-[24px]"
           title={
             isExpired
-              ? `Tu plan ${planLabel} venció el ${dateLabel}`
-              : `Tu plan ${planLabel} ${describePlanExpiryWhen(daysLeft, dateLabel)}`
+              ? t('admin.billing.expiredTitle', { plan: planLabel, date: dateLabel })
+              : t('admin.billing.expiringTitle', {
+                  plan: planLabel,
+                  when: describePlanExpiryWhen(daysLeft, dateLabel),
+                })
           }
           description={
             <div className="flex flex-col items-start gap-3">
               <Text className="text-sm text-qa-secondary">
                 {isExpired
-                  ? 'Sigue activo por ahora. Escríbenos para renovarlo.'
-                  : 'Renuévalo para que tu equipo siga sin interrupciones.'}
+                  ? t('admin.billing.expiredBody')
+                  : t('admin.billing.expiringBody')}
               </Text>
               <Button
                 type="primary"
                 onClick={handleRenewalNoticeClick}
                 className="min-h-11 rounded-full sm:min-h-0"
               >
-                Renovar plan
+                {t('admin.billing.renewPlan')}
               </Button>
             </div>
           }
@@ -243,8 +251,8 @@ export function PlanBillingBanner({
           showIcon
           type="info"
           className="rounded-[24px]"
-          title="Esta organizacion usa actualmente el plan Starter."
-          description="Si deseas recuperar funciones avanzadas, puedes reactivar un plan de pago cuando lo necesites. Tus datos actuales se mantienen seguros."
+          title={t('admin.billing.starterNowTitle')}
+          description={t('admin.billing.starterNowBody')}
         />
       </div>
     );

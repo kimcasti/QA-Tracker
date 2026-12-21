@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { Button, Form } from 'antd';
+import { useTranslation } from 'react-i18next';
 import DisabledContext from 'antd/es/config-provider/DisabledContext';
 import { NoFormStyle } from 'antd/es/form/context';
 import { CheckOutlined, PlusOutlined } from '@ant-design/icons';
@@ -26,7 +27,7 @@ interface ProjectContextFieldsProps {
 const EMPTY: string[] = [];
 
 export const DESIGN_SYSTEM_FIELD_ID = 'project-design-system-library';
-export const DESIGN_SYSTEM_CONTEXT_HELP = 'Los bocetos, los wireframes y el brief usarán esta librería como referencia.';
+
 
 /**
  * Control del formulario: el valor es un borrador. Se valida al salir del campo y al guardar (no al elegir
@@ -49,6 +50,7 @@ function DesignSystemControl({ value, onChange, onBlur }: { value?: DesignSystem
 }
 
 export default function ProjectContextFields({ voiceSessionKey }: ProjectContextFieldsProps) {
+  const { t } = useTranslation();
   const form = Form.useFormInstance();
   const disabled = useContext(DisabledContext);
   const requirements = (Form.useWatch('coreRequirements', form) as string[] | undefined) ?? EMPTY;
@@ -65,62 +67,62 @@ export default function ProjectContextFields({ voiceSessionKey }: ProjectContext
   return (
     <section aria-labelledby="project-context-title" className="mt-2 min-w-0 border-t border-qa-border pt-5">
       <h3 id="project-context-title" className="m-0 text-base font-semibold text-qa-text">
-        Contexto para la IA
+        {t('project.about.fields.ai_context')}
       </h3>
       <p className="mb-4 mt-1 text-sm text-qa-secondary">
-        El análisis y el brief de wireframe se generan con estos datos una vez guardados.
+        {t('project.about.fields.ai_context_hint')}
       </p>
 
       <div className="mb-2">
         <span id="project-application-type-label" className="text-sm font-medium text-qa-text">
-          Tipo de aplicación
+          {t('project.about.summary.application_type')}
         </span>
       </div>
       <Form.Item
         name="applicationType"
-        extra={disabled ? undefined : 'La IA adapta el análisis y el brief a este tipo.'}
+        extra={disabled ? undefined : t('project.about.fields.application_type_hint')}
       >
         <ApplicationTypeSelect aria-labelledby="project-application-type-label" />
       </Form.Item>
 
       <div className="mb-2">
         <span id="project-design-system-label" className="text-sm font-medium text-qa-text">
-          Sistema de diseño
+          {t('project.about.summary.design_system')}
         </span>
       </div>
       <Form.Item
         name="designSystem"
         validateTrigger="onBlur"
-        extra={DESIGN_SYSTEM_CONTEXT_HELP}
+        extra={t('project.about.fields.design_system_help')}
         rules={[
           {
             validator: (_rule, value?: DesignSystemDraft) =>
               !value || !hasDesignSystemErrors(validateDesignSystemDraft(value))
                 ? Promise.resolve()
-                : Promise.reject(new Error('Corrige la librería de diseño para poder guardar.')),
+                : Promise.reject(new Error(t('project.about.fields.design_system_invalid'))),
           },
         ]}
       >
         <DesignSystemControl />
       </Form.Item>
 
-      <Form.Item name="purpose" label="Objetivo del proyecto">
+      <Form.Item name="purpose" label={t('project.about.fields.purpose')}>
         <VoiceTextArea voiceSessionKey={voiceSessionKey} rows={4} />
       </Form.Item>
 
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <span id="project-requirements-label" className="text-sm font-medium text-qa-text">
-          Requisitos básicos
+          {t('project.about.health.core_requirements')}
         </span>
         <span className="text-sm tabular-nums text-qa-secondary" aria-live="polite">
-          {filledRequirements} de {MAX_REQUIREMENTS}
+          {t('project.about.fields.requirements_count', { filled: filledRequirements, max: MAX_REQUIREMENTS })}
         </span>
       </div>
 
       {disabled ? null : (
         <div className="mb-3 rounded-lg bg-qa-accent-soft p-3">
-          <p className="m-0 text-sm font-medium text-qa-text">Bloques comunes</p>
-          <p className="mb-2 mt-0.5 text-sm text-qa-secondary">Un clic añade el requisito ya redactado</p>
+          <p className="m-0 text-sm font-medium text-qa-text">{t('project.about.summary.common_blocks')}</p>
+          <p className="mb-2 mt-0.5 text-sm text-qa-secondary">{t('project.about.fields.block_hint')}</p>
           <div className="flex flex-wrap gap-2">
             {REQUIREMENT_BLOCKS.map(block => {
               const active = isBlockActive(block, requirements);
@@ -152,16 +154,16 @@ export default function ProjectContextFields({ voiceSessionKey }: ProjectContext
           maxItems={MAX_REQUIREMENTS}
           maxLength={MAX_LINE_LENGTH}
           aria-labelledby="project-requirements-label"
-          itemName="requisito"
-          emptyText="Aún no hay requisitos. Añade uno abajo o usa un bloque común."
-          addPlaceholder="Escribe un requisito y pulsa Enter, o pega una lista"
+          itemName={t('project.about.fields.requirement_noun')}
+          emptyText={t('project.about.fields.requirements_empty')}
+          addPlaceholder={t('project.about.fields.requirement_placeholder')}
           voiceSessionKey={voiceSessionKey ? `${voiceSessionKey}:requirements` : undefined}
         />
       </Form.Item>
 
       <div className="mb-2 mt-2">
         <span id="project-rules-label" className="text-sm font-medium text-qa-text">
-          Normas empresariales
+          {t('project.about.health.business_rules')}
         </span>
       </div>
       <Form.Item
@@ -171,18 +173,16 @@ export default function ProjectContextFields({ voiceSessionKey }: ProjectContext
             validator: (_rule, value?: string[]) =>
               (value ?? []).join('\n').length <= MAX_RULES_TEXT_LENGTH
                 ? Promise.resolve()
-                : Promise.reject(new Error(
-                  `Las normas empresariales no pueden superar ${MAX_RULES_TEXT_LENGTH} caracteres en total. Acorta o quita alguna.`,
-                )),
+                : Promise.reject(new Error(t('project.about.fields.rules_too_long', { max: MAX_RULES_TEXT_LENGTH }))),
           },
         ]}
       >
         <EditableLineList
           maxLength={MAX_LINE_LENGTH}
           aria-labelledby="project-rules-label"
-          itemName="norma"
-          emptyText="Aún no hay normas. Añade una abajo o pega una lista."
-          addPlaceholder="Escribe una norma y pulsa Enter, o pega una lista"
+          itemName={t('project.about.fields.rule_noun')}
+          emptyText={t('project.about.fields.rules_empty')}
+          addPlaceholder={t('project.about.fields.rule_placeholder')}
           voiceSessionKey={voiceSessionKey ? `${voiceSessionKey}:rules` : undefined}
         />
       </Form.Item>
@@ -193,10 +193,10 @@ export default function ProjectContextFields({ voiceSessionKey }: ProjectContext
             <li key={`${item.blockId}:${item.rule}`}
               className="flex flex-wrap items-center gap-2 rounded-lg border border-qa-border bg-qa-accent-soft p-2">
               <span className="min-w-0 flex-1 basis-48 break-words text-sm text-qa-text">
-                Sugerida por «{item.blockLabel}»: {item.rule}
+                {t('project.about.fields.suggested_by', { block: item.blockLabel })}: {item.rule}
               </span>
               <Button className="!h-11 sm:!h-8" icon={<PlusOutlined />} onClick={() => addRule(item.rule)}>
-                Añadir
+                {t('project.about.lines.add')}
               </Button>
             </li>
           ))}

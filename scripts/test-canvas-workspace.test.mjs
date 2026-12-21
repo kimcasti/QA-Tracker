@@ -1,6 +1,7 @@
 // Actual CanvasWorkspace/Board/services + intercepted synthetic HTTP; no listener, dotenv or DB.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import { chromium, expect } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -8,14 +9,14 @@ const scratch = process.env.QA_SECURITY_SCRATCH;
 assert.ok(scratch && !resolve(scratch).toLowerCase().startsWith(resolve('.').toLowerCase()), 'QA_SECURITY_SCRATCH must be outside Git');
 await mkdir(scratch,{recursive:true});
 const result = {passed:[], errors:[], unexpected:[]};
-const bundle = await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
+const bundle = await build({ stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
 import React from 'react';import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {ConfigProvider,App} from 'antd';import {MemoryRouter} from 'react-router-dom';
 import CanvasWorkspace from './src/modules/canvas/CanvasWorkspace';import './src/i18n/i18n';
 const root=createRoot(document.getElementById('root'));let count=0;let client;
 window.mount=(project='SYNTHETIC',viewer=false,reuse=false)=>{window.fixtureViewer=viewer;if(!reuse||!client)client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});window.canvasQueryClient=client;root.render(<QueryClientProvider key={++count} client={client}><MemoryRouter initialEntries={['/projects/'+project+'/canvas']}><ConfigProvider><App><div style={{height:64}} aria-hidden="true"/><main className="qa-workspace-content p-4"><div className="qa-workspace-canvas w-full"><CanvasWorkspace projectId={project}/></div></main></App></ConfigProvider></MemoryRouter></QueryClientProvider>);};
-`},outdir:join(scratch,'workspace-bundle'),bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_API_URL:'https://canvas-ui.invalid',VITE_USE_SERVICE_AUTH:'false',DEV:false})},plugins:[{name:'synthetic-user-context',setup(b){b.onLoad({filter:/[\\/]hooks[\\/]useWorkspaceAccess\.ts$/},()=>({loader:'ts',contents:`export function useWorkspaceAccess(){return {isViewer:window.fixtureViewer,data:{memberships:[{organization:{documentId:'org-a'},role:{code:window.fixtureViewer?'viewer':'owner'}}]}}}`}));}}]});
+`},outdir:join(scratch,'workspace-bundle'),bundle:true,write:false,platform:'browser',format:'iife',loader:{'.webp':'dataurl'},jsx:'automatic',logLevel:'silent',define:{'import.meta.env':JSON.stringify({VITE_API_URL:'https://canvas-ui.invalid',VITE_USE_SERVICE_AUTH:'false',DEV:false})},plugins:[i18nLocalesPlugin(),{name:'synthetic-user-context',setup(b){b.onLoad({filter:/[\\/]hooks[\\/]useWorkspaceAccess\.ts$/},()=>({loader:'ts',contents:`export function useWorkspaceAccess(){return {isViewer:window.fixtureViewer,data:{memberships:[{organization:{documentId:'org-a'},role:{code:window.fixtureViewer?'viewer':'owner'}}]}}}`}));}}]});
 const cssFiles=bundle.outputFiles.filter(f=>f.path.endsWith('.css')).map(f=>f.text).join('\n');
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text;
 const {compile}=await import('@tailwindcss/node');const {Scanner}=await import('@tailwindcss/oxide');
@@ -31,7 +32,7 @@ function reset(){snapshots={'project-a':{projectDocumentId:'project-a',revision:
 '/api/test-cases':[{documentId:'c1',title:'Caso de ejemplo existente',description:'Keep description',preconditions:'Keep setup',testSteps:'<p>Abrir</p>',expectedResult:'<p>Guardado</p>',testType:'functional',priority:'medium',functionality:{documentId:'f1',code:'F-1'},project,organization:{documentId:'org-a'}}],
 '/api/test-case-templates':[],
 '/api/sprints':[{documentId:'sp1',name:'Sprint de ejemplo',project,organization:{documentId:'org-a'}}]};writes=[];conflict=false;loadFails=false;}
-const page=await browser.newPage({viewport:{width:1360,height:1000},reducedMotion:'reduce'});
+const page=await browser.newPage({ locale: 'es-CO', viewport:{width:1360,height:1000},reducedMotion:'reduce'});
 page.on('pageerror',e=>result.errors.push(e.message));
 try{
 await page.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());const reply=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});

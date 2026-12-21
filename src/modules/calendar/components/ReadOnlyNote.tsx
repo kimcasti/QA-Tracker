@@ -1,10 +1,12 @@
 import { Space, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { getCalendarAccessNote } from '../../workspace/utils/calendarAccess';
 
 const { Text } = Typography;
 
 /** Nota bajo el título: «Solo lectura» (ni crear ni editar) o «Solo crear» (colaboradores en un proyecto). */
 export function ReadOnlyNote({ canCreateEvents, canEditEvents }: { canCreateEvents: boolean; canEditEvents: boolean }) {
+  const { t } = useTranslation();
   const note = getCalendarAccessNote({
     isViewer: !canCreateEvents && !canEditEvents,
     canCreateEvents,
@@ -14,12 +16,12 @@ export function ReadOnlyNote({ canCreateEvents, canEditEvents }: { canCreateEven
   return (
     <Space size={[8, 8]} wrap>
       <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-        {note === 'viewer' ? 'Solo lectura' : 'Solo crear'}
+        {note === 'viewer' ? t('workspace.calendar.note.read_only') : t('workspace.calendar.note.create_only')}
       </Tag>
       <Text type="secondary">
         {note === 'viewer'
-          ? 'Puedes consultar la agenda, pero no crear ni modificar eventos.'
-          : 'Puedes programar eventos nuevos, pero no modificar ni eliminar los existentes.'}
+          ? t('workspace.calendar.note.read_only_desc')
+          : t('workspace.calendar.note.create_only_desc')}
       </Text>
     </Space>
   );

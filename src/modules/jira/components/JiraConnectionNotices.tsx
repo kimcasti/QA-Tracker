@@ -1,4 +1,5 @@
 import { Alert, Button, Space, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../../config/http';
 import { normalizeSite, siteHost } from '../utils/jiraSite';
 import type { JiraDestination, JiraStatus } from '../services/jiraService';
@@ -18,11 +19,12 @@ export function getJiraAccountIssue(status: Pick<StatusQuery, 'data'>, disabled?
 
 /** Load errors (403 as quiet text), and the missing-destination hint. */
 export function JiraStatusNotices({ status }: { status: StatusQuery }) {
+  const { t } = useTranslation();
   const forbidden = Boolean(status.error) && toApiError(status.error).status === 403;
   return <>
     {status.error && forbidden && <Typography.Text type="secondary">{toApiError(status.error).message}</Typography.Text>}
-    {status.error && !forbidden && <Alert type="error" title={toApiError(status.error).message} action={<Button onClick={() => void status.refetch()}>Reintentar</Button>} />}
-    {status.data && !status.data.destination && <Typography.Text type="secondary">Configura el destino de Jira en Configuración, pestaña Integraciones.</Typography.Text>}
+    {status.error && !forbidden && <Alert type="error" title={toApiError(status.error).message} action={<Button onClick={() => void status.refetch()}>{t('settings.jira.retry')}</Button>} />}
+    {status.data && !status.data.destination && <Typography.Text type="secondary">{t('settings.jira.notices.no_destination')}</Typography.Text>}
   </>;
 }
 
@@ -30,18 +32,19 @@ export function JiraStatusNotices({ status }: { status: StatusQuery }) {
 export function JiraAccountNotice({ issue, destination, accountSite, isFetching, onRefetch }: {
   issue?: 'missing' | 'other-site'; destination: JiraDestination; accountSite: string | null | undefined; isFetching: boolean; onRefetch: () => void;
 }) {
+  const { t } = useTranslation();
   const actions = <Space wrap>
-    <Button size="small" type="primary" href={INTEGRATIONS_PATH} target="_blank" rel="noopener noreferrer">Abrir Mis integraciones</Button>
-    <Button size="small" loading={isFetching} onClick={onRefetch}>Ya la conecté</Button>
+    <Button size="small" type="primary" href={INTEGRATIONS_PATH} target="_blank" rel="noopener noreferrer">{t('settings.jira.notices.open_integrations')}</Button>
+    <Button size="small" loading={isFetching} onClick={onRefetch}>{t('settings.jira.notices.already_connected')}</Button>
   </Space>;
-  if (issue === 'missing') return <Alert type="warning" showIcon title="Conecta tu cuenta de Jira"
+  if (issue === 'missing') return <Alert type="warning" showIcon title={t('settings.jira.notices.missing_title')}
     description={<div style={{ overflowWrap: 'anywhere' }}>
-      <div>Cada persona crea los reportes con su propia cuenta de Jira. Conéctala una vez en Mis integraciones y vuelve a esta pantalla.</div>
+      <div>{t('settings.jira.notices.missing_description')}</div>
       <div style={{ marginTop: 8 }}>{actions}</div>
     </div>} />;
-  if (issue === 'other-site') return <Alert type="warning" showIcon title="Tu cuenta de Jira está en otro sitio"
+  if (issue === 'other-site') return <Alert type="warning" showIcon title={t('settings.jira.notices.other_site_title')}
     description={<div style={{ overflowWrap: 'anywhere' }}>
-      <div>{`Este proyecto envía los reportes a ${siteHost(destination.site)} y tu cuenta está conectada a ${siteHost(accountSite ?? '')}. Cambia de cuenta o de sitio en Mis integraciones.`}</div>
+      <div>{t('settings.jira.notices.other_site_description', { destination: siteHost(destination.site), account: siteHost(accountSite ?? '') })}</div>
       <div style={{ marginTop: 8 }}>{actions}</div>
     </div>} />;
   return null;

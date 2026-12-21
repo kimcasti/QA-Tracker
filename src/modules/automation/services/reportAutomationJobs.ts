@@ -1,4 +1,5 @@
 import { Http } from '../../../config/http';
+import { tr } from '../../../i18n/format';
 import { automationReportTimestamp } from '../../../utils/automationReportTimestamp';
 import type { TestRun } from '../../../types';
 import { ExecutionStatus, TestType } from '../../../types';
@@ -11,7 +12,7 @@ export type ReportAutomationJob = Pick<AutomationJob, 'id' | 'runId' | 'finished
   outcomes: Pick<NonNullable<AutomationJob['outcomes']>[number], 'automationReference' | 'status'>[];
 };
 type ReportJobsPage = { jobs: ReportAutomationJob[]; pagination: { page: number; pageSize: number; total: number; pageCount: number } };
-const invalidHistory = () => new Error('Historial automático incompleto o inválido. No se puede calcular la tasa de aprobación.');
+const invalidHistory = () => new Error(tr('workspace.automation.report.invalid_history'));
 const nonempty = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim());
 
 function validJob(job: ReportAutomationJob, runId: string) {

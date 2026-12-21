@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { deleteDocument, listDocuments, relation, updateDocument, createDocument } from '../../shared/services/strapi';
 import { findProjectContext } from '../../workspace/services/workspaceService';
 import type { ProjectCommentDto } from '../types/api';
@@ -17,7 +18,7 @@ function mapProjectComment(comment: ProjectCommentDto): ProjectComment {
     author: comment.author
       ? {
           id: comment.author.id,
-          username: comment.author.username || comment.author.email || 'Usuario',
+          username: comment.author.username || comment.author.email || tr('project.comments.user'),
           email: comment.author.email,
         }
       : null,
@@ -36,7 +37,7 @@ export async function getProjectComments(projectId?: string) {
 
 export async function createProjectComment(projectId: string, content: string) {
   const context = await findProjectContext(projectId);
-  if (!context) throw new Error('El proyecto no está disponible en el espacio de trabajo.');
+  if (!context) throw new Error(tr('apiErrors.service.projectUnavailable'));
   const comment = await createDocument<ProjectCommentDto>(ENDPOINT, {
     content,
     project: relation(context.documentId),

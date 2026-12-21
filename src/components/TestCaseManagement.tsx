@@ -56,7 +56,15 @@ import {
 } from '../types';
 import { useTranslation } from 'react-i18next';
 import { toApiError } from '../config/http';
-import { labelPriority } from '../i18n/labels';
+import { formatDateTime, tr } from '../i18n/format';
+import {
+  labelAutomationResultStatus,
+  labelAutomationStatus,
+  labelAutomationTool,
+  labelAutomationType,
+  labelPriority,
+  labelTestType,
+} from '../i18n/labels';
 import { useTestCases } from '../modules/test-cases/hooks/useTestCases';
 import { caseTypeOptions, normalizeCaseType, caseToolOptions, normalizeCaseTool, validatedCaseTool } from '../modules/test-cases/utils/caseAuthoring';
 import { downloadCasesText } from '../modules/test-cases/utils/exportCasesText';
@@ -82,22 +90,18 @@ const automationStatusOptions = Object.values(AutomationStatus);
 const automationTypeOptions = Object.values(AutomationType);
 const automationToolOptions = [...ACTIVE_AUTOMATION_TOOLS];
 const automationResultStatusOptions = Object.values(AutomationResultStatus);
-const automationStatusGuidance: Record<AutomationStatus, string> = {
-  [AutomationStatus.NOT_AUTOMATED]:
-    'Este caso se ejecutará manualmente. No necesitas completar datos de automatización.',
-  [AutomationStatus.CANDIDATE]:
-    'Este caso puede automatizarse. Define el tipo y, si ya se conoce, la persona responsable.',
-  [AutomationStatus.AUTOMATED]:
-    'Registra la herramienta y la referencia para vincular este caso con su script automatizado.',
-  [AutomationStatus.OBSOLETE]:
-    'La automatización ya no está vigente. Sus datos se muestran como referencia histórica.',
+const automationStatusGuidanceKeys: Record<AutomationStatus, string> = {
+  [AutomationStatus.NOT_AUTOMATED]: 'planning.cases.guidance.notAutomated',
+  [AutomationStatus.CANDIDATE]: 'planning.cases.guidance.candidate',
+  [AutomationStatus.AUTOMATED]: 'planning.cases.guidance.automated',
+  [AutomationStatus.OBSOLETE]: 'planning.cases.guidance.obsolete',
 };
 const automationFilterOptions = [
-  { label: 'Todos', value: 'all' },
-  { label: 'Automatizadas', value: 'automated' },
-  { label: 'Candidatas', value: 'candidate' },
-  { label: 'Obsoletas', value: 'obsolete' },
-  { label: 'Manuales', value: 'manual' },
+  { labelKey: 'planning.cases.filter.all', value: 'all' },
+  { labelKey: 'planning.cases.filter.automated', value: 'automated' },
+  { labelKey: 'planning.cases.filter.candidate', value: 'candidate' },
+  { labelKey: 'planning.cases.filter.obsolete', value: 'obsolete' },
+  { labelKey: 'planning.cases.filter.manual', value: 'manual' },
 ] as const;
 
 function getAutomationStatusColor(status?: AutomationStatus) {
@@ -128,47 +132,38 @@ function getAutomationResultColor(status?: AutomationResultStatus) {
   }
 }
 
-function getAutomationTypeLabel(type: AutomationType) {
-  switch (type) {
-    case AutomationType.INTEGRATION:
-      return 'Integración';
-    case AutomationType.PERFORMANCE:
-      return 'Rendimiento';
-    default:
-      return type;
-  }
-}
-
 function formatAutomationRunAt(value?: string) {
-  if (!value) return 'Sin ejecucion registrada';
+  if (!value) return tr('planning.cases.noRunRecorded');
 
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
 
-  return new Intl.DateTimeFormat('es-CO', {
+  return formatDateTime(parsed, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(parsed);
+  });
 }
 
 function TestCaseRichTextEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
+  const { t } = useTranslation();
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-slate-400">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-slate-400">{t('planning.cases.loadingEditor')}</div>}>
       <EvidenceRichEditor {...props} showMarkers={false} showImageUpload={false} />
     </Suspense>
   );
 }
 
 function InformativeLabel({ label, tooltip }: { label: string; tooltip: string }) {
+  const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-1.5">
       <span>{label}</span>
       <Tooltip title={tooltip}>
         <InfoCircleOutlined
-          aria-label={`Información sobre ${label}`}
+          aria-label={t('planning.cases.infoAbout', { label })}
           className="cursor-help text-slate-400 hover:text-blue-600"
           tabIndex={0}
         />
@@ -194,18 +189,19 @@ function renderRichTextContent(value?: string) {
 
 function buildDuplicatedTestCaseTitle(title: string, existingTitles: string[]) {
   const normalizedExistingTitles = new Set(existingTitles.map(item => item.trim().toLowerCase()));
-  const baseCopyTitle = `${title} (copia)`;
+  const copyWord = tr('planning.cases.copySuffix');
+  const baseCopyTitle = `${title} (${copyWord})`;
 
   if (!normalizedExistingTitles.has(baseCopyTitle.trim().toLowerCase())) {
     return baseCopyTitle;
   }
 
   let copyIndex = 2;
-  while (normalizedExistingTitles.has(`${title} (copia ${copyIndex})`.trim().toLowerCase())) {
+  while (normalizedExistingTitles.has(`${title} (${copyWord} ${copyIndex})`.trim().toLowerCase())) {
     copyIndex += 1;
   }
 
-  return `${title} (copia ${copyIndex})`;
+  return `${title} (${copyWord} ${copyIndex})`;
 }
 
 function getStableSortOrder(testCase: Pick<TestCase, 'sortOrder'>, fallback = 0) {
@@ -458,10 +454,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   ]);
   const loadErrorMessage = isError ? toApiError(error).message : '';
   const generateAiButtonLabel = isGenerating
-    ? 'Generando con IA...'
+    ? t('planning.cases.ai.generating')
     : hasGeneratedCasesForCurrentFunctionality
-      ? 'Casos IA generados'
-      : 'Generar con IA';
+      ? t('planning.cases.ai.generated')
+      : t('planning.cases.ai.generate');
   const activeOrganizationPlan = normalizeOrganizationPlan(
     projectQuota?.plan || activeMembership?.organization?.plan,
   );
@@ -501,7 +497,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? error.message : t('planning.cases.upgradeFailed'),
       );
     }
   };
@@ -516,17 +512,17 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? error.message : t('planning.cases.upgradeFailed'),
       );
     }
   };
   const generateAiTooltipTitle = isGenerating
-    ? 'La IA está generando y guardando los casos de prueba.'
+    ? t('planning.cases.ai.tooltipGenerating')
     : !canUseAi
-      ? 'Disponible en Growth. Actualiza tu plan para generar casos de prueba con IA.'
+      ? t('planning.cases.ai.tooltipLocked')
       : hasGeneratedCasesForCurrentFunctionality
-        ? 'La generación ya fue exitosa para esta funcionalidad. Si necesitas más casos, recarga la vista o edita los existentes.'
-        : 'Genera casos sugeridos con IA para esta funcionalidad.';
+        ? t('planning.cases.ai.tooltipDone')
+        : t('planning.cases.ai.tooltipIdle');
 
   const runGenerateAI = async () => {
     setIsGenerating(true);
@@ -535,7 +531,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       const { generateTestCasesWithAI } = await import('../services/geminiService');
       const generated = await generateTestCasesWithAI(functionalityName, moduleName, projectId);
       if (!Array.isArray(generated) || generated.length === 0) {
-        throw new Error('La IA no devolvió casos de prueba. Intenta generar el caso nuevamente.');
+        throw new Error(t('planning.cases.ai.noCases'));
       }
       const nextSortOrder = visibleTestCases.length;
       const generatedTestCases: TestCase[] = generated.map((tc, index) => ({
@@ -553,11 +549,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       await saveManyWithSingleRefresh(generatedTestCases);
       setGeneratedForFunctionalityId(functionalityId);
 
-      message.success(
-        generated.length === 1
-          ? 'Se generó 1 caso de prueba con IA'
-          : `Se generaron ${generated.length} casos de prueba con IA`,
-      );
+      message.success(t('planning.cases.ai.generatedCount', { count: generated.length }));
     } catch (error) {
       console.error('AI Generation error:', error);
       const msg = (error instanceof Error ? error.message : (error as any)?.message) || '';
@@ -573,17 +565,15 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         /api key not valid/i.test(nestedMessage);
 
       if (msg === 'AI_PROVIDER_MISSING' || msg === 'GEMINI_API_KEY_MISSING') {
-        setAiGenerationError(
-          'El servicio de IA no está configurado. Contacta al administrador de la organización.',
-        );
+        setAiGenerationError(t('planning.cases.ai.notConfigured'));
       } else if (isInvalidKey) {
         setAiGenerationError(
           isLeakedKey
-            ? 'La API Key configurada en el entorno fue reportada como filtrada. Genera una nueva.'
-            : 'La API Key configurada en el entorno no es válida.',
+            ? t('planning.cases.ai.keyLeaked')
+            : t('planning.cases.ai.keyInvalid'),
         );
       } else {
-        setAiGenerationError(msg || 'No se pudo generar o guardar el caso de prueba. Inténtalo nuevamente.');
+        setAiGenerationError(msg || t('planning.cases.ai.failed'));
       }
     } finally {
       setIsGenerating(false);
@@ -593,7 +583,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   const handleGenerateAI = async () => {
     if (isGenerateAiDisabled) return;
     if (!canUseAi) {
-      message.warning('La generación de casos con IA está disponible en el plan Growth.');
+      message.warning(t('planning.cases.ai.growthOnly'));
       return;
     }
 
@@ -701,14 +691,14 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     save(newTestCase, {
       onSuccess: () => {
         submittingCase.current = false;
-        message.success(editingTestCase ? 'Caso de prueba actualizado' : 'Caso de prueba creado');
+        message.success(editingTestCase ? t('planning.cases.msg.updated') : t('planning.cases.msg.created'));
         setIsCaseFormVisible(false);
         form.resetFields();
         void refetch();
       },
       onError: () => {
         submittingCase.current = false;
-        message.error('Error al guardar el caso de prueba');
+        message.error(t('planning.cases.msg.saveError'));
       },
     });
   };
@@ -716,10 +706,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   const handleDelete = (id: string) => {
     deleteTestCase(id, {
       onSuccess: () => {
-        message.success('Caso de prueba eliminado');
+        message.success(t('planning.cases.msg.deleted'));
       },
       onError: () => {
-        message.error('Error al eliminar el caso de prueba');
+        message.error(t('planning.cases.msg.deleteError'));
       },
     });
   };
@@ -750,10 +740,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
 
     save(duplicatedTestCase, {
       onSuccess: () => {
-        message.success('Caso de prueba duplicado');
+        message.success(t('planning.cases.msg.duplicated'));
       },
       onError: () => {
-        message.error('Error al duplicar el caso de prueba');
+        message.error(t('planning.cases.msg.duplicateError'));
       },
     });
   };
@@ -776,13 +766,13 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       if (items.length > 0) {
         await reorder(items);
       }
-      message.success('Orden de casos de prueba actualizado');
+      message.success(t('planning.cases.msg.orderUpdated'));
       return true;
     } catch (error) {
       message.error(
         error instanceof Error
           ? toApiError(error).message
-          : 'No pudimos actualizar el orden de los casos de prueba.',
+          : t('planning.cases.msg.orderError'),
       );
       return false;
     } finally {
@@ -870,10 +860,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       width: 36,
       align: 'center' as const,
       render: (_: unknown, record: TestCase) => (
-        <Tooltip title={isViewer ? undefined : 'Arrastrar para ordenar'}>
+        <Tooltip title={isViewer ? undefined : t('planning.cases.col.dragToSort')}>
           <span
             draggable={!isViewer && !functionalityDocumentId && !isReordering}
-            aria-label="Arrastrar caso de prueba"
+            aria-label={t('planning.cases.col.dragCase')}
             className={`inline-flex h-7 w-7 items-center justify-center text-slate-400 ${
               isViewer || isReordering
                 ? 'cursor-default opacity-50'
@@ -893,30 +883,30 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
     },
     Table.EXPAND_COLUMN,
     {
-      title: 'Título',
+      title: t('planning.cases.col.title'),
       dataIndex: 'title',
       key: 'title',
       ellipsis: true,
     },
     {
-      title: 'Tipo',
+      title: t('planning.cases.col.type'),
       dataIndex: 'testType',
       key: 'testType',
       width: 120,
-      render: (type: TestType) => <Tag color="blue">{type}</Tag>,
+      render: (type: TestType) => <Tag color="blue">{labelTestType(type, t)}</Tag>,
     },
     {
-      title: 'Automatización',
+      title: t('planning.cases.col.automation'),
       dataIndex: 'isAutomated',
       key: 'isAutomated',
       width: 160,
       render: (_: boolean | undefined, record: TestCase) => {
         const automationStatus = deriveAutomationStatus(record);
-        return <Tag color={getAutomationStatusColor(automationStatus)}>{automationStatus}</Tag>;
+        return <Tag color={getAutomationStatusColor(automationStatus)}>{labelAutomationStatus(automationStatus, t)}</Tag>;
       },
     },
     {
-      title: 'Prioridad',
+      title: t('planning.cases.col.priority'),
       dataIndex: 'priority',
       key: 'priority',
       width: 120,
@@ -927,11 +917,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           [Priority.MEDIUM]: 'orange',
           [Priority.LOW]: 'green',
         };
-        return <Tag color={colors[priority]}>{priority}</Tag>;
+        return <Tag color={colors[priority]}>{labelPriority(priority, t)}</Tag>;
       },
     },
     {
-      title: 'Acciones',
+      title: t('planning.cases.col.actions'),
       key: 'actions',
       width: 120,
       align: 'center' as const,
@@ -939,7 +929,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         <div className="flex flex-nowrap items-center justify-center gap-1">
           {!isViewer ? (
             <>
-              <Tooltip title="Editar caso de prueba">
+              <Tooltip title={t('planning.cases.col.editCase')}>
                 <Button
                   size="small"
                   type="text"
@@ -952,11 +942,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 placement="bottomRight"
                 menu={{
                   items: [
-                    { key: 'duplicate', icon: <CopyOutlined />, label: 'Duplicar' },
+                    { key: 'duplicate', icon: <CopyOutlined />, label: t('planning.cases.col.duplicate') },
                     {
                       key: 'move-up',
                       icon: <ArrowUpOutlined />,
-                      label: 'Mover arriba',
+                      label: t('planning.cases.col.moveUp'),
                       disabled:
                         Boolean(functionalityDocumentId) || isReordering ||
                         visibleTestCases.findIndex(item => item.id === record.id) === 0,
@@ -964,14 +954,14 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     {
                       key: 'move-down',
                       icon: <ArrowDownOutlined />,
-                      label: 'Mover abajo',
+                      label: t('planning.cases.col.moveDown'),
                       disabled:
                         Boolean(functionalityDocumentId) || isReordering ||
                         visibleTestCases.findIndex(item => item.id === record.id) ===
                           visibleTestCases.length - 1,
                     },
                     { type: 'divider' },
-                    { key: 'delete', icon: <DeleteOutlined />, label: 'Eliminar', disabled: Boolean(functionalityDocumentId), danger: true },
+                    { key: 'delete', icon: <DeleteOutlined />, label: t('planning.cases.col.delete'), disabled: Boolean(functionalityDocumentId), danger: true },
                   ],
                   onClick: ({ key }) => {
                     if (key === 'duplicate') handleDuplicate(record);
@@ -979,11 +969,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     if (key === 'move-down') void handleMoveTestCase(record.id, 'down');
                     if (key === 'delete') {
                       Modal.confirm({
-                        title: '¿Eliminar este caso de prueba?',
-                        content: 'Esta acción no se puede deshacer.',
-                        okText: 'Eliminar',
+                        title: t('planning.cases.deleteConfirm.title'),
+                        content: t('planning.cases.deleteConfirm.content'),
+                        okText: t('planning.cases.col.delete'),
                         okButtonProps: { danger: true },
-                        cancelText: 'Cancelar',
+                        cancelText: t('planning.cases.cancel'),
                         onOk: () => handleDelete(record.id),
                       });
                     }
@@ -992,7 +982,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
               >
                 <Button
                   size="small"
-                  aria-label="Más acciones"
+                  aria-label={t('planning.cases.col.moreActions')}
                   icon={<MoreOutlined />}
                 />
               </Dropdown>
@@ -1006,8 +996,8 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
   return (
     <>
       {functionalityDocumentId && writeBlocked ? (
-        <Alert type="warning" showIcon title="Resultado del guardado incierto"
-          description="No vuelvas a enviar el caso. Recarga los casos para reconciliar el resultado; se descartará el formulario pendiente."
+        <Alert type="warning" showIcon title={t('planning.cases.uncertain.title')}
+          description={t('planning.cases.uncertain.description')}
           action={<Button loading={writePending} disabled={writePending} onClick={() => {
             void reconcileWrites().then(() => {
               submittingCase.current = false;
@@ -1015,8 +1005,8 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
               setIsBulkPasteOpen(false);
               setEditingTestCase(null);
               form.resetFields();
-            }).catch(() => message.error('No pudimos recargar los casos. La edición sigue bloqueada.'));
-          }}>Recargar casos</Button>} />
+            }).catch(() => message.error(t('planning.cases.uncertain.reloadFailed')));
+          }}>{t('planning.cases.uncertain.reload')}</Button>} />
       ) : null}
       <fieldset disabled={scopedWriteLocked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <Card
@@ -1025,16 +1015,16 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           <div className="qa-test-case-management-header__title">
             <FileTextOutlined className="shrink-0" />
             <div className="min-w-0">
-              <Tooltip title={`Casos de prueba · ${functionalityName}`}>
+              <Tooltip title={t('planning.cases.title', { name: functionalityName })}>
                 <span className="qa-test-case-management-header__title-text">
                   {isCaseFormVisible
-                    ? `${editingTestCase ? 'Editar' : 'Nuevo'} caso de prueba · ${functionalityName}`
-                    : `Casos de prueba · ${functionalityName}`}
+                    ? t(editingTestCase ? 'planning.cases.titleEdit' : 'planning.cases.titleNew', { name: functionalityName })
+                    : t('planning.cases.title', { name: functionalityName })}
                 </span>
               </Tooltip>
               {!isCaseFormVisible ? (
                 <span className="mt-0.5 block text-xs font-normal text-slate-400">
-                  {visibleTestCases.length} caso{visibleTestCases.length === 1 ? '' : 's'}
+                  {t('planning.cases.count', { count: visibleTestCases.length })}
                 </span>
               ) : null}
             </div>
@@ -1042,7 +1032,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           <div className="qa-test-case-management-header__actions">
             {isCaseFormVisible ? (
               <Button icon={<ArrowLeftOutlined />} onClick={handleCancel}>
-                Volver a los casos
+                {t('planning.cases.backToCases')}
               </Button>
             ) : !isViewer && visibleTestCases.length > 5 ? (
               <Dropdown
@@ -1053,10 +1043,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     {
                       key: 'create-group',
                       type: 'group',
-                      label: 'CREAR CASOS',
+                      label: t('planning.cases.menu.create'),
                       children: [
-                        { key: 'new', label: 'Nuevo caso de prueba', icon: <PlusOutlined />, onClick: () => openCaseForm() },
-                        { key: 'paste', label: 'Pegar casos en bloque', icon: <CopyOutlined />, disabled: isLoading || isError, onClick: () => setIsBulkPasteOpen(true) },
+                        { key: 'new', label: t('planning.cases.newCase'), icon: <PlusOutlined />, onClick: () => openCaseForm() },
+                        { key: 'paste', label: t('planning.cases.pasteBulk'), icon: <CopyOutlined />, disabled: isLoading || isError, onClick: () => setIsBulkPasteOpen(true) },
                         { key: 'ai', label: <Tooltip title={generateAiTooltipTitle}><span>{generateAiButtonLabel}</span></Tooltip>, icon: <ThunderboltOutlined />, disabled: isGenerateAiDisabled || !canUseAi || isGenerating, onClick: () => void handleGenerateAI() },
                       ],
                     },
@@ -1064,10 +1054,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     {
                       key: 'organize-group',
                       type: 'group',
-                      label: 'ORGANIZACIÓN',
+                      label: t('planning.cases.menu.organize'),
                       children: [
-                        { key: 'reorder', disabled: Boolean(functionalityDocumentId), label: 'Ordenar casos', icon: <MenuOutlined />, onClick: openReorderModal },
-                        { key: 'export-text', label: 'Exportar casos en texto plano', icon: <DownloadOutlined />,
+                        { key: 'reorder', disabled: Boolean(functionalityDocumentId), label: t('planning.cases.menu.reorder'), icon: <MenuOutlined />, onClick: openReorderModal },
+                        { key: 'export-text', label: t('planning.cases.exportText'), icon: <DownloadOutlined />,
                           disabled: isLoading || isError || !visibleTestCases.length, onClick: exportCasesText },
                       ],
                     },
@@ -1075,7 +1065,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 }}
               >
                 <Button icon={<MenuOutlined />} loading={isGenerating}>
-                  Gestionar <DownOutlined />
+                  {t('planning.cases.menu.manage')} <DownOutlined />
                 </Button>
               </Dropdown>
             ) : !isViewer ? (
@@ -1092,17 +1082,17 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   </Button>
                 </Tooltip>
                 <Button icon={<CopyOutlined />} disabled={isLoading || isError} onClick={() => setIsBulkPasteOpen(true)}>
-                  Pegar casos en bloque
+                  {t('planning.cases.pasteBulk')}
                 </Button>
                 <Button type="primary" icon={<PlusOutlined />} onClick={() => openCaseForm()}>
-                  Nuevo caso de prueba
+                  {t('planning.cases.newCase')}
                 </Button>
               </>
             ) : null}
             {/* Developer y Designer no exportan: la API lo niega. */}
             {!isCaseFormVisible && !isCollaborator && (isViewer || visibleTestCases.length <= 5) && (
-              <Tooltip title="Exportar casos en texto plano">
-                <Button icon={<DownloadOutlined />} aria-label="Exportar casos en texto plano"
+              <Tooltip title={t('planning.cases.exportText')}>
+                <Button icon={<DownloadOutlined />} aria-label={t('planning.cases.exportText')}
                   disabled={isLoading || isError || !visibleTestCases.length} onClick={exportCasesText} />
               </Tooltip>
             )}
@@ -1116,10 +1106,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
               />
             )}
             {onClose ? (
-              <Tooltip title="Cerrar casos de prueba">
+              <Tooltip title={t('planning.cases.close')}>
                 <Button
                   type="text"
-                  aria-label="Cerrar casos de prueba"
+                  aria-label={t('planning.cases.close')}
                   icon={<CloseOutlined />}
                   onClick={onClose}
                 />
@@ -1133,12 +1123,15 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       <div hidden={isCaseFormVisible}>
       {functionalityNavigation && functionalityNavigation.total > 0 ? (
         <nav
-          aria-label="Navegación entre funcionalidades del módulo"
+          aria-label={t('planning.cases.nav.label')}
           className="mb-4 flex flex-wrap items-center justify-between gap-3"
         >
           <Text type="secondary" className="min-w-0 break-words">
-            {moduleName || 'Sin módulo'} · Funcionalidad {functionalityNavigation.position} de{' '}
-            {functionalityNavigation.total}
+            {t('planning.cases.nav.position', {
+              module: moduleName || t('planning.common.noModule'),
+              position: functionalityNavigation.position,
+              total: functionalityNavigation.total,
+            })}
           </Text>
           <Space wrap>
             <Tooltip title={functionalityNavigation.previousName}>
@@ -1146,18 +1139,18 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 icon={<ArrowLeftOutlined />}
                 onClick={functionalityNavigation.onPrevious}
                 disabled={!functionalityNavigation.onPrevious || isGenerating || isReordering}
-                aria-label="Funcionalidad anterior"
+                aria-label={t('planning.cases.nav.previousAria')}
               >
-                Anterior
+                {t('planning.cases.nav.previous')}
               </Button>
             </Tooltip>
             <Tooltip title={functionalityNavigation.nextName}>
               <Button
                 onClick={functionalityNavigation.onNext}
                 disabled={!functionalityNavigation.onNext || isGenerating || isReordering}
-                aria-label="Funcionalidad siguiente"
+                aria-label={t('planning.cases.nav.nextAria')}
               >
-                Siguiente <ArrowRightOutlined />
+                {t('planning.cases.nav.next')} <ArrowRightOutlined />
               </Button>
             </Tooltip>
           </Space>
@@ -1170,7 +1163,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           showIcon
           closable
           onClose={() => setAiGenerationError(null)}
-          title="No se pudo completar la generación con IA"
+          title={t('planning.cases.ai.errorTitle')}
           description={aiGenerationError}
           action={
             <Button
@@ -1179,7 +1172,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
               loading={isGenerating}
               disabled={isGenerateAiDisabled || !canUseAi}
             >
-              Reintentar
+              {t('planning.cases.retry')}
             </Button>
           }
         />
@@ -1197,11 +1190,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         <PlanUpgradeCard
           className="mb-4"
           variant="inline-banner"
-          eyebrow="IA disponible en Growth"
-          title="Desbloquea la generación de casos con IA"
-          description="Activa sugerencias automáticas para crear casos de prueba sin salir del proyecto."
+          eyebrow={t('planning.cases.aiLock.eyebrow')}
+          title={t('planning.cases.aiLock.title')}
+          description={t('planning.cases.aiLock.description')}
           ctaHref={aiUpgradeUrl}
-          ctaText="Probar IA"
+          ctaText={t('planning.cases.aiLock.cta')}
           onCtaClick={() => handleUpgradeClick('test-case-ai-lock')}
         />
       ) : null}
@@ -1213,8 +1206,8 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
             type="info"
             showIcon
             closable
-            title="Utiliza plantillas para estandarizar tus casos de prueba."
-            description="Las plantillas se configuran por módulo y permiten acelerar la creación de casos manteniendo consistencia entre funcionalidades."
+            title={t('planning.cases.templatesTip.title')}
+            description={t('planning.cases.templatesTip.description')}
           />
         </div>
       )}
@@ -1225,7 +1218,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         items={[
           {
             key: 'test-cases',
-            label: 'Casos de prueba',
+            label: t('planning.cases.tab.cases'),
             children: (
               <>
                 <div className="mb-5 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
@@ -1234,7 +1227,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                       size="small"
                       allowClear
                       prefix={<SearchOutlined className="text-slate-400" />}
-                      placeholder="Buscar caso de prueba"
+                      placeholder={t('planning.cases.search')}
                       value={testCaseSearch}
                       onChange={event => {
                         setTestCaseSearch(event.target.value);
@@ -1246,7 +1239,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                       className="w-full"
                       value={automationFilter}
                       options={automationFilterOptions.map(option => ({
-                        label: `Estado: ${option.label}`,
+                        label: t('planning.cases.filter.statusPrefix', { label: t(option.labelKey) }),
                         value: option.value,
                       }))}
                       onChange={value => {
@@ -1268,7 +1261,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                         setCurrentPage(1);
                       }}
                     >
-                      Limpiar filtros
+                      {t('planning.cases.clearFilters')}
                     </Button>
                   </div>
 
@@ -1276,28 +1269,28 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     {[
                       {
                         key: 'all' as const,
-                        label: 'Todos',
+                        label: t('planning.cases.chip.all'),
                         count: automationSummary.total,
                         activeClassName: 'border-blue-200 bg-blue-50 text-blue-700',
                         dotClassName: 'border-blue-500',
                       },
                       {
                         key: 'automated' as const,
-                        label: 'Automatizados',
+                        label: t('planning.cases.chip.automated'),
                         count: automationSummary.byStatus.automated,
                         activeClassName: 'border-emerald-200 bg-emerald-50 text-emerald-700',
                         dotClassName: 'border-emerald-500',
                       },
                       {
                         key: 'candidate' as const,
-                        label: 'Candidatos',
+                        label: t('planning.cases.chip.candidate'),
                         count: automationSummary.byStatus.candidate,
                         activeClassName: 'border-amber-200 bg-amber-50 text-amber-700',
                         dotClassName: 'border-amber-500',
                       },
                       {
                         key: 'obsolete' as const,
-                        label: 'Obsoletos',
+                        label: t('planning.cases.chip.obsolete'),
                         count: automationSummary.byStatus.obsolete,
                         activeClassName: 'border-rose-200 bg-rose-50 text-rose-700',
                         dotClassName: 'border-rose-500',
@@ -1337,15 +1330,15 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     type="error"
                     showIcon
                     className="mb-4"
-                    title="No pudimos cargar los casos de prueba en este momento."
+                    title={t('planning.cases.loadError.title')}
                     description={
                       loadErrorMessage
-                        ? `${loadErrorMessage} Si ya habías registrado casos, esto puede ser un fallo temporal del backend y no una pérdida de datos.`
-                        : 'Si ya habías registrado casos, esto puede ser un fallo temporal del backend y no una pérdida de datos.'
+                        ? t('planning.cases.loadError.withMessage', { message: loadErrorMessage })
+                        : t('planning.cases.loadError.plain')
                     }
                     action={
                       <Button size="small" onClick={() => void refetch()} loading={isFetching}>
-                        Reintentar
+                        {t('planning.cases.retry')}
                       </Button>
                     }
                   />
@@ -1377,7 +1370,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     current: currentPage,
                     pageSize,
                     total: filteredTestCases.length,
-                    showTotal: total => `${total} caso${total === 1 ? '' : 's'}`,
+                    showTotal: total => t('planning.cases.count', { count: total }),
                     onChange: (page, nextPageSize) => {
                       setCurrentPage(page);
                       if (typeof nextPageSize === 'number' && nextPageSize !== pageSize) {
@@ -1387,12 +1380,12 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   }}
                   locale={{
                     emptyText: isError
-                      ? 'No se pudieron cargar los casos de prueba.'
+                      ? t('planning.cases.loadError.empty')
                       : (
                         <BugitoEmpty
                           pose="casos-de-prueba"
                           size={104}
-                          description="Aún no hay casos de prueba registrados para esta funcionalidad."
+                          description={t('planning.cases.emptyDescription')}
                         />
                       ),
                   }}
@@ -1401,36 +1394,36 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     expandedRowRender: record => (
                       <div className="w-0 min-w-full break-words rounded-lg bg-gray-50 p-4 [overflow-wrap:anywhere]">
                         {deriveAutomationStatus(record) === AutomationStatus.AUTOMATED && (
-                          <section className="mb-4 rounded-lg border border-gray-200 bg-white p-4" aria-label="Información del test automatizado">
+                          <section className="mb-4 rounded-lg border border-gray-200 bg-white p-4" aria-label={t('planning.cases.auto.infoTitle')}>
                             <Descriptions
-                              title="Información del test automatizado"
+                              title={t('planning.cases.auto.infoTitle')}
                               size="small"
                               column={{ xs: 1, sm: 2, md: 3 }}
                               items={[
-                                { key: 'type', label: 'Tipo de automatización', children: record.automationType || 'Sin registrar' },
-                                { key: 'tool', label: 'Herramienta', children: record.automationTool || 'Sin registrar' },
-                                { key: 'owner', label: 'Responsable', children: record.automationOwner || 'Sin registrar' },
-                                { key: 'reference', label: 'Referencia', span: 3, children: <span className="break-all">{record.automationReference || 'Sin registrar'}</span> },
-                                { key: 'result', label: 'Último resultado', children: record.lastAutomationStatus || 'Sin ejecuciones' },
-                                { key: 'run', label: 'Última ejecución', children: record.lastAutomationRunAt ? formatAutomationRunAt(record.lastAutomationRunAt) : 'Sin ejecuciones' },
+                                { key: 'type', label: t('planning.cases.auto.type'), children: record.automationType ? labelAutomationType(record.automationType, t) : t('planning.cases.auto.unregistered') },
+                                { key: 'tool', label: t('planning.cases.auto.tool'), children: record.automationTool ? labelAutomationTool(record.automationTool, t) : t('planning.cases.auto.unregistered') },
+                                { key: 'owner', label: t('planning.cases.auto.owner'), children: record.automationOwner || t('planning.cases.auto.unregistered') },
+                                { key: 'reference', label: t('planning.cases.auto.reference'), span: 3, children: <span className="break-all">{record.automationReference || t('planning.cases.auto.unregistered')}</span> },
+                                { key: 'result', label: t('planning.cases.auto.lastResult'), children: record.lastAutomationStatus ? labelAutomationResultStatus(record.lastAutomationStatus, t) : t('planning.cases.auto.noRuns') },
+                                { key: 'run', label: t('planning.cases.auto.lastRun'), children: record.lastAutomationRunAt ? formatAutomationRunAt(record.lastAutomationRunAt) : t('planning.cases.auto.noRuns') },
                               ]}
                             />
                           </section>
                         )}
                         <div className="mb-4">
-                          <Text strong>Descripción:</Text>
+                          <Text strong>{t('planning.cases.expanded.description')}</Text>
                           {renderRichTextContent(record.description)}
                         </div>
                         <div className="mb-4">
-                          <Text strong>Precondiciones:</Text>
+                          <Text strong>{t('planning.cases.expanded.preconditions')}</Text>
                           {renderRichTextContent(record.preconditions)}
                         </div>
                         <div className="mb-4">
-                          <Text strong>Pasos de Prueba:</Text>
+                          <Text strong>{t('planning.cases.expanded.steps')}</Text>
                           {renderRichTextContent(record.testSteps)}
                         </div>
                         <div>
-                          <Text strong>Resultado Esperado:</Text>
+                          <Text strong>{t('planning.cases.expanded.expected')}</Text>
                           {renderRichTextContent(record.expectedResult)}
                         </div>
                       </div>
@@ -1442,7 +1435,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
           },
           {
             key: 'automation-traceability',
-            label: 'Trazabilidad automatizada',
+            label: t('planning.cases.tab.traceability'),
             children:
               automationSummary.latestRunByTool.length > 0 ? (
                 <div className="space-y-4">
@@ -1453,22 +1446,21 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                         className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <span className="text-sm font-semibold text-slate-700">{item.tool}</span>
+                          <span className="text-sm font-semibold text-slate-700">{labelAutomationTool(item.tool, t)}</span>
                           <Tag color="blue">
-                            {item.totalCases} caso{item.totalCases === 1 ? '' : 's'}
+                            {t('planning.cases.count', { count: item.totalCases })}
                           </Tag>
                         </div>
                         <div className="mt-2 text-xs text-slate-500">
                           {item.latestCase ? (
                             <>
                               <div>
-                                Ultima ejecucion:{' '}
-                                {formatAutomationRunAt(item.latestCase.lastAutomationRunAt)}
+                                {t('planning.cases.trace.lastRun', { date: formatAutomationRunAt(item.latestCase.lastAutomationRunAt) })}
                               </div>
-                              <div className="mt-1">Caso: {item.latestCase.title}</div>
+                              <div className="mt-1">{t('planning.cases.trace.case', { title: item.latestCase.title })}</div>
                             </>
                           ) : (
-                            <div>Sin ejecuciones importadas aun.</div>
+                            <div>{t('planning.cases.trace.noImported')}</div>
                           )}
                         </div>
                         {item.latestCase?.lastAutomationStatus ? (
@@ -1476,7 +1468,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                             <Tag
                               color={getAutomationResultColor(item.latestCase.lastAutomationStatus)}
                             >
-                              {item.latestCase.lastAutomationStatus}
+                              {labelAutomationResultStatus(item.latestCase.lastAutomationStatus, t)}
                             </Tag>
                           </div>
                         ) : null}
@@ -1486,7 +1478,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
 
                   <div className="rounded-2xl border border-slate-100 bg-white px-4 py-3">
                     <div className="mb-3 text-sm font-semibold text-slate-700">
-                      Historial resumido por caso automatizado
+                      {t('planning.cases.trace.history')}
                     </div>
                     <div className="space-y-2">
                       {automationSummary.historicalAutomationCases.slice(0, 5).map(testCase => (
@@ -1499,17 +1491,17 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                               {testCase.title}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
-                              <span>{testCase.automationTool || 'Sin herramienta'}</span>
-                              <span>{testCase.automationReference || 'Sin referencia'}</span>
+                              <span>{testCase.automationTool ? labelAutomationTool(testCase.automationTool, t) : t('planning.cases.trace.noTool')}</span>
+                              <span>{testCase.automationReference || t('planning.cases.trace.noReference')}</span>
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             {testCase.lastAutomationStatus ? (
                               <Tag color={getAutomationResultColor(testCase.lastAutomationStatus)}>
-                                {testCase.lastAutomationStatus}
+                                {labelAutomationResultStatus(testCase.lastAutomationStatus, t)}
                               </Tag>
                             ) : (
-                              <Tag>Sin resultado</Tag>
+                              <Tag>{t('planning.cases.trace.noResult')}</Tag>
                             )}
                             <Tag color="default">
                               {formatAutomationRunAt(testCase.lastAutomationRunAt)}
@@ -1522,7 +1514,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 </div>
               ) : (
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-6 text-sm text-slate-500">
-                  Aun no hay trazabilidad automatizada registrada para esta funcionalidad.
+                  {t('planning.cases.trace.empty')}
                 </div>
               ),
           },
@@ -1545,14 +1537,14 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
         onClose={() => setIsUpgradeModalOpen(false)}
         organizationName={activeMembership?.organization?.name}
         currentPlan={effectiveOrganizationPlan}
-        title="Compara planes para acelerar la creación de casos"
-        description="Si quieres combinar trabajo manual con IA y más capacidad operativa, aquí puedes ver con claridad el siguiente paso."
+        title={t('planning.cases.upgradeModal.title')}
+        description={t('planning.cases.upgradeModal.description')}
         onUpgradeGrowth={() => handleUpgradeClick('test-case-upgrade-modal-growth')}
         onContactEnterprise={() => handleEnterpriseClick()}
       />
 
       <Modal
-        title="Ordenar casos de prueba"
+        title={t('planning.cases.reorder.title')}
         open={isReorderModalOpen}
         onCancel={() => {
           if (!isReordering) {
@@ -1570,7 +1562,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
             disabled={isReordering}
             onClick={() => setIsReorderModalOpen(false)}
           >
-            Cancelar
+            {t('planning.cases.cancel')}
           </Button>,
           <Button
             key="save"
@@ -1578,17 +1570,17 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
             loading={isReordering}
             onClick={() => void handleSaveTestCaseOrder()}
           >
-            Guardar orden
+            {t('planning.cases.reorder.save')}
           </Button>,
         ]}
       >
         <Text type="secondary" className="mb-4 block text-sm">
-          Arrastra los casos para definir su secuencia. El orden se aplicara cuando guardes.
+          {t('planning.cases.reorder.help')}
         </Text>
         <List
           className="max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200"
           dataSource={reorderDraft}
-          locale={{ emptyText: 'No hay casos para ordenar.' }}
+          locale={{ emptyText: t('planning.cases.reorder.empty') }}
           renderItem={(testCase, index) => {
             const isDragging = draggedReorderTestCaseId === testCase.id;
 
@@ -1620,10 +1612,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   <MenuOutlined className="shrink-0 text-slate-400" />
                   <div className="min-w-0">
                     <Text strong className="block truncate text-slate-800">
-                      {testCase.title || 'Caso de prueba'}
+                      {testCase.title || t('planning.cases.reorder.fallbackTitle')}
                     </Text>
                     <Text type="secondary" className="block truncate text-xs">
-                      {testCase.testType} - {testCase.priority}
+                      {labelTestType(testCase.testType, t)} - {labelPriority(testCase.priority, t)}
                     </Text>
                   </div>
                 </div>
@@ -1636,7 +1628,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
       </div>
 
       {isCaseFormVisible ? (
-        <Suspense fallback={<div className="py-3 text-sm text-slate-400">Cargando editor...</div>}>
+        <Suspense fallback={<div className="py-3 text-sm text-slate-400">{t('planning.cases.loadingEditor')}</div>}>
           <Form
             form={form}
             layout="vertical"
@@ -1664,8 +1656,8 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     </span>
                     <Text strong className="text-blue-950">
                       <InformativeLabel
-                        label="Automatización"
-                        tooltip="Define si el caso se automatizará o ya está automatizado, junto con la herramienta, el responsable y la referencia del script."
+                        label={t('planning.cases.form.automation')}
+                        tooltip={t('planning.cases.form.automationTip')}
                       />
                     </Text>
                   </span>
@@ -1681,26 +1673,26 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 >
                   <Form.Item
                     name="automationStatus"
-                    label="Estado"
+                    label={t('planning.cases.form.status')}
                     className="sm:col-span-1"
-                    rules={[{ required: true, message: 'Selecciona el estado de automatización' }]}
+                    rules={[{ required: true, message: t('planning.cases.form.statusRequired') }]}
                   >
                     <Select
                       options={automationStatusOptions.map(option => ({
-                        label: option,
+                        label: labelAutomationStatus(option, t),
                         value: option,
                       }))}
                     />
                   </Form.Item>
 
                   {showAutomationPlanningFields ? (
-                    <Form.Item name="automationType" label="Tipo de automatización">
+                    <Form.Item name="automationType" label={t('planning.cases.auto.type')}>
                       <Select
                         allowClear
                         disabled={isAutomationObsolete}
-                        placeholder="Selecciona el tipo"
+                        placeholder={t('planning.cases.form.typePlaceholder')}
                         options={automationTypeOptions.map(option => ({
-                          label: getAutomationTypeLabel(option),
+                          label: labelAutomationType(option, t),
                           value: option,
                         }))}
                       />
@@ -1711,13 +1703,13 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     className="sm:col-span-2"
                     showIcon
                     type={isAutomationObsolete ? 'warning' : 'info'}
-                    title={automationStatusGuidance[effectiveAutomationStatus]}
+                    title={t(automationStatusGuidanceKeys[effectiveAutomationStatus])}
                   />
 
                   {showAutomationImplementationFields ? (
                     <Form.Item
                       name="automationTool"
-                      label="Herramienta"
+                      label={t('planning.cases.auto.tool')}
                       rules={[
                         { validator: async (_, value) => {
                           validatedCaseTool(value, effectiveAutomationStatus, editingTestCase?.automationTool,
@@ -1728,7 +1720,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                       <Select
                         allowClear
                         disabled={isAutomationObsolete}
-                        placeholder="Selecciona la herramienta"
+                        placeholder={t('planning.cases.form.toolPlaceholder')}
                         options={caseToolOptions(editingTestCase?.automationTool)}
                       />
                     </Form.Item>
@@ -1737,12 +1729,12 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   {showAutomationPlanningFields ? (
                     <Form.Item
                       name="automationOwner"
-                      label="Responsable"
+                      label={t('planning.cases.auto.owner')}
                       className={isAutomationCandidate ? 'sm:col-span-2' : undefined}
                     >
                       <Input
                         disabled={isAutomationObsolete}
-                        placeholder="Ej: Equipo de automatización QA"
+                        placeholder={t('planning.cases.form.ownerPlaceholder')}
                       />
                     </Form.Item>
                   ) : null}
@@ -1750,7 +1742,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                   {showAutomationImplementationFields ? (
                     <Form.Item
                       name="automationReference"
-                      label="Referencia"
+                      label={t('planning.cases.auto.reference')}
                       className="sm:col-span-2"
                       rules={
                         isAutomationConfigured
@@ -1758,7 +1750,7 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                               {
                                 required: true,
                                 whitespace: true,
-                                message: 'Ingresa la ruta o identificador del script',
+                                message: t('planning.cases.form.referenceRequired'),
                               },
                             ]
                           : undefined
@@ -1766,29 +1758,29 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                     >
                       <Input
                         disabled={isAutomationObsolete}
-                        placeholder="Ej: tests/auth/login.spec.ts o AUTH-LOGIN-001"
+                        placeholder={t('planning.cases.form.referencePlaceholder')}
                       />
                     </Form.Item>
                   ) : null}
 
                   {isAutomationConfigured ? (
                     <>
-                      <Form.Item name="lastAutomationStatus" label="Último resultado">
+                      <Form.Item name="lastAutomationStatus" label={t('planning.cases.auto.lastResult')}>
                         <Select
                           allowClear
                           disabled
                           options={automationResultStatusOptions.map(option => ({
-                            label: option,
+                            label: labelAutomationResultStatus(option, t),
                             value: option,
                           }))}
                         />
                       </Form.Item>
 
-                      <Form.Item name="lastAutomationRunAt" label="Última ejecución">
+                      <Form.Item name="lastAutomationRunAt" label={t('planning.cases.auto.lastRun')}>
                         <Input
                           readOnly
                           disabled
-                          placeholder="Se actualiza desde la ejecución automatizada"
+                          placeholder={t('planning.cases.form.lastRunPlaceholder')}
                         />
                       </Form.Item>
                     </>
@@ -1798,19 +1790,19 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
 
               <Form.Item
                 name="title"
-                label="Título"
-                rules={[{ required: true, message: 'Por favor ingresa el título' }]}
+                label={t('planning.cases.col.title')}
+                rules={[{ required: true, message: t('planning.cases.form.titleRequired') }]}
               >
-                <Input placeholder="Ej: Validar login con credenciales correctas" />
+                <Input placeholder={t('planning.cases.form.titlePlaceholder')} />
               </Form.Item>
 
-              <Form.Item name="templateId" label="Plantilla">
+              <Form.Item name="templateId" label={t('planning.cases.form.template')}>
                 <Select
                   allowClear
                   placeholder={
                     templates.length > 0
-                      ? 'Selecciona una plantilla para autocompletar'
-                      : 'No hay plantillas para este módulo'
+                      ? t('planning.cases.form.templatePick')
+                      : t('planning.cases.form.templateNone')
                   }
                   options={templates.map(template => ({
                     label: template.name,
@@ -1820,11 +1812,11 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 />
               </Form.Item>
 
-              <Form.Item name="testType" label="Tipo de Prueba" rules={[{ required: true, message: 'Selecciona el tipo de prueba.' }]}>
-                <Select options={caseTypeOptions(editingTestCase?.testType)} />
+              <Form.Item name="testType" label={t('planning.cases.form.testType')} rules={[{ required: true, message: t('planning.cases.form.testTypeRequired') }]}>
+                <Select options={caseTypeOptions(editingTestCase?.testType, t)} />
               </Form.Item>
 
-              <Form.Item name="priority" label="Prioridad" rules={[{ required: true, message: 'Selecciona la prioridad.' }]}>
+              <Form.Item name="priority" label={t('planning.cases.col.priority')} rules={[{ required: true, message: t('planning.cases.form.priorityRequired') }]}>
                 <Select>
                   {Object.values(Priority).map(priority => (
                     <Select.Option key={priority} value={priority}>
@@ -1838,34 +1830,34 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 name="description"
                 label={
                   <InformativeLabel
-                    label="Descripción"
-                    tooltip="Resume el objetivo y el alcance del caso de prueba para que cualquier persona entienda qué se validará."
+                    label={t('planning.cases.expanded.descriptionLabel')}
+                    tooltip={t('planning.cases.form.descriptionTip')}
                   />
                 }
               >
                 <TestCaseRichTextEditorField
                   voiceSessionKey={editingTestCase?.id || "new-case"}
-                  placeholder="Descripción breve del objetivo de la prueba"
+                  placeholder={t('planning.cases.form.descriptionPlaceholder')}
                   minHeightClassName="min-h-[160px]"
                 />
               </Form.Item>
 
               <Form.Item name="isAutomated" valuePropName="checked" hidden>
-                <Switch checkedChildren="Sí" unCheckedChildren="No" disabled={isViewer} />
+                <Switch checkedChildren={t('planning.common.yes')} unCheckedChildren={t('planning.common.no')} disabled={isViewer} />
               </Form.Item>
 
               <Form.Item
                 name="preconditions"
                 label={
                   <InformativeLabel
-                    label="Precondiciones"
-                    tooltip="Indica los datos, permisos, configuraciones o estados que deben existir antes de iniciar la prueba."
+                    label={t('planning.cases.expanded.preconditionsLabel')}
+                    tooltip={t('planning.cases.form.preconditionsTip')}
                   />
                 }
               >
                 <TestCaseRichTextEditorField
                   voiceSessionKey={editingTestCase?.id || "new-case"}
-                  placeholder="Estado inicial requerido"
+                  placeholder={t('planning.cases.form.preconditionsPlaceholder')}
                   minHeightClassName="min-h-[160px]"
                 />
               </Form.Item>
@@ -1874,16 +1866,16 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 name="testSteps"
                 label={
                   <InformativeLabel
-                    label="Pasos de Prueba"
-                    tooltip="Detalla, en orden, las acciones que debe ejecutar la persona responsable para reproducir la validación."
+                    label={t('planning.cases.expanded.stepsLabel')}
+                    tooltip={t('planning.cases.form.stepsTip')}
                   />
                 }
-                rules={[{ required: true, message: 'Por favor ingresa los pasos' }]}
+                rules={[{ required: true, message: t('planning.cases.form.stepsRequired') }]}
               >
                 <TestCaseRichTextEditorField
                   showTables
                   voiceSessionKey={editingTestCase?.id || "new-case"}
-                  placeholder="1. Ingresar a la URL...&#10;2. Escribir usuario...&#10;3. Clic en botón..."
+                  placeholder={t('planning.cases.form.stepsPlaceholder')}
                   minHeightClassName="min-h-[160px]"
                 />
               </Form.Item>
@@ -1892,15 +1884,15 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
                 name="expectedResult"
                 label={
                   <InformativeLabel
-                    label="Resultado Esperado"
-                    tooltip="Describe el comportamiento observable que confirma que la prueba fue exitosa después de completar los pasos."
+                    label={t('planning.cases.expanded.expectedLabel')}
+                    tooltip={t('planning.cases.form.expectedTip')}
                   />
                 }
-                rules={[{ required: true, message: 'Por favor ingresa el resultado esperado' }]}
+                rules={[{ required: true, message: t('planning.cases.form.expectedRequired') }]}
               >
                 <TestCaseRichTextEditorField
                   voiceSessionKey={editingTestCase?.id || "new-case"}
-                  placeholder="El sistema debe mostrar el dashboard..."
+                  placeholder={t('planning.cases.form.expectedPlaceholder')}
                   minHeightClassName="min-h-[160px]"
                 />
               </Form.Item>
@@ -1908,10 +1900,10 @@ const TestCaseManagement: React.FC<TestCaseManagementProps> = ({
 
             <Form.Item className="mb-0 mt-4 flex justify-end">
               <Space wrap>
-                <Button onClick={handleCancel}>Cancelar</Button>
+                <Button onClick={handleCancel}>{t('planning.cases.cancel')}</Button>
                 {!isViewer ? (
                   <Button type="primary" htmlType="submit" disabled={scopedWriteLocked} loading={Boolean(functionalityDocumentId && writePending)}>
-                    {editingTestCase ? 'Actualizar' : 'Crear'}
+                    {editingTestCase ? t('planning.cases.update') : t('planning.cases.create')}
                   </Button>
                 ) : null}
               </Space>

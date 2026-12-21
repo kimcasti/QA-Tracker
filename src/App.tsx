@@ -246,11 +246,12 @@ function renderWorkspaceContent(view: WorkspaceViewKey, currentProject: Project)
 }
 
 function PageLoader() {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-[320px] items-center justify-center">
       <div className="flex flex-col items-center gap-3 rounded-3xl border border-slate-100 bg-white px-8 py-10 shadow-sm">
         <Spin size="large" />
-        <Text type="secondary">Cargando vista...</Text>
+        <Text type="secondary">{t('admin.app.loadingView')}</Text>
       </div>
     </div>
   );
@@ -274,6 +275,7 @@ function HiddenFromCollaborators({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { status, isAuthenticated, user, logout, sessionNotice, dismissSessionNotice, retrySession } =
@@ -312,7 +314,7 @@ export default function App() {
             className="h-14 w-14 rounded-2xl object-cover shadow-lg"
           />
           <Spin size="large" />
-          <Text type="secondary">Cargando tu espacio de QA…</Text>
+          <Text type="secondary">{t('admin.app.loadingWorkspace')}</Text>
         </div>
       </div>
     );
@@ -577,7 +579,7 @@ function WorkspaceApp({
         {
           key: 'qa_planning',
           icon: <ClipboardList size={16} strokeWidth={1.8} />,
-          label: 'Estrategia QA',
+          label: t('admin.app.navStrategy'),
         },
         {
           key: 'testing',
@@ -594,7 +596,7 @@ function WorkspaceApp({
         {
           key: 'more',
           icon: <EllipsisOutlined />,
-          label: 'Más',
+          label: t('admin.app.navMore'),
           children: [
             { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
             hasRegressionLegacy
@@ -785,7 +787,7 @@ function WorkspaceApp({
             />
             <div className="flex min-w-0 flex-col leading-none">
               <span className="truncate font-bold text-slate-800">{qaBrand.name}</span>
-              <span className="truncate text-[11px] text-slate-500">Administración global del servicio</span>
+              <span className="truncate text-[11px] text-slate-500">{t('admin.app.superadminSubtitle')}</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -829,7 +831,7 @@ function WorkspaceApp({
             <Button
               icon={<ArrowLeftOutlined />}
               onClick={isCalendarRoute ? () => navigate('/') : handleReturnFromNotes}
-              aria-label={isCalendarRoute ? 'Volver a la lista de proyectos' : t('common.back')}
+              aria-label={isCalendarRoute ? t('admin.app.backToProjects') : t('common.back')}
               className="shrink-0 border-none hover:bg-gray-100 rounded-lg"
             />
             <div className="mx-2 hidden h-6 w-[1px] bg-gray-200 sm:block" />
@@ -841,12 +843,12 @@ function WorkspaceApp({
               />
               <div className="flex min-w-0 flex-col leading-none">
                 <span className="truncate font-bold text-slate-800">
-                  {isCalendarRoute ? 'Calendario global' : 'Notas'}
+                  {isCalendarRoute ? t('admin.app.globalCalendar') : t('admin.app.notes')}
                 </span>
                 <span className="truncate text-[11px] text-slate-500">
                   {isCalendarRoute
-                    ? activeMembership?.organization?.name || 'Organización actual'
-                    : 'Registro personal por organización'}
+                    ? activeMembership?.organization?.name || t('admin.app.currentOrganization')
+                    : t('admin.app.personalNotes')}
                 </span>
               </div>
             </div>
@@ -859,7 +861,7 @@ function WorkspaceApp({
               globalRoleLabel={globalRoleLabel}
               roleLabel={tenantRoleLabel}
               onLogout={handleLogout}
-              onOpenNotes={isCalendarRoute ? handleOpenNotes : () => message.info('Ya estás en la vista de notas.')}
+              onOpenNotes={isCalendarRoute ? handleOpenNotes : () => message.info(t('admin.app.alreadyInNotes'))}
               notesActive={!isCalendarRoute}
               isViewer={isViewer} isCollaborator={isCollaborator}
             />
@@ -922,7 +924,7 @@ function WorkspaceApp({
           <div className="flex min-w-0 items-center gap-3">
             <img
               src={routedProject.logo || appBranding.logoUrl}
-              alt={`Logo de ${routedProject.name}`}
+              alt={t('admin.app.projectLogo', { name: routedProject.name })}
               className="h-10 w-10 min-w-[40px] rounded-lg bg-white object-contain shadow-md"
             />
             {!isCollapsed && (

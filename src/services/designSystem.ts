@@ -1,6 +1,11 @@
 // Sistema de diseño opcional de los generadores de wireframes. Lógica pura, sin React ni red.
 // Vive en services porque stitchService y sketchWireframeService necesitan el tipo y el parser,
 // y services no debe depender de components.
+//
+// Los valores guardados (`'none'`, `'antd'`, … y `library`) no cambian nunca: solo se traduce lo que se pinta
+// («Sin librería», «Otra» y los mensajes de validación) y se hace en el momento de usarlo. Los nombres propios
+// (Ant Design, Material UI, Chakra UI) no se traducen.
+import { tr } from '../i18n/format';
 
 export type DesignSystemLibrary = 'antd' | 'mui' | 'chakra' | 'custom';
 
@@ -20,15 +25,15 @@ export type DesignSystemDraft = {
 
 export type DesignSystemErrors = { customLibrary?: string; version?: string };
 
-type Option = { value: DesignSystemDraftLibrary; label: string; /** Nombre que se muestra en etiquetas; la opción «Otra» usa el nombre escrito. */ name: string };
+type Option = { value: DesignSystemDraftLibrary; readonly label: string; /** Nombre que se muestra en etiquetas; la opción «Otra» usa el nombre escrito. */ readonly name: string };
 
 /** Añadir una librería es añadir una entrada aquí (y su valor en `DesignSystemLibrary`). */
 export const DESIGN_SYSTEM_OPTIONS: readonly Option[] = [
-  { value: 'none', label: 'Sin librería', name: 'Sin librería' },
+  { value: 'none', get label() { return tr('project.design_system.none'); }, get name() { return tr('project.design_system.none'); } },
   { value: 'antd', label: 'Ant Design', name: 'Ant Design' },
   { value: 'mui', label: 'Material UI (MUI)', name: 'Material UI' },
   { value: 'chakra', label: 'Chakra UI', name: 'Chakra UI' },
-  { value: 'custom', label: 'Otra', name: 'Otra' },
+  { value: 'custom', get label() { return tr('project.design_system.other'); }, get name() { return tr('project.design_system.other'); } },
 ];
 
 export const DEFAULT_DESIGN_SYSTEM_LIBRARY: DesignSystemDraftLibrary = 'none';
@@ -57,14 +62,14 @@ export function validateDesignSystemDraft(draft: DesignSystemDraft): DesignSyste
   if (draft.library === 'none') return errors;
   const version = draft.version.trim();
   if (version) {
-    if (version.length > DESIGN_SYSTEM_LIMITS.version) errors.version = `La versión admite como máximo ${DESIGN_SYSTEM_LIMITS.version} caracteres.`;
-    else if (!VERSION_PATTERN.test(version)) errors.version = 'La versión solo admite letras, números, espacios y . _ + * ^ ~ -';
+    if (version.length > DESIGN_SYSTEM_LIMITS.version) errors.version = tr('project.design_system.version_max', { max: DESIGN_SYSTEM_LIMITS.version });
+    else if (!VERSION_PATTERN.test(version)) errors.version = tr('project.design_system.version_pattern');
   }
   if (draft.library === 'custom') {
     const name = draft.customLibrary.trim();
-    if (!name) errors.customLibrary = 'Escribe el nombre de la librería.';
-    else if (name.length > DESIGN_SYSTEM_LIMITS.customLibrary) errors.customLibrary = `El nombre admite como máximo ${DESIGN_SYSTEM_LIMITS.customLibrary} caracteres.`;
-    else if (!CUSTOM_PATTERN.test(name)) errors.customLibrary = "El nombre solo admite letras, números, espacios y . _ + & @ / ( ) ' -";
+    if (!name) errors.customLibrary = tr('project.design_system.custom_required');
+    else if (name.length > DESIGN_SYSTEM_LIMITS.customLibrary) errors.customLibrary = tr('project.design_system.custom_max', { max: DESIGN_SYSTEM_LIMITS.customLibrary });
+    else if (!CUSTOM_PATTERN.test(name)) errors.customLibrary = tr('project.design_system.custom_pattern');
   }
   return errors;
 }
@@ -82,7 +87,7 @@ export function designSystemFromDraft(draft: DesignSystemDraft): DesignSystem | 
 
 /** «Ant Design 5.x», «Mi librería 2.0»; sin versión, solo el nombre; sin librería, «Sin librería». */
 export function designSystemLabel(value: DesignSystem | null | undefined): string {
-  if (!value) return 'Sin librería';
+  if (!value) return tr('project.design_system.none');
   const name = value.library === 'custom' ? (value.customLibrary ?? '') : (findOption(value.library)?.name ?? '');
   return [name, value.version].filter(Boolean).join(' ');
 }

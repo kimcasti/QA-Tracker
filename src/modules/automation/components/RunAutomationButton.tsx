@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Collapse, Empty, Input, Modal, Progress, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, SearchOutlined } from '@ant-design/icons';
 import { toApiError } from '../../../config/http';
+import { tr } from '../../../i18n/format';
 import { AutomationJobResults } from './AutomationJobResults';
 import { useAutomationRunner } from '../hooks/useAutomationRunner';
 import { runnerReferenceProblem, runnerService, type AutomationEnvironment, type AutomationJob, type RunnerCase } from '../services/runnerService';
@@ -12,26 +14,28 @@ interface Props {
   hasUnsavedChanges: boolean;
   onResults: (job: AutomationJob) => Promise<void>;
 }
-const states = { pending: 'Pendiente', running: 'Ejecutando', completed: 'Finalizado', interrupted: 'Interrumpido' };
+const stateLabel = (state: AutomationJob['state']) => tr(`workspace.automation.run.state_${state}`);
 function errorMessage(error: unknown) {
-  return toApiError(error).message || 'No se pudo contactar con QA Tracker.';
+  return toApiError(error).message || tr('workspace.automation.run.contact_failed');
 }
 function JobResults({ runId, jobId, executionNumber }: { runId: string; jobId: number; executionNumber: number }) {
+  const { t } = useTranslation();
   const query = useQuery({ queryKey: ['automation-job-results', runId, jobId],
     queryFn: () => runnerService.details(runId, jobId), staleTime: Infinity });
-  if (query.isPending) return <Typography.Text>Cargando resultados…</Typography.Text>;
+  if (query.isPending) return <Typography.Text>{t('workspace.automation.run.loading_results')}</Typography.Text>;
   if (query.isError) return <Alert type="error" title={errorMessage(query.error)}
-    action={<Button onClick={() => void query.refetch()}>Reintentar</Button>} />;
+    action={<Button onClick={() => void query.refetch()}>{t('workspace.automation.run.retry')}</Button>} />;
   return <AutomationJobResults job={query.data} executionNumber={executionNumber} />;
 }
 function JobProgress({ runId, job }: { runId: string; job: AutomationJob }) {
+  const { t } = useTranslation();
   const { data } = useQuery({ queryKey: ['automation-job-results', runId, job.id],
     queryFn: () => runnerService.details(runId, job.id), staleTime: Infinity, enabled: job.state === 'completed' });
   const outcomes = data?.outcomes || [];
   const passed = job.state === 'completed' && outcomes.length > 0 && outcomes.length === job.cases.length && outcomes.every(item => item.status === 'passed');
   const failed = outcomes.some(item => item.status === 'failed');
   const interrupted = job.state === 'interrupted';
-  const label = interrupted ? states.interrupted : failed ? 'Con fallos' : passed ? 'Aprobado' : states[job.state];
+  const label = interrupted ? stateLabel('interrupted') : failed ? t('workspace.automation.run.with_failures') : passed ? t('workspace.automation.run.passed') : stateLabel(job.state);
   return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px',
     padding: '10px 12px', marginBottom: 12, border: '1px solid #d9e5ef', borderRadius: 10, background: '#f7fafc' }}>
     <Progress style={{ flex: '1 1 140px', minWidth: 0, margin: 0 }}
@@ -47,6 +51,7 @@ function JobProgress({ runId, job }: { runId: string; job: AutomationJob }) {
   </div>;
 }
 export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [connectionKey, setConnectionKey] = useState<string>();
   const [environment, setEnvironment] = useState<AutomationEnvironment>('local');
@@ -76,7 +81,7 @@ export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Pro
   const totalJobs = data?.totalJobs ?? jobs.length;
   const activeJobKey = jobs.some(job => String(job.id) === selectedJobId) ? selectedJobId : jobs[0] && String(jobs[0].id);
   const hasExecutedTests = data?.jobs.some(job => job.state === 'completed' || job.state === 'interrupted');
-  const automationTitle = hasExecutedTests ? 'Consultar Test Automatizados' : 'Ejecutar automatizados';
+  const automationTitle = hasExecutedTests ? t('workspace.automation.run.title_consult') : t('workspace.automation.run.title_run');
   const connections = data?.connections
     ? data.connections.map(item => ({ ...item, key: `connection:${item.id}` }))
     : (data?.runners || []).map(item => ({ ...item, key: `runner:${item.id}`, runnerId: item.id, isOwnConnection: false }));
@@ -134,63 +139,63 @@ export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Pro
     <Modal title={automationTitle} open={open} onCancel={() => setOpen(false)}
       width="min(1400px, 94vw)" style={{ top: 24, paddingBottom: 24 }}
       styles={{ body: { maxHeight: 'calc(100dvh - 160px)', overflowY: 'auto' } }}
-      footer={<Space><Button onClick={() => setOpen(false)}>Cerrar</Button>
+      footer={<Space><Button onClick={() => setOpen(false)}>{t('workspace.automation.run.close')}</Button>
         <Button type="primary" loading={enqueue.isPending} disabled={blocked} onClick={() => void submit()}>
-          Ejecutar {selected.length} caso{selected.length === 1 ? '' : 's'}
+          {t('workspace.automation.run.run_cases', { count: selected.length })}
         </Button></Space>}>
       <Space orientation="vertical" style={{ width: '100%' }} size="middle">
         {(section || (jobs.length ? 'history' : 'cases')) === 'cases' && <Typography.Paragraph>
-          Selecciona casos de cualquier módulo de esta ejecución.
+          {t('workspace.automation.run.select_hint')}
         </Typography.Paragraph>}
-        {hasUnsavedChanges && <Alert type="warning" title="Guarda el borrador antes de iniciar las pruebas." />}
+        {hasUnsavedChanges && <Alert type="warning" title={t('workspace.automation.run.save_draft')} />}
         {(inspection.isError || enqueue.isError || refreshError) && <Alert type="error"
           title={refreshError || errorMessage(enqueue.error || inspection.error)} />}
         <Tabs activeKey={section || (jobs.length ? 'history' : 'cases')} onChange={setSection} tabBarGutter={32}
-          items={[{ key: 'cases', label: 'Casos automatizados', children: <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <Select aria-label="Ejecutor" placeholder="Selecciona una conexión" style={{ width: '100%' }}
+          items={[{ key: 'cases', label: t('workspace.automation.run.tab_cases'), children: <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Select aria-label={t('workspace.automation.run.runner_aria')} placeholder={t('workspace.automation.run.select_connection')} style={{ width: '100%' }}
           loading={inspection.isLoading}
           value={connection?.key} onChange={key => { setConnectionKey(key); setSelected([]); requestId.current = crypto.randomUUID(); }}
           options={connections.map(item => ({ value: item.key,
-            label: item.label + (item.isOwnConnection ? ' · Tu conexión' : '') +
-              (!item.online ? ' · Ejecutor desconectado' : item.busy ? ' · Ocupado' : ' · Disponible'),
+            label: item.label + (item.isOwnConnection ? t('workspace.automation.run.own_connection') : '') +
+              (!item.online ? t('workspace.automation.run.runner_offline') : item.busy ? t('workspace.automation.run.busy') : t('workspace.automation.run.available')),
             disabled: !item.online || item.busy }))} />
         <Space orientation="vertical" style={{ width: '100%' }}>
-          <Typography.Text strong>Ambiente de las pruebas</Typography.Text>
-          <Select aria-label="Ambiente de las pruebas" value={environment} style={{ width: '100%' }}
+          <Typography.Text strong>{t('workspace.automation.run.environment')}</Typography.Text>
+          <Select aria-label={t('workspace.automation.run.environment')} value={environment} style={{ width: '100%' }}
             disabled={Boolean(active) || enqueue.isPending}
             onChange={value => { setEnvironment(value); requestId.current = crypto.randomUUID(); }}
             options={[{ value: 'local', label: 'Local' }, { value: 'test', label: 'Test' }]} />
           {runner && !environmentAvailable && <Alert type="warning"
-            title="Este ejecutor no tiene disponible el ambiente seleccionado. Actualiza el ejecutor, configura la URL del ambiente en su .env y reinicia npm run qa:runner." />}
+            title={t('workspace.automation.run.env_unavailable')} />}
         </Space>
         {data && connections.some(item => !item.online) && <Typography.Paragraph type="secondary">
-          Si tu conexión aparece con el ejecutor desconectado, inicia npm run qa:runner en tu carpeta de pruebas.
+          {t('workspace.automation.run.offline_hint')}
         </Typography.Paragraph>}
         {data && !data.runners.some(item => item.online) && <Alert type="info"
-          title="No hay ejecutores conectados. Inicia npm run qa:runner en tu carpeta de pruebas." />}
+          title={t('workspace.automation.run.no_runners')} />}
         <Card className="rounded-2xl shadow-sm border-slate-100"
           title={<div className="flex flex-col gap-1 py-2">
-            <span className="text-slate-800 font-bold">Casos automatizados</span>
-            <span className="text-xs text-slate-400 font-normal whitespace-normal">Selecciona los casos que deseas ejecutar.</span>
+            <span className="text-slate-800 font-bold">{t('workspace.automation.run.tab_cases')}</span>
+            <span className="text-xs text-slate-400 font-normal whitespace-normal">{t('workspace.automation.run.select_to_run')}</span>
           </div>}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-          <Input aria-label="Buscar por nombre del caso de prueba" placeholder="Buscar por nombre del caso de prueba"
+          <Input aria-label={t('workspace.automation.run.search')} placeholder={t('workspace.automation.run.search')}
             allowClear prefix={<SearchOutlined aria-hidden="true" />} value={caseSearch}
             style={{ flex: '1 1 240px', minWidth: 0 }}
             onChange={event => { setCaseSearch(event.target.value); setCasePage(1); }} />
-          <Select aria-label="Filtrar casos automatizados" value={caseResultFilter}
+          <Select aria-label={t('workspace.automation.run.filter_aria')} value={caseResultFilter}
             style={{ width: 280, maxWidth: '100%' }}
             onChange={value => { setCaseResultFilter(value); setCasePage(1); }}
-            options={[{ label: 'Todos los casos', value: 'all' },
-              { label: 'Fallidos de la última ejecución', value: 'latestFailed' }]} />
+            options={[{ label: t('workspace.automation.run.filter_all'), value: 'all' },
+              { label: t('workspace.automation.run.filter_failed'), value: 'latestFailed' }]} />
         </div>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-          Mostrando {filteredCases.length} de {data?.cases.length || 0} casos · {selected.length} seleccionados
-          {hiddenSelectedCount > 0 ? ` (${hiddenSelectedCount} fuera del filtro)` : ''}
+          {t('workspace.automation.run.showing', { shown: filteredCases.length, total: data?.cases.length || 0, selected: selected.length })}
+          {hiddenSelectedCount > 0 ? t('workspace.automation.run.outside_filter', { count: hiddenSelectedCount }) : ''}
         </Typography.Paragraph>
         {filteringLatest && latestFinishedJob && latestJobResults.isError && <Alert type="error"
-          title="No se pudieron consultar los últimos casos fallidos."
-          action={<Button onClick={() => void latestJobResults.refetch()}>Reintentar</Button>} />}
+          title={t('workspace.automation.run.latest_failed_error')}
+          action={<Button onClick={() => void latestJobResults.refetch()}>{t('workspace.automation.run.retry')}</Button>} />}
         <Table<RunnerCase> rowKey="caseId" className="executive-table [&_thead_th]:whitespace-nowrap"
           tableLayout="fixed" loading={inspection.isLoading || (filteringLatest && Boolean(latestFinishedJob) && latestJobResults.isPending)} scroll={{ x: 1000 }}
           dataSource={filteredCases} pagination={{ pageSize: 8, current: casePage, onChange: setCasePage }}
@@ -198,34 +203,34 @@ export function RunAutomationButton({ runId, hasUnsavedChanges, onResults }: Pro
             setSelected(keys.map(String)); requestId.current = crypto.randomUUID();
           }, getCheckboxProps: row => ({ disabled: Boolean(problem(row)) || Boolean(active) }) }}
           locale={{ emptyText: filteringLatest && !latestFinishedJob
-            ? 'No hay ejecuciones finalizadas o interrumpidas para consultar.'
-            : search || filteringLatest ? 'No hay casos que coincidan con los filtros.'
-              : 'Esta ejecución no contiene casos automatizados con Playwright.' }}
+            ? t('workspace.automation.run.empty_no_finished')
+            : search || filteringLatest ? t('workspace.automation.run.empty_filters')
+              : t('workspace.automation.run.empty_run') }}
           columns={[
-            { title: 'Caso', dataIndex: 'title', width: '32%', render: (title: string) => <Typography.Text strong>{title}</Typography.Text> },
-            { title: 'Módulo', dataIndex: 'module', width: 150, render: (module: string) => <Tag variant="filled">{module || 'Sin módulo'}</Tag> },
-            { title: 'Referencia', dataIndex: 'reference', render: (ref: string) => <Typography.Text type="secondary" style={{ fontFamily: 'monospace', fontSize: 12, overflowWrap: 'anywhere' }}>{ref || 'Sin referencia'}</Typography.Text> },
-            { title: 'Vinculación', width: 180, render: (_, row) => problem(row) ? <Tag color="red">{problem(row)}</Tag> : <Tag color="green">Válida</Tag> },
+            { title: t('workspace.automation.run.col_case'), dataIndex: 'title', width: '32%', render: (title: string) => <Typography.Text strong>{title}</Typography.Text> },
+            { title: t('workspace.automation.run.col_module'), dataIndex: 'module', width: 150, render: (module: string) => <Tag variant="filled">{module || t('workspace.automation.run.no_module')}</Tag> },
+            { title: t('workspace.automation.run.col_reference'), dataIndex: 'reference', render: (ref: string) => <Typography.Text type="secondary" style={{ fontFamily: 'monospace', fontSize: 12, overflowWrap: 'anywhere' }}>{ref || t('workspace.automation.run.no_reference')}</Typography.Text> },
+            { title: t('workspace.automation.run.col_link'), width: 180, render: (_, row) => problem(row) ? <Tag color="red">{problem(row)}</Tag> : <Tag color="green">{t('workspace.automation.run.valid')}</Tag> },
           ]} />
         </Card>
-        </Space> }, { key: 'history', label: 'Historial de ejecuciones', children: jobs.length > 0 ? <Tabs activeKey={activeJobKey} onChange={setSelectedJobId}
+        </Space> }, { key: 'history', label: t('workspace.automation.run.tab_history'), children: jobs.length > 0 ? <Tabs activeKey={activeJobKey} onChange={setSelectedJobId}
           tabBarGutter={32} destroyOnHidden style={{ minWidth: 0 }}
           items={jobs.map((job, index) => ({
-            key: String(job.id), label: `Ejecución ${totalJobs - index}`,
+            key: String(job.id), label: t('workspace.automation.run.run_label', { n: totalJobs - index }),
             children: <Card className="rounded-2xl shadow-sm border-slate-100"
               title={<div className="flex flex-col gap-1 py-2">
-                <span className="text-slate-800 font-bold">Ejecución {totalJobs - index} · {states[job.state]}</span>
-                <span className="text-xs text-slate-400 font-normal whitespace-normal">Progreso, resultados y evidencias de la ejecución.</span>
+                <span className="text-slate-800 font-bold">{t('workspace.automation.run.run_title', { n: totalJobs - index, state: stateLabel(job.state) })}</span>
+                <span className="text-xs text-slate-400 font-normal whitespace-normal">{t('workspace.automation.run.run_subtitle')}</span>
               </div>}>
           <JobProgress runId={runId} job={job} />
-          <Typography.Paragraph>Ambiente: <Tag>{job.environment === 'test' ? 'Test' : 'Local'}</Tag></Typography.Paragraph>
+          <Typography.Paragraph>{t('workspace.automation.run.environment_label')} <Tag>{job.environment === 'test' ? 'Test' : 'Local'}</Tag></Typography.Paragraph>
           {job.message && <Alert type="warning" title={job.message} />}
           {job.state === 'completed' && <Collapse ghost defaultActiveKey={['results']} items={[{
-            key: 'results', label: 'Ver resultados y capturas',
+            key: 'results', label: t('workspace.automation.run.view_results'),
             children: <JobResults runId={runId} jobId={job.id} executionNumber={totalJobs - index} />,
           }]} />}
         </Card>,
-          }))} /> : <Empty description="Aún no hay ejecuciones automatizadas." /> }]} />
+          }))} /> : <Empty description={t('workspace.automation.run.no_runs')} /> }]} />
       </Space>
     </Modal>
   </>;

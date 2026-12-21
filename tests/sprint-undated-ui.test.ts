@@ -6,6 +6,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import dayjs from 'dayjs';
 import ts from 'typescript';
+import i18n from './support/spanishI18n';
+import { formatShortDate } from '../src/modules/settings/utils/formatShortDate';
 
 // Execute declarations from the real components, without hooks, services or a DOM.
 function sourceFor(component: string) {
@@ -31,7 +33,7 @@ function evaluate(expression: string, context: Record<string, unknown> = {}) {
   return runInNewContext(code, {
     React, dayjs, Text: 'span', Space: 'span', Button: 'button',
     CalendarOutlined: () => null, EditOutlined: () => null,
-    getStatusTag: () => null, isViewer: false, ...context,
+    getStatusTag: () => null, isViewer: false, t: i18n.t.bind(i18n), formatShortDate, ...context,
   });
 }
 const undated = { id: 'sprint-imported', name: 'Sprint imported', projectId: 'project', startDate: '', endDate: '', status: 'Planeado' };

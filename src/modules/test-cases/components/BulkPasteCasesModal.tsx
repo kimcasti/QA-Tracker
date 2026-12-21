@@ -1,5 +1,6 @@
 import { caseTypeOptions } from '../utils/caseAuthoring';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -18,7 +19,8 @@ import {
   Typography,
   message,
 } from 'antd';
-import { Priority, TestType, type TestCase } from '../../../types';
+import { Priority, type TestCase } from '../../../types';
+import { labelTestType } from '../../../i18n/labels';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import {
   countSteps,
@@ -31,37 +33,6 @@ import {
 } from '../utils/bulkPaste';
 import type { BatchResult } from '../utils/saveBatch';
 
-const labels = {
-  title: 'Título',
-  description: 'Descripción',
-  preconditions: 'Precondiciones',
-  testSteps: 'Pasos de prueba',
-  expectedResult: 'Resultado esperado',
-};
-const priorityLabels = {
-  [Priority.CRITICAL]: 'Crítica',
-  [Priority.HIGH]: 'Alta',
-  [Priority.MEDIUM]: 'Media',
-  [Priority.LOW]: 'Baja',
-};
-const example = `Título:
-Registro exitoso de una institución
-
-Descripción:
-Verificar que el usuario pueda registrar correctamente una institución.
-
-Precondiciones:
-- El usuario inició sesión.
-- Tiene permisos para crear instituciones.
-
-Pasos de prueba:
-1. Acceder al módulo de Instituciones.
-2. Hacer clic en Crear.
-3. Completar los campos requeridos.
-4. Hacer clic en Guardar.
-
-Resultado esperado:
-La institución se registra correctamente y aparece en el listado.`;
 
 type Props = {
   projectId: string;
@@ -80,6 +51,21 @@ export function BulkPasteCasesModal({
   onClose,
   onSave,
 }: Props) {
+  const { t } = useTranslation();
+  const labels = {
+    title: t('planning.bulkPaste.field.title'),
+    description: t('planning.bulkPaste.field.description'),
+    preconditions: t('planning.bulkPaste.field.preconditions'),
+    testSteps: t('planning.bulkPaste.field.testSteps'),
+    expectedResult: t('planning.bulkPaste.field.expectedResult'),
+  };
+  const priorityLabels = {
+    [Priority.CRITICAL]: t('planning.bulkPaste.priority.critical'),
+    [Priority.HIGH]: t('planning.bulkPaste.priority.high'),
+    [Priority.MEDIUM]: t('planning.bulkPaste.priority.medium'),
+    [Priority.LOW]: t('planning.bulkPaste.priority.low'),
+  };
+  const example = t('planning.bulkPaste.example');
   const [source, setSource] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [collapsedIds, setCollapsedIds] = useState<string[]>([]);
@@ -95,7 +81,7 @@ export function BulkPasteCasesModal({
   const highestSavedOrder = useRef(-1);
   const [modal, contextHolder] = Modal.useModal();
   const selected = drafts.filter(draft => draft.selected && !draft.created);
-  const createLabel = `Crear ${selected.length} ${selected.length === 1 ? 'caso de prueba' : 'casos de prueba'}`;
+  const createLabel = t('planning.bulkPaste.create', { count: selected.length });
   const hasCreated = drafts.some(draft => draft.created);
   const patch = (id: string, changes: Partial<Draft>) => {
     setEdited(true);
@@ -107,10 +93,10 @@ export function BulkPasteCasesModal({
     if (busy.current) return;
     if (source.trim() && (!drafts.length || drafts.some(draft => !draft.created))) {
       modal.confirm({
-        title: '¿Descartar los casos sin guardar?',
-        content: 'Los casos ya creados se conservarán.',
-        okText: 'Descartar',
-        cancelText: 'Seguir revisando',
+        title: t('planning.bulkPaste.discard.title'),
+        content: t('planning.bulkPaste.discard.content'),
+        okText: t('planning.bulkPaste.discard.ok'),
+        cancelText: t('planning.bulkPaste.discard.cancel'),
         onOk: onClose,
       });
     } else onClose();
@@ -126,16 +112,16 @@ export function BulkPasteCasesModal({
       setFeedback(
         result.drafts.length
           ? ''
-          : 'No se detectaron casos. Inicia cada caso con el encabezado Título:.',
+          : t('planning.bulkPaste.feedback.noCases'),
       );
       setReview(result.drafts.length > 0);
     };
     if (edited)
       modal.confirm({
-        title: '¿Reemplazar la vista previa?',
-        content: 'Se perderán las ediciones y selecciones realizadas.',
-        okText: 'Reprocesar',
-        cancelText: 'Cancelar',
+        title: t('planning.bulkPaste.reprocess.title'),
+        content: t('planning.bulkPaste.reprocess.content'),
+        okText: t('planning.bulkPaste.reprocess.ok'),
+        cancelText: t('planning.bulkPaste.reprocess.cancel'),
         onOk: run,
       });
     else run();
@@ -146,9 +132,7 @@ export function BulkPasteCasesModal({
     if (selected.some(draft => draftErrors(draft).length)) {
       const invalidIds = new Set(selected.filter(draft => draftErrors(draft).length).map(draft => draft.id));
       setCollapsedIds(previous => previous.filter(id => !invalidIds.has(id)));
-      setFeedback(
-        'Completa los campos obligatorios de los casos seleccionados antes de continuar.',
-      );
+      setFeedback(t('planning.bulkPaste.feedback.requiredFields'));
       return;
     }
     busy.current = true;
@@ -181,20 +165,16 @@ export function BulkPasteCasesModal({
       if (result.failed) {
         const failed = drafts.find(draft => draft.id === result.failed!.localId);
         setFeedback(
-          `${result.confirmed.length} casos creados. No se pudo confirmar el caso ${failed?.number}: ${result.failed.message}${result.failed.ambiguous ? ' La respuesta es incierta. Cierra este modal y verifica el listado antes de volver a intentar crear los pendientes.' : ' Corrige el problema y continúa con los pendientes.'}`,
+          `${t('planning.bulkPaste.feedback.failedCase', { count: result.confirmed.length, number: failed?.number, message: result.failed.message })} ${result.failed.ambiguous ? t('planning.bulkPaste.feedback.failedAmbiguous') : t('planning.bulkPaste.feedback.failedFix')}`,
         );
         if (result.failed.ambiguous) setUncertainId(result.failed.localId);
       } else if (updated.every(draft => draft.created)) {
-        message.success(
-          `${result.confirmed.length} ${result.confirmed.length === 1 ? 'caso de prueba creado' : 'casos de prueba creados'}`,
-        );
+        message.success(t('planning.bulkPaste.feedback.created', { count: result.confirmed.length }));
         onClose();
-      } else setFeedback(`${result.confirmed.length} casos creados. Quedan casos sin seleccionar.`);
+      } else setFeedback(t('planning.bulkPaste.feedback.createdPending', { count: result.confirmed.length }));
     } catch {
       setUncertainId(selected[0].id);
-      setFeedback(
-        'No se pudo confirmar el resultado del guardado. Cierra este modal y verifica el listado antes de reintentar.',
-      );
+      setFeedback(t('planning.bulkPaste.feedback.uncertain'));
     } finally {
       busy.current = false;
       setSaving(false);
@@ -204,7 +184,7 @@ export function BulkPasteCasesModal({
   return (
     <Modal
       open
-      title="Pegar casos en bloque"
+      title={t('planning.bulkPaste.title')}
       width={960}
       onCancel={close}
       mask={{ closable: false }}
@@ -212,11 +192,11 @@ export function BulkPasteCasesModal({
       closable={!saving}
       footer={[
         <Button key="cancel" disabled={saving} onClick={close}>
-          Cerrar
+          {t('planning.bulkPaste.close')}
         </Button>,
         review ? (
           <Button key="back" disabled={saving} onClick={() => setReview(false)}>
-            Ver contenido original
+            {t('planning.bulkPaste.viewOriginal')}
           </Button>
         ) : null,
         review ? (
@@ -237,12 +217,12 @@ export function BulkPasteCasesModal({
             disabled={!source.trim() || hasCreated || !!uncertainId}
             onClick={process}
           >
-            Procesar casos
+            {t('planning.bulkPaste.process')}
           </Button>
         ),
         !review && drafts.length ? (
           <Button key="review" onClick={() => setReview(true)}>
-            Volver a la revisión
+            {t('planning.bulkPaste.backToReview')}
           </Button>
         ) : null,
       ]}
@@ -250,15 +230,15 @@ export function BulkPasteCasesModal({
       {contextHolder}
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Text type="secondary">
-          Los casos se crearán en {functionalityName}.
+          {t('planning.bulkPaste.willCreateIn', { name: functionalityName })}
         </Typography.Text>
         <Steps
           size="small"
           current={saving ? 2 : review ? 1 : 0}
           items={[
-            { title: 'Pegar contenido' },
-            { title: 'Revisar casos detectados' },
-            { title: 'Crear casos' },
+            { title: t('planning.bulkPaste.step.paste') },
+            { title: t('planning.bulkPaste.step.review') },
+            { title: t('planning.bulkPaste.step.create') },
           ]}
         />
         {feedback && <Alert role="alert" type="info" showIcon title={feedback} />}
@@ -274,11 +254,10 @@ export function BulkPasteCasesModal({
         {!review ? (
           <>
             <Typography.Paragraph>
-              Pega aquí uno o varios casos de prueba. El sistema identificará y separará
-              automáticamente cada caso.
+              {t('planning.bulkPaste.pasteHelp')}
             </Typography.Paragraph>
             <Input.TextArea
-              aria-label="Contenido de los casos"
+              aria-label={t('planning.bulkPaste.sourceLabel')}
               value={source}
               onChange={event => setSource(event.target.value)}
               rows={16}
@@ -287,14 +266,14 @@ export function BulkPasteCasesModal({
             {(hasCreated || uncertainId) && (
               <Alert
                 type="info"
-                title="El contenido original queda disponible para consulta. Continúa con los pendientes desde la revisión."
+                title={t('planning.bulkPaste.sourceKept')}
               />
             )}
             <Collapse
               items={[
                 {
                   key: 'example',
-                  label: 'Ver ejemplo del formato',
+                  label: t('planning.bulkPaste.exampleToggle'),
                   children: <pre style={{ whiteSpace: 'pre-wrap' }}>{example}</pre>,
                 },
               ]}
@@ -321,7 +300,7 @@ export function BulkPasteCasesModal({
                 );
               }}
             >
-              Seleccionar todos los pendientes
+              {t('planning.bulkPaste.selectAllPending')}
             </Checkbox>
             {drafts.map(draft => {
               const errors =
@@ -332,20 +311,20 @@ export function BulkPasteCasesModal({
               const tagClassName = '!m-0 !border-0 !bg-transparent !px-1 !py-0 !text-[11px] !leading-5 !text-slate-500';
               const detectionTags = (
                 <div className="flex min-w-0 flex-wrap items-center gap-1">
-                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'description') ? 'Descripción detectada' : 'Sin descripción'}>
-                    Descripción {draftHasContent(draft, 'description') ? <CheckOutlined aria-hidden="true" /> : '—'}
+                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'description') ? t('planning.bulkPaste.tag.descriptionFound') : t('planning.bulkPaste.tag.descriptionMissing')}>
+                    {labels.description} {draftHasContent(draft, 'description') ? <CheckOutlined aria-hidden="true" /> : '—'}
                   </Tag>
-                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'preconditions') ? 'Precondiciones detectadas' : 'Sin precondiciones'}>
-                    Precondiciones {draftHasContent(draft, 'preconditions') ? <CheckOutlined aria-hidden="true" /> : '—'}
+                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'preconditions') ? t('planning.bulkPaste.tag.preconditionsFound') : t('planning.bulkPaste.tag.preconditionsMissing')}>
+                    {labels.preconditions} {draftHasContent(draft, 'preconditions') ? <CheckOutlined aria-hidden="true" /> : '—'}
                   </Tag>
-                  <Tag className={tagClassName} aria-label={steps ? `${steps} pasos identificados` : draftHasContent(draft, 'testSteps') ? 'Pasos detectados' : 'Sin pasos'}>
-                    {steps ? `${steps} pasos` : 'Pasos'} {draftHasContent(draft, 'testSteps') ? <CheckOutlined aria-hidden="true" /> : '—'}
+                  <Tag className={tagClassName} aria-label={steps ? t('planning.bulkPaste.tag.stepsCounted', { count: steps }) : draftHasContent(draft, 'testSteps') ? t('planning.bulkPaste.tag.stepsFound') : t('planning.bulkPaste.tag.stepsMissing')}>
+                    {steps ? t('planning.bulkPaste.tag.stepsShort', { count: steps }) : t('planning.bulkPaste.tag.stepsLabel')} {draftHasContent(draft, 'testSteps') ? <CheckOutlined aria-hidden="true" /> : '—'}
                   </Tag>
-                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'expectedResult') ? 'Resultado esperado detectado' : 'Sin resultado esperado'}>
-                    Resultado esperado {draftHasContent(draft, 'expectedResult') ? <CheckOutlined aria-hidden="true" /> : '—'}
+                  <Tag className={tagClassName} aria-label={draftHasContent(draft, 'expectedResult') ? t('planning.bulkPaste.tag.expectedFound') : t('planning.bulkPaste.tag.expectedMissing')}>
+                    {labels.expectedResult} {draftHasContent(draft, 'expectedResult') ? <CheckOutlined aria-hidden="true" /> : '—'}
                   </Tag>
                   <Tag className={tagClassName}>
-                    {draft.testType}
+                    {labelTestType(draft.testType, t)}
                   </Tag>
                   <Tag className={tagClassName}>
                     {priorityLabels[draft.priority]}
@@ -359,7 +338,7 @@ export function BulkPasteCasesModal({
                   title={
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pr-2">
                       <span className="text-sm font-semibold text-slate-800">
-                        Caso {draft.number} — {draft.title || 'Sin título'}
+                        {t('planning.bulkPaste.caseHeading', { number: draft.number, title: draft.title || t('planning.bulkPaste.untitled') })}
                       </span>
                       {detectionTags}
                     </div>
@@ -369,7 +348,7 @@ export function BulkPasteCasesModal({
                     <Button
                       type="text"
                       icon={collapsed ? <DownOutlined /> : <UpOutlined />}
-                      aria-label={`${collapsed ? 'Expandir' : 'Colapsar'} caso ${draft.number}`}
+                      aria-label={t(collapsed ? 'planning.bulkPaste.expandCase' : 'planning.bulkPaste.collapseCase', { number: draft.number })}
                       aria-expanded={!collapsed}
                       aria-controls={`${draft.id}-content`}
                       onClick={() => setCollapsedIds(previous => collapsed
@@ -385,10 +364,10 @@ export function BulkPasteCasesModal({
                         checked={draft.selected}
                         onChange={event => patch(draft.id, { selected: event.target.checked })}
                       >
-                        Seleccionar caso {draft.number}
+                        {t('planning.bulkPaste.selectCase', { number: draft.number })}
                       </Checkbox>
                       {draft.created ? (
-                        <Tag color="green">Creado</Tag>
+                        <Tag color="green">{t('planning.bulkPaste.created')}</Tag>
                       ) : (
                         <Button
                           danger
@@ -398,7 +377,7 @@ export function BulkPasteCasesModal({
                             setDrafts(previous => previous.filter(item => item.id !== draft.id));
                           }}
                         >
-                          Eliminar caso {draft.number}
+                          {t('planning.bulkPaste.deleteCase', { number: draft.number })}
                         </Button>
                       )}
                     </Space>
@@ -418,7 +397,7 @@ export function BulkPasteCasesModal({
                           validateStatus={invalid ? 'error' : undefined}
                           help={
                             invalid
-                              ? <span id={`${id}-error`}>El caso {draft.number} no tiene {label.toLowerCase()}. Complétalo antes de continuar.</span>
+                              ? <span id={`${id}-error`}>{t('planning.bulkPaste.fieldMissing', { number: draft.number, field: label.toLowerCase() })}</span>
                               : undefined
                           }
                         >
@@ -440,7 +419,7 @@ export function BulkPasteCasesModal({
                               disabled={disabled}
                               showMarkers={false}
                               showImageUpload={false}
-                              placeholder={`Escribe ${label.toLowerCase()}...`}
+                              placeholder={t('planning.bulkPaste.fieldPlaceholder', { field: label.toLowerCase() })}
                               autoSize
                               onChange={value => {
                                 setEdited(true);
@@ -454,18 +433,18 @@ export function BulkPasteCasesModal({
                       );
                     })}
                     <Space wrap>
-                      <span>Tipo de prueba</span>
+                      <span>{t('planning.bulkPaste.testType')}</span>
                       <Select
-                        aria-label={`Tipo de prueba del caso ${draft.number}`}
+                        aria-label={t('planning.bulkPaste.testTypeOfCase', { number: draft.number })}
                         disabled={disabled}
                         value={draft.testType}
                         style={{ minWidth: 150 }}
-                        options={caseTypeOptions()}
+                        options={caseTypeOptions(undefined, t)}
                         onChange={testType => patch(draft.id, { testType })}
                       />
-                      <span>Prioridad</span>
+                      <span>{t('planning.bulkPaste.priority.label')}</span>
                       <Select
-                        aria-label={`Prioridad del caso ${draft.number}`}
+                        aria-label={t('planning.bulkPaste.priorityOfCase', { number: draft.number })}
                         disabled={disabled}
                         value={draft.priority}
                         style={{ minWidth: 120 }}
@@ -483,7 +462,7 @@ export function BulkPasteCasesModal({
             {!drafts.length && (
               <Alert
                 type="info"
-                title="No quedan casos. Vuelve al contenido original para procesar otro bloque."
+                title={t('planning.bulkPaste.noCasesLeft')}
               />
             )}
           </>

@@ -1,6 +1,9 @@
 import VoiceTextArea from './VoiceTextArea';
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { labelAutomationStatus, labelAutomationType, labelDeliveryUnitStatus, labelDeliveryUnitType, labelPriority, labelTestType } from '../i18n/labels';
 import { JiraAccountSettings } from '../modules/jira/components/JiraAccountSettings';
 import { JiraProjectSettings } from '../modules/jira/components/JiraProjectSettings';
 import {
@@ -50,7 +53,7 @@ import {
   type SettingsSectionKey,
 } from './guides/settingsSections';
 import { useProjects } from '../modules/projects/hooks/useProjects';
-import { deliveryActivityCategoryOptions } from '../modules/delivery-activity-templates/constants/categories';
+import { deliveryActivityCategoryOptions, labelDeliveryActivityCategory } from '../modules/delivery-activity-templates/constants/categories';
 import { useDeliveryActivityTemplates } from '../modules/delivery-activity-templates/hooks/useDeliveryActivityTemplates';
 import { useDeliveryUnits } from '../modules/delivery-units/hooks/useDeliveryUnits';
 import { ProjectProposalManager } from '../modules/project-proposals/components/ProjectProposalManager';
@@ -71,6 +74,7 @@ import { useSprints } from '../modules/settings/hooks/useSprints';
 import { useTestCaseTemplates } from '../modules/test-case-templates/hooks/useTestCaseTemplates';
 import { caseTypeOptions, normalizeCaseType, caseToolOptions, validatedCaseTool } from '../modules/test-cases/utils/caseAuthoring';
 import { buildModuleDeletionDescription, countFunctionalitiesInModule } from '../modules/settings/utils/moduleDeletion';
+import { formatShortDate } from '../modules/settings/utils/formatShortDate';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import {
   AutomationStatus,
@@ -107,41 +111,32 @@ const templateAutomationTypeOptions = Object.values(AutomationType);
 const deliveryUnitTypeOptions = Object.values(DeliveryUnitType);
 const deliveryUnitStatusOptions = Object.values(DeliveryUnitStatus);
 
-const tabLabelMap: Record<SettingsTabKey, string> = {
-  integrations: 'Integración',
-  sprints: 'Sprint',
-  roles: 'Rol',
-  modules: 'Módulo',
-  templates: 'Plantilla',
-  proposal: 'Propuesta',
+// Los valores del estado del sprint son los que se guardan en la base: solo cambia la etiqueta.
+const SPRINT_STATUS_KEYS: Record<string, string> = {
+  Planeado: 'settings.sprint_status.planned',
+  'En Progreso': 'settings.sprint_status.in_progress',
+  Completado: 'settings.sprint_status.completed',
 };
 
-function formatDeliveryUnitType(type: DeliveryUnitType) {
-  const labels: Record<DeliveryUnitType, string> = {
-    [DeliveryUnitType.PHASE]: 'Fase',
-    [DeliveryUnitType.SERVICE]: 'Servicio',
-    [DeliveryUnitType.MAINTENANCE]: 'Mantenimiento',
-    [DeliveryUnitType.SUPPORT]: 'Soporte',
-    [DeliveryUnitType.MILESTONE]: 'Hito',
-    [DeliveryUnitType.OTHER]: 'Otro',
-  };
-
-  return labels[type] || 'Otro';
+function labelSprintStatus(value: string | undefined, t: TFunction) {
+  const key = value ? SPRINT_STATUS_KEYS[value] : undefined;
+  return key ? t(key) : value || '';
 }
 
-function formatDeliveryUnitStatus(status: DeliveryUnitStatus) {
-  const labels: Record<DeliveryUnitStatus, string> = {
-    [DeliveryUnitStatus.PLANNED]: 'Planeada',
-    [DeliveryUnitStatus.IN_PROGRESS]: 'En progreso',
-    [DeliveryUnitStatus.COMPLETED]: 'Completada',
-    [DeliveryUnitStatus.PAUSED]: 'Pausada',
-    [DeliveryUnitStatus.CANCELLED]: 'Cancelada',
-  };
+const SPRINT_STATUS_VALUES = Object.keys(SPRINT_STATUS_KEYS);
 
-  return labels[status] || 'Planeada';
+function formatDeliveryUnitType(type: DeliveryUnitType, t: TFunction) {
+  return labelDeliveryUnitType(Object.values(DeliveryUnitType).includes(type) ? type : DeliveryUnitType.OTHER, t);
 }
 
-function renderDeliveryUnitStatusTag(status: DeliveryUnitStatus) {
+function formatDeliveryUnitStatus(status: DeliveryUnitStatus, t: TFunction) {
+  return labelDeliveryUnitStatus(
+    Object.values(DeliveryUnitStatus).includes(status) ? status : DeliveryUnitStatus.PLANNED,
+    t,
+  );
+}
+
+function renderDeliveryUnitStatusTag(status: DeliveryUnitStatus, t: TFunction) {
   const colorMap: Record<DeliveryUnitStatus, string> = {
     [DeliveryUnitStatus.PLANNED]: 'default',
     [DeliveryUnitStatus.IN_PROGRESS]: 'blue',
@@ -152,12 +147,13 @@ function renderDeliveryUnitStatusTag(status: DeliveryUnitStatus) {
 
   return (
     <Tag color={colorMap[status]} className="rounded-full border-none px-3 py-0.5 font-medium">
-      {formatDeliveryUnitStatus(status)}
+      {formatDeliveryUnitStatus(status, t)}
     </Tag>
   );
 }
 
 const Settings: React.FC<SettingsProps> = ({ projectId }) => {
+  const { t } = useTranslation();
   const { isViewer, canManageProposals } = useWorkspaceAccess();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -359,18 +355,17 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         editingItem ? { originalAutomationStatus: deriveAutomationStatus(editingItem as TestCaseTemplate) } : undefined);
     }
 
-    const isMasculineLabel = activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules';
     try {
       if (activeTab === 'sprints') await saveSprint(payload);
       else if (activeTab === 'roles') await saveRole(payload);
       else if (activeTab === 'modules') await saveModule(payload);
       else if (activeTab === 'templates') await saveTemplate(payload);
 
-      message.success(`${tabLabelMap[activeTab]} ${isMasculineLabel ? 'guardado' : 'guardada'} con éxito`);
+      message.success(t(`settings.${activeTab}.saved`));
       closeModal();
     } catch (error) {
       console.error(`Error saving ${activeTab}:`, error);
-      message.error(`No se pudo guardar ${isMasculineLabel ? 'el' : 'la'} ${tabLabelMap[activeTab].toLowerCase()}`);
+      message.error(t(`settings.${activeTab}.save_failed`));
     }
   };
 
@@ -381,10 +376,10 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       else if (activeTab === 'modules') await deleteModule(id);
       else if (activeTab === 'templates') await deleteTemplate(id);
 
-      message.success('Eliminado con éxito');
+      message.success(t('settings.deleted'));
     } catch (error) {
       console.error(`Error deleting ${activeTab}:`, error);
-      message.error('No se pudo eliminar el registro');
+      message.error(t('settings.delete_failed'));
     }
   };
 
@@ -413,12 +408,12 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             : editingDeliveryUnit?.sortOrder ?? deliveryUnits.length,
         activityIds: Array.isArray(values.activityIds) ? values.activityIds : [],
       });
-      message.success('Unidad de entrega guardada con éxito');
+      message.success(t('settings.units.saved'));
       closeDeliveryUnitModal();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Delivery unit save failed:', error);
-      message.error('No se pudo guardar la unidad de entrega.');
+      message.error(t('settings.units.save_failed'));
     }
   };
 
@@ -433,12 +428,12 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         category: String(values.category || '').trim(),
         isActive: values.isActive !== false,
       });
-      message.success('Actividad operativa guardada con éxito');
+      message.success(t('settings.activities.saved'));
       closeDeliveryActivityModal();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Delivery activity save failed:', error);
-      message.error('No se pudo guardar la actividad operativa.');
+      message.error(t('settings.activities.save_failed'));
     }
   };
 
@@ -447,10 +442,10 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
     try {
       await deleteDeliveryUnit(item.documentId);
-      message.success('Unidad de entrega eliminada');
+      message.success(t('settings.units.deleted'));
     } catch (error) {
       console.error('Delivery unit delete failed:', error);
-      message.error('No se pudo eliminar la unidad de entrega.');
+      message.error(t('settings.units.delete_failed'));
     }
   };
 
@@ -459,10 +454,10 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
     try {
       await deleteDeliveryActivityTemplate(item.documentId);
-      message.success('Actividad operativa eliminada');
+      message.success(t('settings.activities.deleted'));
     } catch (error) {
       console.error('Delivery activity delete failed:', error);
-      message.error('No se pudo eliminar la actividad operativa.');
+      message.error(t('settings.activities.delete_failed'));
     }
   };
 
@@ -474,6 +469,9 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       template.name.toLowerCase().includes(normalizedDeliveryActivitySearch) ||
       String(template.category || '')
         .toLowerCase()
+        .includes(normalizedDeliveryActivitySearch) ||
+      labelDeliveryActivityCategory(template.category)
+        .toLowerCase()
         .includes(normalizedDeliveryActivitySearch);
 
     const matchesCategory =
@@ -484,25 +482,30 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const sprintColumns = [
     {
-      title: 'NOMBRE',
+      title: t('settings.columns.name'),
       dataIndex: 'name',
       key: 'name',
       render: (text: string) => <Text strong>{text}</Text>,
     },
     {
-      title: 'PERIODO',
+      title: t('settings.columns.period'),
       key: 'period',
       render: (_: unknown, record: Sprint) => (
         <Text type="secondary">
           {record.startDate && record.endDate
-            ? `${dayjs(record.startDate).format('DD/MM/YYYY')} - ${dayjs(record.endDate).format('DD/MM/YYYY')}`
-            : 'Fechas pendientes'}
+            ? `${formatShortDate(record.startDate)} - ${formatShortDate(record.endDate)}`
+            : t('settings.sprints.dates_pending')}
         </Text>
       ),
     },
-    { title: 'ESTADO', dataIndex: 'status', key: 'status' },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.status'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (value: string) => labelSprintStatus(value, t),
+    },
+    {
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: Sprint) => (
         <Space>
@@ -516,21 +519,21 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const roleColumns = [
     {
-      title: 'NOMBRE DEL ROL',
+      title: t('settings.columns.role_name'),
       dataIndex: 'name',
       key: 'name',
       render: (text: string) => <Text strong>{text}</Text>,
     },
-    { title: 'DESCRIPCIÓN', dataIndex: 'description', key: 'description' },
+    { title: t('settings.columns.description'), dataIndex: 'description', key: 'description' },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: Role) => (
         <Space>
           {!isViewer ? (
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
-              <Popconfirm title="Eliminar rol?" onConfirm={() => handleDelete(record.id)}>
+              <Popconfirm title={t('settings.roles.delete_confirm')} onConfirm={() => handleDelete(record.id)}>
                 <Button type="text" danger icon={<DeleteOutlined />} />
               </Popconfirm>
             </>
@@ -542,14 +545,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const moduleColumns = [
     {
-      title: 'NOMBRE DEL MÓDULO',
+      title: t('settings.columns.module_name'),
       dataIndex: 'name',
       key: 'name',
       render: (text: string) => <Text strong>{text}</Text>,
     },
-    { title: 'DESCRIPCIÓN', dataIndex: 'description', key: 'description' },
+    { title: t('settings.columns.description'), dataIndex: 'description', key: 'description' },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: Module) => (
         <Space>
@@ -557,13 +560,13 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
               <Popconfirm
-                title="¿Eliminar el módulo?"
+                title={t('settings.modules.delete_confirm')}
                 description={buildModuleDeletionDescription(
                   countFunctionalitiesInModule(record.name, functionalitiesFailed ? null : projectFunctionalities),
                 )}
-                okText="Eliminar"
+                okText={t('common.delete')}
                 okButtonProps={{ danger: true }}
-                cancelText="Cancelar"
+                cancelText={t('common.cancel')}
                 onConfirm={() => handleDelete(record.id)}
               >
                 <Button type="text" danger icon={<DeleteOutlined />} />
@@ -577,31 +580,32 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const templateColumns = [
     {
-      title: 'NOMBRE DE LA PLANTILLA',
+      title: t('settings.columns.template_name'),
       dataIndex: 'name',
       key: 'name',
       render: (text: string) => <Text strong>{text}</Text>,
     },
     {
-      title: 'MÓDULO',
+      title: t('settings.columns.module'),
       dataIndex: 'moduleName',
       key: 'moduleName',
-      render: (text: string) => <Text>{text || 'Sin modulo'}</Text>,
+      render: (text: string) => <Text>{text || t('settings.templates.no_module')}</Text>,
     },
     {
-      title: 'TIPO',
+      title: t('settings.columns.type'),
       dataIndex: 'testType',
       key: 'testType',
+      render: (value: string) => labelTestType(value, t),
     },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: TestCaseTemplate) => (
         <Space>
           {!isViewer ? (
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenModal(record)} />
-              <Popconfirm title="Eliminar plantilla?" onConfirm={() => handleDelete(record.id)}>
+              <Popconfirm title={t('settings.templates.delete_confirm')} onConfirm={() => handleDelete(record.id)}>
                 <Button type="text" danger icon={<DeleteOutlined />} />
               </Popconfirm>
             </>
@@ -613,13 +617,13 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const deliveryUnitColumns = [
     {
-      title: 'NOMBRE',
+      title: t('settings.columns.name'),
       dataIndex: 'name',
       key: 'name',
       render: (text: string) => <Text strong>{text}</Text>,
     },
     {
-      title: 'PROPUESTA',
+      title: t('settings.columns.proposal'),
       dataIndex: 'proposalName',
       key: 'proposalName',
       render: (_: string, record: DeliveryUnit) =>
@@ -627,25 +631,25 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           <div>
             <Text strong>{record.proposalName}</Text>
             <Text className="mt-1 block text-xs text-slate-500">
-              {record.proposalOwner || 'Sin responsable'}
+              {record.proposalOwner || t('settings.units.no_owner')}
             </Text>
           </div>
         ) : (
-          <Text type="secondary">Sin propuesta</Text>
+          <Text type="secondary">{t('settings.units.no_proposal')}</Text>
         ),
     },
     {
-      title: 'TIPO',
+      title: t('settings.columns.type'),
       dataIndex: 'type',
       key: 'type',
       render: (value: DeliveryUnitType) => (
         <Tag className="rounded-full border-none bg-slate-100 px-3 py-0.5 text-slate-600">
-          {formatDeliveryUnitType(value)}
+          {formatDeliveryUnitType(value, t)}
         </Tag>
       ),
     },
     {
-      title: 'PERIODO / FECHAS',
+      title: t('settings.columns.period_dates'),
       key: 'period',
       render: (_: unknown, record: DeliveryUnit) => {
         if (record.periodLabel?.trim()) {
@@ -655,28 +659,28 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         if (record.startDate || record.estimatedEndDate) {
           return (
             <Text>
-              {(record.startDate && dayjs(record.startDate).format('DD/MM/YYYY')) || '-'} -{' '}
-              {(record.estimatedEndDate && dayjs(record.estimatedEndDate).format('DD/MM/YYYY')) || '-'}
+              {(record.startDate && formatShortDate(record.startDate)) || '-'} -{' '}
+              {(record.estimatedEndDate && formatShortDate(record.estimatedEndDate)) || '-'}
             </Text>
           );
         }
 
-        return <Text type="secondary">Sin periodo</Text>;
+        return <Text type="secondary">{t('settings.units.no_period')}</Text>;
       },
     },
     {
-      title: 'ACTIVIDADES',
+      title: t('settings.columns.activities'),
       key: 'activities',
       render: (_: unknown, record: DeliveryUnit) => (
         <Tag className="rounded-full border-none bg-qa-accent-soft px-3 py-0.5 text-qa-primary">
           {Array.isArray(record.activities) && record.activities.length > 0
-            ? `${record.activities.length} seleccionada(s)`
-            : 'Sin actividades'}
+            ? t('settings.units.activities_selected', { count: record.activities.length })
+            : t('settings.units.no_activities')}
         </Tag>
       ),
     },
     {
-      title: 'MONTO',
+      title: t('settings.columns.amount'),
       dataIndex: 'amount',
       key: 'amount',
       render: (value: number | undefined, record: DeliveryUnit) =>
@@ -692,7 +696,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         ),
     },
     {
-      title: 'ESTADO',
+      title: t('settings.columns.status'),
       dataIndex: 'status',
       key: 'status',
       render: (value: DeliveryUnitStatus, record: DeliveryUnit) => {
@@ -710,7 +714,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           : null;
         return (
           <Space size={6}>
-            {renderDeliveryUnitStatusTag(value)}
+            {renderDeliveryUnitStatusTag(value, t)}
             {mismatch ? (
               <Tooltip title={mismatch}>
                 <WarningOutlined className="text-amber-500" aria-label={mismatch} />
@@ -721,7 +725,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       },
     },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: DeliveryUnit) => (
         <Space>
@@ -729,7 +733,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => handleOpenDeliveryUnitModal(record)} />
               <Popconfirm
-                title="Eliminar unidad de entrega?"
+                title={t('settings.units.delete_confirm')}
                 onConfirm={() => void handleDeleteDeliveryUnit(record)}
               >
                 <Button type="text" danger icon={<DeleteOutlined />} />
@@ -743,7 +747,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
   const deliveryActivityColumns = [
     {
-      title: 'NOMBRE',
+      title: t('settings.columns.name'),
       dataIndex: 'name',
       key: 'name',
       render: (_: string, record: DeliveryActivityTemplate) => (
@@ -753,14 +757,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           </Text>
           <div className="mt-2">
             <Tag className="rounded-full border-none bg-slate-100 px-3 py-1 text-xs text-slate-600">
-              {record.category?.trim() || 'Sin categoría'}
+              {labelDeliveryActivityCategory(record.category?.trim()) || t('settings.activities.no_category')}
             </Tag>
           </div>
         </div>
       ),
     },
     {
-      title: 'ESTADO',
+      title: t('settings.columns.status'),
       dataIndex: 'isActive',
       key: 'isActive',
       render: (value: boolean) => (
@@ -768,12 +772,12 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           color={value ? 'green' : 'default'}
           className="rounded-full border-none px-3 py-0.5 font-medium"
         >
-          {value ? 'Activa' : 'Inactiva'}
+          {value ? t('settings.activities.active') : t('settings.activities.inactive')}
         </Tag>
       ),
     },
     {
-      title: 'ACCIONES',
+      title: t('settings.columns.actions'),
       key: 'actions',
       render: (_: unknown, record: DeliveryActivityTemplate) => (
         <Space>
@@ -785,7 +789,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                 onClick={() => handleOpenDeliveryActivityModal(record)}
               />
               <Popconfirm
-                title="Eliminar actividad operativa?"
+                title={t('settings.activities.delete_confirm')}
                 onConfirm={() => void handleDeleteDeliveryActivity(record)}
               >
                 <Button type="text" danger icon={<DeleteOutlined />} />
@@ -809,11 +813,11 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   });
   const showSetupCard = setupDataLoaded && !setupChecklist.isSetupComplete;
   const setupActionLabels: Record<ProjectSetupItemKey, string> = {
-    context: 'Ir a Contexto',
-    sprints: 'Crear sprints',
-    modules: 'Crear módulos',
-    roles: 'Crear roles',
-    functionalities: 'Ir a Funcionalidades',
+    context: t('settings.setup.action_context'),
+    sprints: t('settings.setup.action_sprints'),
+    modules: t('settings.setup.action_modules'),
+    roles: t('settings.setup.action_roles'),
+    functionalities: t('settings.setup.action_functionalities'),
   };
   const handleSetupAction = (key: ProjectSetupItemKey) => {
     const base = `/projects/${encodeURIComponent(projectId)}`;
@@ -827,12 +831,12 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     label: string;
     icon: React.ReactNode;
   }> = [
-    { key: 'sprints', label: 'Sprints', icon: <CalendarOutlined /> },
-    { key: 'integrations', label: 'Integraciones', icon: <AppstoreOutlined /> },
-    { key: 'roles', label: 'Roles', icon: <TeamOutlined /> },
-    { key: 'modules', label: 'Módulos', icon: <AppstoreOutlined /> },
-    { key: 'templates', label: 'Plantillas', icon: <FileTextOutlined /> },
-    { key: 'proposal', label: 'Propuesta y unidades de entrega', icon: <FolderOpenOutlined /> },
+    { key: 'sprints', label: t('settings.sections.sprints'), icon: <CalendarOutlined /> },
+    { key: 'integrations', label: t('settings.sections.integrations'), icon: <AppstoreOutlined /> },
+    { key: 'roles', label: t('settings.sections.roles'), icon: <TeamOutlined /> },
+    { key: 'modules', label: t('settings.sections.modules'), icon: <AppstoreOutlined /> },
+    { key: 'templates', label: t('settings.sections.templates'), icon: <FileTextOutlined /> },
+    { key: 'proposal', label: t('settings.sections.proposal'), icon: <FolderOpenOutlined /> },
   ];
 
   const renderProposalTab = () => (
@@ -845,9 +849,9 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <Card className="rounded-2xl border-gray-100">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <Title level={4}>Unidades de entrega</Title>
+            <Title level={4}>{t('settings.units.title')}</Title>
             <Text type="secondary">
-              Crea fases, servicios, hitos o mantenimientos reutilizables para asignar funcionalidades y generar reportes.
+              {t('settings.units.subtitle')}
             </Text>
           </div>
           {!isViewer ? (
@@ -856,7 +860,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
               icon={<PlusOutlined />}
               onClick={() => handleOpenDeliveryUnitModal()}
             >
-              Nueva unidad
+              {t('settings.units.new')}
             </Button>
           ) : null}
         </div>
@@ -866,7 +870,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           dataSource={deliveryUnits}
           rowKey={record => record.documentId || record.id}
           pagination={false}
-          locale={{ emptyText: 'No hay unidades de entrega configuradas para este proyecto.' }}
+          locale={{ emptyText: t('settings.units.empty') }}
           scroll={{ x: 'max-content' }}
           className="overflow-hidden rounded-2xl border border-slate-100"
           rowClassName={() => 'align-top'}
@@ -876,9 +880,9 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <Card className="rounded-2xl border-gray-100">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <Title level={4}>Plantillas de actividades de entrega</Title>
+            <Title level={4}>{t('settings.activities.title')}</Title>
             <Text type="secondary">
-              Configura el catálogo operativo reusable por proyecto para luego seleccionarlo en cada unidad de entrega.
+              {t('settings.activities.subtitle')}
             </Text>
           </div>
           <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-center">
@@ -887,17 +891,17 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
               value={deliveryActivitySearch}
               onChange={event => setDeliveryActivitySearch(event.target.value)}
               prefix={<SearchOutlined className="text-slate-400" />}
-              placeholder="Buscar por nombre o categoría"
+              placeholder={t('settings.activities.search_placeholder')}
               className="w-full md:w-[280px]"
             />
             <Select
               allowClear
               value={deliveryActivityCategoryFilter}
               onChange={value => setDeliveryActivityCategoryFilter(value)}
-              placeholder="Filtrar por categoría"
+              placeholder={t('settings.activities.filter_placeholder')}
               className="w-full md:w-[280px]"
               options={deliveryActivityCategoryOptions.map(category => ({
-                label: category,
+                label: labelDeliveryActivityCategory(category),
                 value: category,
               }))}
             />
@@ -907,7 +911,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                 icon={<PlusOutlined />}
                 onClick={() => handleOpenDeliveryActivityModal()}
               >
-                Nueva actividad
+                {t('settings.activities.new')}
               </Button>
             ) : null}
           </div>
@@ -918,7 +922,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           dataSource={filteredDeliveryActivityTemplates}
           rowKey={record => record.documentId || record.id}
           pagination={false}
-          locale={{ emptyText: 'No hay actividades operativas configuradas para este proyecto.' }}
+          locale={{ emptyText: t('settings.activities.empty') }}
           className="overflow-hidden rounded-2xl border border-slate-100"
           rowClassName={() => 'align-top'}
           scroll={{ x: 'max-content', y: 480 }}
@@ -934,14 +938,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         <div className="mt-6">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <Title level={4}>Gestión de sprints</Title>
+              <Title level={4}>{t('settings.sprints.title')}</Title>
               <Text type="secondary">
-                Administra los periodos de trabajo y ciclos de desarrollo del proyecto.
+                {t('settings.sprints.subtitle')}
               </Text>
             </div>
             {!isViewer ? (
               <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
-                Nuevo Sprint
+                {t('settings.sprints.button_new')}
               </Button>
             ) : null}
           </div>
@@ -955,14 +959,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         <div className="mt-6">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <Title level={4}>Gestión de roles</Title>
+              <Title level={4}>{t('settings.roles.title')}</Title>
               <Text type="secondary">
-                Define los roles de usuario que interactúan con las funcionalidades del sistema.
+                {t('settings.roles.subtitle')}
               </Text>
             </div>
             {!isViewer ? (
               <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
-                Nuevo Rol
+                {t('settings.roles.button_new')}
               </Button>
             ) : null}
           </div>
@@ -976,14 +980,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         <div className="mt-6">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <Title level={4}>Gestión de módulos</Title>
+              <Title level={4}>{t('settings.modules.title')}</Title>
               <Text type="secondary">
-                Organiza las funcionalidades del sistema por módulos lógicos.
+                {t('settings.modules.subtitle')}
               </Text>
             </div>
             {!isViewer ? (
               <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
-                Nuevo módulo
+                {t('settings.modules.button_new')}
               </Button>
             ) : null}
           </div>
@@ -1000,32 +1004,32 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <div className="mt-6">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-              <Title level={4}>Gestión de plantillas</Title>
+              <Title level={4}>{t('settings.templates.title')}</Title>
               <Text type="secondary">
-                Organiza las plantillas de casos de prueba asociadas a los módulos del proyecto.
+                {t('settings.templates.subtitle')}
               </Text>
           </div>
           {!isViewer ? (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
-              Nueva Plantilla
+              {t('settings.templates.button_new')}
             </Button>
           ) : null}
         </div>
         {templatesError ? (
           <div className="rounded-lg border border-red-200 bg-red-50 py-12 text-center">
             <Text type="danger">
-              Error al cargar plantillas: {templatesError instanceof Error ? templatesError.message : 'Error desconocido'}
+              {t('settings.templates.load_error', { message: templatesError instanceof Error ? templatesError.message : t('settings.templates.unknown_error') })}
             </Text>
           </div>
         ) : isLoadingTemplates ? (
           <div className="py-12 text-center">
-            <Text type="secondary">Cargando plantillas...</Text>
+            <Text type="secondary">{t('settings.templates.loading')}</Text>
           </div>
         ) : templates.length > 0 ? (
           <Table columns={templateColumns} dataSource={templates} rowKey="id" pagination={false} scroll={{ x: 'max-content' }} className="overflow-hidden rounded-lg border border-gray-100" />
         ) : (
           <div className="rounded-lg border border-gray-100 bg-gray-50 py-12 text-center">
-            <Text type="secondary">No hay plantillas disponibles. Crea una nueva.</Text>
+            <Text type="secondary">{t('settings.templates.empty')}</Text>
           </div>
         )}
       </div>
@@ -1036,7 +1040,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
     <Card className="min-h-[600px] rounded-2xl border-slate-100 shadow-sm">
       <div className="relative z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
         <Text strong className="text-slate-600">
-          Sección:
+          {t('settings.section_label')}
         </Text>
         <Select
           value={activeTab}
@@ -1057,14 +1061,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         >
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 id="project-setup-title" className="m-0 text-base font-bold text-qa-text">
-              Primeros pasos del proyecto
+              {t('settings.setup.title')}
             </h3>
             <span className="text-sm font-semibold text-qa-secondary">
-              {setupChecklist.progress.done} de {setupChecklist.progress.total} listos
+              {t('settings.setup.progress', { done: setupChecklist.progress.done, total: setupChecklist.progress.total })}
             </span>
           </div>
           <p className="m-0 mt-1 text-sm text-qa-secondary">
-            Deja listos el contexto, los sprints y los módulos antes de registrar funcionalidades y casos de prueba.
+            {t('settings.setup.intro')}
           </p>
           <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0 md:grid-cols-2 xl:grid-cols-3">
             {setupChecklist.items.map(item => (
@@ -1082,7 +1086,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                     <div className="text-sm font-semibold text-qa-text">
                       {item.label}{' '}
                       <span className="font-normal text-qa-secondary">
-                        ({item.done ? 'hecho' : item.required ? 'pendiente' : 'opcional'})
+                        ({item.done ? t('settings.setup.done') : item.required ? t('settings.setup.pending') : t('settings.setup.optional')})
                       </span>
                     </div>
                     <div className="text-xs text-qa-secondary">{item.description}</div>
@@ -1092,7 +1096,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                   <Button
                     className="!h-11 w-full shrink-0 sm:w-auto"
                     icon={<ArrowRightOutlined />}
-                    aria-label={`${setupActionLabels[item.key]}: ${item.label}`}
+                    aria-label={t('settings.setup.action_aria', { action: setupActionLabels[item.key], label: item.label })}
                     onClick={() => handleSetupAction(item.key)}
                   >
                     {setupActionLabels[item.key]}
@@ -1107,7 +1111,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <div className="relative z-0">{renderTabContent()}</div>
 
       <Modal
-        title={editingItem ? `Editar ${tabLabelMap[activeTab]}` : `${activeTab === 'sprints' || activeTab === 'roles' || activeTab === 'modules' ? 'Nuevo' : 'Nueva'} ${tabLabelMap[activeTab]}`}
+        title={activeTab === 'integrations' || activeTab === 'proposal' ? undefined : t(`settings.${activeTab}.${editingItem ? 'modal_edit' : 'modal_new'}`)}
         open={isModalVisible}
         onCancel={closeModal}
         closeIcon={
@@ -1115,7 +1119,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
             type="button"
             onClick={closeModal}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-700"
-            aria-label="Cerrar"
+            aria-label={t('settings.close')}
           >
             <CloseOutlined />
           </button>
@@ -1127,80 +1131,80 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
         <Form form={form} layout="vertical" onFinish={handleSave} className="mt-4">
           {activeTab === 'sprints' && (
             <>
-              <Form.Item name="name" label="Nombre del Sprint" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Input placeholder="Ej: Sprint 1 - Core Features" />
+              <Form.Item name="name" label={t('settings.form.sprint_name')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Input placeholder={t('settings.form.sprint_name_placeholder')} />
               </Form.Item>
-              <Form.Item name="period" label="Periodo (Inicio - Fin)" rules={[{ required: true, message: 'Campo requerido' }]}>
+              <Form.Item name="period" label={t('settings.form.sprint_period')} rules={[{ required: true, message: t('settings.form.required') }]}>
                 <RangePicker className="w-full" />
               </Form.Item>
-              <Form.Item name="status" label="Estado Inicial" rules={[{ required: true, message: 'Campo requerido' }]}>
+              <Form.Item name="status" label={t('settings.form.sprint_status')} rules={[{ required: true, message: t('settings.form.required') }]}>
                 <Select>
-                  <Option value="Planeado">Planeado</Option>
-                  <Option value="En Progreso">En Progreso</Option>
-                  <Option value="Completado">Completado</Option>
+                  {SPRINT_STATUS_VALUES.map(value => (
+                    <Option key={value} value={value}>{labelSprintStatus(value, t)}</Option>
+                  ))}
                 </Select>
               </Form.Item>
-              <Form.Item name="objective" label="Objetivo del Sprint">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Que se espera lograr en este ciclo?" />
+              <Form.Item name="objective" label={t('settings.form.sprint_objective')}>
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.sprint_objective_placeholder')} />
               </Form.Item>
             </>
           )}
 
           {activeTab === 'roles' && (
             <>
-              <Form.Item name="name" label="Nombre del Rol" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Input placeholder="Ej: Administrador, Cliente, Auditor" />
+              <Form.Item name="name" label={t('settings.form.role_name')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Input placeholder={t('settings.form.role_name_placeholder')} />
               </Form.Item>
-              <Form.Item name="description" label="Descripción">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Describe las responsabilidades de este rol..." />
+              <Form.Item name="description" label={t('settings.form.description')}>
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.role_description_placeholder')} />
               </Form.Item>
             </>
           )}
 
           {activeTab === 'modules' && (
             <>
-              <Form.Item name="name" label="Nombre del módulo" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Input placeholder="Ej: Autenticación, Pagos, Usuarios" />
+              <Form.Item name="name" label={t('settings.form.module_name')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Input placeholder={t('settings.form.module_name_placeholder')} />
               </Form.Item>
-              <Form.Item name="description" label="Descripción">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Describe el alcance de este modulo..." />
+              <Form.Item name="description" label={t('settings.form.description')}>
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.module_description_placeholder')} />
               </Form.Item>
             </>
           )}
 
           {activeTab === 'templates' && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Form.Item name="name" label="Nombre de la plantilla" rules={[{ required: true, message: 'Campo requerido' }]} className="col-span-2">
-                <Input placeholder="Ej: Módulo Agencia -- revisión" />
+              <Form.Item name="name" label={t('settings.form.template_name')} rules={[{ required: true, message: t('settings.form.required') }]} className="col-span-2">
+                <Input placeholder={t('settings.form.template_name_placeholder')} />
               </Form.Item>
-              <Form.Item name="description" label="Descripción" className="col-span-2">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Describe el escenario base de la plantilla..." />
+              <Form.Item name="description" label={t('settings.form.description')} className="col-span-2">
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.template_description_placeholder')} />
               </Form.Item>
-              <Form.Item name="preconditions" label="Precondiciones" className="col-span-2">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Condiciones necesarias antes de ejecutar la prueba..." />
+              <Form.Item name="preconditions" label={t('settings.form.preconditions')} className="col-span-2">
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.preconditions_placeholder')} />
               </Form.Item>
-              <Form.Item name="testSteps" label="Pasos" className="col-span-2">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={5} placeholder="Secuencia de pasos sugerida para el caso de prueba..." />
+              <Form.Item name="testSteps" label={t('settings.form.steps')} className="col-span-2">
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={5} placeholder={t('settings.form.steps_placeholder')} />
               </Form.Item>
-              <Form.Item name="expectedResult" label="Resultado esperado" className="col-span-2">
-                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder="Que debe ocurrir si la funcionalidad se comporta correctamente..." />
+              <Form.Item name="expectedResult" label={t('settings.form.expected_result')} className="col-span-2">
+                <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`} rows={4} placeholder={t('settings.form.expected_result_placeholder')} />
               </Form.Item>
-              <Form.Item name="moduleId" label="Módulo" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Select placeholder="Selecciona un módulo" options={modules.map(module => ({ label: module.name, value: module.id }))} />
+              <Form.Item name="moduleId" label={t('settings.form.module')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Select placeholder={t('settings.form.module_placeholder')} options={modules.map(module => ({ label: module.name, value: module.id }))} />
               </Form.Item>
-              <Form.Item name="testType" label="Tipo de prueba" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Select options={caseTypeOptions((editingItem as TestCaseTemplate | null)?.testType)} />
+              <Form.Item name="testType" label={t('settings.form.test_type')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Select options={caseTypeOptions((editingItem as TestCaseTemplate | null)?.testType).map(option => (option.label === option.value ? { ...option, label: labelTestType(option.value, t) } : option))} />
               </Form.Item>
-              <Form.Item name="priority" label="Prioridad" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Select options={templatePriorityOptions.map(priority => ({ label: priority, value: priority }))} />
+              <Form.Item name="priority" label={t('settings.form.priority')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Select options={templatePriorityOptions.map(priority => ({ label: labelPriority(priority, t), value: priority }))} />
               </Form.Item>
-              <Form.Item name="automationStatus" label="Estado de automatizacion" rules={[{ required: true, message: 'Campo requerido' }]}>
-                <Select options={templateAutomationStatusOptions.map(status => ({ label: status, value: status }))} />
+              <Form.Item name="automationStatus" label={t('settings.form.automation_status')} rules={[{ required: true, message: t('settings.form.required') }]}>
+                <Select options={templateAutomationStatusOptions.map(status => ({ label: labelAutomationStatus(status, t), value: status }))} />
               </Form.Item>
-              <Form.Item name="automationType" label="Tipo de automatizacion">
-                <Select allowClear options={templateAutomationTypeOptions.map(type => ({ label: type, value: type }))} />
+              <Form.Item name="automationType" label={t('settings.form.automation_type')}>
+                <Select allowClear options={templateAutomationTypeOptions.map(type => ({ label: labelAutomationType(type, t), value: type }))} />
               </Form.Item>
-              <Form.Item name="automationTool" label="Herramienta" dependencies={['automationStatus']}
+              <Form.Item name="automationTool" label={t('settings.form.tool')} dependencies={['automationStatus']}
                 rules={[({ getFieldValue }) => ({
                   validator: async (_, value) => {
                     validatedCaseTool(value, getFieldValue('automationStatus'),
@@ -1210,23 +1214,23 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
                 })]}>
                 <Select allowClear options={caseToolOptions((editingItem as TestCaseTemplate | null)?.automationTool)} />
               </Form.Item>
-              <Form.Item name="automationOwner" label="Owner">
-                <Input placeholder="Ej: QA Automation Team" />
+              <Form.Item name="automationOwner" label={t('settings.form.owner')}>
+                <Input placeholder={t('settings.form.owner_placeholder')} />
               </Form.Item>
-              <Form.Item name="automationReference" label="Referencia" className="col-span-2">
-                <Input placeholder="Ej: suite/login o tests/auth/login.spec.ts" />
+              <Form.Item name="automationReference" label={t('settings.form.reference')} className="col-span-2">
+                <Input placeholder={t('settings.form.reference_placeholder')} />
               </Form.Item>
               <Form.Item name="isAutomated" hidden valuePropName="checked">
-                <Switch checkedChildren="Si" unCheckedChildren="No" />
+                <Switch checkedChildren={t('settings.form.yes')} unCheckedChildren={t('settings.form.no')} />
               </Form.Item>
             </div>
           )}
 
           <div className="mt-6 flex justify-end gap-2">
-            <Button onClick={closeModal}>Cancelar</Button>
+            <Button onClick={closeModal}>{t('common.cancel')}</Button>
             {!isViewer ? (
               <Button type="primary" htmlType="submit">
-                Guardar
+                {t('common.save')}
               </Button>
             ) : null}
           </div>
@@ -1234,7 +1238,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       </Modal>
 
       <Modal
-        title={editingDeliveryUnit ? 'Editar unidad de entrega' : 'Nueva unidad de entrega'}
+        title={editingDeliveryUnit ? t('settings.units.modal_edit') : t('settings.units.modal_new')}
         open={isDeliveryUnitModalVisible}
         onCancel={closeDeliveryUnitModal}
         footer={null}
@@ -1245,30 +1249,30 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           <div className="space-y-6">
             <div>
               <Text className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Identidad
+                {t('settings.units.identity')}
               </Text>
               <Text type="secondary" className="mb-4 block text-sm">
-                Define el nombre, tipo y estado general de esta unidad de entrega.
+                {t('settings.units.identity_hint')}
               </Text>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Form.Item
                   name="name"
-                  label="Nombre"
-                  rules={[{ required: true, message: 'Campo requerido' }]}
+                  label={t('settings.form.name')}
+                  rules={[{ required: true, message: t('settings.form.required') }]}
                   className="md:col-span-2"
                 >
-                  <Input placeholder="Ej: Fase 2 - Borrador MVP" className="h-11 rounded-xl" />
+                  <Input placeholder={t('settings.units.name_placeholder')} className="h-11 rounded-xl" />
                 </Form.Item>
 
                 <Form.Item
                   name="type"
-                  label="Tipo"
-                  rules={[{ required: true, message: 'Campo requerido' }]}
+                  label={t('settings.form.type')}
+                  rules={[{ required: true, message: t('settings.form.required') }]}
                 >
                   <Select
                     className="h-11"
                     options={deliveryUnitTypeOptions.map(option => ({
-                      label: formatDeliveryUnitType(option),
+                      label: formatDeliveryUnitType(option, t),
                       value: option,
                     }))}
                   />
@@ -1276,13 +1280,13 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
                 <Form.Item
                   name="status"
-                  label="Estado"
-                  rules={[{ required: true, message: 'Campo requerido' }]}
+                  label={t('settings.form.status')}
+                  rules={[{ required: true, message: t('settings.form.required') }]}
                 >
                   <Select
                     className="h-11"
                     options={deliveryUnitStatusOptions.map(option => ({
-                      label: formatDeliveryUnitStatus(option),
+                      label: formatDeliveryUnitStatus(option, t),
                       value: option,
                     }))}
                   />
@@ -1290,19 +1294,19 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
                 <Form.Item
                   name="proposalDocumentId"
-                  label="Propuesta asociada"
+                  label={t('settings.units.proposal')}
                   className="md:col-span-2"
-                  extra="Opcional. Úsala para conectar esta unidad con una propuesta comercial concreta."
+                  extra={t('settings.units.proposal_hint')}
                 >
                   <Select
                     allowClear
                     className="h-11"
-                    placeholder="Selecciona una propuesta del proyecto..."
+                    placeholder={t('settings.units.proposal_placeholder')}
                     options={getSelectableProposals(
                       projectProposals,
                       editingDeliveryUnit?.proposalDocumentId,
                     ).map(proposal => ({
-                      label: proposal.isPrimary ? `${proposal.name} (Principal)` : proposal.name,
+                      label: proposal.isPrimary ? t('settings.units.proposal_primary', { name: proposal.name }) : proposal.name,
                       value: proposal.documentId || proposal.id,
                     }))}
                   />
@@ -1312,29 +1316,29 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
             <div className="border-t border-slate-100 pt-6">
               <Text className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Planificación
+                {t('settings.units.planning')}
               </Text>
               <Text type="secondary" className="mb-4 block text-sm">
-                Establece el periodo de trabajo y, si aplica, la referencia temporal o económica.
+                {t('settings.units.planning_hint')}
               </Text>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Form.Item name="startDate" label="Fecha de inicio">
+                <Form.Item name="startDate" label={t('settings.units.start_date')}>
                   <Input type="date" className="h-11 rounded-xl" />
                 </Form.Item>
 
-                <Form.Item name="estimatedEndDate" label="Fecha de fin estimada">
+                <Form.Item name="estimatedEndDate" label={t('settings.units.end_date')}>
                   <Input type="date" className="h-11 rounded-xl" />
                 </Form.Item>
 
                 <Form.Item
                   name="periodLabel"
-                  label="Período o mes"
-                  extra="Úsalo cuando la unidad represente un servicio mensual o una referencia temporal específica."
+                  label={t('settings.units.period_label')}
+                  extra={t('settings.units.period_hint')}
                 >
-                  <Input placeholder="Ej: Abril 2026" className="h-11 rounded-xl" />
+                  <Input placeholder={t('settings.units.period_placeholder')} className="h-11 rounded-xl" />
                 </Form.Item>
 
-                <Form.Item name="amount" label="Monto">
+                <Form.Item name="amount" label={t('settings.units.amount')}>
                   <InputNumber
                     className="!w-full rounded-xl"
                     min={0}
@@ -1347,31 +1351,31 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
             <div className="border-t border-slate-100 pt-6">
               <Text className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Seguimiento
+                {t('settings.units.tracking')}
               </Text>
               <Text type="secondary" className="mb-4 block text-sm">
-                Relaciona las actividades operativas y documenta el alcance base de esta unidad.
+                {t('settings.units.tracking_hint')}
               </Text>
               <div className="grid grid-cols-1 gap-4">
                 <Form.Item
                   name="activityIds"
-                  label="Actividades realizadas"
+                  label={t('settings.units.activities_done')}
                   extra={
                     deliveryActivityTemplates.filter(item => item.isActive).length > 0
-                      ? 'Selecciona las actividades operativas que pertenecen a esta unidad.'
-                      : 'Primero crea actividades operativas en la sección inferior.'
+                      ? t('settings.units.activities_hint')
+                      : t('settings.units.activities_hint_empty')
                   }
                 >
                   <Select
                     mode="multiple"
                     allowClear
                     className="min-h-[44px]"
-                    placeholder="Selecciona actividades operativas configuradas..."
+                    placeholder={t('settings.units.activities_placeholder')}
                     options={deliveryActivityTemplates
                       .filter(item => item.isActive)
                       .map(item => ({
                         label: item.category
-                          ? `${item.name} · ${item.category}`
+                          ? `${item.name} · ${labelDeliveryActivityCategory(item.category)}`
                           : item.name,
                         value: item.documentId || item.id,
                       }))}
@@ -1380,13 +1384,13 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
 
                 <Form.Item
                   name="baseDescription"
-                  label="Descripción base"
-                  extra="Este texto se utiliza como contexto para reportes y resúmenes de la unidad."
+                  label={t('settings.units.base_description')}
+                  extra={t('settings.units.base_description_hint')}
                 >
                   <VoiceTextArea voiceSessionKey={`${projectId}:${activeTab}:${editingItem?.id || ''}:${editingDeliveryUnit?.id || ''}:${isModalVisible}:${isDeliveryUnitModalVisible}`}
                     rows={5}
                     className="rounded-xl"
-                    placeholder="Describe el alcance base de esta fase, servicio o hito."
+                    placeholder={t('settings.units.base_description_placeholder')}
                   />
                 </Form.Item>
               </div>
@@ -1395,10 +1399,10 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           </div>
 
           <div className="mt-6 flex justify-end gap-2">
-            <Button onClick={closeDeliveryUnitModal}>Cancelar</Button>
+            <Button onClick={closeDeliveryUnitModal}>{t('common.cancel')}</Button>
             {!isViewer ? (
               <Button type="primary" htmlType="submit" loading={isSavingDeliveryUnit}>
-                Guardar unidad
+                {t('settings.units.save')}
               </Button>
             ) : null}
           </div>
@@ -1408,8 +1412,8 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
       <Modal
         title={
           editingDeliveryActivity
-            ? 'Editar actividad operativa'
-            : 'Nueva actividad operativa'
+            ? t('settings.activities.modal_edit')
+            : t('settings.activities.modal_new')
         }
         open={isDeliveryActivityModalVisible}
         onCancel={closeDeliveryActivityModal}
@@ -1426,30 +1430,30 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Form.Item
               name="name"
-              label="Nombre"
-              rules={[{ required: true, message: 'Campo requerido' }]}
+              label={t('settings.form.name')}
+              rules={[{ required: true, message: t('settings.form.required') }]}
               className="md:col-span-2"
             >
-              <Input placeholder="Ej: Configuración de ambiente QA" />
+              <Input placeholder={t('settings.activities.name_placeholder')} />
             </Form.Item>
 
-            <Form.Item name="isActive" label="Activa" valuePropName="checked">
-              <Switch checkedChildren="Si" unCheckedChildren="No" />
+            <Form.Item name="isActive" label={t('settings.activities.active')} valuePropName="checked">
+              <Switch checkedChildren={t('settings.form.yes')} unCheckedChildren={t('settings.form.no')} />
             </Form.Item>
 
             <Form.Item
               name="category"
-              label="Categoría"
+              label={t('settings.activities.category')}
               className="md:col-span-2"
-              rules={[{ required: true, message: 'Selecciona una categoría' }]}
-              extra="Usaremos estas categorías para filtrar, buscar y mantener un catálogo consistente."
+              rules={[{ required: true, message: t('settings.activities.category_required') }]}
+              extra={t('settings.activities.category_hint')}
             >
               <Select
                 showSearch
-                placeholder="Selecciona la categoría de la actividad"
+                placeholder={t('settings.activities.category_placeholder')}
                 optionFilterProp="label"
                 options={deliveryActivityCategoryOptions.map(category => ({
-                  label: category,
+                  label: labelDeliveryActivityCategory(category),
                   value: category,
                 }))}
               />
@@ -1457,14 +1461,14 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
           </div>
 
           <div className="mt-6 flex justify-end gap-2">
-            <Button onClick={closeDeliveryActivityModal}>Cancelar</Button>
+            <Button onClick={closeDeliveryActivityModal}>{t('common.cancel')}</Button>
             {!isViewer ? (
               <Button
                 type="primary"
                 htmlType="submit"
                 loading={isSavingDeliveryActivityTemplate}
               >
-                Guardar actividad
+                {t('settings.activities.save')}
               </Button>
             ) : null}
           </div>

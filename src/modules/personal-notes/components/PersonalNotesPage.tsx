@@ -25,6 +25,8 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { datePattern, tr } from '../../../i18n/format';
 import { toApiError } from '../../../config/http';
 import { qaPalette, softSurface } from '../../../theme/palette';
 import { useAuthSession } from '../../auth/context/AuthSessionProvider';
@@ -45,12 +47,13 @@ function getGreeting(name: string) {
   const hour = dayjs().hour();
   const firstName = name.split(' ')[0] || name;
 
-  if (hour < 12) return `Buenos días, ${firstName}`;
-  if (hour < 18) return `Buenas tardes, ${firstName}`;
-  return `Buenas noches, ${firstName}`;
+  if (hour < 12) return tr('project.notes.greeting_morning', { name: firstName });
+  if (hour < 18) return tr('project.notes.greeting_afternoon', { name: firstName });
+  return tr('project.notes.greeting_evening', { name: firstName });
 }
 
 export default function PersonalNotesPage() {
+  const { t } = useTranslation();
   const { message } = AntdApp.useApp();
   const { user } = useAuthSession();
   const { data: workspace } = useWorkspace();
@@ -59,8 +62,8 @@ export default function PersonalNotesPage() {
   const [editingNote, setEditingNote] = useState<PersonalNote | null>(null);
   const [form] = Form.useForm<PersonalNoteFormValues>();
 
-  const organizationName = workspace?.memberships?.[0]?.organization?.name || 'tu organización';
-  const displayName = user?.username?.trim() || user?.email?.split('@')[0] || 'Usuario';
+  const organizationName = workspace?.memberships?.[0]?.organization?.name || t('project.notes.your_organization');
+  const displayName = user?.username?.trim() || user?.email?.split('@')[0] || t('project.notes.default_user');
   const weeklyEntries = useMemo(
     () =>
       personalNotes.filter(note =>
@@ -111,14 +114,14 @@ export default function PersonalNotesPage() {
         title: values.title,
         description: values.description,
       });
-      message.success(editingNote ? 'Nota actualizada correctamente.' : 'Nota guardada correctamente.');
+      message.success(editingNote ? t('project.notes.updated') : t('project.notes.saved'));
       resetForm();
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) {
         return;
       }
 
-      message.error(toApiError(error).message || 'No se pudo guardar la nota.');
+      message.error(toApiError(error).message || t('project.notes.save_failed'));
     }
   };
 
@@ -141,21 +144,21 @@ export default function PersonalNotesPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Personal Notes
+              {t('project.notes.eyebrow')}
             </Text>
             <Title level={2} className="!mb-0 !text-slate-950">
               {getGreeting(displayName)}
             </Title>
             <Paragraph className="!mb-0 max-w-3xl text-base text-slate-500">
-              Lleva el registro diario de tus actividades QA dentro de {organizationName}. Estas notas son solo tuyas y no dependen del proyecto activo.
+              {t('project.notes.subtitle', { organization: organizationName })}
             </Paragraph>
             {isViewer && (
               <Space size={[8, 8]} wrap>
                 <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                  Solo lectura
+                  {t('project.notes.read_only')}
                 </Tag>
                 <Text className="text-slate-500">
-                  Puedes consultar tu historial, pero no crear ni editar notas con este rol.
+                  {t('project.notes.read_only_hint')}
                 </Text>
               </Space>
             )}
@@ -167,7 +170,7 @@ export default function PersonalNotesPage() {
               className="h-11 rounded-2xl px-5 font-semibold"
               onClick={resetForm}
             >
-              Agregar nota
+              {t('project.notes.add')}
             </Button>
           )}
         </div>
@@ -193,9 +196,9 @@ export default function PersonalNotesPage() {
                 </div>
                 <div>
                   <Title level={4} className="!mb-0 !text-slate-900">
-                    {editingNote ? 'Editar actividad' : 'Registrar actividad'}
+                    {editingNote ? t('project.notes.edit_activity') : t('project.notes.register_activity')}
                   </Title>
-                  <Text className="text-slate-400">Documenta lo realizado durante el dia.</Text>
+                  <Text className="text-slate-400">{t('project.notes.document_day')}</Text>
                 </div>
               </div>
 
@@ -211,33 +214,33 @@ export default function PersonalNotesPage() {
               >
                 <Form.Item
                   name="activityDate"
-                  label="Fecha"
-                  rules={[{ required: true, message: 'Selecciona la fecha de la actividad.' }]}
+                  label={t('project.notes.date')}
+                  rules={[{ required: true, message: t('project.notes.date_required') }]}
                 >
-                  <DatePicker className="h-11 w-full rounded-2xl" format="DD/MM/YYYY" />
+                  <DatePicker className="h-11 w-full rounded-2xl" format={datePattern('short')} />
                 </Form.Item>
 
                 <Form.Item
                   name="title"
-                  label="Actividad"
-                  rules={[{ required: true, message: 'Ingresa un título para la actividad.' }]}
+                  label={t('project.notes.activity')}
+                  rules={[{ required: true, message: t('project.notes.title_required') }]}
                 >
                   <Input
                     className="h-11 rounded-2xl"
-                    placeholder="Ej: Regression del flujo de pacientes"
+                    placeholder={t('project.notes.title_placeholder')}
                   />
                 </Form.Item>
 
                 <Form.Item
                   name="description"
-                  label="Descripción"
-                  rules={[{ required: true, message: 'Describe lo realizado en el dia.' }]}
+                  label={t('project.notes.description')}
+                  rules={[{ required: true, message: t('project.notes.description_required') }]}
                 >
                   <VoiceTextArea
                   voiceSessionKey={editingNote?.documentId || 'new-note'}
                     rows={7}
                     className="rounded-2xl"
-                    placeholder="Que hiciste hoy? Que hallazgos, avances o bloqueos registraste?"
+                    placeholder={t('project.notes.description_placeholder')}
                   />
                 </Form.Item>
 
@@ -249,11 +252,11 @@ export default function PersonalNotesPage() {
                       loading={isSaving}
                       className="h-11 flex-1 rounded-2xl font-semibold"
                     >
-                      {editingNote ? 'Guardar cambios' : 'Guardar actividad'}
+                      {editingNote ? t('project.notes.save_changes') : t('project.notes.save_activity')}
                     </Button>
                     {editingNote && (
                       <Button onClick={resetForm} className="h-11 rounded-2xl px-5">
-                        Cancelar
+                        {t('common.cancel')}
                       </Button>
                     )}
                   </div>
@@ -269,9 +272,9 @@ export default function PersonalNotesPage() {
                 background: `linear-gradient(160deg, ${qaPalette.primary} 0%, #10233d 100%)`,
               }}
             >
-              <Text className="!text-white/70">Productividad semanal</Text>
+              <Text className="!text-white/70">{t('project.notes.weekly')}</Text>
               <div className="mt-2 text-4xl font-bold text-white">{weeklyEntries}</div>
-              <Text className="mt-1 block !text-white/70">entradas registradas esta semana</Text>
+              <Text className="mt-1 block !text-white/70">{t('project.notes.entries_this_week')}</Text>
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/15">
                 <div
                   className="h-full rounded-full transition-all"
@@ -282,7 +285,7 @@ export default function PersonalNotesPage() {
                 />
               </div>
               <Text className="mt-4 block !text-white/75">
-                Tu historial se organiza por fecha de actividad para que puedas revisar rapidamente lo ejecutado en el dia.
+                {t('project.notes.history_hint')}
               </Text>
             </Card>
           </div>
@@ -306,10 +309,10 @@ export default function PersonalNotesPage() {
               </div>
               <div>
                 <Title level={4} className="!mb-0 !text-slate-900">
-                  Historial de actividades
+                  {t('project.notes.history')}
                 </Title>
                 <Text className="text-slate-400">
-                  Registro personal dentro de la organización.
+                  {t('project.notes.history_subtitle')}
                 </Text>
               </div>
             </div>
@@ -319,7 +322,7 @@ export default function PersonalNotesPage() {
                 type="error"
                 showIcon
                 className="rounded-2xl"
-                title="No se pudieron cargar tus notas"
+                title={t('project.notes.load_failed')}
                 description={toApiError(error).message}
               />
             ) : isLoading ? (
@@ -330,7 +333,7 @@ export default function PersonalNotesPage() {
             ) : sortedNotes.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Aun no tienes actividades registradas."
+                description={t('project.notes.empty')}
               />
             ) : (
               <div className="space-y-4">
@@ -353,12 +356,12 @@ export default function PersonalNotesPage() {
                                 backgroundColor: softSurface(qaPalette.primary),
                               }}
                             >
-                              {dayjs(note.activityDate).format('DD/MM/YYYY')}
+                              {dayjs(note.activityDate).format(datePattern('short'))}
                             </Tag>
                             {note.updatedAt && (
                               <Text className="inline-flex items-center gap-1 text-xs text-slate-400">
                                 <ClockCircleOutlined />
-                                {dayjs(note.updatedAt).format('HH:mm')}
+                                {dayjs(note.updatedAt).format(datePattern('time'))}
                               </Text>
                             )}
                           </Space>
@@ -384,10 +387,9 @@ export default function PersonalNotesPage() {
                       <div className="flex items-center gap-2 text-xs text-slate-400">
                         <FileTextOutlined />
                         <span>
-                          Registrada{' '}
-                          {dayjs(note.createdAt || note.updatedAt || note.activityDate).format(
-                            'DD MMM YYYY',
-                          )}
+                          {t('project.notes.registered', {
+                            date: dayjs(note.createdAt || note.updatedAt || note.activityDate).format(datePattern('medium')),
+                          })}
                         </span>
                       </div>
                     </div>

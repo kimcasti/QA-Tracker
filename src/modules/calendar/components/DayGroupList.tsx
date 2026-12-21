@@ -1,11 +1,12 @@
 import { Button } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { CalendarEntry, CalendarScope } from '../types';
 import type { DayGroup } from '../utils/agenda';
 import { formatDayHeading } from '../utils/agenda';
 import type { ConflictMap } from '../utils/conflicts';
-import { formatLongDay } from '../utils/dateFormats';
+import { formatLongDay, lowerForSentence } from '../utils/dateFormats';
 import { EventRow } from './AgendaPanel';
 
 /** Lista de eventos por días: la usan la semana en móvil y la agenda. */
@@ -29,6 +30,7 @@ export function DayGroupList({
   /** Si se indica, cada día tiene un botón «Añadir evento el …». */
   onAddEvent?: (date: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {groups.map(group => {
@@ -48,7 +50,7 @@ export function DayGroupList({
                 <Button
                   type="text"
                   icon={<PlusOutlined />}
-                  aria-label={`Añadir evento el ${label.toLowerCase()}`}
+                  aria-label={t('workspace.calendar.add_event_on', { day: lowerForSentence(label) })}
                   className="!size-11 shrink-0"
                   onClick={() => onAddEvent(group.date)}
                 />

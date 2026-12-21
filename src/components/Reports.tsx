@@ -1,4 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { datePattern, tr, trIn } from '../i18n/format';
+import { labelDeliveryActivityCategory } from '../modules/delivery-activity-templates/constants/categories';
+import {
+  labelDeliveryUnitStatus,
+  labelDeliveryUnitType,
+  labelAutomationResultStatus,
+  labelAutomationTool,
+  labelExecutionMode,
+  labelPriority,
+  labelTestResult,
+  labelTestStatus,
+  labelTestType,
+} from '../i18n/labels';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
 import {
   Alert,
@@ -121,9 +135,12 @@ type ReportVariant =
   | 'DELIVERY_UNIT_PROGRESS_REPORT';
 
 type RiskTone = {
+  key: string;
   label: string;
   color: 'green' | 'orange' | 'red';
 };
+
+const toneOf = (key: string, color: RiskTone['color']): RiskTone => ({ key, label: tr(key), color });
 
 interface SelectionCardProps {
   type: ReportVariant;
@@ -169,12 +186,13 @@ const isExecutionSourceType = (value?: TestType) =>
   value === TestType.SMOKE || value === TestType.REGRESSION;
 
 const getTestRunTypeLabel = (testRun: TestRun) => {
-  if (testRun.testType === TestType.SMOKE) return 'Smoke';
-  if (testRun.testType === TestType.REGRESSION) return 'Regresion';
-  return testRun.testType;
+  if (testRun.testType === TestType.SMOKE || testRun.testType === TestType.REGRESSION) {
+    return labelTestType(testRun.testType);
+  }
+  return labelTestType(testRun.testType) || testRun.testType;
 };
 
-const getExecutionModeLabel = (mode?: ExecutionMode) => mode || ExecutionMode.MANUAL;
+const getExecutionModeLabel = (mode?: ExecutionMode) => labelExecutionMode(mode || ExecutionMode.MANUAL);
 
 const getPercent = (value: number, total: number) =>
   total > 0 ? Math.round((value / total) * 100) : 0;
@@ -188,17 +206,17 @@ const calculatePercentChange = (current: number, previous: number) => {
 };
 
 const getPassRateTone = (passRate: number): RiskTone => {
-  if (passRate >= 85) return { label: 'Alta', color: 'green' };
-  if (passRate >= 60) return { label: 'Media', color: 'orange' };
-  return { label: 'Baja', color: 'red' };
+  if (passRate >= 85) return toneOf('reports.tone.confidenceHigh', 'green');
+  if (passRate >= 60) return toneOf('reports.tone.confidenceMedium', 'orange');
+  return toneOf('reports.tone.confidenceLow', 'red');
 };
 
 const getCycleRiskTone = (failed: number, executed: number, activeBugCount: number): RiskTone => {
   const failureRate = getPercent(failed, Math.max(executed, 1));
 
-  if (failureRate >= 40 || activeBugCount >= 3) return { label: 'Alto', color: 'red' };
-  if (failureRate >= 15 || activeBugCount > 0) return { label: 'Medio', color: 'orange' };
-  return { label: 'Bajo', color: 'green' };
+  if (failureRate >= 40 || activeBugCount >= 3) return toneOf('reports.tone.riskHigh', 'red');
+  if (failureRate >= 15 || activeBugCount > 0) return toneOf('reports.tone.riskMedium', 'orange');
+  return toneOf('reports.tone.riskLow', 'green');
 };
 
 const getProjectRiskTone = (
@@ -207,14 +225,14 @@ const getProjectRiskTone = (
   averagePassRate: number,
 ): RiskTone => {
   if (activeBugCount >= 3 || highRiskCount >= 2 || averagePassRate < 60) {
-    return { label: 'Alto', color: 'red' };
+    return toneOf('reports.tone.riskHigh', 'red');
   }
 
   if (activeBugCount > 0 || highRiskCount > 0 || averagePassRate < 85) {
-    return { label: 'Medio', color: 'orange' };
+    return toneOf('reports.tone.riskMedium', 'orange');
   }
 
-  return { label: 'Bajo', color: 'green' };
+  return toneOf('reports.tone.riskLow', 'green');
 };
 
 const getTestRunSummary = (testRun?: TestRun | null) => {
@@ -245,48 +263,50 @@ const getAutomationPortfolioMetrics = reportAutomationPortfolio;
 
 const getDeliveryUnitStatusTag = (status?: string) => {
   const value = String(status || '').toLowerCase();
-  if (value === 'completed') return <Tag color="green">Completada</Tag>;
-  if (value === 'in_progress') return <Tag color="blue">En progreso</Tag>;
-  if (value === 'paused') return <Tag color="orange">Pausada</Tag>;
-  if (value === 'cancelled') return <Tag color="red">Cancelada</Tag>;
-  return <Tag color="default">Planeada</Tag>;
+  const label = getDeliveryUnitStatusLabel(status);
+  if (value === 'completed') return <Tag color="green">{label}</Tag>;
+  if (value === 'in_progress') return <Tag color="blue">{label}</Tag>;
+  if (value === 'paused') return <Tag color="orange">{label}</Tag>;
+  if (value === 'cancelled') return <Tag color="red">{label}</Tag>;
+  return <Tag color="default">{label}</Tag>;
 };
 
 const getDeliveryUnitStatusLabel = (status?: string) => {
   const value = String(status || '').toLowerCase();
-  if (value === 'completed') return 'Completada';
-  if (value === 'in_progress') return 'En progreso';
-  if (value === 'paused') return 'Pausada';
-  if (value === 'cancelled') return 'Cancelada';
-  return 'Planeada';
+  if (value === 'completed' || value === 'in_progress' || value === 'paused' || value === 'cancelled') {
+    return labelDeliveryUnitStatus(value);
+  }
+  return labelDeliveryUnitStatus('planned');
 };
 
 const getDeliveryUnitTypeLabel = (type?: DeliveryUnitType) => {
-  if (type === DeliveryUnitType.PHASE) return 'Fase';
-  if (type === DeliveryUnitType.SERVICE) return 'Servicio';
-  if (type === DeliveryUnitType.MAINTENANCE) return 'Mantenimiento';
-  if (type === DeliveryUnitType.SUPPORT) return 'Soporte';
-  if (type === DeliveryUnitType.MILESTONE) return 'Hito';
-  return 'Otro';
+  const known = [
+    DeliveryUnitType.PHASE,
+    DeliveryUnitType.SERVICE,
+    DeliveryUnitType.MAINTENANCE,
+    DeliveryUnitType.SUPPORT,
+    DeliveryUnitType.MILESTONE,
+  ];
+  return labelDeliveryUnitType(type && known.includes(type) ? type : DeliveryUnitType.OTHER);
 };
 
 const getDeliveryUnitPeriodText = (unit?: DeliveryUnit | null) => {
   if (!unit) return '-';
   if (unit.periodLabel) return unit.periodLabel;
 
-  const start = unit.startDate ? dayjs(unit.startDate).format('DD/MM/YYYY') : '-';
-  const end = unit.estimatedEndDate ? dayjs(unit.estimatedEndDate).format('DD/MM/YYYY') : '-';
+  const start = unit.startDate ? dayjs(unit.startDate).format(datePattern('short')) : '-';
+  const end = unit.estimatedEndDate ? dayjs(unit.estimatedEndDate).format(datePattern('short')) : '-';
   return `${start} - ${end}`;
 };
 
 const getFunctionalityStatusTag = (status?: string) => {
   const value = String(status || '');
-  if (value === TestStatus.COMPLETED) return <Tag color="green">Completado</Tag>;
-  if (value === TestStatus.IN_PROGRESS) return <Tag color="blue">En progreso</Tag>;
-  if (value === TestStatus.FAILED) return <Tag color="blue">En progreso</Tag>;
-  if (value === TestStatus.MVP) return <Tag color="gold">MVP</Tag>;
-  if (value === TestStatus.POST_MVP) return <Tag color="purple">Post MVP</Tag>;
-  return <Tag color="default">Backlog</Tag>;
+  if (value === TestStatus.COMPLETED) return <Tag color="green">{labelTestStatus(TestStatus.COMPLETED, tr)}</Tag>;
+  if (value === TestStatus.IN_PROGRESS) return <Tag color="blue">{tr('reports.common.inProgress')}</Tag>;
+  if (value === TestStatus.FAILED) return <Tag color="blue">{tr('reports.common.inProgress')}</Tag>;
+  if (value === TestStatus.MVP) return <Tag color="gold">{labelTestStatus(TestStatus.MVP, tr)}</Tag>;
+  if (value === TestStatus.POST_MVP) return <Tag color="purple">{labelTestStatus(TestStatus.POST_MVP, tr)}</Tag>;
+  return <Tag color="default">{labelTestStatus(TestStatus.BACKLOG, tr)}</Tag>;
 };
 
 const getQaStatusTag = (status?: string) => {
@@ -305,7 +325,9 @@ const getQaStatusTag = (status?: string) => {
       className="rounded-full border px-3 py-0.5 text-xs font-medium"
       style={{ color, borderColor: `${color}33`, backgroundColor: '#ffffff' }}
     >
-      {value === TestStatus.FAILED ? 'En desarrollo' : value || 'Sin estado'}
+      {value === TestStatus.FAILED
+        ? labelTestStatus(TestStatus.IN_PROGRESS, tr)
+        : labelTestStatus(value, tr) || tr('reports.common.noStatus')}
     </Tag>
   );
 };
@@ -326,7 +348,7 @@ const getPriorityTag = (priority?: string) => {
       className="rounded-full border-none px-2.5 py-0.5 text-[11px] font-semibold"
       style={{ color, backgroundColor: `${color}14` }}
     >
-      {value || 'Sin prioridad'}
+      {labelPriority(value, tr) || tr('reports.common.noPriority')}
     </Tag>
   );
 };
@@ -495,6 +517,7 @@ const ReadonlyAiTextBlock: React.FC<{
 const ReadonlyAiObjectivesBlock: React.FC<{
   content?: string;
 }> = ({ content }) => {
+  const { t } = useTranslation();
   const items = extractAiBulletItems(content);
 
   return (
@@ -504,7 +527,7 @@ const ReadonlyAiObjectivesBlock: React.FC<{
           <FlagOutlined className="text-sm" />
         </span>
         <Text strong className="text-sm text-qa-text">
-          Objetivos detectados
+          {t('reports.ai.detectedObjectives')}
         </Text>
       </div>
       {items.length > 0 ? (
@@ -517,7 +540,7 @@ const ReadonlyAiObjectivesBlock: React.FC<{
         </div>
       ) : (
         <Text className="text-sm leading-7 text-qa-secondary">
-          Aqui se mostraran los objetivos generados con base exclusiva en esta unidad.
+          {t('reports.ai.objectivesEmpty')}
         </Text>
       )}
     </div>
@@ -571,13 +594,15 @@ const AiPremiumTeaserCard: React.FC<{
   canUseAi: boolean;
   isGenerating: boolean;
   onGenerate: () => void;
-}> = ({ title, description, ctaLabel, canUseAi, isGenerating, onGenerate }) => (
+}> = ({ title, description, ctaLabel, canUseAi, isGenerating, onGenerate }) => {
+  const { t } = useTranslation();
+  return (
   <div className="rounded-2xl border border-qa-border bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_55%,#eff6ff_100%)] px-5 py-5">
     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Tag className="m-0 rounded-full border border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold text-qa-primary">
-            <SafetyCertificateOutlined /> Premium IA
+            <SafetyCertificateOutlined /> {t('reports.ai.premium')}
           </Tag>
           {!canUseAi ? (
             <Tag className="m-0 rounded-full border border-amber-100 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">
@@ -602,7 +627,8 @@ const AiPremiumTeaserCard: React.FC<{
       </Button>
     </div>
   </div>
-);
+  );
+};
 
 const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
   projectId,
@@ -611,6 +637,7 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { t } = useTranslation();
   const [analysis, setAnalysis] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const parsedSections = useMemo(() => parseTechnicalAnalysisSections(analysis), [analysis]);
@@ -626,19 +653,19 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
       coverage:
         condenseAiInsight(parsedSections.highlights) ||
         (testCasesCount > 0
-          ? `La unidad registra ${testCasesCount} casos asociados y un avance general de ${progressPercent}%, lo que aporta contexto base para revisar cobertura y alcance real.`
+          ? t('reports.ai.coverageFallback', { count: testCasesCount, percent: progressPercent })
           : ''),
       automation:
         condenseAiInsight(parsedSections.additionalInfo) ||
-        'No se reportan señales especificas de automatizacion en este analisis, por lo que conviene complementar futuras lecturas con ejecuciones, cobertura automatizada o evidencia tecnica adicional.',
+        t('reports.ai.automationFallback'),
       risks:
         condenseAiInsight(parsedSections.risks) ||
         (activeBugsCount > 0
-          ? `Se mantienen ${activeBugsCount} bugs activos vinculados al alcance actual, por lo que esta unidad requiere seguimiento cercano sobre impacto y cierre.`
+          ? t('reports.ai.risksFallback', { count: activeBugsCount })
           : ''),
       recommendations: condenseAiInsight(parsedSections.recommendations),
     };
-  }, [input.metrics, parsedSections]);
+  }, [input.metrics, parsedSections, t]);
 
   useEffect(() => {
     setAnalysis('');
@@ -647,14 +674,12 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
   const handleGenerate = async () => {
     if (!canUseAi) {
       onRequireUpgrade();
-      message.warning('El análisis técnico con IA está disponible en el plan Growth.');
+      message.warning(t('reports.ai.technicalGrowthOnly'));
       return;
     }
 
     if (!(await hasAiProviderConfigured())) {
-      message.warning(
-        'Configura GEMINI_API_KEY o GROQ_API_KEY en el backend para usar la generacion con IA.',
-      );
+      message.warning(t('reports.ai.configureProvider'));
       return;
     }
 
@@ -663,11 +688,11 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
       await authorizeAiAccess(projectId);
       const result = await analyzeTechnicalReportWithAI(input, projectId);
       setAnalysis(String(result || '').trim());
-      message.success('Análisis técnico generado con IA.');
+      message.success(t('reports.ai.technicalGenerated'));
     } catch (error) {
       console.error('Technical report AI analysis failed:', error);
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos generar el análisis técnico.',
+        error instanceof Error ? toApiError(error).message : t('reports.ai.technicalError'),
       );
     } finally {
       setIsGenerating(false);
@@ -684,7 +709,7 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
         <div className="flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
-            Análisis técnico con IA
+            {t('reports.ai.technicalTitle')}
           </Title>
         </div>
         {hasAnalysis ? (
@@ -694,52 +719,51 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
             icon={canUseAi ? <SafetyCertificateOutlined /> : <LockOutlined />}
             className="report-ai-action-button"
           >
-            Regenerar análisis IA
+            {t('reports.ai.regenerate')}
           </Button>
         ) : null}
       </div>
       {hasAnalysis ? (
         <div className="space-y-4">
           <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-qa-secondary">
-            La IA interpreta este reporte con base exclusiva en sus métricas, alcance y señales
-            de riesgo para devolver una lectura técnica alineada al objetivo del informe.
+            {t('reports.ai.interpretation')}
           </Paragraph>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <AiInsightCard
-              title="Estabilidad"
+              title={t('reports.ai.stability')}
               kind="stability"
               description={insightDescriptions.stability}
-              emptyText="Aqui se resumira la lectura general de estabilidad cuando la IA genere el analisis."
+              emptyText={t('reports.ai.stabilityEmpty')}
             />
             <AiInsightCard
-              title="Cobertura"
+              title={t('reports.ai.coverage')}
               kind="coverage"
               description={insightDescriptions.coverage}
-              emptyText="Aqui se mostraran observaciones de cobertura y alcance cuando el analisis este disponible."
+              emptyText={t('reports.ai.coverageEmpty')}
             />
             <AiInsightCard
-              title="Automatizacion"
+              title={t('reports.ai.automation')}
               kind="automation"
               description={insightDescriptions.automation}
-              emptyText="Aqui se mostraran observaciones sobre automatizacion o datos faltantes relacionados."
+              emptyText={t('reports.ai.automationEmpty')}
             />
             <AiInsightCard
-              title="Riesgos"
+              title={t('reports.ai.risks')}
               kind="risks"
               description={insightDescriptions.risks}
-              emptyText="Aqui se mostraran los riesgos principales detectados por la IA."
+              emptyText={t('reports.ai.risksEmpty')}
             />
             <AiInsightCard
-              title="Recomendaciones"
+              title={t('reports.ai.recommendations')}
               kind="recommendations"
               description={insightDescriptions.recommendations}
-              emptyText="Aqui se mostraran recomendaciones accionables generadas para esta unidad."
+              emptyText={t('reports.ai.recommendationsEmpty')}
             />
           </div>
           <div className="rounded-2xl border border-qa-border bg-white px-5 py-5">
             <div className="mb-3 flex items-center gap-2 text-qa-text">
               <ReadOutlined />
-              <Text strong>Lectura completa</Text>
+              <Text strong>{t('reports.ai.fullReading')}</Text>
             </div>
             <div className="space-y-3">
               {splitAiParagraphs(analysis).map(paragraph => (
@@ -752,9 +776,9 @@ const TechnicalReportAnalysisCard: React.FC<TechnicalAnalysisCardProps> = ({
         </div>
       ) : (
         <AiPremiumTeaserCard
-          title="Genera una lectura tecnica premium para este reporte"
-          description="Activa un analisis ejecutivo con foco en estabilidad, cobertura, automatizacion, riesgos y recomendaciones listas para revisar o compartir."
-          ctaLabel="Generar analisis IA"
+          title={t('reports.ai.teaserTitle')}
+          description={t('reports.ai.teaserDescription')}
+          ctaLabel={t('reports.ai.teaserCta')}
           canUseAi={canUseAi}
           isGenerating={isGenerating}
           onGenerate={() => void handleGenerate()}
@@ -776,6 +800,7 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
     helper?: string;
   }>;
 }> = ({ projectId, input, resetKey, canUseAi, onRequireUpgrade, insightCards }) => {
+  const { t } = useTranslation();
   const [analysis, setAnalysis] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const hasAnalysis = Boolean(normalizeAiText(analysis));
@@ -787,14 +812,12 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
   const handleGenerate = async () => {
     if (!canUseAi) {
       onRequireUpgrade();
-      message.warning('El analisis ejecutivo con IA esta disponible en el plan Growth.');
+      message.warning(t('reports.ai.executiveGrowthOnly'));
       return;
     }
 
     if (!(await hasAiProviderConfigured())) {
-      message.warning(
-        'Configura GEMINI_API_KEY o GROQ_API_KEY en el backend para usar la generacion con IA.',
-      );
+      message.warning(t('reports.ai.configureProvider'));
       return;
     }
 
@@ -803,11 +826,11 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
       await authorizeAiAccess(projectId);
       const result = await analyzeTechnicalReportWithAI(input, projectId);
       setAnalysis(String(result || '').trim());
-      message.success('Analisis ejecutivo de la ejecución generado con IA.');
+      message.success(t('reports.ai.executiveGenerated'));
     } catch (error) {
       console.error('QA status executive AI analysis failed:', error);
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos generar el analisis de la ejecución.',
+        error instanceof Error ? toApiError(error).message : t('reports.ai.executiveError'),
       );
     } finally {
       setIsGenerating(false);
@@ -824,7 +847,7 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
         <div className="flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
-            Analisis ejecutivo y tecnico con IA
+            {t('reports.ai.executiveTitle')}
           </Title>
         </div>
         {hasAnalysis ? (
@@ -834,15 +857,14 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
             icon={canUseAi ? <SafetyCertificateOutlined /> : <LockOutlined />}
             className="report-ai-action-button"
           >
-            Regenerar analisis IA
+            {t('reports.ai.regenerateShort')}
           </Button>
         ) : null}
       </div>
       {hasAnalysis ? (
         <>
           <Paragraph className="!mb-4 max-w-4xl text-sm leading-7 text-qa-secondary">
-            Este bloque sintetiza el estado de la ejecución con una lectura profesional, facil de revisar
-            y lista para compartir en PDF con clientes o lideres tecnicos.
+            {t('reports.ai.executiveIntro')}
           </Paragraph>
           <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             {insightCards.map(card => (
@@ -867,7 +889,7 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
           <div className="rounded-2xl border border-qa-border bg-white px-5 py-5">
             <div className="mb-3 flex items-center gap-2 text-qa-text">
               <FileTextOutlined />
-              <Text strong>Lectura de la ejecución</Text>
+              <Text strong>{t('reports.ai.runReading')}</Text>
             </div>
             <div className="min-h-[280px] whitespace-pre-line text-sm leading-7 text-qa-text">
               {analysis}
@@ -876,9 +898,9 @@ const QAStatusExecutiveAnalysisCard: React.FC<{
         </>
       ) : (
         <AiPremiumTeaserCard
-          title="Genera una lectura ejecutiva premium para esta ejecución"
-          description="Obtén una interpretacion lista para compartir con foco en cobertura real, riesgo actual, automatizacion y estado general de la ejecución."
-          ctaLabel="Generar analisis IA"
+          title={t('reports.ai.executiveTeaserTitle')}
+          description={t('reports.ai.executiveTeaserDescription')}
+          ctaLabel={t('reports.ai.teaserCta')}
           canUseAi={canUseAi}
           isGenerating={isGenerating}
           onGenerate={() => void handleGenerate()}
@@ -897,7 +919,9 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
   onSelect,
   icon,
   locked = false,
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <Card
     hoverable
     className={`relative overflow-hidden transition-all duration-300 border-2 ${
@@ -916,7 +940,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
     {locked && (
       <div className="absolute right-3 top-3 z-20">
         <Tag color="gold" className="rounded-full px-3 py-1 font-semibold">
-          <LockOutlined /> Disponible en Growth
+          <LockOutlined /> {t('reports.selection.availableInGrowth')}
         </Tag>
       </div>
     )}
@@ -937,7 +961,7 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
         </Paragraph>
         {locked ? (
           <Text className="mb-3 block text-xs font-semibold text-amber-600">
-            Reporte premium disponible en Growth
+            {t('reports.selection.premiumInGrowth')}
           </Text>
         ) : null}
         {format ? (
@@ -951,7 +975,8 @@ const SelectionCard: React.FC<SelectionCardProps> = ({
       </div>
     </div>
   </Card>
-);
+  );
+};
 
 const QAStatusSummary: React.FC<{
   projectId: string;
@@ -964,6 +989,7 @@ const QAStatusSummary: React.FC<{
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { t } = useTranslation();
   const { data: bugs = [] } = useBugs(projectId);
   const { data: testRuns = [] } = useTestRuns(projectId);
   const { data: functionalities = [] } = useFunctionalities(projectId);
@@ -1011,31 +1037,31 @@ const QAStatusSummary: React.FC<{
   const riskTone = getCycleRiskTone(summary.failed, summary.executed, activeTestRunBugs.length);
 
   const pieData = [
-    { name: 'Aprobados', value: summary.passed, color: '#10b981' },
-    { name: 'Fallidos', value: summary.failed, color: '#ef4444' },
-    { name: 'Bloqueados', value: summary.blocked, color: '#f59e0b' },
-    { name: 'Pendientes', value: summary.pending, color: '#94a3b8' },
+    { name: t('reports.common.passedPl'), value: summary.passed, color: '#10b981' },
+    { name: t('reports.common.failedPl'), value: summary.failed, color: '#ef4444' },
+    { name: t('reports.common.blockedPl'), value: summary.blocked, color: '#f59e0b' },
+    { name: t('reports.dashboard.smokePending'), value: summary.pending, color: '#94a3b8' },
   ].filter(item => item.value > 0);
 
   const qualityMetrics = [
     {
-      label: 'Estabilidad del sistema',
+      label: t('reports.status.systemStability'),
       value: <Tag color={stabilityTone.color}>{stabilityTone.label}</Tag>,
     },
     {
-      label: 'Riesgo de la ejecución',
+      label: t('reports.status.runRisk'),
       value: <Tag color={riskTone.color}>{riskTone.label}</Tag>,
     },
     {
-      label: 'Cobertura de ejecución',
+      label: t('reports.status.runCoverage'),
       value: <Text strong>{summary.executionCoverage}%</Text>,
     },
     {
-      label: 'Bugs activos de la ejecución',
+      label: t('reports.status.runActiveBugs'),
       value: <Text strong>{activeTestRunBugs.length}</Text>,
     },
     {
-      label: 'Pruebas ejecutadas',
+      label: t('reports.status.testsExecuted'),
       value: (
         <Text strong>
           {summary.executed}/{summary.totalTests}
@@ -1043,12 +1069,12 @@ const QAStatusSummary: React.FC<{
       ),
     },
     {
-      label: 'Herramienta principal',
-      value: <Text strong>{leadingAutomationTool || 'Sin definir'}</Text>,
+      label: t('reports.status.mainTool'),
+      value: <Text strong>{leadingAutomationTool ? labelAutomationTool(leadingAutomationTool, tr) : t('reports.common.undefined_f')}</Text>,
     },
     {
-      label: 'Último estado automático',
-      value: <Text strong>{latestAutomationResult || 'Sin datos'}</Text>,
+      label: t('reports.status.lastAutoStatus'),
+      value: <Text strong>{latestAutomationResult ? labelAutomationResultStatus(latestAutomationResult, tr) : t('reports.common.noData')}</Text>,
     },
   ];
 
@@ -1096,8 +1122,8 @@ const QAStatusSummary: React.FC<{
           activeBugs: activeTestRunBugs.length,
         },
         highlights: [
-          `La estabilidad del sistema para esta ejecución fue catalogada como ${stabilityTone.label}.`,
-          `El riesgo operativo de la ejecución quedó en nivel ${riskTone.label}.`,
+          `La estabilidad del sistema para esta ejecución fue catalogada como ${trIn('es', stabilityTone.key)}.`,
+          `El riesgo operativo de la ejecución quedó en nivel ${trIn('es', riskTone.key)}.`,
           `${summary.executed} de ${summary.totalTests} pruebas fueron ejecutadas.`,
         ],
         risks: [
@@ -1145,8 +1171,8 @@ const QAStatusSummary: React.FC<{
       latestAutomationResult,
       functionalityMap,
       manualCount,
-      riskTone.label,
-      stabilityTone.label,
+      riskTone.key,
+      stabilityTone.key,
       summary.blocked,
       summary.executionCoverage,
       summary.executed,
@@ -1161,29 +1187,33 @@ const QAStatusSummary: React.FC<{
   );
 
   if (!testRun || !technicalAnalysisInput) {
-    return <Empty description="Seleccione una ejecución para ver el reporte" />;
+    return <Empty description={t('reports.status.selectRun')} />;
   }
 
   const insightCards = [
     {
-      title: 'Estado de la ejecución',
-      value: `${summary.passRate}% de aprobacion`,
-      helper: `${summary.executed} de ${summary.totalTests} pruebas ejecutadas`,
+      title: t('reports.status.cardRunState'),
+      value: t('reports.status.cardPassRate', { percent: summary.passRate }),
+      helper: t('reports.status.cardExecuted', { executed: summary.executed, total: summary.totalTests }),
     },
     {
-      title: 'Cobertura real',
-      value: `${summary.executionCoverage}% de cobertura`,
-      helper: `${summary.pending} pendientes y ${summary.blocked} bloqueadas`,
+      title: t('reports.status.cardRealCoverage'),
+      value: t('reports.status.cardCoverage', { percent: summary.executionCoverage }),
+      helper: t('reports.status.cardPendingBlocked', { pending: summary.pending, blocked: summary.blocked }),
     },
     {
-      title: 'Riesgo actual',
+      title: t('reports.status.cardCurrentRisk'),
       value: riskTone.label,
-      helper: `${activeTestRunBugs.length} bugs activos en la ejecución`,
+      helper: t('reports.status.cardActiveBugs', { count: activeTestRunBugs.length }),
     },
     {
-      title: 'Automatizacion',
-      value: `${automationRate}% automatizada`,
-      helper: `${automatedCount} automatizadas, ${manualCount} manuales y ${leadingAutomationTool || 'sin herramienta líder'}`,
+      title: t('reports.ai.automation'),
+      value: t('reports.status.cardAutomated', { percent: automationRate }),
+      helper: t('reports.status.cardAutomationHelper', {
+        automated: automatedCount,
+        manual: manualCount,
+        tool: leadingAutomationTool ? labelAutomationTool(leadingAutomationTool, tr) : t('reports.status.noLeadingTool'),
+      }),
     },
   ];
 
@@ -1195,11 +1225,11 @@ const QAStatusSummary: React.FC<{
       <div className="flex flex-wrap justify-between items-start gap-4 border-b border-qa-border pb-6">
         <div>
           <Title level={3} className="!mb-1">
-            Resumen de Estado QA
+            {t('reports.reportTypes.qaStatusTitle')}
           </Title>
           <Space wrap separator={<Divider orientation="vertical" />}>
             <Text type="secondary">
-              <CalendarOutlined /> {dayjs(testRun.executionDate).format('DD MMM, YYYY')}
+              <CalendarOutlined /> {dayjs(testRun.executionDate).format(datePattern('mediumComma'))}
             </Text>
             <Text type="secondary">
               <Tag color="blue">{getTestRunTypeLabel(testRun)}</Tag>
@@ -1211,7 +1241,7 @@ const QAStatusSummary: React.FC<{
           <Text strong className="text-lg block">
             {testRun.title}
           </Text>
-          <Text type="secondary">ID de ejecución: {testRun.id}</Text>
+          <Text type="secondary">{t('reports.status.runId', { id: testRun.id })}</Text>
         </div>
       </div>
 
@@ -1219,7 +1249,7 @@ const QAStatusSummary: React.FC<{
         <Col xs={12} md={6}>
           <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
-              title="Tasa de aprobación"
+              title={t('reports.status.passRate')}
               value={summary.passRate}
               suffix="%"
               styles={{ content: { color: '#10b981', fontWeight: 800 } }}
@@ -1230,37 +1260,37 @@ const QAStatusSummary: React.FC<{
         <Col xs={12} md={6}>
           <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
-              title="Total pruebas"
+              title={t('reports.status.totalTests')}
               value={summary.totalTests}
               styles={{ content: { fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
-              Incluidas en esta ejecución
+              {t('reports.status.includedInRun')}
             </Text>
           </Card>
         </Col>
         <Col xs={12} md={6}>
           <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
-              title="Bugs encontrados"
+              title={t('reports.status.bugsFound')}
               value={testRunBugs.length}
               styles={{ content: { color: '#ef4444', fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
-              Bugs vinculados a la ejecución
+              {t('reports.status.bugsLinkedToRun')}
             </Text>
           </Card>
         </Col>
         <Col xs={12} md={6}>
           <Card className="rounded-2xl border-qa-border bg-qa-bg/50">
             <Statistic
-              title="Cobertura automatizada de casos"
+              title={t('reports.status.automatedCaseCoverage')}
               value={automationRate}
               suffix="%"
               styles={{ content: { color: '#2563eb', fontWeight: 800 } }}
             />
             <Text type="secondary" className="text-xs">
-              {automatedCount} con cobertura automática / {manualCount} sin cobertura automática
+              {t('reports.status.autoCoverageSplit', { with: automatedCount, without: manualCount })}
             </Text>
           </Card>
         </Col>
@@ -1268,7 +1298,7 @@ const QAStatusSummary: React.FC<{
 
       <Row gutter={[32, 24]} className="report-print-stack-row mt-2">
         <Col xs={24} lg={12} className="!px-1">
-          <Card title="Distribución de resultados" className="rounded-2xl border-qa-border h-full">
+          <Card title={t('reports.status.resultsDistribution')} className="rounded-2xl border-qa-border h-full">
             <div className="h-[250px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -1303,7 +1333,7 @@ const QAStatusSummary: React.FC<{
           </Card>
         </Col>
         <Col xs={24} lg={12} className="!px-1">
-          <Card title="Métricas de calidad" className="rounded-2xl border-qa-border h-full">
+          <Card title={t('reports.status.qualityMetrics')} className="rounded-2xl border-qa-border h-full">
             <div className="space-y-4">
               {qualityMetrics.map((metric, index) => (
                 <React.Fragment key={metric.label}>
@@ -1331,7 +1361,7 @@ const QAStatusSummary: React.FC<{
       </AiRoleGate>
 
       <div className="pt-3">
-        <Card title="Detalle de ejecución" className="rounded-2xl border-qa-border overflow-hidden">
+        <Card title={t('reports.status.runDetail')} className="rounded-2xl border-qa-border overflow-hidden">
         <Table
           scroll={{ x: 'max-content' }}
           dataSource={testRun.results.map(result => {
@@ -1350,16 +1380,16 @@ const QAStatusSummary: React.FC<{
           })}
           rowKey="id"
           columns={[
-            { title: 'Funcionalidad', dataIndex: 'functionalityName', key: 'name' },
-            { title: 'Modulo', dataIndex: 'module', key: 'module' },
+            { title: t('reports.status.colFunctionality'), dataIndex: 'functionalityName', key: 'name' },
+            { title: t('reports.status.colModule'), dataIndex: 'module', key: 'module' },
             {
-              title: 'Ejecución',
+              title: t('reports.status.colRun'),
               dataIndex: 'executionMode',
               key: 'executionMode',
               render: mode => (
                 <Tag
                   color={
-                    getExecutionModeLabel(mode) === ExecutionMode.AUTOMATED ? 'blue' : 'default'
+                    (mode || ExecutionMode.MANUAL) === ExecutionMode.AUTOMATED ? 'blue' : 'default'
                   }
                 >
                   {getExecutionModeLabel(mode)}
@@ -1367,7 +1397,7 @@ const QAStatusSummary: React.FC<{
               ),
             },
             {
-              title: 'Resultado',
+              title: t('reports.status.colResult'),
               dataIndex: 'result',
               key: 'result',
               render: result => (
@@ -1382,12 +1412,12 @@ const QAStatusSummary: React.FC<{
                           : 'default'
                   }
                 >
-                  {result}
+                  {labelTestResult(result, t)}
                 </Tag>
               ),
             },
             {
-              title: 'Bug ID',
+              title: t('reports.utils.colBugId'),
               dataIndex: 'bugId',
               key: 'bugId',
               render: (_, record) => record.bugId || record.linkedBugId || '-',
@@ -1413,6 +1443,7 @@ const QAProgressReport: React.FC<{
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { t } = useTranslation();
   const { data: bugs = [] } = useBugs(projectId);
   const { data: testRuns = [] } = useTestRuns(projectId);
   const { data: functionalities = [] } = useFunctionalities(projectId);
@@ -1627,7 +1658,7 @@ const QAProgressReport: React.FC<{
   );
 
   if (filteredRuns.length === 0) {
-    return <BugitoEmpty pose="explorando" description="No hay ejecuciones finalizadas para el filtro seleccionado" />;
+    return <BugitoEmpty pose="explorando" description={t('reports.progress.noFinishedRuns')} />;
   }
 
   return (
@@ -1638,11 +1669,12 @@ const QAProgressReport: React.FC<{
       <div className="border-b border-qa-border pb-6 flex justify-between items-end">
         <div>
           <Title level={3} className="!mb-1">
-            Reporte de Progreso QA
+            {t('reports.reportTypes.qaProgressTitle')}
           </Title>
           <Paragraph type="secondary">
-            Tendencia de calidad funcional y evolución de las ejecuciones
-            {sprint ? ` en ${sprint}` : ' en las últimas ejecuciones'}.
+            {sprint
+              ? t('reports.progress.subtitleSprint', { sprint })
+              : t('reports.progress.subtitleLatest')}
           </Paragraph>
         </div>
         {sprint && (
@@ -1652,7 +1684,7 @@ const QAProgressReport: React.FC<{
         )}
       </div>
 
-      <Card title="Tendencia de tasa de aprobación (%)" className="rounded-2xl border-qa-border">
+      <Card title={t('reports.progress.passRateTrend')} className="rounded-2xl border-qa-border">
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData}>
@@ -1674,6 +1706,7 @@ const QAProgressReport: React.FC<{
               <Area
                 type="monotone"
                 dataKey="passRate"
+                name={t('reports.status.passRate')}
                 stroke="#3b82f6"
                 strokeWidth={3}
                 fillOpacity={1}
@@ -1687,11 +1720,11 @@ const QAProgressReport: React.FC<{
       <div className="px-2 pt-2">
         <Row gutter={[36, 24]}>
         <Col xs={24} lg={12} className="!px-2">
-          <Card title="Métricas de evolución" className="rounded-2xl border-qa-border">
+          <Card title={t('reports.progress.evolutionMetrics')} className="rounded-2xl border-qa-border">
             <div className="space-y-6">
               <div>
                 <div className="flex justify-between mb-2">
-                  <Text strong>Crecimiento de casos</Text>
+                  <Text strong>{t('reports.progress.casesGrowth')}</Text>
                   <Text type={evolutionMetrics.casesGrowth >= 0 ? 'success' : 'danger'}>
                     {evolutionMetrics.casesGrowth > 0 ? '+' : ''}
                     {evolutionMetrics.casesGrowth}%
@@ -1704,7 +1737,7 @@ const QAProgressReport: React.FC<{
               </div>
               <div>
                 <div className="flex justify-between mb-2">
-                  <Text strong>Reduccion de fallos</Text>
+                  <Text strong>{t('reports.progress.failureReduction')}</Text>
                   <Text type={evolutionMetrics.failureReduction >= 0 ? 'success' : 'danger'}>
                     {evolutionMetrics.failureReduction > 0 ? '+' : ''}
                     {evolutionMetrics.failureReduction}%
@@ -1717,7 +1750,7 @@ const QAProgressReport: React.FC<{
               </div>
               <div>
                 <div className="flex justify-between mb-2">
-                  <Text strong>Velocidad de ejecución</Text>
+                  <Text strong>{t('reports.progress.executionVelocity')}</Text>
                   <Text type={evolutionMetrics.executionVelocity >= 0 ? 'success' : 'danger'}>
                     {evolutionMetrics.executionVelocity > 0 ? '+' : ''}
                     {evolutionMetrics.executionVelocity}%
@@ -1730,7 +1763,7 @@ const QAProgressReport: React.FC<{
               </div>
               <div>
                 <div className="flex justify-between mb-2">
-                  <Text strong>Cobertura automatizada promedio</Text>
+                  <Text strong>{t('reports.progress.averageAutomatedCoverage')}</Text>
                   <Text>{evolutionMetrics.averageAutomationRate}%</Text>
                 </div>
                 <Progress percent={evolutionMetrics.averageAutomationRate} strokeColor="#2563eb" />
@@ -1739,7 +1772,7 @@ const QAProgressReport: React.FC<{
           </Card>
         </Col>
         <Col xs={24} lg={12} className="!px-2">
-          <Card title="Hitos recientes" className="rounded-2xl border-qa-border">
+          <Card title={t('reports.progress.recentMilestones')} className="rounded-2xl border-qa-border">
             <div className="space-y-4">
               {recentMilestones.map(cycle => {
                 const summary = getTestRunSummary(cycle);
@@ -1772,8 +1805,7 @@ const QAProgressReport: React.FC<{
                         {cycle.title} · {getTestRunTypeLabel(cycle)}
                       </Text>
                       <Text type="secondary" className="text-xs">
-                        {dayjs(cycle.executionDate).format('DD/MM/YYYY')} · {summary.passed}/
-                        {summary.totalTests} aprobadas · {summary.failed} fallidas
+                        {dayjs(cycle.executionDate).format(datePattern('short'))} · {t('reports.progress.milestoneSummary', { passed: summary.passed, total: summary.totalTests, failed: summary.failed })}
                       </Text>
                     </div>
                   </div>
@@ -1809,6 +1841,7 @@ const ProjectStatusReport: React.FC<{
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { t } = useTranslation();
   const { data: functionalities = [] } = useFunctionalities(projectId);
   const { data: testCases = [] } = useTestCases(projectId);
   const { data: bugs = [] } = useBugs(projectId);
@@ -1899,14 +1932,14 @@ const ProjectStatusReport: React.FC<{
       smoke,
       automationPortfolio,
     };
-  }, [automationPortfolio, bugs, filteredFunctionalities, filteredRuns, filteredTestCaseMap, filteredTestCases, functionalityIds, selectedSprintKey, sprint]);
+  }, [automationPortfolio, bugs, filteredFunctionalities, filteredRuns, filteredTestCaseMap, filteredTestCases, functionalityIds, selectedSprintKey, sprint, t]);
 
   const barData = [
-    { name: 'Total', value: stats.total, fill: '#3b82f6' },
-    { name: 'Completadas', value: stats.completed, fill: '#10b981' },
-    { name: 'Casos', value: stats.testCasesCount, fill: '#8b5cf6' },
-    { name: 'Bugs activos', value: stats.activeBugsCount, fill: '#ef4444' },
-    { name: 'Ejecuciones', value: stats.executionCount, fill: '#f59e0b' },
+    { name: t('reports.project.barTotal'), value: stats.total, fill: '#3b82f6' },
+    { name: t('reports.dashboard.completed'), value: stats.completed, fill: '#10b981' },
+    { name: t('reports.project.barCases'), value: stats.testCasesCount, fill: '#8b5cf6' },
+    { name: t('reports.dashboard.activeBugs'), value: stats.activeBugsCount, fill: '#ef4444' },
+    { name: t('reports.dashboard.runs'), value: stats.executionCount, fill: '#f59e0b' },
   ];
 
   const filteredBugs = useMemo(
@@ -1950,7 +1983,7 @@ const ProjectStatusReport: React.FC<{
         coreFunctionalities: stats.core,
         regressionFunctionalities: stats.regression,
         smokeFunctionalities: stats.smoke,
-        projectRiskLevel: stats.riskTone.label,
+        projectRiskLevel: trIn('es', stats.riskTone.key),
       },
       highlights: [
         `El proyecto presenta un avance funcional del ${stats.progress}%.`,
@@ -2019,11 +2052,12 @@ const ProjectStatusReport: React.FC<{
       <div className="border-b border-qa-border pb-6 flex justify-between items-end">
         <div>
           <Title level={3} className="!mb-1">
-            Reporte de Estado del Proyecto
+            {t('reports.project.title')}
           </Title>
           <Paragraph type="secondary">
-            Visión global del avance funcional, cobertura por casos y riesgos
-            {sprint ? ` para ${sprint}` : ''}.
+            {sprint
+              ? t('reports.project.subtitleSprint', { sprint })
+              : t('reports.project.subtitle')}
           </Paragraph>
         </div>
         {sprint && (
@@ -2035,7 +2069,7 @@ const ProjectStatusReport: React.FC<{
 
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={15}>
-          <Card title="Avance por categoría" className="rounded-2xl border-qa-border h-full">
+          <Card title={t('reports.project.progressByCategory')} className="rounded-2xl border-qa-border h-full">
             <div className="mb-4 flex flex-wrap gap-2">
               {barData.map(item => (
                 <Tag
@@ -2065,11 +2099,11 @@ const ProjectStatusReport: React.FC<{
           </Card>
         </Col>
         <Col xs={24} lg={9}>
-          <Card title="Resumen ejecutivo" className="rounded-2xl border-qa-border h-full">
+          <Card title={t('reports.utils.executiveSummary')} className="rounded-2xl border-qa-border h-full">
             <div className="space-y-5">
               <div className="rounded-2xl bg-qa-bg px-5 py-4">
                 <div className="text-xs font-bold uppercase tracking-wider text-qa-secondary">
-                  Progreso general
+                  {t('reports.project.overallProgress')}
                 </div>
                 <div className="mt-2 flex items-end justify-between">
                   <span className="text-4xl font-bold text-qa-text">{stats.progress}%</span>
@@ -2087,33 +2121,33 @@ const ProjectStatusReport: React.FC<{
               <Divider />
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <Text type="secondary">Funcionalidades:</Text>
+                  <Text type="secondary">{t('reports.project.functionalitiesLabel')}</Text>
                   <Text strong>{stats.total}</Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Casos de prueba:</Text>
+                  <Text type="secondary">{t('reports.project.testCasesLabel')}</Text>
                   <Text strong>{stats.testCasesCount}</Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Bugs activos:</Text>
+                  <Text type="secondary">{t('reports.project.activeBugsLabel')}</Text>
                   <Text strong>{stats.activeBugsCount}</Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Promedio de aprobacion:</Text>
+                  <Text type="secondary">{t('reports.project.averagePassRateLabel')}</Text>
                   <Text strong>{stats.averagePassRate}%</Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Cobertura automatizada promedio:</Text>
+                  <Text type="secondary">{t('reports.project.averageAutoCoverageLabel')}</Text>
                   <Text strong>{stats.averageAutomationRate}%</Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Core / Regresión / Smoke:</Text>
+                  <Text type="secondary">{t('reports.project.coreRegressionSmoke')}</Text>
                   <Text strong>
                     {stats.core} / {stats.regression} / {stats.smoke}
                   </Text>
                 </div>
                 <div className="flex justify-between">
-                  <Text type="secondary">Nivel de riesgo:</Text>
+                  <Text type="secondary">{t('reports.project.riskLevelLabel')}</Text>
                   <Tag color={stats.riskTone.color}>{stats.riskTone.label}</Tag>
                 </div>
               </div>
@@ -2122,61 +2156,61 @@ const ProjectStatusReport: React.FC<{
         </Col>
       </Row>
 
-      <Card title="Análisis de riesgos" className="rounded-2xl border-qa-border">
+      <Card title={t('reports.project.riskAnalysis')} className="rounded-2xl border-qa-border">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-4 bg-rose-50 rounded-2xl border border-rose-100">
             <div className="flex items-center gap-2 mb-2 text-rose-700">
               <SafetyCertificateOutlined />
               <Text strong className="!text-rose-900">
-                Riesgo funcional
+                {t('reports.project.functionalRisk')}
               </Text>
             </div>
             <Text className="text-xs text-rose-700">
               {stats.highRisk > 0
-                ? `Existen ${stats.highRisk} funcionalidades de alto riesgo dentro del alcance del reporte.`
-                : 'No hay funcionalidades de alto riesgo dentro del alcance del reporte.'}
+                ? t('reports.project.functionalRiskSome', { count: stats.highRisk })
+                : t('reports.project.functionalRiskNone')}
             </Text>
           </div>
           <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100">
             <div className="flex items-center gap-2 mb-2 text-amber-700">
               <ClockCircleOutlined />
               <Text strong className="!text-amber-900">
-                Riesgo de tiempo
+                {t('reports.project.timeRisk')}
               </Text>
             </div>
             <Text className="text-xs text-amber-700">
               {stats.pendingExecutionTests > 0
-                ? `Quedan ${stats.pendingExecutionTests} pruebas pendientes o bloqueadas en las ejecuciones filtradas.`
-                : 'No hay pruebas pendientes ni bloqueadas en las ejecuciones filtradas.'}
+                ? t('reports.project.timeRiskSome', { count: stats.pendingExecutionTests })
+                : t('reports.project.timeRiskNone')}
             </Text>
           </div>
           <div className="p-4 bg-qa-accent-soft rounded-2xl border border-qa-accent/30">
             <div className="flex items-center gap-2 mb-2 text-qa-primary">
               <BugOutlined />
               <Text strong className="!text-qa-primary-deep">
-                Riesgo de calidad
+                {t('reports.project.qualityRisk')}
               </Text>
             </div>
             <Text className="text-xs text-qa-primary">
               {stats.activeBugsCount > 0
-                ? `Hay ${stats.activeBugsCount} bugs activos y una tasa promedio de aprobación de ${stats.averagePassRate}%.`
-                : `No hay bugs activos y la tasa promedio de aprobación de las ejecuciones es ${stats.averagePassRate}%.`}
+                ? t('reports.project.qualityRiskSome', { bugs: stats.activeBugsCount, rate: stats.averagePassRate })
+                : t('reports.project.qualityRiskNone', { rate: stats.averagePassRate })}
             </Text>
           </div>
         </div>
       </Card>
 
-      <Card title="Métricas de automatización" className="rounded-2xl border-qa-border">
+      <Card title={t('reports.project.automationMetrics')} className="rounded-2xl border-qa-border">
         <div className="mb-3 flex flex-wrap gap-2">
-          <Tag>{sprint ? `Funcionalidades entregadas en Sprint ${sprint.replace(/^sprint\s*/i, '').trim()}` : 'Todo el proyecto · Estado actual'}</Tag>
-          <Tag>{sprint ? `Ejecuciones finalizadas en Sprint ${sprint.replace(/^sprint\s*/i, '').trim()}` : 'Resultados automáticos registrados · Todo el proyecto'}</Tag>
+          <Tag>{sprint ? t('reports.project.functionalitiesDeliveredInSprint', { sprint: sprint.replace(/^sprint\s*/i, '').trim() }) : t('reports.dashboard.wholeProjectCurrent')}</Tag>
+          <Tag>{sprint ? t('reports.project.runsFinalizedInSprint', { sprint: sprint.replace(/^sprint\s*/i, '').trim() }) : t('reports.project.autoResultsWholeProject')}</Tag>
         </div>
         <Paragraph type="secondary" className="text-sm">
-          La cobertura refleja el estado actual de los casos, no el modo de ejecución.
+          {t('reports.project.coverageNote')}
           {sprint
-            ? ' La aprobación usa el último resultado automático importado o publicado por el ejecutor, por caso y herramienta, vinculado a una ejecución finalizada del sprint. Puede incluir funcionalidades de sprints anteriores, sin cambiar la cobertura de las funcionalidades del sprint seleccionado.'
-            : ' La aprobación usa el último resultado automático registrado por caso y herramienta.'}
-          {' '}Solo cuentan resultados aprobados o fallidos; las pruebas omitidas o sin datos no se consideran fallos.
+            ? ` ${t('reports.project.approvalNoteSprint')}`
+            : ` ${t('reports.project.approvalNoteProject')}`}
+          {' '}{t('reports.project.approvalNoteCounting')}
         </Paragraph>
         <Row gutter={[20, 20]}>
           <Col xs={24} lg={8}>
@@ -2184,13 +2218,13 @@ const ProjectStatusReport: React.FC<{
               <AutomationModuleCoverage
                 functionalities={stats.automationPortfolio.scopedFunctionalities}
                 testCases={stats.automationPortfolio.scopedTestCases}
-                scopeLabel={sprint ? `Funcionalidades entregadas en Sprint ${sprint.replace(/^sprint\s*/i, '').trim()}` : 'Todo el proyecto · Estado actual'}
+                scopeLabel={sprint ? t('reports.project.functionalitiesDeliveredInSprint', { sprint: sprint.replace(/^sprint\s*/i, '').trim() }) : t('reports.dashboard.wholeProjectCurrent')}
               />
             </div>
           </Col>
           <Col xs={24} lg={8}>
             <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-4 py-4 h-full">
-              <Text strong>Casos automatizados por funcionalidad</Text>
+              <Text strong>{t('reports.project.automatedCasesByFunctionality')}</Text>
               <div className="mt-4 space-y-3">
                 {stats.automationPortfolio.functionalityCoverage.length > 0 ? (
                   stats.automationPortfolio.functionalityCoverage.map(item => (
@@ -2203,32 +2237,32 @@ const ProjectStatusReport: React.FC<{
                     </div>
                   ))
                 ) : (
-                  <Text type="secondary">Sin funcionalidades con al menos un caso dentro del alcance.</Text>
+                  <Text type="secondary">{t('reports.project.noFunctionalitiesWithCase')}</Text>
                 )}
               </div>
             </div>
           </Col>
           <Col xs={24} lg={8}>
             <div className="rounded-2xl border border-qa-border bg-qa-bg/70 px-4 py-4 h-full">
-              <Text strong>Aprobación de resultados automáticos</Text>
+              <Text strong>{t('reports.project.autoResultsApproval')}</Text>
               <div className="mt-4 space-y-3">
                 {automationJobs.isError || historiesError || testRunsError ? (
-                  <Text type="danger">No se pudieron cargar los resultados automáticos. La tasa de aprobación no está disponible; vuelve a generar el reporte.</Text>
+                  <Text type="danger">{t('reports.project.autoResultsLoadError')}</Text>
                 ) : automationJobs.isLoading || historiesLoading || testRunsLoading ? (
-                  <Text type="secondary">Cargando resultados automáticos…</Text>
+                  <Text type="secondary">{t('reports.project.autoResultsLoading')}</Text>
                 ) : stats.automationPortfolio.successByTool.length > 0 ? (
                   stats.automationPortfolio.successByTool.map(item => (
                     <div key={item.tool}>
                       <div className="flex justify-between gap-3 text-sm">
-                        <Text>{item.tool}</Text>
-                        <Text strong>{item.successRate === null ? 'Sin resultados' : `${item.successRate}%`}</Text>
+                        <Text>{labelAutomationTool(item.tool, t)}</Text>
+                        <Text strong>{item.successRate === null ? t('reports.dashboard.noResults') : `${item.successRate}%`}</Text>
                       </div>
                       {item.successRate !== null && <Progress percent={item.successRate} showInfo={false} strokeColor="#10b981" />}
-                      <Text type="secondary" className="text-xs">{item.passed}/{item.total} resultados automáticos concluyentes</Text>
+                      <Text type="secondary" className="text-xs">{t('reports.project.conclusiveResults', { passed: item.passed, total: item.total })}</Text>
                     </div>
                   ))
                 ) : (
-                  <Text type="secondary">Sin resultados automáticos con herramienta dentro del alcance.</Text>
+                  <Text type="secondary">{t('reports.project.noAutoResultsWithTool')}</Text>
                 )}
               </div>
             </div>
@@ -2266,6 +2300,7 @@ const DeliveryUnitProgressReport: React.FC<{
   canUseAi,
   onRequireUpgrade,
 }) => {
+  const { t } = useTranslation();
   const { canExport } = useWorkspaceAccess();
   const { data: deliveryUnits = [] } = useDeliveryUnits(projectId);
   const { data: functionalities = [] } = useFunctionalities(projectId);
@@ -2385,10 +2420,10 @@ const DeliveryUnitProgressReport: React.FC<{
       bugs: itemBugs.length,
       observations:
         itemBugs.length > 0
-          ? `${itemBugs.length} bug(s) activo(s)`
+          ? t('reports.unit.activeBugsObservation', { count: itemBugs.length })
           : item.riskLevel === RiskLevel.HIGH
-            ? 'Riesgo alto detectado'
-            : 'Sin alertas críticas',
+            ? t('reports.unit.highRiskDetected')
+            : t('reports.unit.noCriticalAlerts'),
     };
   });
 
@@ -2396,31 +2431,41 @@ const DeliveryUnitProgressReport: React.FC<{
   const statusLabel = getDeliveryUnitStatusLabel(selectedDeliveryUnit?.status);
   const periodText = getDeliveryUnitPeriodText(selectedDeliveryUnit);
 
-  const executiveSummary = `Durante esta unidad de entrega se registraron ${selectedActivities.length} actividades realizadas y ${scopedFunctionalities.length} funcionalidades asociadas. De las funcionalidades asociadas, ${completedCount} estan completadas, ${inProgressCount} en progreso y ${pendingCount + failedCount} pendientes, fallidas o con riesgo operativo.`;
-  const generatedAtLabel = dayjs().format('DD/MM/YYYY');
+  const executiveSummary = t('reports.unit.executiveSummaryText', {
+    activities: selectedActivities.length,
+    functionalities: scopedFunctionalities.length,
+    completed: completedCount,
+    inProgress: inProgressCount,
+    pending: pendingCount + failedCount,
+  });
+  const generatedAtLabel = dayjs().format(datePattern('short'));
 
   const buildConservativeFallback = () => {
-    const deliveryUnitName = selectedDeliveryUnit?.name || 'la unidad seleccionada';
+    const deliveryUnitName = selectedDeliveryUnit?.name || t('reports.unit.selectedUnit');
     const introduction = selectedDeliveryUnit?.baseDescription?.trim()
-      ? `La unidad de entrega "${deliveryUnitName}" se presenta con base en el alcance definido y la informacion operativa registrada para su seguimiento.`
-      : `La unidad de entrega "${deliveryUnitName}" consolida la informacion operativa y funcional registrada para esta etapa del proyecto.`;
+      ? t('reports.unit.fallbackIntroWithScope', { name: deliveryUnitName })
+      : t('reports.unit.fallbackIntroNoScope', { name: deliveryUnitName });
 
     const objectivesLines = [
       selectedActivities.length > 0
-        ? `- Ejecutar las actividades operativas registradas para la unidad seleccionada.`
-        : `- Mantener seguimiento operativo del alcance definido para la unidad seleccionada.`,
+        ? `- ${t('reports.unit.objectiveRunActivities')}`
+        : `- ${t('reports.unit.objectiveKeepTracking')}`,
       scopedFunctionalities.length > 0
-        ? `- Dar trazabilidad a las funcionalidades asociadas dentro del alcance actual.`
-        : `- Preparar el seguimiento funcional conforme se registren nuevas funcionalidades en la unidad.`,
+        ? `- ${t('reports.unit.objectiveTraceability')}`
+        : `- ${t('reports.unit.objectivePrepareTracking')}`,
       activeBugs.length > 0
-        ? `- Dar visibilidad a los hallazgos activos relacionados con esta unidad de entrega.`
-        : `- Mantener control del avance funcional y de la cobertura registrada para esta unidad.`,
+        ? `- ${t('reports.unit.objectiveBugVisibility')}`
+        : `- ${t('reports.unit.objectiveKeepControl')}`,
     ].join('\n');
 
     const conclusion =
       scopedFunctionalities.length > 0
-        ? `Actualmente se registran ${scopedFunctionalities.length} funcionalidades asociadas, con ${completedCount} completadas y ${inProgressCount} en progreso. La informacion disponible permite continuar el seguimiento de la unidad y preparar la siguiente etapa con base en datos reales.`
-        : `La unidad cuenta con informacion operativa disponible y puede seguir ampliandose a medida que se registren funcionalidades y evidencias adicionales.`;
+        ? t('reports.unit.fallbackConclusionWithData', {
+            functionalities: scopedFunctionalities.length,
+            completed: completedCount,
+            inProgress: inProgressCount,
+          })
+        : t('reports.unit.fallbackConclusionNoData');
 
     return {
       introduction,
@@ -2437,14 +2482,14 @@ const DeliveryUnitProgressReport: React.FC<{
       setAiIntroduction(String(result?.introduction || '').trim());
       setAiObjectives(String(result?.objectives || '').trim());
       setAiConclusion(String(result?.conclusion || '').trim());
-      message.success('Resumen IA generado correctamente.');
+      message.success(t('reports.unit.aiSummaryGenerated'));
     } catch (error) {
       console.error('AI delivery unit summary failed:', error);
       const fallback = buildConservativeFallback();
       setAiIntroduction(fallback.introduction);
       setAiObjectives(fallback.objectives);
       setAiConclusion(fallback.conclusion);
-      message.warning('No se pudo generar el resumen con IA. Se cargo un borrador conservador.');
+      message.warning(t('reports.unit.aiSummaryFallback'));
     } finally {
       setIsGeneratingAiSummary(false);
     }
@@ -2458,16 +2503,16 @@ const DeliveryUnitProgressReport: React.FC<{
 
   const deliveryUnitDocxData = useMemo(
     () => ({
-      projectName: projectName || 'Proyecto actual',
-      deliveryUnitName: selectedDeliveryUnit?.name || 'Unidad de entrega',
+      projectName: projectName || t('reports.unit.currentProject'),
+      deliveryUnitName: selectedDeliveryUnit?.name || t('reports.unit.deliveryUnit'),
       typeLabel,
       statusLabel,
       generatedAtLabel,
       periodLabel: periodText,
-      proposalName: selectedDeliveryUnit?.proposalName || 'No definida',
-      proposalOwner: selectedDeliveryUnit?.proposalOwner || 'No definido',
+      proposalName: selectedDeliveryUnit?.proposalName || t('reports.unit.notDefinedF'),
+      proposalOwner: selectedDeliveryUnit?.proposalOwner || t('reports.unit.notDefinedM'),
       scopeDescription:
-        selectedDeliveryUnit?.baseDescription || 'Sin descripcion base registrada.',
+        selectedDeliveryUnit?.baseDescription || t('reports.unit.noBaseDescription'),
       executiveSummary,
       aiIntroduction: aiIntroduction.trim(),
       aiObjectives: aiObjectives.trim(),
@@ -2489,14 +2534,15 @@ const DeliveryUnitProgressReport: React.FC<{
       functionalities: reportRows.map(row => ({
         functionality: row.functionality,
         module: row.module,
-        status: row.status,
-        priority: row.priority,
-        qaStatus: row.qaStatus,
+        status: labelTestStatus(row.status, t),
+        priority: labelPriority(row.priority, t),
+        qaStatus: labelTestStatus(row.qaStatus, t),
         bugs: row.bugs,
         observations: row.observations,
       })),
     }),
     [
+      t,
       activeBugs.length,
       aiConclusion,
       aiIntroduction,
@@ -2618,15 +2664,15 @@ const DeliveryUnitProgressReport: React.FC<{
         projectId,
         action: () => exportDeliveryUnitProgressToDocx(deliveryUnitDocxData),
       });
-      message.success('Reporte Word generado correctamente.');
+      message.success(t('reports.unit.wordGenerated'));
     } catch (error) {
       console.error('Delivery unit DOCX export failed:', error);
-      message.error('No se pudo generar el reporte en Word.');
+      message.error(t('reports.unit.wordError'));
     }
   };
 
   if (!selectedDeliveryUnit) {
-    return <Empty description="Selecciona una unidad de entrega para ver el reporte." />;
+    return <Empty description={t('reports.unit.selectUnit')} />;
   }
 
   return (
@@ -2636,7 +2682,7 @@ const DeliveryUnitProgressReport: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-6 border-b border-qa-border pb-6">
             <div className="space-y-3">
               <Text className="text-xs font-semibold uppercase tracking-[0.22em] text-qa-secondary">
-                Reporte de progreso
+                {t('reports.utils.progressReportTitle')}
               </Text>
               <Title level={2} className="!mb-0 !text-qa-text">
                 {selectedDeliveryUnit.name}
@@ -2650,33 +2696,33 @@ const DeliveryUnitProgressReport: React.FC<{
             <div className="grid min-w-[260px] grid-cols-1 gap-3 text-sm text-qa-secondary md:grid-cols-2">
               <div>
                 <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-                  Proyecto
+                  {t('reports.unit.project')}
                 </Text>
-                <Text strong>{projectName || 'Proyecto actual'}</Text>
+                <Text strong>{projectName || t('reports.unit.currentProject')}</Text>
               </div>
               <div>
                 <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-                  Fecha de generación
+                  {t('reports.unit.generatedAt')}
                 </Text>
                 <Text strong>{generatedAtLabel}</Text>
               </div>
               <div>
                 <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-                  Periodo
+                  {t('reports.unit.period')}
                 </Text>
                 <Text strong>{periodText}</Text>
               </div>
               <div>
                 <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-                  Propuesta
+                  {t('reports.unit.proposal')}
                 </Text>
-                <Text strong>{selectedDeliveryUnit.proposalName || 'No definida'}</Text>
+                <Text strong>{selectedDeliveryUnit.proposalName || t('reports.unit.notDefinedF')}</Text>
               </div>
               <div>
                 <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-                  Responsable
+                  {t('reports.unit.owner')}
                 </Text>
-                <Text strong>{selectedDeliveryUnit.proposalOwner || 'No definido'}</Text>
+                <Text strong>{selectedDeliveryUnit.proposalOwner || t('reports.unit.notDefinedM')}</Text>
               </div>
             </div>
           </div>
@@ -2688,17 +2734,17 @@ const DeliveryUnitProgressReport: React.FC<{
                 onClick={() => void handleExportWord()}
                 disabled={!canUseExports}
               >
-                Exportar Word (.docx)
+                {t('reports.unit.exportWord')}
               </Button>
             </div>
           ) : null}
 
           <div className="mt-5 space-y-2">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-qa-secondary">
-              Alcance de la unidad
+              {t('reports.utils.unitScope')}
             </Text>
             <Paragraph className="!mb-0 max-w-4xl text-sm leading-7 text-qa-secondary">
-              {selectedDeliveryUnit.baseDescription || 'Sin descripcion base registrada.'}
+              {selectedDeliveryUnit.baseDescription || t('reports.unit.noBaseDescription')}
             </Paragraph>
           </div>
         </div>
@@ -2710,19 +2756,19 @@ const DeliveryUnitProgressReport: React.FC<{
 
       <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-12">
         <Card className="rounded-2xl border-qa-border md:col-span-3">
-          <Statistic title="Funcionalidades" value={scopedFunctionalities.length} />
+          <Statistic title={t('reports.utils.metricFunctionalities')} value={scopedFunctionalities.length} />
         </Card>
         <Card className="rounded-2xl border-qa-border md:col-span-3">
-          <Statistic title="Completadas" value={completedCount} />
+          <Statistic title={t('reports.utils.metricCompleted')} value={completedCount} />
         </Card>
         <Card className="rounded-2xl border-qa-border md:col-span-3">
-          <Statistic title="En progreso" value={inProgressCount} />
+          <Statistic title={t('reports.common.inProgress')} value={inProgressCount} />
         </Card>
         <Card className="rounded-2xl border-qa-border md:col-span-3">
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>
               <Text className="block text-xs font-semibold uppercase tracking-wider text-qa-secondary">
-                Avance general
+                {t('reports.utils.metricOverallProgress')}
               </Text>
               <Title level={3} className="!mb-0 !text-qa-text">
                 {progressPercent}%
@@ -2746,7 +2792,7 @@ const DeliveryUnitProgressReport: React.FC<{
           <div className="flex items-center gap-2 text-qa-text">
             <CheckCircleOutlined />
             <Title level={4} className="!mb-0">
-              Resumen ejecutivo
+              {t('reports.utils.executiveSummary')}
             </Title>
           </div>
           <Button
@@ -2754,7 +2800,7 @@ const DeliveryUnitProgressReport: React.FC<{
             onClick={() => void handleGenerateAiSummary()}
             loading={isGeneratingAiSummary}
           >
-            Generar resumen IA
+            {t('reports.unit.generateAiSummary')}
           </Button>
         </div>
         <Paragraph className="!mb-5 max-w-4xl text-base leading-8 text-qa-secondary">
@@ -2762,15 +2808,15 @@ const DeliveryUnitProgressReport: React.FC<{
         </Paragraph>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="rounded-2xl border border-qa-border bg-qa-bg/80 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Pendientes / backlog</Text>
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">{t('reports.utils.metricPending')}</Text>
             <Text strong className="text-base text-qa-text">{pendingCount}</Text>
           </div>
           <div className="rounded-2xl border border-qa-border bg-rose-50/60 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Bugs activos</Text>
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">{t('reports.utils.metricActiveBugs')}</Text>
             <Text strong className="text-base text-qa-text">{activeBugs.length}</Text>
           </div>
           <div className="rounded-2xl border border-qa-border bg-emerald-50/50 px-4 py-4">
-            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">Casos asociados</Text>
+            <Text className="block text-xs uppercase tracking-wider text-qa-secondary">{t('reports.utils.metricAssociatedCases')}</Text>
             <Text strong className="text-base text-qa-text">{scopedTestCases.length}</Text>
           </div>
         </div>
@@ -2786,22 +2832,22 @@ const DeliveryUnitProgressReport: React.FC<{
         <div className="mb-4 flex items-center gap-2 text-qa-text">
           <ReadOutlined />
           <Title level={4} className="!mb-0">
-            Resumen asistido por IA
+            {t('reports.utils.aiSummary')}
           </Title>
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <ReadonlyAiTextBlock
-            title="Introduccion"
+            title={t('reports.utils.introduction')}
             icon={<FileTextOutlined className="text-sm" />}
             content={aiIntroduction}
-            emptyText="Aqui se mostrara la introduccion generada con base exclusiva en esta unidad."
+            emptyText={t('reports.unit.introductionEmpty')}
           />
           <ReadonlyAiObjectivesBlock content={aiObjectives} />
           <ReadonlyAiTextBlock
-            title="Conclusion"
+            title={t('reports.utils.conclusion')}
             icon={<CheckOutlined className="text-sm" />}
             content={aiConclusion}
-            emptyText="Aqui se mostrara la conclusion generada con base exclusiva en esta unidad."
+            emptyText={t('reports.unit.conclusionEmpty')}
           />
         </div>
         </Card>
@@ -2824,7 +2870,7 @@ const DeliveryUnitProgressReport: React.FC<{
         <div className="mb-4 flex items-center gap-2 text-qa-text">
           <FolderOpenOutlined />
           <Title level={4} className="!mb-0">
-            Actividades realizadas
+            {t('reports.utils.activitiesDone')}
           </Title>
         </div>
         {selectedActivities.length > 0 ? (
@@ -2851,14 +2897,14 @@ const DeliveryUnitProgressReport: React.FC<{
                     ) : null}
                   </div>
                   <Text type="secondary" className="mt-2 block text-sm leading-7">
-                    {activity.category || 'Sin categoria asignada.'}
+                    {labelDeliveryActivityCategory(activity.category) || t('reports.utils.noCategory')}
                   </Text>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <Empty description="No hay actividades operativas seleccionadas en esta unidad." />
+          <Empty description={t('reports.unit.noActivitiesSelected')} />
         )}
         </Card>
       </div>
@@ -2867,14 +2913,14 @@ const DeliveryUnitProgressReport: React.FC<{
         <Card className="rounded-3xl border-qa-border shadow-sm">
         <div className="mb-4 flex items-center justify-between gap-3">
           <Title level={4} className="!mb-0">
-            Funcionalidades incluidas en esta unidad de entrega
+            {t('reports.utils.includedFunctionalities')}
           </Title>
           <Space wrap>
             <Tag color={highRiskCount > 0 ? 'red' : mediumRiskCount > 0 ? 'orange' : 'green'}>
-              Riesgo {highRiskCount > 0 ? 'alto' : mediumRiskCount > 0 ? 'medio' : 'bajo'}
+              {highRiskCount > 0 ? t('reports.unit.riskHigh') : mediumRiskCount > 0 ? t('reports.unit.riskMedium') : t('reports.unit.riskLow')}
             </Tag>
             <Tag color={failedCount > 0 ? 'red' : 'blue'}>
-              Fallidas / bloqueadas: {failedCount}
+              {t('reports.unit.failedBlocked', { count: failedCount })}
             </Tag>
           </Space>
         </div>
@@ -2884,34 +2930,34 @@ const DeliveryUnitProgressReport: React.FC<{
           pagination={false}
           columns={[
             {
-              title: 'Funcionalidad',
+              title: t('reports.status.colFunctionality'),
               dataIndex: 'functionality',
               key: 'functionality',
               render: (value: string) => <Text strong className="text-qa-text">{value}</Text>,
             },
-            { title: 'Modulo', dataIndex: 'module', key: 'module' },
+            { title: t('reports.status.colModule'), dataIndex: 'module', key: 'module' },
             {
-              title: 'Estado',
+              title: t('reports.utils.colStatus'),
               dataIndex: 'status',
               key: 'status',
               render: (value: string) => getFunctionalityStatusTag(value),
             },
             {
-              title: 'Prioridad',
+              title: t('reports.utils.colPriority'),
               dataIndex: 'priority',
               key: 'priority',
               render: (value: string) => getPriorityTag(value),
             },
             {
-              title: 'QA status',
+              title: t('reports.utils.colQaStatus'),
               dataIndex: 'qaStatus',
               key: 'qaStatus',
               render: (value: string) => getQaStatusTag(value),
             },
-            { title: 'Bugs relacionados', dataIndex: 'bugs', key: 'bugs' },
-            { title: 'Observaciones', dataIndex: 'observations', key: 'observations' },
+            { title: t('reports.unit.relatedBugs'), dataIndex: 'bugs', key: 'bugs' },
+            { title: t('reports.utils.colObservations'), dataIndex: 'observations', key: 'observations' },
           ]}
-          locale={{ emptyText: 'No hay funcionalidades asociadas a esta unidad de entrega.' }}
+          locale={{ emptyText: t('reports.utils.noFunctionalities') }}
           rowClassName={() => 'align-top'}
         />
         </Card>
@@ -2921,6 +2967,7 @@ const DeliveryUnitProgressReport: React.FC<{
 };
 
 export default function Reports({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
   const [selectedVariant, setSelectedVariant] = useState<ReportVariant>('QA_STATUS_SUMMARY');
   const [selectedSprint, setSelectedSprint] = useState<string | null>(null);
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
@@ -3022,24 +3069,24 @@ export default function Reports({ projectId }: { projectId: string }) {
 
   const handleGenerate = async () => {
     if (selectedReportLocked) {
-      message.warning('Este reporte está disponible en Growth.');
+      message.warning(t('reports.main.growthOnly'));
       return;
     }
 
     if (selectedVariant === 'QA_STATUS_SUMMARY' && !selectedExecutionId) {
-      message.warning('Por favor seleccione una ejecución para este tipo de reporte');
+      message.warning(t('reports.main.selectRunFirst'));
       return;
     }
 
     if (selectedVariant === 'DELIVERY_UNIT_PROGRESS_REPORT' && !selectedDeliveryUnitId) {
-      message.warning('Por favor selecciona una unidad de entrega para este reporte');
+      message.warning(t('reports.main.selectUnitFirst'));
       return;
     }
 
     try {
       await authorizeReportAccess(projectId, REPORT_ACCESS_KEYS[selectedVariant]);
     } catch (error) {
-      message.warning(error instanceof Error ? toApiError(error).message : 'No tienes acceso a este reporte.');
+      message.warning(error instanceof Error ? toApiError(error).message : t('reports.main.noAccess'));
       return;
     }
 
@@ -3067,7 +3114,7 @@ export default function Reports({ projectId }: { projectId: string }) {
         },
       });
     } catch (error) {
-      message.error('Error al preparar la impresion del reporte');
+      message.error(t('reports.main.printError'));
     }
   };
 
@@ -3075,7 +3122,7 @@ export default function Reports({ projectId }: { projectId: string }) {
     try {
       await handleExportPdf();
     } catch {
-      message.error('Error al preparar la impresion del reporte');
+      message.error(t('reports.main.printError'));
     }
   };
 
@@ -3090,7 +3137,7 @@ export default function Reports({ projectId }: { projectId: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('reports.common.upgradeRequestError'),
       );
     }
   };
@@ -3106,7 +3153,7 @@ export default function Reports({ projectId }: { projectId: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('reports.common.upgradeRequestError'),
       );
     }
   };
@@ -3120,7 +3167,7 @@ export default function Reports({ projectId }: { projectId: string }) {
             onClick={() => setView('CONFIG')}
             className="rounded-xl border-qa-border hover:text-qa-primary"
           >
-            Volver a configuración
+            {t('reports.main.backToConfig')}
           </Button>
           {canExport ? (
             <Space wrap>
@@ -3131,7 +3178,7 @@ export default function Reports({ projectId }: { projectId: string }) {
                 disabled={!canUseExports}
                 className="rounded-xl border-none bg-[#0f4d7a] !text-white hover:bg-[#13608f] hover:!text-white"
               >
-                Imprimir / Guardar PDF
+                {t('reports.main.printSavePdf')}
               </Button>
             </Space>
           ) : null}
@@ -3179,16 +3226,16 @@ export default function Reports({ projectId }: { projectId: string }) {
     <div className="max-w-6xl mx-auto space-y-8">
       <div className="text-center space-y-2">
         <Title level={2} className="!mb-0">
-          Generar Reportes de Proyecto
+          {t('reports.main.title')}
         </Title>
         <Paragraph type="secondary" className="text-lg">
-          Selecciona el tipo de reporte y configura los filtros para obtener información detallada.
+          {t('reports.main.subtitle')}
         </Paragraph>
       </div>
 
       <PlanCenterSection
-        title="Mantén reportes, exportaciones e IA bajo control"
-        description="Antes de generar reportes, revisa el estado del plan, el cupo mensual disponible y la ruta más simple para ampliar capacidad cuando el equipo lo necesite."
+        title={t('reports.main.planTitle')}
+        description={t('reports.main.planDescription')}
         organizationName={activeOrganizationName}
         contractedPlan={activeOrganizationPlan}
         effectivePlan={effectiveOrganizationPlan}
@@ -3204,8 +3251,8 @@ export default function Reports({ projectId }: { projectId: string }) {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <SelectionCard
           type="QA_STATUS_SUMMARY"
-          title="Resumen de Estado QA"
-          description="Visión detallada de una ejecución específica, métricas de aprobación y fallos."
+          title={t('reports.reportTypes.qaStatusTitle')}
+          description={t('reports.main.qaStatusDescription')}
           format={canExport ? getReportFormatsLabel('QA_STATUS_SUMMARY') : undefined}
           icon={<FileTextOutlined />}
           selected={selectedVariant === 'QA_STATUS_SUMMARY'}
@@ -3214,8 +3261,8 @@ export default function Reports({ projectId }: { projectId: string }) {
         />
         <SelectionCard
           type="QA_PROGRESS_REPORT"
-          title="Reporte de Progreso QA"
-          description="Tendencias de calidad funcional por ejecuciones y evolución de la ejecución."
+          title={t('reports.reportTypes.qaProgressTitle')}
+          description={t('reports.main.qaProgressDescription')}
           format={canExport ? getReportFormatsLabel('QA_PROGRESS_REPORT') : undefined}
           icon={<LineChartOutlined />}
           selected={selectedVariant === 'QA_PROGRESS_REPORT'}
@@ -3224,8 +3271,8 @@ export default function Reports({ projectId }: { projectId: string }) {
         />
         <SelectionCard
           type="PROJECT_STATUS_REPORT"
-          title="Estado del Proyecto"
-          description="Resumen ejecutivo del avance funcional, cobertura por casos y riesgos."
+          title={t('reports.main.projectStatusTitle')}
+          description={t('reports.main.projectStatusDescription')}
           format={canExport ? getReportFormatsLabel('PROJECT_STATUS_REPORT') : undefined}
           icon={<ProjectOutlined />}
           selected={selectedVariant === 'PROJECT_STATUS_REPORT'}
@@ -3234,8 +3281,8 @@ export default function Reports({ projectId }: { projectId: string }) {
         />
         <SelectionCard
           type="DELIVERY_UNIT_PROGRESS_REPORT"
-          title="Progreso por Unidad"
-          description="Avance premium por fase, servicio, mantenimiento o hito configurado."
+          title={t('reports.main.unitProgressTitle')}
+          description={t('reports.main.unitProgressDescription')}
           format={canExport ? getReportFormatsLabel('DELIVERY_UNIT_PROGRESS_REPORT') : undefined}
           icon={<FolderOpenOutlined />}
           selected={selectedVariant === 'DELIVERY_UNIT_PROGRESS_REPORT'}
@@ -3246,13 +3293,13 @@ export default function Reports({ projectId }: { projectId: string }) {
 
       {selectedReportLocked ? (
         <PlanUpgradeCard
-          title="Desbloquea los reportes avanzados"
-          description="Actualiza a Growth para acceder a tendencias, comparativos y vistas ejecutivas del proyecto."
+          title={t('reports.main.unlockTitle')}
+          description={t('reports.main.unlockDescription')}
           benefits={[
-            'Reporte de Progreso QA',
-            'Estado del Proyecto',
-            'Mas exportaciones y capacidad',
-            'IA y auditoría disponibles',
+            t('reports.reportTypes.qaProgressTitle'),
+            t('reports.main.projectStatusTitle'),
+            t('reports.main.moreExports'),
+            t('reports.main.aiAndAudit'),
           ]}
           ctaHref={upgradeUrl}
           onCtaClick={() => handleUpgradeClick('reports-advanced-reports-lock')}
@@ -3266,8 +3313,8 @@ export default function Reports({ projectId }: { projectId: string }) {
         onClose={() => setIsUpgradeModalOpen(false)}
         organizationName={activeOrganizationName}
         currentPlan={effectiveOrganizationPlan}
-        title="Elige el plan para desbloquear más visibilidad"
-        description="Si tu equipo ya necesita reportes avanzados, IA y mas capacidad operativa, aqui puedes comparar el siguiente paso con claridad."
+        title={t('reports.main.upgradeModalTitle')}
+        description={t('reports.main.upgradeModalDescription')}
         onUpgradeGrowth={() => handleUpgradeClick('reports-upgrade-modal-growth')}
         onContactEnterprise={() => handleEnterpriseClick()}
       />
@@ -3275,7 +3322,7 @@ export default function Reports({ projectId }: { projectId: string }) {
       <Card className="rounded-3xl border-qa-border shadow-sm overflow-hidden">
         <div className="p-6 bg-qa-bg/50 border-b border-qa-border">
           <div className="flex items-center gap-2 font-bold text-qa-text">
-            <FilterOutlined /> Configuración de filtros
+            <FilterOutlined /> {t('reports.main.filtersConfig')}
           </div>
         </div>
         <div className="p-8">
@@ -3284,11 +3331,11 @@ export default function Reports({ projectId }: { projectId: string }) {
                 <Col xs={24} md={selectedVariant === 'QA_STATUS_SUMMARY' ? 12 : 24}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
-                      Seleccionar Sprint
+                      {t('reports.main.selectSprint')}
                     </Text>
                     <Select
                       className="w-full h-12 rounded-xl"
-                      placeholder="Todos los sprints"
+                      placeholder={t('reports.main.allSprints')}
                       value={selectedSprint}
                       onChange={value => {
                         setSelectedSprint(value);
@@ -3307,15 +3354,15 @@ export default function Reports({ projectId }: { projectId: string }) {
               <Col xs={24} md={12}>
                 <div className="space-y-2">
                   <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
-                      Seleccionar Ejecución
+                      {t('reports.main.selectRun')}
                   </Text>
                   <Select
                     className="w-full h-12 rounded-xl"
-                    placeholder="Elija una ejecución de prueba..."
+                    placeholder={t('reports.main.chooseRun')}
                     value={selectedExecutionId}
                     onChange={setSelectedExecutionId}
                     options={filteredExecutions.map(testRun => ({
-                      label: `${testRun.title} - ${getTestRunTypeLabel(testRun)} (${dayjs(testRun.executionDate).format('DD/MM/YYYY')})`,
+                      label: `${testRun.title} - ${getTestRunTypeLabel(testRun)} (${dayjs(testRun.executionDate).format(datePattern('short'))})`,
                       value: testRun.id,
                     }))}
                   />
@@ -3327,11 +3374,11 @@ export default function Reports({ projectId }: { projectId: string }) {
                 <Col xs={24} md={12}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
-                      Filtrar por Propuesta
+                      {t('reports.main.filterByProposal')}
                     </Text>
                     <Select
                       className="w-full h-12 rounded-xl"
-                      placeholder="Todas las propuestas"
+                      placeholder={t('reports.main.allProposals')}
                       value={selectedProposalId}
                       onChange={value => {
                         setSelectedProposalId(value);
@@ -3339,7 +3386,7 @@ export default function Reports({ projectId }: { projectId: string }) {
                       }}
                       allowClear
                       options={projectProposals.map(proposal => ({
-                        label: proposal.isPrimary ? `${proposal.name} (Principal)` : proposal.name,
+                        label: proposal.isPrimary ? t('reports.main.proposalPrimary', { name: proposal.name }) : proposal.name,
                         value: proposal.documentId || proposal.id,
                       }))}
                     />
@@ -3348,14 +3395,14 @@ export default function Reports({ projectId }: { projectId: string }) {
                 <Col xs={24} md={12}>
                   <div className="space-y-2">
                     <Text strong className="text-xs uppercase tracking-wider text-qa-secondary">
-                      Seleccionar Unidad de Entrega
+                      {t('reports.main.selectDeliveryUnit')}
                     </Text>
                     <Select
                       className="w-full h-12 rounded-xl"
                       placeholder={
                         selectedProposalId
-                          ? 'Elige una unidad de la propuesta seleccionada...'
-                          : 'Elige una unidad configurada...'
+                          ? t('reports.main.chooseUnitFromProposal')
+                          : t('reports.main.chooseConfiguredUnit')
                       }
                       value={selectedDeliveryUnitId}
                       onChange={value => setSelectedDeliveryUnitId(value)}
@@ -3374,13 +3421,13 @@ export default function Reports({ projectId }: { projectId: string }) {
           <Divider className="my-8" />
 
           <div className="flex justify-end gap-4">
-            <Button className="h-12 px-8 rounded-xl border-qa-border font-medium">Cancelar</Button>
+            <Button className="h-12 px-8 rounded-xl border-qa-border font-medium">{t('reports.common.cancel')}</Button>
             <Button
               type="primary"
               className="h-12 px-10 rounded-xl border-none font-bold shadow-lg shadow-qa-primary/20"
               onClick={handleGenerate}
             >
-              Generar Reporte
+              {t('reports.main.generateReport')}
             </Button>
           </div>
         </div>

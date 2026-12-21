@@ -1,5 +1,6 @@
 import { App as AntdApp } from 'antd';
 import { toApiError } from '../../../config/http';
+import { tr } from '../../../i18n/format';
 import type { Project } from '../../../types';
 import { ARCHIVE_COPY, isProjectQuotaError } from '../utils/projectArchive';
 import { useProjects } from './useProjects';
@@ -19,7 +20,7 @@ interface UseUnarchiveProjectOptions {
 export function useUnarchiveProject({
   quotaLooksFull = false,
   onViewPlans,
-  viewPlansLabel = ARCHIVE_COPY.viewPlans,
+  viewPlansLabel,
 }: UseUnarchiveProjectOptions) {
   const { message, modal } = AntdApp.useApp();
   const { unarchive, isUnarchiving } = useProjects();
@@ -28,8 +29,8 @@ export function useUnarchiveProject({
     modal.confirm({
       title: ARCHIVE_COPY.noQuotaTitle,
       content: ARCHIVE_COPY.noQuotaBody,
-      okText: viewPlansLabel,
-      cancelText: 'Cerrar',
+      okText: viewPlansLabel ?? ARCHIVE_COPY.viewPlans,
+      cancelText: tr('admin.common.close'),
       onOk: onViewPlans,
     });
 
@@ -44,7 +45,7 @@ export function useUnarchiveProject({
       if (isProjectQuotaError(apiError, quotaLooksFull)) {
         showNoQuotaDialog();
       } else {
-        message.error(apiError.message || 'No se pudo recuperar el proyecto.');
+        message.error(apiError.message || tr('admin.projects.restoreFailed'));
       }
       return false;
     }

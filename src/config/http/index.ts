@@ -17,8 +17,10 @@ import {
   classifyAccessRestriction,
   isBlockedAccountError,
   readApiErrorCode,
+  readApiErrorDetails,
   readApiErrorMessage,
   translateApiErrorMessage,
+  unexpectedApiErrorText,
 } from './apiErrorMessages';
 import type { AccessRestrictionReason } from './apiErrorMessages';
 import {
@@ -99,14 +101,15 @@ export function toApiError(error: unknown) {
   if (isAxiosError<ApiError>(error)) {
     const status = error.response?.status;
     const code = readApiErrorCode(error.response?.data);
+    const details = readApiErrorDetails(error.response?.data);
     const responseMessage = readApiErrorMessage(error.response?.data) || error.message;
 
     return {
       status,
       code,
       message:
-        translateApiErrorMessage({ status, code, message: responseMessage }) ||
-        'Unexpected API error.',
+        translateApiErrorMessage({ status, code, message: responseMessage, details }) ||
+        unexpectedApiErrorText(),
       originalError: error,
     };
   }
@@ -114,7 +117,7 @@ export function toApiError(error: unknown) {
   return {
     status: undefined,
     code: undefined,
-    message: error instanceof Error ? error.message : 'Unexpected API error.',
+    message: error instanceof Error ? error.message : unexpectedApiErrorText(),
     originalError: error,
   };
 }
@@ -124,6 +127,7 @@ function readAxiosErrorInfo(error: unknown) {
   return {
     status: error.response?.status,
     code: readApiErrorCode(error.response?.data),
+    details: readApiErrorDetails(error.response?.data),
     message: readApiErrorMessage(error.response?.data) || error.message,
   };
 }

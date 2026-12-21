@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { AppstoreOutlined, BugOutlined, CheckSquareOutlined, FileTextOutlined } from '@ant-design/icons';
 import { qaPalette, softSurface } from '../../theme/palette';
 
@@ -24,11 +25,12 @@ export function ProjectHeaderMetrics({
   activeBugs,
   notes,
 }: ProjectHeaderMetricsProps) {
+  const { t } = useTranslation();
   const metrics: Metric[] = [
-    { key: 'functionalities', label: 'Funcionalidades', value: functionalities, accent: qaPalette.primary, icon: <AppstoreOutlined /> },
-    { key: 'testCases', label: 'Casos', value: testCases, accent: qaPalette.functionalityStatus.completed, icon: <CheckSquareOutlined /> },
-    { key: 'activeBugs', label: 'Bugs activos', value: activeBugs, accent: qaPalette.functionalityStatus.failed, icon: <BugOutlined /> },
-    { key: 'notes', label: 'Minutas', value: notes, accent: qaPalette.functionalityStatus.inProgress, icon: <FileTextOutlined /> },
+    { key: 'functionalities', label: t('project.about.metrics.functionalities'), value: functionalities, accent: qaPalette.primary, icon: <AppstoreOutlined /> },
+    { key: 'testCases', label: t('project.about.metrics.test_cases'), value: testCases, accent: qaPalette.functionalityStatus.completed, icon: <CheckSquareOutlined /> },
+    { key: 'activeBugs', label: t('project.about.health.active_bugs'), value: activeBugs, accent: qaPalette.functionalityStatus.failed, icon: <BugOutlined /> },
+    { key: 'notes', label: t('project.about.meeting.notes_tab'), value: notes, accent: qaPalette.functionalityStatus.inProgress, icon: <FileTextOutlined /> },
   ];
 
   return (

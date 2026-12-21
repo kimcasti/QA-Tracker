@@ -1,3 +1,5 @@
+import './support/spanishI18n';
+import { mergedLocale } from './support/i18nFiles';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -128,8 +130,8 @@ test('la lista y el menú de proyectos usan los textos y no ofrecen borrar', () 
 });
 
 test('el banner de proyecto archivado tiene su texto en es y en', () => {
-  const es = JSON.parse(readFileSync(new URL('../src/i18n/locales/es.json', import.meta.url), 'utf8'));
-  const en = JSON.parse(readFileSync(new URL('../src/i18n/locales/en.json', import.meta.url), 'utf8'));
+  const es = mergedLocale('es');
+  const en = mergedLocale('en');
   assert.equal(
     es['project.archived.banner'],
     'Este proyecto está archivado desde el {{date}}. Solo se puede consultar.',

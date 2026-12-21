@@ -1,4 +1,5 @@
 import { Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 import { useTestPlans } from '../../test-plans/hooks/useTestPlans';
 import type { ProjectCalendarViewProps } from '../types';
@@ -11,6 +12,7 @@ const { Title, Text } = Typography;
 
 /** Calendario de un proyecto. */
 export function ProjectCalendar({ projectId, canCreateEvents, canEditEvents }: ProjectCalendarViewProps) {
+  const { t } = useTranslation();
   const { data: plansData, save: savePlan, delete: deletePlan } = useTestPlans(projectId);
   const entries = useMemo(
     () => buildCalendarEntries(Array.isArray(plansData) ? plansData : [], getViewerTimeZone()),
@@ -26,16 +28,15 @@ export function ProjectCalendar({ projectId, canCreateEvents, canEditEvents }: P
       canEditEvents={canEditEvents}
       onSave={savePlan}
       onDelete={deletePlan}
-      agendaTitle="Agenda del proyecto"
-      agendaSubtitle="Visualiza y gestiona las actividades programadas del mes por tipo de evento."
+      agendaTitle={t('workspace.calendar.project.agenda_title')}
+      agendaSubtitle={t('workspace.calendar.project.agenda_subtitle')}
       intro={
         <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="!m-0 !font-bold !text-qa-text">
-            Calendario
+            {t('workspace.calendar.project.title')}
           </Title>
           <Text type="secondary" className="!text-qa-secondary">
-            Organiza pruebas, reuniones con cliente, demos, inducciones y recordatorios del
-            proyecto en una sola agenda.
+            {t('workspace.calendar.project.intro')}
           </Text>
           <ReadOnlyNote canCreateEvents={canCreateEvents} canEditEvents={canEditEvents} />
         </div>

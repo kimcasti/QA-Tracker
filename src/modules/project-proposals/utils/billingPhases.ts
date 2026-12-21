@@ -6,12 +6,13 @@ import type {
   ProjectServiceBillingSupportReport,
 } from '../../../types';
 
+import { currentLocale, tr } from '../../../i18n/format';
 import { DEFAULT_CURRENCY, normalizeCurrencyCode } from './currency';
 
 export const BILLING_MODE_OPTIONS: Array<{ label: string; value: ProjectServiceBillingMode }> = [
-  { label: 'Mensual', value: 'monthly' },
-  { label: 'Total fase', value: 'phase_total' },
-  { label: 'Pago unico', value: 'one_time' },
+  { get label() { return tr('project.proposals.billing_mode.monthly'); }, value: 'monthly' },
+  { get label() { return tr('project.proposals.billing_mode.phase_total'); }, value: 'phase_total' },
+  { get label() { return tr('project.proposals.billing_mode.one_time'); }, value: 'one_time' },
 ];
 
 export function createPhaseId() {
@@ -117,19 +118,19 @@ export function formatCurrency(value?: number, currency = 'USD') {
   const code = normalizeCurrencyCode(currency) || DEFAULT_CURRENCY;
 
   try {
-    return new Intl.NumberFormat('es-CO', {
+    return new Intl.NumberFormat(currentLocale(), {
       style: 'currency',
       currency: code,
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(value);
   } catch {
-    return `${code} ${value.toLocaleString('es-CO')}`;
+    return `${code} ${value.toLocaleString(currentLocale())}`;
   }
 }
 
 /** Texto de la columna «Fases»: «Sin fases», «1 fase» o «N fases». */
 export function formatPhaseCount(count: number) {
-  if (count <= 0) return 'Sin fases';
-  return count === 1 ? '1 fase' : `${count} fases`;
+  if (count <= 0) return tr('project.proposals.phase_count_none');
+  return tr('project.proposals.phase_count', { count });
 }

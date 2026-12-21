@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AxiosAdapter } from 'axios';
+import { prepareBundledLocale } from './support/bundleLocale';
 import { automationReportTimestamp } from '../src/utils/automationReportTimestamp';
 import { reportAutomationPortfolio } from '../src/utils/reportAutomationMetrics';
 import { AutomationTool, AutomationResultStatus, ExecutionStatus, TestType, type TestRun, type TestCase, type Functionality } from '../src/types';
@@ -25,11 +26,13 @@ assert.ok(process.env.QA_SECURITY_SCRATCH);
 const directory = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH, 'date-fix-transport-'));
 const filename = join(directory, 'transport.cjs');
 const bundle = buildSync({ stdin: { contents: `export { Http } from './src/config/http';
-  export { getReportAutomationJobs } from './src/modules/automation/services/reportAutomationJobs';`,
+  export { getReportAutomationJobs } from './src/modules/automation/services/reportAutomationJobs';
+  export { default as i18n } from './src/i18n/i18n';`,
   resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false,
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://date-fix.invalid' }) }, logLevel: 'silent' });
 writeFileSync(filename, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(filename);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(directory, { recursive: true, force: true }));
 function loadJob(finishedAt: unknown) {
   const adapter: AxiosAdapter = async config => {

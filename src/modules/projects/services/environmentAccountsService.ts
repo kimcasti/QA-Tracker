@@ -1,4 +1,11 @@
+import { tr } from '../../../i18n/format';
 import { Http } from '../../../config/http';
+import {
+  readApiErrorCode,
+  readApiErrorDetails,
+  readApiErrorMessage,
+  translateApiErrorMessage,
+} from '../../../config/http/apiErrorMessages';
 import type { ProjectEnvironmentAccount } from '../../../types';
 import type { EnvironmentAccountPayload } from '../utils/environmentAccounts';
 
@@ -25,12 +32,22 @@ export function parseEnvironmentAccounts(value: unknown): ProjectEnvironmentAcco
   return accounts;
 }
 
-/** Mensaje de error enviado por el servidor (en español en la validación), o `''` si no hay. */
+/**
+ * Mensaje de error enviado por el servidor, o `''` si no hay. Con la interfaz en español es el texto de la API
+ * (escrito en español); con la interfaz en inglés, los códigos conocidos se muestran traducidos y el resto
+ * cae en el texto de la API.
+ */
 export function serverErrorMessage(error: unknown): string {
-  const response = (error as { response?: { data?: unknown } } | null)?.response;
-  const data = response?.data as { error?: { message?: unknown }; message?: unknown } | undefined;
-  const message = data?.error?.message ?? data?.message;
-  return typeof message === 'string' ? message.trim() : '';
+  const response = (error as { response?: { status?: number; data?: unknown } } | null)?.response;
+  const data = response?.data;
+  const raw = readApiErrorMessage(data)?.trim();
+  if (!raw) return '';
+  return translateApiErrorMessage({
+    status: response?.status,
+    code: readApiErrorCode(data),
+    message: raw,
+    details: readApiErrorDetails(data),
+  }).trim();
 }
 
 export async function getEnvironmentAccounts(
@@ -64,7 +81,7 @@ export async function revealEnvironmentAccountPassword(
   );
   const password = response.data?.data?.password;
   if (typeof password !== 'string') {
-    throw new Error('No pudimos mostrar la contraseña.');
+    throw new Error(tr('apiErrors.service.cannotRevealPassword'));
   }
   return password;
 }

@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { GuideModal } from './GuideModal';
 import {
   getBrowserGuideStorage,
@@ -24,7 +25,8 @@ interface GuideLauncherProps {
  * Botón de ayuda que abre una guía. Con `autoOpen` se abre sola la primera vez;
  * al cerrarla por cualquier vía se recuerda que ya se vio.
  */
-export function GuideLauncher({ guide, text = '¿Cómo funciona?', autoOpen = false, className }: GuideLauncherProps) {
+export function GuideLauncher({ guide, text, autoOpen = false, className }: GuideLauncherProps) {
+  const { t } = useTranslation();
   const userId = useCurrentUserId();
   const [open, setOpen] = useState(false);
 
@@ -41,7 +43,7 @@ export function GuideLauncher({ guide, text = '¿Cómo funciona?', autoOpen = fa
   return (
     <>
       <Button className={className ?? '!h-11 rounded-lg px-4'} icon={<QuestionCircleOutlined />} onClick={() => setOpen(true)}>
-        {text}
+        {text ?? t('settings.guides.how_it_works')}
       </Button>
       <GuideModal guide={guide} open={open} onClose={handleClose} />
     </>

@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import { Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { BugitoFigure } from '../bugito/BugitoFigure';
-
-export const ACCESS_DENIED_TITLE = 'Esta zona es de acceso restringido';
-export const ACCESS_DENIED_DESCRIPTION =
-  'Tu rol no tiene permiso para entrar aquí. Si lo necesitas, pídeselo al Owner de tu organización.';
 
 interface AccessDeniedStateProps {
   title?: string;
@@ -20,11 +17,12 @@ interface AccessDeniedStateProps {
  * Lleva a Bugito: no pongas otro en la misma vista.
  */
 export function AccessDeniedState({
-  title = ACCESS_DENIED_TITLE,
-  description = ACCESS_DENIED_DESCRIPTION,
+  title,
+  description,
   action,
   className,
 }: AccessDeniedStateProps) {
+  const { t } = useTranslation();
   return (
     <section
       role="status"
@@ -32,9 +30,9 @@ export function AccessDeniedState({
     >
       <BugitoFigure pose="ninja" size={140} />
       <Typography.Title level={2} className="!mb-0 !mt-2 !text-xl">
-        {title}
+        {title ?? t('workspace.system.denied_title')}
       </Typography.Title>
-      <p className="m-0 max-w-md text-qa-secondary">{description}</p>
+      <p className="m-0 max-w-md text-qa-secondary">{description ?? t('workspace.system.denied_description')}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </section>
   );

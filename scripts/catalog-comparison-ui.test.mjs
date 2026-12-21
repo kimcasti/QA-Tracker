@@ -33,7 +33,7 @@ test('catalog drawer discovers, suggests without selecting, reviews replacements
   let browser;
   try {
     await server.listen(); browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const page = await browser.newPage({ locale: 'es-CO',  viewport: { width: 1440, height: 1000 } });
     page.setDefaultTimeout(20000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => sessionStorage.setItem('qa_tracker_api_jwt', 'fake-catalog-test'));

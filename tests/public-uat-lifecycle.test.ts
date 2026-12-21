@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
@@ -9,10 +10,12 @@ const directory = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH!, 'uat-lifecy
 const filename = join(directory, 'service.cjs');
 const bundle = buildSync({ stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
 export * from './src/modules/test-runs/services/publicUatSessionsService';
-export { Http } from './src/config/http';` }, bundle: true, platform: 'node', format: 'cjs', write: false,
+export { Http } from './src/config/http';
+export { default as i18n } from './src/i18n/i18n';` }, bundle: true, platform: 'node', format: 'cjs', write: false,
   define: { 'import.meta.env': JSON.stringify({VITE_API_URL:'https://uat.invalid',VITE_USE_SERVICE_AUTH:'false'}) }, logLevel: 'silent' });
 writeFileSync(filename, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(filename);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(directory, {recursive:true,force:true}));
 const future = '2099-12-01T10:30:00.000Z';
 const session = {documentId:'session1',status:'active',publicUrl:'https://uat.invalid/same-token',expiresAt:future,completedAt:null,completionLocked:false};

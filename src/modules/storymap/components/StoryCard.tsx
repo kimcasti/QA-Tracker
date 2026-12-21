@@ -1,6 +1,7 @@
 import { Button, Card, List, Select, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Functionality } from '../../../types';
 import type { StoryMapStoryNode } from '../types';
 
@@ -19,6 +20,7 @@ export function StoryCard({
   onAssignFunctionality: (storyId: string, functionalityId: string) => void;
   onUnassignFunctionality: (functionalityId: string) => void;
 }) {
+  const { t } = useTranslation();
   const [showAssociate, setShowAssociate] = useState(false);
 
   const options = unassignedFunctionalities.map(f => ({
@@ -35,11 +37,11 @@ export function StoryCard({
     >
       <div className="space-y-3">
         <div>
-          <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tasks / Funcionalidades</Text>
+          <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t('storymap.tasks_title')}</Text>
           <List
             size="small"
             dataSource={story.functionalities}
-            locale={{ emptyText: <span className="text-slate-400 text-xs">Sin funcionalidades asociadas</span> }}
+            locale={{ emptyText: <span className="text-slate-400 text-xs">{t('planning.storymap.noFunctionalities')}</span> }}
             renderItem={(f) => (
               <List.Item
                 className="px-0"
@@ -71,24 +73,24 @@ export function StoryCard({
               className="rounded-lg"
               onClick={() => onCreateFunctionality(story.id)}
             >
-              Crear funcionalidad
+              {t('storymap.create_functionality')}
             </Button>
             <Button
               className="rounded-lg"
               onClick={() => setShowAssociate(v => !v)}
               disabled={options.length === 0}
             >
-              Asociar existente
+              {t('storymap.associate_existing')}
             </Button>
           </Space>
 
           {showAssociate && (
             <div className="mt-3">
-              <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Asociar existente</Text>
+              <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t('storymap.associate_existing')}</Text>
               <Select
                 showSearch
                 allowClear
-                placeholder="Selecciona una funcionalidad sin Story..."
+                placeholder={t('storymap.associate_existing_placeholder')}
                 className="w-full mt-2"
                 options={options}
                 filterOption={(input, option) =>

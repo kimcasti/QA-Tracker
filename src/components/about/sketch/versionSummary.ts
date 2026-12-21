@@ -1,5 +1,7 @@
 /** Redacción pura del resumen de una versión de bocetos (sin React, para poder probarla). */
 
+import { currentLanguage, localeFor, tr } from '../../../i18n/format';
+
 export const SUMMARY_REQUEST_MAX = 80;
 
 export interface VersionSummaryInput {
@@ -38,15 +40,20 @@ export function clip(text: string, max: number): string {
 export function joinScreenNames(titles: string[]): string {
   const names = titles.map(title => title.trim()).filter(Boolean);
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${tr('project.about.sketch.and')} ${names[names.length - 1]}`;
 }
 
 export function formatCreated(iso: string, timeZone?: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  const day = date.toLocaleDateString('es', { timeZone });
-  const time = date.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
-  return `el ${day} a las ${time}`;
+  const day = date.toLocaleDateString(localeFor('es'), { timeZone });
+  const time = date.toLocaleTimeString(localeFor('es'), {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(currentLanguage() === 'es' ? { hour12: false } : {}),
+    timeZone,
+  });
+  return tr('project.about.sketch.created_at', { day, time });
 }
 
 export function buildVersionSummary(input: VersionSummaryInput): VersionSummary {
@@ -55,15 +62,15 @@ export function buildVersionSummary(input: VersionSummaryInput): VersionSummary 
   const addedCount = input.addedTitles?.length ?? 0;
   const created = formatCreated(input.createdAt, input.timeZone);
   const tail: string[] = [];
-  if (created) tail.push(`${addedCount > 0 ? 'Se creó' : 'Se generó'} ${created}.`);
-  if (input.libraryLabel) tail.push(`Usa la librería ${input.libraryLabel}.`);
+  if (created) tail.push(tr(addedCount > 0 ? 'project.about.sketch.created' : 'project.about.sketch.generated', { when: created }));
+  if (input.libraryLabel) tail.push(tr('project.about.sketch.uses_library', { name: input.libraryLabel }));
   const addedNames = joinScreenNames(input.addedTitles ?? []);
   return {
-    lead: 'Esta versión tiene ',
-    count: `${total} ${total === 1 ? 'pantalla' : 'pantallas'}`,
+    lead: tr('project.about.sketch.summary_lead'),
+    count: tr('project.about.sketch.screens_count', { count: total }),
     afterCount: `${names ? `: ${names}` : ''}.`,
-    addedLead: addedCount > 0 ? (addedCount === 1 ? 'Se añadió' : 'Se añadieron') : '',
-    added: addedCount > 0 ? `${addedCount} ${addedCount === 1 ? 'pantalla nueva' : 'pantallas nuevas'}` : '',
+    addedLead: addedCount > 0 ? tr('project.about.sketch.added_lead', { count: addedCount }) : '',
+    added: addedCount > 0 ? tr('project.about.sketch.new_screens_count', { count: addedCount }) : '',
     rest: `${addedCount > 0 ? `${addedNames ? `: ${addedNames}` : ''}.` : ''}${tail.length ? ` ${tail.join(' ')}` : ''}`,
   };
 }

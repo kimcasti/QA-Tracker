@@ -1,4 +1,6 @@
 import type { CalendarEntry, CalendarScope } from '../types';
+import { labelCalendarEventType } from '../../../i18n/labels';
+import { tr } from '../../../i18n/format';
 import { formatTimeLabel } from './dateFormats';
 
 /**
@@ -7,7 +9,7 @@ import { formatTimeLabel } from './dateFormats';
  */
 export function buildEventAriaLabel(entry: CalendarEntry, scope: CalendarScope, conflictSummary?: string): string {
   const { plan, local } = entry;
-  return `${scope === 'workspace' && entry.project ? `${entry.project.name}, ` : ''}${plan.eventType}: ${plan.title}${
+  return `${scope === 'workspace' && entry.project ? `${entry.project.name}, ` : ''}${labelCalendarEventType(plan.eventType)}: ${plan.title}${
     local.time ? `, ${formatTimeLabel(local.time)}` : ''
-  }${local.timezoneUnconfirmed ? ', zona sin confirmar' : ''}${conflictSummary ? `, ${conflictSummary}` : ''}`;
+  }${local.timezoneUnconfirmed ? `, ${tr('workspace.calendar.zone_unconfirmed')}` : ''}${conflictSummary ? `, ${conflictSummary}` : ''}`;
 }

@@ -33,8 +33,9 @@ import {
   TrophyFilled,
   UndoOutlined,
 } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
+import { labelProjectStatus } from '../i18n/labels';
 import { appBranding } from '../assets/branding';
 import { getOrganizationTeam } from '../modules/organization-team/services/organizationTeamService';
 import { LimitGuardNotice } from '../modules/plans/components/LimitGuardNotice';
@@ -58,7 +59,7 @@ import {
 } from '../modules/projects/utils/projectArchive';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import {
-  PROJECT_CREATION_ROLE_MESSAGE,
+  projectCreationRoleMessage,
   buildProjectUpgradeWhatsAppUrl,
   getEffectiveProjectCount,
   hasReachedProjectLimit,
@@ -74,7 +75,7 @@ import { toApiError } from '../config/http';
 import { renameActiveOrganization } from '../modules/workspace/services/workspaceService';
 import { Project, ProjectStatus } from '../types';
 import { BugitoEmpty } from './bugito/BugitoEmpty';
-import { qaBrand, qaPalette, softSurface } from '../theme/palette';
+import { qaPalette, softSurface } from '../theme/palette';
 
 const { Title, Text, Paragraph } = Typography;
 const ProjectEditModal = lazy(() => import('./about/ProjectEditModal'));
@@ -88,22 +89,16 @@ const SELECTED_PROJECT_STORAGE_KEY = 'qa_tracker_selected_project_id';
 
 type ProjectFilter = ProjectListFilter;
 
-const PROJECT_STATUS_META: Record<
-  ProjectStatus,
-  { label: string; color: string; icon: React.ReactNode }
-> = {
+const PROJECT_STATUS_META: Record<ProjectStatus, { color: string; icon: React.ReactNode }> = {
   [ProjectStatus.ACTIVE]: {
-    label: 'Activo',
     color: qaPalette.functionalityStatus.completed,
     icon: <CheckCircleFilled />,
   },
   [ProjectStatus.PAUSED]: {
-    label: 'Pausado',
     color: qaPalette.functionalityStatus.inProgress,
     icon: <PauseCircleFilled />,
   },
   [ProjectStatus.COMPLETED]: {
-    label: 'Completado',
     color: qaPalette.primary,
     icon: <TrophyFilled />,
   },
@@ -134,6 +129,7 @@ export default function ProjectManagement({
   onViewDetails,
   onOpenCreateModal,
 }: ProjectManagementProps) {
+  const { t } = useTranslation();
   const { data: allProjects = [], isLoading: isProjectsLoading, archive } = useProjects();
   // Los archivados no cuentan para el cupo, ni para los contadores, ni salen salvo en su filtro.
   const projects = useMemo(() => getActiveProjects(allProjects), [allProjects]);
@@ -203,13 +199,6 @@ export default function ProjectManagement({
       projectQuota?.billing?.planStatus,
     ],
   );
-  const gracePeriodLabel = useMemo(() => {
-    const value = activeBillingState.gracePeriodEndsAt;
-    if (!value) return null;
-
-    const date = dayjs(value);
-    return date.isValid() ? date.format('DD MMM YYYY') : null;
-  }, [activeBillingState.gracePeriodEndsAt]);
   const hasActiveOrganization = Boolean(activeOrganization?.documentId);
   const organizationTeamQuery = useQuery({
     queryKey: ['organization-team', 'plan-usage'],
@@ -261,13 +250,13 @@ export default function ProjectManagement({
       : undefined;
   const reportUpgradeError = (error: unknown) => {
     message.error(
-      error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+      error instanceof Error ? toApiError(error).message : t('admin.projects.upgradeStartFailed'),
     );
   };
 
   const handleUpgradeClick = async (source: string) => {
     if (!projectUpgradeUrl || projectLimitValue === null) {
-      message.error('No pudimos preparar la solicitud de upgrade. Recarga la página e inténtalo de nuevo.');
+      message.error(t('admin.projects.upgradePrepareFailed'));
       return;
     }
 
@@ -286,7 +275,7 @@ export default function ProjectManagement({
 
   const handleEnterpriseClick = async () => {
     if (!projectUpgradeUrl) {
-      message.error('No pudimos preparar la solicitud de upgrade. Recarga la página e inténtalo de nuevo.');
+      message.error(t('admin.projects.upgradePrepareFailed'));
       return;
     }
 
@@ -313,7 +302,7 @@ export default function ProjectManagement({
       title: ARCHIVE_COPY.archiveConfirmTitle(project.name),
       content: ARCHIVE_COPY.archiveConfirmBody,
       okText: ARCHIVE_COPY.archiveOk,
-      cancelText: 'Cancelar',
+      cancelText: t('common.cancel'),
       onOk: async () => {
         try {
           await archive(project.id);
@@ -322,7 +311,7 @@ export default function ProjectManagement({
           const apiError = toApiError(error);
           // Si ya estaba archivado, el aviso común del cliente ya lo explica y refresca la lista.
           if (apiError.code !== 'PROJECT_ARCHIVED') {
-            message.error(apiError.message || 'No se pudo archivar el proyecto.');
+            message.error(apiError.message || t('admin.projects.archiveFailed'));
           }
         }
       },
@@ -334,7 +323,7 @@ export default function ProjectManagement({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['workspace'] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
-      message.success('Nombre de la organización actualizado');
+      message.success(t('admin.projects.orgRenamed'));
       setIsEditOrganizationModalOpen(false);
     },
   });
@@ -384,25 +373,25 @@ export default function ProjectManagement({
     return [
       {
         key: 'projects',
-        label: 'Proyectos',
+        label: t('admin.projects.metricProjects'),
         current: projectQuota?.usage?.projects ?? effectiveProjectCount,
         limit: projectQuota?.limits?.projects ?? projectLimitValue,
       },
       {
         key: 'users',
-        label: 'Usuarios',
+        label: t('admin.projects.metricUsers'),
         current: activeMembersCount,
         limit: projectQuota?.limits?.users ?? null,
       },
       {
         key: 'features',
-        label: 'Funcionalidades',
+        label: t('admin.projects.metricFeatures'),
         current: functionalitiesCount,
         limit: projectQuota?.limits?.features ?? null,
       },
       {
         key: 'testCases',
-        label: 'Casos de prueba',
+        label: t('admin.projects.metricTestCases'),
         current: testCasesCount,
         limit: projectQuota?.limits?.testCases ?? null,
       },
@@ -422,6 +411,7 @@ export default function ProjectManagement({
     projectQuota?.limits?.users,
     projectLimitValue,
     projectMetrics.distinctMembers,
+    t,
   ]);
   const isPlanUsageLoading =
     organizationTeamQuery.isLoading ||
@@ -437,9 +427,7 @@ export default function ProjectManagement({
   const isArchivedFilter = statusFilter === ARCHIVED_PROJECTS_FILTER;
   const archivedProjectsCount = allProjects.length - projects.length;
   const isPortfolioFiltered = Boolean(searchTerm) || statusFilter !== ALL_PROJECTS_FILTER;
-  const summaryNumber = (value: number) => (
-    <span className="font-semibold text-qa-text">{value}</span>
-  );
+  const summaryComponents = { b: <span className="font-semibold text-qa-text" /> };
 
   const handleSaveOrganizationName = async () => {
     try {
@@ -450,15 +438,15 @@ export default function ProjectManagement({
         return;
       }
 
-      message.error('No se pudo actualizar el nombre de la organizacion');
+      message.error(t('admin.projects.orgRenameFailed'));
     }
   };
 
   const filterOptions = [
-    { label: 'Todos', value: ALL_PROJECTS_FILTER },
-    { label: 'Activos', value: ProjectStatus.ACTIVE },
-    { label: 'Pausados', value: ProjectStatus.PAUSED },
-    { label: 'Completados', value: ProjectStatus.COMPLETED },
+    { label: t('admin.projects.filterAll'), value: ALL_PROJECTS_FILTER },
+    { label: t('admin.projects.filterActive'), value: ProjectStatus.ACTIVE },
+    { label: t('admin.projects.filterPaused'), value: ProjectStatus.PAUSED },
+    { label: t('admin.projects.filterCompleted'), value: ProjectStatus.COMPLETED },
     { label: ARCHIVE_COPY.filterLabel, value: ARCHIVED_PROJECTS_FILTER },
   ];
 
@@ -481,210 +469,6 @@ export default function ProjectManagement({
       />
 
       <div className="relative flex w-full flex-col gap-4 pb-8">
-        {false ? (
-          <Card
-            variant="borderless"
-            className="qa-surface-card overflow-hidden rounded-[28px]"
-            styles={{ body: { padding: 0 } }}
-          >
-            <div
-              className="relative overflow-hidden rounded-[28px] p-6 sm:p-8"
-              style={{
-                background: `linear-gradient(135deg, ${qaPalette.card} 0%, ${softSurface(qaPalette.accent)} 100%)`,
-              }}
-            >
-              <div
-                aria-hidden
-                className="absolute -right-16 -top-16 h-44 w-44 rounded-full blur-3xl"
-                style={{ backgroundColor: softSurface(qaPalette.primary) }}
-              />
-
-              <div className="relative flex flex-col gap-6">
-                <Space size={[8, 8]} wrap>
-                  <Tag
-                    variant="filled"
-                    className="rounded-full px-3 py-1 font-semibold"
-                    style={{
-                      color: qaPalette.primary,
-                      backgroundColor: softSurface(qaPalette.primary),
-                    }}
-                  >
-                    {qaBrand.name}
-                  </Tag>
-                  <Tag
-                    variant="filled"
-                    className="rounded-full px-3 py-1 font-semibold"
-                    style={{
-                      color: qaPalette.accent,
-                      backgroundColor: softSurface(qaPalette.accent),
-                    }}
-                  >
-                    Organizacion y proyectos
-                  </Tag>
-                </Space>
-
-                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.48fr)_minmax(340px,1fr)]">
-                  <div className="flex flex-col gap-4">
-                    <div>
-                      <Title
-                        level={1}
-                        className="!mb-3 !max-w-3xl !text-[2.1rem] !font-bold !leading-[1.08] !text-qa-text sm:!text-[2.6rem]"
-                      >
-                        Gestión de proyectos QA con identidad consistente y acceso claro.
-                      </Title>
-                      <Paragraph className="mb-0 max-w-3xl text-[14px] leading-6 text-qa-secondary sm:text-[15px]">
-                        Administra el portfolio, el equipo y el estado del plan desde una vista mas
-                        clara y ordenada.
-                      </Paragraph>
-                    </div>
-
-                    {roleLimitNote ? (
-                      <div className="rounded-2xl border border-qa-border/80 bg-white/70 px-4 py-3">
-                        <Space size={[8, 8]} wrap>
-                          <Tag color="default" className="rounded-full px-3 py-1 font-semibold">
-                            {roleLimitNote.tag}
-                          </Tag>
-                          <Text className="text-qa-secondary">{roleLimitNote.text}</Text>
-                        </Space>
-                      </div>
-                    ) : null}
-
-                    {!canCreateProjectsByRole ? (
-                      <Text className="block text-sm text-qa-secondary">
-                        {PROJECT_CREATION_ROLE_MESSAGE}
-                      </Text>
-                    ) : null}
-
-                    {canCreateProjectsByRole &&
-                    projectLimitReached &&
-                    projectLimitValue !== null &&
-                    !showProjectUpgradeBox ? (
-                        <LimitGuardNotice
-                          blocked
-                          title={`Limite alcanzado (${effectiveProjectCount}/${projectLimitValue})`}
-                          description="Has alcanzado el limite del plan Starter. Actualiza a Growth para seguir creando proyectos."
-                          ctaHref={projectUpgradeUrl}
-                          onCtaClick={() => void handleUpgradeClick('project-management-limit-reached')}
-                          onSecondaryAction={() => setIsUpgradeModalOpen(true)}
-                        />
-                    ) : null}
-
-                    {canCreateProjectsByRole &&
-                    !projectLimitReached &&
-                    isNearProjectLimit &&
-                    projectLimitValue !== null ? (
-                        <LimitGuardNotice
-                          title="Estás cerca del límite de tu plan"
-                          description={`Te queda ${Math.max(projectLimitValue - effectiveProjectCount, 0)} proyecto disponible en Starter. Considera actualizar a Growth para escalar tu QA.`}
-                          ctaHref={projectUpgradeUrl}
-                          onCtaClick={() => void handleUpgradeClick('project-management-limit-warning')}
-                          onSecondaryAction={() => setIsUpgradeModalOpen(true)}
-                        />
-                    ) : null}
-                  </div>
-
-                  <div className="flex flex-col gap-4">
-                    <div className="rounded-[24px] border border-white/80 bg-white/80 p-4 shadow-[0_18px_35px_rgba(16,42,67,0.08)] backdrop-blur-sm">
-                      <div className="flex flex-col gap-4">
-                        <div className="flex flex-col gap-4">
-                          <div>
-                            <Text className="text-[11px] font-bold uppercase tracking-[0.16em] text-qa-secondary">
-                              Organizacion activa
-                            </Text>
-                            <Title level={3} className="!mb-0 !mt-2 !text-qa-text">
-                              {activeOrganization?.name || 'Organización actual'}
-                            </Title>
-                            <Space size={[8, 8]} wrap className="mt-3">
-                              <Tag
-                                variant="filled"
-                                className="rounded-full px-3 py-1 font-semibold"
-                                style={{
-                                  color: qaPalette.primary,
-                                  backgroundColor: softSurface(qaPalette.primary),
-                                }}
-                              >
-                                Plan {formatPlanLabel(activeOrganizationPlan)}
-                              </Tag>
-                              {activeMembership?.role?.name ? (
-                                <Tag
-                                  variant="filled"
-                                  className="rounded-full px-3 py-1 font-semibold"
-                                  style={{
-                                    color: qaPalette.secondary,
-                                    backgroundColor: softSurface(qaPalette.border),
-                                  }}
-                                >
-                                  {activeMembership.role.name}
-                                </Tag>
-                              ) : null}
-                              {activeBillingState.planStatus === 'past_due' &&
-                              activeBillingState.inGracePeriod ? (
-                                <Tag color="gold" className="rounded-full px-3 py-1 font-semibold">
-                                  Gracia activa
-                                  {gracePeriodLabel ? ` hasta ${gracePeriodLabel}` : ''}
-                                </Tag>
-                              ) : null}
-                            </Space>
-                          </div>
-                        </div>
-
-                        <Text className="text-sm leading-6 text-qa-secondary">
-                          Centraliza el equipo, los proyectos y la configuracion principal del
-                          workspace desde un solo bloque.
-                        </Text>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="min-w-0 rounded-[20px] border border-qa-border bg-white/85 px-4 py-4">
-                            <Text className="block text-[10px] font-bold uppercase tracking-[0.1em] text-qa-secondary">
-                              Proyectos
-                            </Text>
-                            <div className="mt-2.5">
-                              <Text className="block text-[1.7rem] font-semibold leading-none text-qa-text">
-                                {projectMetrics.totalProjects}
-                              </Text>
-                              <Text className="mt-1.5 block text-[13px] leading-4 text-qa-secondary">
-                                {projectMetrics.activeProjects} activos
-                              </Text>
-                            </div>
-                          </div>
-
-                          <div className="min-w-0 rounded-[20px] border border-qa-border bg-white/85 px-4 py-4">
-                            <Text className="block text-[10px] font-bold uppercase tracking-[0.05em] text-qa-secondary">
-                              Colaboradores
-                            </Text>
-                            <div className="mt-2.5">
-                              <Text className="block text-[1.7rem] font-semibold leading-none text-qa-text">
-                                {projectMetrics.distinctMembers}
-                              </Text>
-                              <Text className="mt-1.5 block text-[13px] leading-4 text-qa-secondary">
-                                participantes distintos
-                              </Text>
-                            </div>
-                          </div>
-                        </div>
-
-                        {activeBillingState.planStatus === 'past_due' &&
-                        activeBillingState.inGracePeriod ? (
-                          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-                            <Text className="block text-sm font-semibold text-amber-900">
-                              Periodo de gracia activo
-                            </Text>
-                            <Text className="text-sm text-amber-800">
-                              Tu organizacion mantiene temporalmente sus funciones activas
-                              {gracePeriodLabel ? ` hasta el ${gracePeriodLabel}` : ''} mientras se
-                              regulariza el pago del plan.
-                            </Text>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Card>
-        ) : null}
-
         <Card
           variant="borderless"
           className="qa-surface-card rounded-[28px]"
@@ -696,7 +480,7 @@ export default function ProjectManagement({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <Title level={3} className="!mb-0 !text-qa-text">
-                      {activeOrganization?.name || 'Organización actual'}
+                      {activeOrganization?.name || t('admin.app.currentOrganization')}
                     </Title>
                     {!isCollaborator ? (
                       <Button
@@ -705,37 +489,48 @@ export default function ProjectManagement({
                         onClick={() => setIsEditOrganizationModalOpen(true)}
                         disabled={!canEditOrganization}
                         className="flex !h-11 !w-11 shrink-0 items-center justify-center rounded-xl text-qa-secondary sm:!h-9 sm:!w-9"
-                        aria-label="Editar organización"
+                        aria-label={t('admin.projects.editOrganization')}
                       />
                     ) : null}
                   </div>
                   <p className="m-0 text-sm text-qa-secondary">
                     {isArchivedFilter ? (
-                      <>
-                        Mostrando {summaryNumber(visibleProjectsCount)} de{' '}
-                        {summaryNumber(archivedProjectsCount)}{' '}
-                        {archivedProjectsCount === 1 ? 'proyecto archivado' : 'proyectos archivados'}
-                      </>
+                      <Trans
+                        i18nKey="admin.projects.archivedSummary"
+                        count={archivedProjectsCount}
+                        values={{ shown: visibleProjectsCount }}
+                        components={summaryComponents}
+                      />
                     ) : isPortfolioFiltered ? (
-                      <>
-                        Mostrando {summaryNumber(visibleProjectsCount)} de{' '}
-                        {summaryNumber(projectMetrics.totalProjects)}{' '}
-                        {projectMetrics.totalProjects === 1 ? 'proyecto' : 'proyectos'}
-                      </>
+                      <Trans
+                        i18nKey="admin.projects.filteredSummary"
+                        count={projectMetrics.totalProjects}
+                        values={{ shown: visibleProjectsCount }}
+                        components={summaryComponents}
+                      />
                     ) : (
                       <>
-                        {summaryNumber(projectMetrics.totalProjects)}{' '}
-                        {projectMetrics.totalProjects === 1 ? 'proyecto' : 'proyectos'}
+                        <Trans
+                          i18nKey="admin.projects.countProjects"
+                          count={projectMetrics.totalProjects}
+                          components={summaryComponents}
+                        />
                         {' · '}
-                        {summaryNumber(projectMetrics.activeProjects)}{' '}
-                        {projectMetrics.activeProjects === 1 ? 'activo' : 'activos'}
+                        <Trans
+                          i18nKey="admin.projects.countActive"
+                          count={projectMetrics.activeProjects}
+                          components={summaryComponents}
+                        />
                       </>
                     )}
                     {isArchivedFilter ? null : (
                       <>
                         {' · '}
-                        {summaryNumber(projectMetrics.distinctMembers)}{' '}
-                        {projectMetrics.distinctMembers === 1 ? 'colaborador' : 'colaboradores'}
+                        <Trans
+                          i18nKey="admin.projects.countCollaborators"
+                          count={projectMetrics.distinctMembers}
+                          components={summaryComponents}
+                        />
                       </>
                     )}
                   </p>
@@ -750,7 +545,7 @@ export default function ProjectManagement({
                       disabled={!canCreateProjectsInUi}
                       className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                     >
-                      Nuevo proyecto
+                      {t('admin.projects.newProject')}
                     </Button>
                   ) : null}
                   <Button
@@ -758,7 +553,7 @@ export default function ProjectManagement({
                     onClick={() => navigate('/calendar')}
                     className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                   >
-                    Calendario global
+                    {t('admin.app.globalCalendar')}
                   </Button>
                   {!isViewer ? (
                     <Button
@@ -766,7 +561,7 @@ export default function ProjectManagement({
                       onClick={() => setIsTeamModalOpen(true)}
                       className="!h-11 w-full rounded-2xl px-5 text-[15px] font-semibold sm:!h-10 sm:w-auto"
                     >
-                      Gestionar equipo de trabajo
+                      {t('admin.projects.manageTeam')}
                     </Button>
                   ) : null}
                 </div>
@@ -776,8 +571,8 @@ export default function ProjectManagement({
                 <Input
                   allowClear
                   size="large"
-                  placeholder="Buscar por nombre del proyecto, descripción o versión..."
-                  aria-label="Buscar proyectos"
+                  placeholder={t('admin.projects.searchPlaceholder')}
+                  aria-label={t('admin.projects.searchAria')}
                   prefix={<SearchOutlined className="text-qa-muted" />}
                   value={searchTerm}
                   onChange={event => setSearchTerm(event.target.value)}
@@ -788,7 +583,7 @@ export default function ProjectManagement({
                   value={statusFilter}
                   onChange={value => setStatusFilter(value)}
                   options={filterOptions}
-                  aria-label="Filtrar por estado"
+                  aria-label={t('admin.projects.filterAria')}
                   className="w-full rounded-2xl max-sm:[--ant-select-height:44px]! sm:w-52 sm:shrink-0"
                 />
               </div>
@@ -806,7 +601,7 @@ export default function ProjectManagement({
             ) : null}
 
             {!canCreateProjectsByRole && !isCollaborator ? (
-              <Text className="block text-sm text-qa-secondary">{PROJECT_CREATION_ROLE_MESSAGE}</Text>
+              <Text className="block text-sm text-qa-secondary">{projectCreationRoleMessage()}</Text>
             ) : null}
 
             {!isCollaborator &&
@@ -816,8 +611,11 @@ export default function ProjectManagement({
             !showProjectUpgradeBox ? (
               <LimitGuardNotice
                 blocked
-                title={'\uD83D\uDE80 Ya alcanzaste el límite de tu plan'}
-                description={`Has usado ${effectiveProjectCount} de ${projectLimitValue} proyectos disponibles en Starter. Sigue creciendo sin interrupciones \uD83D\uDE80`}
+                title={t('admin.projects.limitReachedTitle')}
+                description={t('admin.projects.limitReachedBody', {
+                  current: effectiveProjectCount,
+                  limit: projectLimitValue,
+                })}
                 ctaHref={projectUpgradeUrl}
               />
             ) : null}
@@ -828,8 +626,10 @@ export default function ProjectManagement({
             isNearProjectLimit &&
             projectLimitValue !== null ? (
               <LimitGuardNotice
-                title="Estás muy cerca del límite de tu plan"
-                description={`Te queda ${Math.max(projectLimitValue - effectiveProjectCount, 0)} proyecto disponible en Starter. Sigue creciendo sin interrupciones \uD83D\uDE80`}
+                title={t('admin.projects.nearLimitTitle')}
+                description={t('admin.projects.nearLimitBody', {
+                  count: Math.max(projectLimitValue - effectiveProjectCount, 0),
+                })}
                 ctaHref={projectUpgradeUrl}
               />
             ) : null}
@@ -860,14 +660,14 @@ export default function ProjectManagement({
               const menuItems: MenuProps['items'] = [
                 {
                   key: 'open',
-                  label: 'Abrir proyecto',
+                  label: t('admin.projects.menuOpen'),
                   icon: <FolderOpenOutlined />,
                 },
                 ...(canEditProject && !isArchived
                   ? [
                       {
                         key: 'edit',
-                        label: 'Editar proyecto',
+                        label: t('admin.projects.menuEdit'),
                         icon: <EditOutlined />,
                       },
                     ]
@@ -899,7 +699,7 @@ export default function ProjectManagement({
                       openProjectFromKeyboard(event, () => onViewDetails(project))
                     }
                     className="h-full w-full min-w-0 rounded-[24px] outline-none focus-visible:ring-2 focus-visible:ring-qa-accent focus-visible:ring-offset-2"
-                    aria-label={`Abrir proyecto ${project.name}`}
+                    aria-label={t('admin.projects.openAria', { name: project.name })}
                   >
                     <Card
                       hoverable
@@ -963,7 +763,7 @@ export default function ProjectManagement({
                                     }}
                                   >
                                     <span className="mr-2">{statusMeta.icon}</span>
-                                    {statusMeta.label}
+                                    {labelProjectStatus(project.status, t)}
                                   </Tag>
                                 ) : null}
                                 {isArchived ? (
@@ -1016,7 +816,7 @@ export default function ProjectManagement({
                             type="text"
                             icon={<MoreOutlined />}
                             onClick={event => event.stopPropagation()}
-                            aria-label={`Acciones de ${project.name}`}
+                            aria-label={t('admin.projects.actionsAria', { name: project.name })}
                             className="!h-11 !w-11 shrink-0 rounded-full !text-qa-secondary sm:!h-10 sm:!w-10"
                           />
                         </Dropdown>
@@ -1047,10 +847,7 @@ export default function ProjectManagement({
                         {!isCollaborator ? (
                           <span className="inline-flex items-center gap-1.5">
                             <TeamOutlined className="text-qa-muted" />
-                            <span>
-                              {projectAccessMemberCount}{' '}
-                              {projectAccessMemberCount === 1 ? 'miembro' : 'miembros'}
-                            </span>
+                            <span>{t('admin.projects.members', { count: projectAccessMemberCount })}</span>
                           </span>
                         ) : null}
                       </div>
@@ -1074,7 +871,7 @@ export default function ProjectManagement({
                 description={
                   archivedProjectsCount === 0
                     ? ARCHIVE_COPY.emptyArchived
-                    : 'No se encontraron proyectos archivados con la búsqueda actual.'
+                    : t('admin.projects.emptyArchivedSearch')
                 }
               />
             ) : projects.length === 0 ? (
@@ -1084,12 +881,12 @@ export default function ProjectManagement({
                 description={
                   <div className="space-y-1">
                     <div className="text-base font-semibold text-qa-text">
-                      Aquí vivirán tus proyectos
+                      {t('admin.projects.emptyTitle')}
                     </div>
                     <div className="text-qa-secondary">
                       {isViewer
-                        ? 'Todavía no hay proyectos en esta organización.'
-                        : 'Crea el primero para empezar a organizar funcionalidades, casos de prueba y ejecuciones.'}
+                        ? t('admin.projects.emptyViewer')
+                        : t('admin.projects.emptyOwner')}
                     </div>
                   </div>
                 }
@@ -1102,14 +899,14 @@ export default function ProjectManagement({
                   disabled={!canCreateProjectsInUi}
                   className="rounded-2xl px-5 font-semibold"
                 >
-                  Crear proyecto
+                  {t('admin.projects.createProject')}
                 </Button>
               ) : null}
               </BugitoEmpty>
             ) : (
               <BugitoEmpty
                 pose="explorando"
-                description="No se encontraron proyectos con los filtros actuales."
+                description={t('admin.projects.emptyFilters')}
               >
               {!isViewer ? (
                 <Button
@@ -1119,7 +916,7 @@ export default function ProjectManagement({
                   disabled={!canCreateProjectsInUi}
                   className="rounded-2xl px-5 font-semibold"
                 >
-                  Crear proyecto
+                  {t('admin.projects.createProject')}
                 </Button>
               ) : null}
               </BugitoEmpty>
@@ -1130,7 +927,7 @@ export default function ProjectManagement({
         {!isCollaborator ? (
           <PlanCenterSection
             variant="compact"
-            title="Uso del plan"
+            title={t('admin.projects.planUsage')}
             planLabel={formatPlanLabel(activeOrganizationPlan)}
             metrics={planUsageMetrics}
             metricsLoading={isPlanUsageLoading}
@@ -1164,8 +961,8 @@ export default function ProjectManagement({
             onClose={() => setIsUpgradeModalOpen(false)}
             organizationName={activeOrganization?.name}
             currentPlan={effectiveOrganizationPlan}
-            title="Compara planes antes de seguir creciendo"
-            description="Revisa qué desbloquea cada plan y elige la ruta que mejor acompaña el momento actual de tu equipo QA."
+            title={t('admin.projects.compareTitle')}
+            description={t('admin.projects.compareDescription')}
             onUpgradeGrowth={() => void handleUpgradeClick('project-management-upgrade-modal-growth')}
             onContactEnterprise={() => void handleEnterpriseClick()}
           />
@@ -1192,21 +989,21 @@ export default function ProjectManagement({
 
       <Modal
         open={isEditOrganizationModalOpen}
-        title="Editar organización"
+        title={t('admin.projects.editOrganization')}
         onOk={handleSaveOrganizationName}
         onCancel={() => setIsEditOrganizationModalOpen(false)}
-        okText="Guardar cambios"
-        cancelText="Cancelar"
+        okText={t('admin.projects.saveChanges')}
+        cancelText={t('common.cancel')}
         confirmLoading={renameOrganizationMutation.isPending}
         destroyOnHidden
       >
         <Form form={organizationForm} layout="vertical" className="mt-4">
           <Form.Item
             name="name"
-            label="Nombre de la organización"
-            rules={[{ required: true, message: 'Ingresa el nombre de la organización.' }]}
+            label={t('admin.projects.orgNameLabel')}
+            rules={[{ required: true, message: t('admin.projects.orgNameRequired') }]}
           >
-            <Input size="large" placeholder="Ej. Laboratorio QA" />
+            <Input size="large" placeholder={t('admin.projects.orgNamePlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

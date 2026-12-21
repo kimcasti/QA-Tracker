@@ -1,4 +1,5 @@
 import { Alert, Button, Empty, Skeleton } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { Project } from '../../types';
 import { ProjectEnvironmentAccounts } from './ProjectEnvironmentAccounts';
 
@@ -21,6 +22,7 @@ export function ProjectAccountsPanel({
   onRetry,
   onEdit,
 }: Props) {
+  const { t } = useTranslation();
   if (isLoading) return <Skeleton active paragraph={{ rows: 3 }} />;
 
   if (isError) {
@@ -29,10 +31,10 @@ export function ProjectAccountsPanel({
         type="warning"
         showIcon
         className="rounded-2xl"
-        title="No pudimos cargar las cuentas de prueba."
+        title={t('project.about.accounts.load_error')}
         action={
           <Button size="small" className="!h-11 sm:!h-6" onClick={onRetry}>
-            Reintentar
+            {t('project.about.retry')}
           </Button>
         }
       />
@@ -43,9 +45,9 @@ export function ProjectAccountsPanel({
     return (
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description="Este proyecto aún no tiene cuentas de prueba."
+        description={t('project.about.accounts.empty')}
       >
-        {onEdit ? <Button onClick={onEdit}>Editar proyecto</Button> : null}
+        {onEdit ? <Button onClick={onEdit}>{t('project.about.accounts.edit_project')}</Button> : null}
       </Empty>
     );
   }

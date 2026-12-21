@@ -43,6 +43,9 @@ import {
   type AboutTabKey,
 } from './about/aboutTabs';
 import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { tr } from '../i18n/format';
+import { labelProjectStatus } from '../i18n/labels';
 import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -123,15 +126,16 @@ type AboutViewProps = {
   project: Project;
 };
 
-const STATUS_META: Record<ProjectStatus, { label: string; color: string }> = {
-  [ProjectStatus.ACTIVE]: { label: 'Activo', color: qaPalette.functionalityStatus.completed },
-  [ProjectStatus.PAUSED]: { label: 'Pausado', color: qaPalette.functionalityStatus.inProgress },
-  [ProjectStatus.COMPLETED]: { label: 'Completado', color: qaPalette.primary },
+const STATUS_COLORS: Record<ProjectStatus, string> = {
+  [ProjectStatus.ACTIVE]: qaPalette.functionalityStatus.completed,
+  [ProjectStatus.PAUSED]: qaPalette.functionalityStatus.inProgress,
+  [ProjectStatus.COMPLETED]: qaPalette.primary,
 };
 
 function BasicRichTextEditorField(props: React.ComponentProps<typeof BasicRichTextEditor>) {
+  const { t } = useTranslation();
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-slate-400">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-slate-400">{t('project.about.view.loading_editor')}</div>}>
       <BasicRichTextEditor {...props} />
     </Suspense>
   );
@@ -182,7 +186,7 @@ function renderAiDetailContent(value?: string) {
   if (!blocks.length) {
     return (
       <Paragraph className="!mb-0 text-base leading-8 text-slate-500">
-        No hay contenido disponible todav\u00eda.
+        {tr('project.about.view.no_content')}
       </Paragraph>
     );
   }
@@ -244,17 +248,17 @@ function buildMeetingAiPreviewText(input: {
   const sections = [
     input.summary?.trim() ? input.summary.trim() : null,
     splitAiBullets(input.decisions).length
-      ? `Decisiones:\n${splitAiBullets(input.decisions)
+      ? `${tr('project.about.view.ai_preview.decisions')}\n${splitAiBullets(input.decisions)
           .map(item => `- ${item}`)
           .join('\n')}`
       : null,
     splitAiBullets(input.actions).length
-      ? `Acciones:\n${splitAiBullets(input.actions)
+      ? `${tr('project.about.view.ai_preview.actions')}\n${splitAiBullets(input.actions)
           .map(item => `- ${item}`)
           .join('\n')}`
       : null,
     splitAiBullets(input.nextSteps).length
-      ? `Próximos pasos\n${splitAiBullets(input.nextSteps)
+      ? `${tr('project.about.view.ai_preview.next_steps')}\n${splitAiBullets(input.nextSteps)
           .map(item => `- ${item}`)
           .join('\n')}`
       : null,
@@ -387,9 +391,9 @@ function HeaderActionButton({
 }
 
 function AiUpgradeBanner({
-  title = 'Funciones IA disponibles en Growth',
-  description = 'Desbloquea análisis del proyecto y briefs de wireframe para trabajar más rápido y con más claridad.',
-  ctaLabel = 'Actualizar a Growth',
+  title,
+  description,
+  ctaLabel,
   compact = false,
   onViewPlans,
   onUpgradeGrowth,
@@ -401,6 +405,10 @@ function AiUpgradeBanner({
   onViewPlans: () => void;
   onUpgradeGrowth: () => void;
 }) {
+  const { t } = useTranslation();
+  const resolvedTitle = title ?? t('project.about.view.upgrade.banner_title');
+  const resolvedDescription = description ?? t('project.about.view.upgrade.banner_description');
+  const resolvedCta = ctaLabel ?? t('project.about.view.upgrade.banner_cta');
   return (
     <div className="@container rounded-[28px] border border-[rgba(245,158,11,0.45)] bg-[linear-gradient(135deg,rgba(255,248,230,0.92)_0%,rgba(255,255,255,0.98)_38%,rgba(255,251,235,0.92)_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(245,158,11,0.08)]">
       <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-center @2xl:justify-between">
@@ -414,11 +422,11 @@ function AiUpgradeBanner({
               level={4}
               className={`!text-slate-900 ${compact ? '!mb-0 !text-[13px] !font-normal !leading-5' : '!mb-1'}`}
             >
-              {title}
+              {resolvedTitle}
             </Title>
             {!compact ? (
               <Paragraph className="!mb-0 max-w-3xl text-base leading-7 text-slate-600">
-                {description}
+                {resolvedDescription}
               </Paragraph>
             ) : null}
           </div>
@@ -429,7 +437,7 @@ function AiUpgradeBanner({
             onClick={onViewPlans}
             className="h-12 rounded-[20px] border-slate-200 bg-white px-6 font-semibold text-slate-700 shadow-sm"
           >
-            Ver planes
+            {t('project.about.view.upgrade.view_plans')}
           </Button>
           <Button
             type="primary"
@@ -441,7 +449,7 @@ function AiUpgradeBanner({
               border: '1px solid rgba(29,169,207,0.9)',
             }}
           >
-            {ctaLabel}
+            {resolvedCta}
           </Button>
         </div>
       </div>
@@ -479,6 +487,7 @@ function HeaderSquareButton({
 }
 
 export default function AboutView({ project }: AboutViewProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -620,7 +629,10 @@ export default function AboutView({ project }: AboutViewProps) {
       return searchableText.includes(normalizedSearch);
     });
   }, [meetingFilterDate, meetingSearchTerm, sortedMeetingNotes]);
-  const statusMeta = STATUS_META[project.status] || STATUS_META[ProjectStatus.ACTIVE];
+  const statusMeta = {
+    label: labelProjectStatus(STATUS_COLORS[project.status] ? project.status : ProjectStatus.ACTIVE, t),
+    color: STATUS_COLORS[project.status] || STATUS_COLORS[ProjectStatus.ACTIVE],
+  };
   const activeOrganizationPlan = normalizeOrganizationPlan(
     projectQuota?.plan || activeMembership?.organization?.plan,
   );
@@ -788,15 +800,13 @@ export default function AboutView({ project }: AboutViewProps) {
   const ensureAiProvider = async (allowed = canUseAi) => {
     if (!allowed) {
       setIsUpgradeModalOpen(true);
-      message.warning('Las funciones IA en esta vista están disponibles en el plan Growth.');
+      message.warning(t('project.about.view.ai_growth_only'));
       return false;
     }
 
     const { hasAiProviderConfigured } = await import('../services/geminiService');
     if (!(await hasAiProviderConfigured())) {
-      message.warning(
-        'Configura GEMINI_API_KEY o GROQ_API_KEY en el backend para usar la generacion con IA.',
-      );
+      message.warning(t('project.about.view.ai_not_configured'));
       return false;
     }
 
@@ -815,7 +825,7 @@ export default function AboutView({ project }: AboutViewProps) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('project.about.view.upgrade.request_failed'),
       );
     }
   };
@@ -832,7 +842,7 @@ export default function AboutView({ project }: AboutViewProps) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('project.about.view.upgrade.request_failed'),
       );
     }
   };
@@ -858,11 +868,11 @@ export default function AboutView({ project }: AboutViewProps) {
         aiProjectInsights,
         aiProjectInsightsContextHash: projectContextFingerprint(project),
       });
-      message.success('Análisis del proyecto generado con IA');
+      message.success(t('project.about.view.analysis_generated'));
     } catch (error) {
       console.error('Failed to generate project analysis:', error);
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos generar el análisis del proyecto.',
+        error instanceof Error ? toApiError(error).message : t('project.about.view.analysis_failed'),
       );
     } finally {
       setActiveAiAction(null);
@@ -884,14 +894,14 @@ export default function AboutView({ project }: AboutViewProps) {
         await saveProject({ ...project, aiWireframeBrief, aiWireframeBriefContextHash });
       } else {
         // Sin permiso para editar el proyecto (Designer): se guarda solo el brief y su hash.
-        if (!project.documentId) throw new Error('No se encontró el proyecto.');
+        if (!project.documentId) throw new Error(t('project.about.edit.project_not_found'));
         await saveWireframeBrief({ documentId: project.documentId, brief: aiWireframeBrief, hash: aiWireframeBriefContextHash });
       }
-      message.success('Brief de wireframe generado con IA');
+      message.success(t('project.about.view.brief_generated'));
     } catch (error) {
       console.error('Failed to generate wireframe brief:', error);
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos generar el brief de wireframe.',
+        error instanceof Error ? toApiError(error).message : t('project.about.view.brief_failed'),
       );
     } finally {
       setActiveAiAction(null);
@@ -905,7 +915,7 @@ export default function AboutView({ project }: AboutViewProps) {
   };
 
   const activeAiDetailTitle =
-    openAiDetail === 'analysis' ? 'Análisis del proyecto con IA' : 'Brief de wireframe con IA';
+    openAiDetail === 'analysis' ? t('project.about.view.analysis_title') : t('project.about.view.brief_title');
   const activeAiDetailContent =
     openAiDetail === 'analysis' ? project.aiProjectInsights : project.aiWireframeBrief;
   const analysisPreview = useMemo(
@@ -922,10 +932,10 @@ export default function AboutView({ project }: AboutViewProps) {
 
     try {
       await navigator.clipboard.writeText(activeAiDetailContent);
-      message.success('Contenido copiado');
+      message.success(t('project.about.view.copied'));
     } catch (error) {
       console.error('Failed to copy AI detail:', error);
-      message.error('No pudimos copiar el contenido.');
+      message.error(t('project.about.view.copy_failed'));
     }
   };
 
@@ -937,7 +947,7 @@ export default function AboutView({ project }: AboutViewProps) {
       const rawNotes = String(values.notes || '').trim();
 
       if (!rawNotes) {
-        message.warning('Escribe las notas base antes de pedir ayuda a la IA.');
+        message.warning(t('project.about.view.write_notes_first'));
         return;
       }
 
@@ -952,14 +962,12 @@ export default function AboutView({ project }: AboutViewProps) {
         aiNextSteps: aiResult.nextSteps || '',
       });
 
-      message.success(
-        'La IA generó el resumen, decisiones, acciones y próximos pasos de la minuta.',
-      );
+      message.success(t('project.about.view.notes_improved'));
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Failed to improve meeting notes with AI:', error);
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos mejorar la minuta con IA.',
+        error instanceof Error ? toApiError(error).message : t('project.about.view.notes_improve_failed'),
       );
     } finally {
       setIsImprovingMeetingNotes(false);
@@ -1047,13 +1055,13 @@ export default function AboutView({ project }: AboutViewProps) {
         aiNextSteps: String(values.aiNextSteps || '').trim() || undefined,
       });
       message.success(
-        editingMeetingNote ? 'Minuta actualizada correctamente' : 'Minuta creada correctamente',
+        editingMeetingNote ? t('project.about.view.note_updated') : t('project.about.view.note_created'),
       );
       closeMeetingForm();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Failed to save meeting note:', error);
-      message.error(error instanceof Error ? toApiError(error).message : 'No pudimos guardar la minuta.');
+      message.error(error instanceof Error ? toApiError(error).message : t('project.about.meeting.save_failed'));
     } finally {
       setIsSavingMeetingNote(false);
     }
@@ -1121,10 +1129,10 @@ export default function AboutView({ project }: AboutViewProps) {
     try {
       await saveDesignSystem({ documentId: project.documentId as string, designSystem });
       setIsDesignSystemModalOpen(false);
-      message.success('Librería de diseño guardada');
+      message.success(t('project.about.view.library_saved'));
     } catch (error) {
       console.error('Failed to save design system:', error);
-      message.error(error instanceof Error ? toApiError(error).message : 'No pudimos guardar la librería de diseño.');
+      message.error(error instanceof Error ? toApiError(error).message : t('project.about.view.library_save_failed'));
       throw error;
     }
   };
@@ -1194,7 +1202,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-qa-secondary">
                       <span className="inline-flex items-center gap-2">
                         <TagOutlined aria-hidden="true" />
-                        {project.version || 'Sin versión registrada'}
+                        {project.version || t('project.about.view.no_version')}
                       </span>
                       {headerDate ? (
                         <>
@@ -1211,8 +1219,8 @@ export default function AboutView({ project }: AboutViewProps) {
 
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <HeaderSquareButton
-                    label="Abrir minutas de reunión"
-                    tooltip="Minutas de reunión"
+                    label={t('project.about.view.open_meetings')}
+                    tooltip={t('project.about.meeting.drawer_title')}
                     expanded={isMeetingDrawerOpen}
                     onClick={openMeetingDrawer}
                   >
@@ -1220,8 +1228,8 @@ export default function AboutView({ project }: AboutViewProps) {
                   </HeaderSquareButton>
                   {canEditProject ? (
                     <HeaderSquareButton
-                      label="Editar proyecto"
-                      tooltip="Editar proyecto"
+                      label={t('project.about.accounts.edit_project')}
+                      tooltip={t('project.about.accounts.edit_project')}
                       onClick={() => handleOpenEdit()}
                     >
                       <EditOutlined />
@@ -1232,14 +1240,14 @@ export default function AboutView({ project }: AboutViewProps) {
 
               <Paragraph className="!mb-0 text-base leading-7 !text-qa-text">
                 {project.description ||
-                  'Gestiona el contexto del proyecto, su narrativa de negocio y las minutas clave del equipo QA en un solo espacio.'}
+                  t('project.about.view.default_description')}
               </Paragraph>
 
               {project.environments?.length ? (
                 <ProjectEnvironmentBadges
                   environments={project.environments}
                   size="compact"
-                  label="Entornos"
+                  label={t('project.about.edit.environments')}
                   showLabelIcon
                   showExternalIcon
                 />
@@ -1261,8 +1269,8 @@ export default function AboutView({ project }: AboutViewProps) {
               type="info"
               showIcon
               className="rounded-2xl"
-              title="Cargando contexto del proyecto"
-              description="Estamos reuniendo funcionalidades, casos, bugs y minutas asociadas."
+              title={t('project.about.view.loading_title')}
+              description={t('project.about.view.loading_description')}
             />
           ) : null}
 
@@ -1272,7 +1280,7 @@ export default function AboutView({ project }: AboutViewProps) {
             items={[
               {
                 key: 'contexto',
-                label: <span data-tour="about-context">Contexto</span>,
+                label: <span data-tour="about-context">{t('project.about.view.tab_context')}</span>,
                 children: (
                   <div className="flex flex-col gap-8">
                     {!isCollaborator ? (
@@ -1305,7 +1313,7 @@ export default function AboutView({ project }: AboutViewProps) {
                         type="info"
                         showIcon
                         className="rounded-2xl"
-                        title="El plan de la organización no incluye IA, por eso no se pueden generar wireframes ni el brief. Puedes consultar los que ya existan."
+                        title={t('project.about.view.plan_without_ai')}
                       />
                     ) : null}
                     <WireframesGuide
@@ -1315,7 +1323,7 @@ export default function AboutView({ project }: AboutViewProps) {
                     />
                     <SurfaceCard
                       className="qa-wireframe-insights"
-                      title="Insights con IA y brief de wireframe"
+                      title={t('project.about.view.insights_title')}
                       icon={<RobotOutlined className="text-2xl" />}
                       accent="#6d28d9"
                       collapsed={!iaOpen.insights}
@@ -1325,7 +1333,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             <HeaderActionButton
                               icon={<RobotOutlined />}
                               label={
-                                project.aiProjectInsights ? 'Regenerar análisis' : 'Generar análisis'
+                                project.aiProjectInsights ? t('project.about.view.regenerate_analysis') : t('project.about.view.generate_analysis')
                               }
                               tour="ai-analysis"
                               accent="#7c3aed"
@@ -1337,7 +1345,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           {iaOpen.insights && wireframeAccess.canGenerateBrief ? (
                             <HeaderActionButton
                               icon={<FileTextOutlined />}
-                              label={project.aiWireframeBrief ? 'Regenerar brief' : 'Generar brief'}
+                              label={project.aiWireframeBrief ? t('project.about.view.regenerate_brief') : t('project.about.view.generate_brief')}
                               tour="ai-brief"
                               accent={qaPalette.accent}
                               onClick={handleGenerateWireframeBrief}
@@ -1346,7 +1354,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             />
                           ) : null}
                           <SectionToggleButton
-                            title="Insights con IA y brief de wireframe"
+                            title={t('project.about.view.insights_title')}
                             open={iaOpen.insights}
                             controlsId={`${iaSectionsId}-insights`}
                             onToggle={() => toggleIaSection('insights')}
@@ -1358,10 +1366,10 @@ export default function AboutView({ project }: AboutViewProps) {
                         <div className="mb-6">
                           <Text className="text-qa-secondary">
                             {isDesigner
-                              ? 'Consulta el análisis guardado y genera el brief del proyecto.'
+                              ? t('project.about.view.insights_hint_designer')
                               : isCollaborator
-                              ? 'Consulta el análisis y el brief guardados del proyecto.'
-                              : 'Genera el brief desde el objetivo, los requisitos y las normas del proyecto, con el análisis de IA como apoyo.'}
+                              ? t('project.about.view.insights_hint_collaborator')
+                              : t('project.about.view.insights_hint')}
                           </Text>
                         </div>
 
@@ -1378,10 +1386,10 @@ export default function AboutView({ project }: AboutViewProps) {
                           <div className="min-w-0 lg:pr-8">
                             <div className="mb-4">
                               <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-primary">
-                                Análisis del proyecto
+                                {t('project.about.view.analysis_heading')}
                               </Text>
                               <div className="mt-1 text-sm text-qa-secondary">
-                                Riesgos, vacíos y recomendaciones accionables
+                                {t('project.about.view.analysis_subheading')}
                               </div>
                             </div>
                             {activeAiAction === 'analysis' ? (
@@ -1395,7 +1403,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                   <Alert
                                     type="warning"
                                     showIcon
-                                    title="El contexto del proyecto cambió desde que se generó este análisis."
+                                    title={t('project.about.view.analysis_stale')}
                                     action={
                                       canEditProject && canUseAi ? (
                                         <Button
@@ -1404,7 +1412,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                           onClick={handleGenerateProjectAnalysis}
                                           disabled={activeAiAction === 'brief'}
                                         >
-                                          Regenerar
+                                          {t('project.about.sketch.regenerate_ok')}
                                         </Button>
                                       ) : undefined
                                     }
@@ -1416,25 +1424,25 @@ export default function AboutView({ project }: AboutViewProps) {
                                   </div>
                                   <div className="min-w-0">
                                     <Text className="block text-base font-semibold text-qa-text">
-                                      {analysisPreview.heading || 'Resumen del análisis'}
+                                      {analysisPreview.heading || t('project.about.view.analysis_summary')}
                                     </Text>
                                     <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-qa-secondary">
                                       {analysisPreview.summary ||
-                                        'Ya generaste el análisis del proyecto. Abre el detalle para revisar todas las secciones.'}
+                                        t('project.about.view.analysis_ready')}
                                     </p>
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-3">
-                                  <Button onClick={() => setOpenAiDetail('analysis')}>Ver detalle</Button>
+                                  <Button onClick={() => setOpenAiDetail('analysis')}>{t('project.about.meeting.show_detail')}</Button>
                                   {canManageAiOutputs ? (
                                     <ConfirmDeleteButton
                                       variant="text"
-                                      label="Eliminar análisis"
+                                      label={t('project.about.view.delete_analysis')}
                                       compactFromSm
-                                      title="¿Eliminar el análisis del proyecto?"
-                                      content="Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer."
-                                      successMessage="Análisis eliminado."
-                                      errorMessage="No pudimos eliminar el análisis."
+                                      title={t('project.about.view.delete_analysis_confirm')}
+                                      content={t('project.about.view.delete_output_consequence')}
+                                      successMessage={t('project.about.view.analysis_deleted')}
+                                      errorMessage={t('project.about.view.analysis_delete_failed')}
                                       disabled={activeAiAction !== null}
                                       onConfirm={() => handleClearAiOutput('analysis')}
                                     />
@@ -1444,7 +1452,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             ) : (
                               <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description="Aún no se ha generado el análisis del proyecto."
+                                description={t('project.about.view.analysis_empty')}
                               />
                             )}
                           </div>
@@ -1452,10 +1460,10 @@ export default function AboutView({ project }: AboutViewProps) {
                           <div className="min-w-0 border-t border-qa-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
                             <div className="mb-4">
                               <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-qa-primary">
-                                Brief de wireframe
+                                {t('project.about.view.brief_heading')}
                               </Text>
                               <div className="mt-1 text-sm text-qa-secondary">
-                                Texto listo para copiar en Stitch u otra herramienta
+                                {t('project.about.view.brief_subheading')}
                               </div>
                             </div>
                             {activeAiAction === 'brief' ? (
@@ -1469,7 +1477,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                   <Alert
                                     type="warning"
                                     showIcon
-                                    title="El contexto del proyecto cambió desde que se generó este brief."
+                                    title={t('project.about.view.brief_stale')}
                                     action={
                                       wireframeAccess.canGenerateBrief ? (
                                         <Button
@@ -1478,7 +1486,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                           onClick={handleGenerateWireframeBrief}
                                           disabled={activeAiAction === 'analysis'}
                                         >
-                                          Regenerar
+                                          {t('project.about.sketch.regenerate_ok')}
                                         </Button>
                                       ) : undefined
                                     }
@@ -1490,18 +1498,18 @@ export default function AboutView({ project }: AboutViewProps) {
                                   </div>
                                   <div className="min-w-0">
                                     <Text className="block text-base font-semibold text-qa-text">
-                                      {briefPreview.heading || 'Brief listo para wireframing'}
+                                      {briefPreview.heading || t('project.about.view.brief_ready')}
                                     </Text>
                                     <p className="mt-2 line-clamp-5 text-[15px] leading-7 text-qa-secondary">
                                       {briefPreview.summary ||
-                                        'Ya generaste el brief. Abre el detalle para copiar escenas, estructura y prompt final.'}
+                                        t('project.about.view.brief_ready_hint')}
                                     </p>
                                   </div>
                                 </div>
                                 {briefPreview.highlights.length > 0 ? (
                                   <div className="border-t border-qa-border pt-4">
                                     <Text className="text-[11px] font-bold uppercase tracking-[0.18em] text-qa-secondary">
-                                      Highlights
+                                      {t('project.about.view.highlights')}
                                     </Text>
                                     <div className="mt-3 space-y-3">
                                       {briefPreview.highlights.map((item, index) => (
@@ -1520,22 +1528,22 @@ export default function AboutView({ project }: AboutViewProps) {
                                 ) : null}
                                 <div className="flex flex-wrap items-center gap-3">
                                   <Button onClick={() => setOpenAiDetail('brief')}>
-                                    Ver detalle completo
+                                    {t('project.about.view.show_full_detail')}
                                   </Button>
                                   {canManageAiOutputs ? (
                                     <ConfirmDeleteButton
                                       variant="text"
-                                      label="Eliminar brief"
+                                      label={t('project.about.view.delete_brief')}
                                       compactFromSm
-                                      title="¿Eliminar el brief de wireframe?"
+                                      title={t('project.about.view.delete_brief_confirm')}
                                       content={
                                         <>
-                                          <p className="m-0">Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer.</p>
-                                          <p className="m-0 mt-2">Los bocetos y versiones de Stitch ya generados se conservan.</p>
+                                          <p className="m-0">{t('project.about.view.delete_output_consequence')}</p>
+                                          <p className="m-0 mt-2">{t('project.about.view.sketches_kept')}</p>
                                         </>
                                       }
-                                      successMessage="Brief eliminado."
-                                      errorMessage="No pudimos eliminar el brief."
+                                      successMessage={t('project.about.view.brief_deleted')}
+                                      errorMessage={t('project.about.view.brief_delete_failed')}
                                       disabled={activeAiAction !== null}
                                       onConfirm={() => handleClearAiOutput('brief')}
                                     />
@@ -1545,7 +1553,7 @@ export default function AboutView({ project }: AboutViewProps) {
                             ) : (
                               <Empty
                                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                description="Aún no se ha generado el brief de wireframe."
+                                description={t('project.about.view.brief_empty')}
                               />
                             )}
                           </div>
@@ -1558,7 +1566,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       className="rounded-[28px] qa-surface-card qa-flat-surface"
                       styles={{ body: { padding: 24 } }}
                     >
-                      <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando bocetos...</div>}>
+                      <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">{t('project.about.view.loading_sketches')}</div>}>
                         <ProjectSketchWireframes key={project.documentId || project.id}
                           projectId={project.documentId || project.id}
                           projectName={project.name}
@@ -1595,7 +1603,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       key: 'cuentas',
                       label: (
                         <span className="inline-flex items-center gap-2">
-                          Cuentas de prueba
+                          {t('project.about.accounts.title')}
                           {environmentAccountCount > 0 ? (
                             <>
                               <span
@@ -1605,8 +1613,7 @@ export default function AboutView({ project }: AboutViewProps) {
                                 {environmentAccountCount}
                               </span>
                               <span className="sr-only">
-                                , {environmentAccountCount}{' '}
-                                {environmentAccountCount === 1 ? 'cuenta' : 'cuentas'}
+                                , {t('project.about.view.accounts_count', { count: environmentAccountCount })}
                               </span>
                             </>
                           ) : null}
@@ -1629,7 +1636,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 key: 'acceso',
                 label: (
                   <span className="inline-flex items-center gap-2">
-                    Acceso
+                    {t('project.about.view.tab_access')}
                     <span
                       aria-hidden="true"
                       className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
@@ -1637,10 +1644,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       {projectAccessMembers.length}
                     </span>
                     <span className="sr-only">
-                      , {projectAccessMembers.length}{' '}
-                      {projectAccessMembers.length === 1
-                        ? 'miembro con cuenta'
-                        : 'miembros con cuenta'}
+                      , {t('project.about.view.members_count', { count: projectAccessMembers.length })}
                     </span>
                   </span>
                 ),
@@ -1649,13 +1653,13 @@ export default function AboutView({ project }: AboutViewProps) {
                     <Col xs={24}>
                       <SurfaceCard
                         className="qa-flat-surface"
-                        title="Acceso al proyecto"
+                        title={t('project.about.view.access_title')}
                         icon={<TeamOutlined className="text-2xl" />}
                         accent={qaPalette.functionalityStatus.completed}
                       >
                         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8">
                         <ProjectExternalContactsDisclosure key={project.documentId || project.id}
-                          title="Miembros con cuenta" count={projectAccessMembers.length}
+                          title={t('project.about.view.members_with_account')} count={projectAccessMembers.length}
                           footer={baseParticipantsLabel(stats.participants)}>
                           <ProjectAccessMemberList members={projectAccessMembers} />
                         </ProjectExternalContactsDisclosure>
@@ -1715,29 +1719,29 @@ export default function AboutView({ project }: AboutViewProps) {
             <div className="@container flex flex-col">
               <Form.Item
                 name="title"
-                label="Título"
-                rules={[{ required: true, message: 'Ingresa un título para la minuta.' }]}
+                label={t('project.about.view.form.title')}
+                rules={[{ required: true, message: t('project.about.view.form.title_required') }]}
               >
-                <Input size="large" className="rounded-2xl" placeholder="Ej. Seguimiento sprint 12" />
+                <Input size="large" className="rounded-2xl" placeholder={t('project.about.view.form.title_placeholder')} />
               </Form.Item>
 
               <div className="grid grid-cols-1 gap-x-4 @md:grid-cols-2">
                 <Form.Item
                   name="date"
-                  label="Fecha"
-                  rules={[{ required: true, message: 'Selecciona una fecha.' }]}
+                  label={t('project.notes.date')}
+                  rules={[{ required: true, message: t('project.about.view.form.date_required') }]}
                 >
                   <Input size="large" type="date" className="rounded-2xl" />
                 </Form.Item>
-                <Form.Item name="time" label="Hora">
+                <Form.Item name="time" label={t('project.about.view.form.time')}>
                   <Input size="large" type="time" className="rounded-2xl" />
                 </Form.Item>
               </div>
 
               <Form.Item
                 name="participants"
-                label="Participantes"
-                extra="Puedes seleccionar participantes existentes o escribir un nombre externo y presionar Enter."
+                label={t('project.about.meeting.participants')}
+                extra={t('project.about.view.form.participants_hint')}
               >
                 <ParticipantSelect
                   size="large"
@@ -1747,16 +1751,16 @@ export default function AboutView({ project }: AboutViewProps) {
                   allowCustomOptions
                   extraOptions={meetingParticipantExtraOptions}
                   loading={isParticipantDirectoryLoading}
-                  placeholder="Selecciona participantes base del workspace o escribe un participante externo"
+                  placeholder={t('project.about.view.form.participants_placeholder')}
                 />
               </Form.Item>
 
               {canUseAiByRole && !canUseAiByPlan ? (
                 <div className="mb-5">
                   <AiUpgradeBanner
-                    title="✨ IA disponible en Growth — Escribe minutas más claras sin esfuerzo"
-                    description="Activa sugerencias automáticas para este flujo y convierte notas rápidas en minutas más claras y accionables."
-                    ctaLabel="Probar IA ✨"
+                    title={t('project.about.view.form.ai_banner_title')}
+                    description={t('project.about.view.form.ai_banner_description')}
+                    ctaLabel={t('project.about.view.form.ai_banner_cta')}
                     compact
                     onViewPlans={() => setIsUpgradeModalOpen(true)}
                     onUpgradeGrowth={() =>
@@ -1770,7 +1774,7 @@ export default function AboutView({ project }: AboutViewProps) {
                 name="notes"
                 label={
                   <div className="flex w-full items-center justify-between gap-3">
-                    <span>Notas</span>
+                    <span>{t('project.about.view.form.notes')}</span>
                     {canUseAi ? (
                       <Button
                         type="default"
@@ -1779,17 +1783,17 @@ export default function AboutView({ project }: AboutViewProps) {
                         loading={isImprovingMeetingNotes}
                         className="rounded-2xl border-qa-border px-4 font-semibold text-qa-primary"
                       >
-                        Estructurar nota con IA
+                        {t('project.about.view.form.structure_with_ai')}
                       </Button>
                     ) : null}
                   </div>
                 }
-                extra="La IA no reemplaza las notas originales. Genera un resumen estructurado con decisiones, acciones y próximos pasos."
+                extra={t('project.about.view.form.notes_hint')}
                 rules={[
                   {
                     validator: async (_, value) => {
                       if (hasMeaningfulEvidenceContent(String(value || ''))) return;
-                      throw new Error('Agrega el contenido principal de la minuta.');
+                      throw new Error(t('project.about.view.form.notes_required'));
                     },
                   },
                 ]}
@@ -1798,7 +1802,7 @@ export default function AboutView({ project }: AboutViewProps) {
                       voiceSessionKey={`${editingMeetingNote?.id || 'new-note'}:${meetingFormSession}:${isMeetingDrawerOpen && meetingPanelTab === 'formulario'}`}
                   minHeightClassName="min-h-[180px]"
                   className="rounded-2xl"
-                  placeholder="Acuerdos, decisiones, bloqueos y próximos pasos"
+                  placeholder={t('project.about.view.form.notes_placeholder')}
                 />
               </Form.Item>
 
@@ -1827,17 +1831,17 @@ export default function AboutView({ project }: AboutViewProps) {
                     </IconBadge>
                     <div>
                       <Text className="block text-[11px] font-bold uppercase tracking-[0.18em] text-qa-primary">
-                        Mejora IA
+                        {t('project.about.view.form.ai_improvement')}
                       </Text>
                       <Title level={5} className="!mb-0 !mt-1 !text-qa-text">
-                        Nota resumida por IA
+                        {t('project.about.view.form.ai_summarized')}
                       </Title>
                     </div>
                   </div>
 
                   <div className="rounded-2xl border border-qa-border bg-white p-4">
                     <Text className="block text-xs font-bold uppercase tracking-[0.14em] text-qa-secondary">
-                      Vista previa IA
+                      {t('project.about.view.form.ai_preview')}
                     </Text>
                     <Paragraph className="!mb-0 !mt-3 whitespace-pre-wrap text-sm leading-7 text-qa-text">
                       {meetingAiPreviewText}
@@ -1860,7 +1864,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   onClick={closeMeetingForm}
                   className="!h-11 rounded-2xl px-5 font-semibold"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   type="primary"
@@ -1868,7 +1872,7 @@ export default function AboutView({ project }: AboutViewProps) {
                   loading={isSavingMeetingNote}
                   className="!h-11 rounded-2xl px-5 font-semibold"
                 >
-                  {editingMeetingNote ? 'Actualizar minuta' : 'Guardar minuta'}
+                  {editingMeetingNote ? t('project.about.view.form.update') : t('project.about.view.form.save')}
                 </Button>
               </div>
             </div>
@@ -1897,8 +1901,8 @@ export default function AboutView({ project }: AboutViewProps) {
         onClose={() => setIsUpgradeModalOpen(false)}
         organizationName={activeOrganizationName}
         currentPlan={effectiveOrganizationPlan}
-        title="Desbloquea IA para analizar y aterrizar el proyecto"
-        description="Si quieres generar análisis del proyecto y briefs de wireframe directamente desde esta vista, aquí puedes comparar el siguiente paso con claridad."
+        title={t('project.about.view.upgrade.modal_title')}
+        description={t('project.about.view.upgrade.modal_description')}
         onUpgradeGrowth={() => void handleUpgradeClick('about-view-upgrade-modal-growth')}
         onContactEnterprise={() => void handleEnterpriseClick()}
       />}
@@ -1915,28 +1919,28 @@ export default function AboutView({ project }: AboutViewProps) {
             <ConfirmDeleteButton
               key="delete"
               variant="text"
-              label="Eliminar"
+              label={t('common.delete')}
               compactFromSm
-              title={openAiDetail === 'analysis' ? '¿Eliminar el análisis del proyecto?' : '¿Eliminar el brief de wireframe?'}
+              title={openAiDetail === 'analysis' ? t('project.about.view.delete_analysis_confirm') : t('project.about.view.delete_brief_confirm')}
               content={
                 <>
-                  <p className="m-0">Podrás generar otro, que consumirá una nueva consulta de IA. No se puede deshacer.</p>
+                  <p className="m-0">{t('project.about.view.delete_output_consequence')}</p>
                   {openAiDetail === 'brief' ? (
-                    <p className="m-0 mt-2">Los bocetos y versiones de Stitch ya generados se conservan.</p>
+                    <p className="m-0 mt-2">{t('project.about.view.sketches_kept')}</p>
                   ) : null}
                 </>
               }
-              successMessage={openAiDetail === 'analysis' ? 'Análisis eliminado.' : 'Brief eliminado.'}
-              errorMessage={openAiDetail === 'analysis' ? 'No pudimos eliminar el análisis.' : 'No pudimos eliminar el brief.'}
+              successMessage={openAiDetail === 'analysis' ? t('project.about.view.analysis_deleted') : t('project.about.view.brief_deleted')}
+              errorMessage={openAiDetail === 'analysis' ? t('project.about.view.analysis_delete_failed') : t('project.about.view.brief_delete_failed')}
               disabled={activeAiAction !== null}
               onConfirm={() => handleClearAiOutput(openAiDetail)}
             />,
           ] : []),
           <Button key="copy" icon={<CopyOutlined />} onClick={() => void handleCopyAiDetail()}>
-            Copiar
+            {t('project.about.accounts.copy')}
           </Button>,
           <Button key="close" type="primary" onClick={() => setOpenAiDetail(null)}>
-            Cerrar
+            {t('project.about.view.close')}
           </Button>,
         ]}
       >
@@ -1945,8 +1949,8 @@ export default function AboutView({ project }: AboutViewProps) {
             type="info"
             showIcon
             className="rounded-2xl"
-            title="Resultado reutilizable"
-            description="Este contenido queda asociado al proyecto actual para que puedas reabrirlo y copiarlo cuando lo necesites."
+            title={t('project.about.view.reusable_title')}
+            description={t('project.about.view.reusable_description')}
           />
 
           <div className="max-h-[65vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-6">

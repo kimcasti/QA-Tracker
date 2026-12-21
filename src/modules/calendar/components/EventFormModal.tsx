@@ -27,7 +27,8 @@ import { ParticipantSelect } from '../../participant-directory/components/Partic
 import { useParticipantDirectoryMembers } from '../../participant-directory/hooks/useParticipantDirectoryMembers';
 import { createExternalParticipant } from '../../participant-directory/services/participantDirectoryService';
 import { CalendarEventType, FunctionalityScope, Priority, TestPlan, TestType } from '../../../types';
-import { labelPriority } from '../../../i18n/labels';
+import { labelCalendarEventType, labelFunctionalityScope, labelPriority, labelTestType } from '../../../i18n/labels';
+import { tr } from '../../../i18n/format';
 import { useEventAvailability } from '../hooks/useEventAvailability';
 import { useProjectContext } from '../hooks/useProjectContext';
 import { getEventAvailability } from '../services/availabilityService';
@@ -74,7 +75,7 @@ function pickerToMinutes(value?: Dayjs | null): number | null {
 function confirmSaveWithConflicts(lines: string[]) {
   return new Promise<boolean>(resolve => {
     Modal.confirm({
-      title: '¿Guardar de todos modos?',
+      title: tr('workspace.calendar.form.confirm_title'),
       content: (
         <ul className="m-0 list-none space-y-1 p-0">
           {lines.map(line => (
@@ -84,8 +85,8 @@ function confirmSaveWithConflicts(lines: string[]) {
           ))}
         </ul>
       ),
-      okText: 'Guardar de todos modos',
-      cancelText: 'Cancelar',
+      okText: tr('workspace.calendar.form.confirm_ok'),
+      cancelText: tr('common.cancel'),
       centered: true,
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
@@ -330,20 +331,20 @@ export function EventFormModal({
     if (!editingPlan || !access.canDelete) return;
 
     Modal.confirm({
-      title: '¿Eliminar evento?',
-      content: 'Esta acción no se puede deshacer.',
-      okText: 'Eliminar',
+      title: t('workspace.calendar.form.delete_title'),
+      content: t('workspace.calendar.form.delete_content'),
+      okText: t('common.delete'),
       okButtonProps: { danger: true },
-      cancelText: 'Cancelar',
+      cancelText: t('common.cancel'),
       centered: true,
       onOk: async () => {
         try {
           await onDelete(editingPlan.id);
-          message.success('Evento eliminado');
+          message.success(t('workspace.calendar.form.deleted'));
           onClose();
         } catch (error) {
           console.error('Event delete failed:', error);
-          message.error('No se pudo eliminar el evento. Inténtalo de nuevo.');
+          message.error(t('workspace.calendar.form.delete_failed'));
         }
       },
     });
@@ -453,11 +454,11 @@ export function EventFormModal({
 
       try {
         await onSave(payload);
-        message.success(editingPlan ? 'Evento actualizado' : 'Evento guardado correctamente');
+        message.success(editingPlan ? t('workspace.calendar.form.updated') : t('workspace.calendar.form.saved'));
         onClose();
       } catch (error) {
         console.error('Event save failed:', error);
-        message.error('No se pudo guardar el evento. Inténtalo de nuevo.');
+        message.error(t('workspace.calendar.form.save_failed'));
       }
     } finally {
       saveLockRef.current = false;
@@ -475,10 +476,10 @@ export function EventFormModal({
         sourceProjectDocumentId: projectDocumentId,
       });
       await queryClient.invalidateQueries({ queryKey: ['participant-directory-members'] });
-      message.success('Contacto guardado');
+      message.success(t('workspace.calendar.form.contact_saved'));
     } catch (error) {
       console.error('Contact save failed:', error);
-      message.error('No se pudo guardar el contacto. Inténtalo de nuevo.');
+      message.error(t('workspace.calendar.form.contact_failed'));
     } finally {
       if (mountedRef.current) setSavingContactName(null);
     }
@@ -488,7 +489,7 @@ export function EventFormModal({
     <Modal
       title={
         <span className="text-xl font-bold text-slate-800">
-          {access.readOnly ? 'Detalle del evento' : editingPlan ? 'Editar evento' : 'Crear nuevo evento'}
+          {access.readOnly ? t('workspace.calendar.form.title_detail') : editingPlan ? t('workspace.calendar.form.title_edit') : t('workspace.calendar.form.title_create')}
         </span>
       }
       open
@@ -501,20 +502,20 @@ export function EventFormModal({
         access.readOnly
           ? [
               <Button key="close" onClick={onClose}>
-                Cerrar
+                {t('workspace.calendar.form.close')}
               </Button>,
             ]
           : [
               <Button key="cancel" onClick={onClose} disabled={isSaving}>
-                Cancelar
+                {t('common.cancel')}
               </Button>,
               access.canDelete ? (
                 <Button key="delete" danger icon={<DeleteOutlined />} onClick={handleDeleteEvent} disabled={isSaving}>
-                  Eliminar
+                  {t('common.delete')}
                 </Button>
               ) : null,
               <Button key="ok" type="primary" loading={isSaving} onClick={handleSaveEvent}>
-                {editingPlan ? 'Guardar cambios' : 'Guardar evento'}
+                {editingPlan ? t('workspace.calendar.form.save_changes') : t('workspace.calendar.form.save_event')}
               </Button>,
             ]
       }
@@ -529,27 +530,27 @@ export function EventFormModal({
       >
         {isWorkspace &&
           (editing ? (
-            <Form.Item label="Proyecto">
+            <Form.Item label={t('workspace.calendar.form.project')}>
               <div className="flex min-h-11 min-w-0 items-center gap-2 text-sm text-qa-text">
                 {editing.project && <ProjectDot marker={editing.project.marker} />}
                 <span className="min-w-0 break-words font-medium">{editing.project?.name ?? editing.plan.projectId}</span>
               </div>
               {projectArchived && (
                 <p className="m-0 text-xs text-qa-secondary">
-                  Este evento es de solo lectura porque su proyecto está archivado.
+                  {t('workspace.calendar.form.archived_readonly')}
                 </p>
               )}
             </Form.Item>
           ) : (
             <Form.Item
               name="projectKey"
-              label="Proyecto"
-              rules={[{ required: true, message: 'Selecciona un proyecto' }]}
+              label={t('workspace.calendar.form.project')}
+              rules={[{ required: true, message: t('workspace.calendar.form.project_required') }]}
             >
               <Select
                 showSearch
                 optionFilterProp="label"
-                placeholder="Selecciona un proyecto"
+                placeholder={t('workspace.calendar.form.project_required')}
                 className="!h-11 rounded-lg"
                 options={selectableProjects.map(project => ({ value: project.key, label: project.name, project }))}
                 optionRender={option => (
@@ -564,16 +565,16 @@ export function EventFormModal({
 
         <Row gutter={16}>
           <Col xs={24} sm={14}>
-            <Form.Item name="title" label="Título" rules={[{ required: true }]}>
-              <Input placeholder="Ej: Demo de avance con cliente" className="h-10 rounded-lg" />
+            <Form.Item name="title" label={t('workspace.calendar.form.f_title')} rules={[{ required: true }]}>
+              <Input placeholder={t('workspace.calendar.form.f_title_ph')} className="h-10 rounded-lg" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={10}>
-            <Form.Item name="eventType" label="Tipo de evento" rules={[{ required: true }]}>
+            <Form.Item name="eventType" label={t('workspace.calendar.form.f_type')} rules={[{ required: true }]}>
               <Select
                 className="h-10 rounded-lg"
                 options={Object.values(CalendarEventType).map(type => ({
-                  label: type,
+                  label: labelCalendarEventType(type, t),
                   value: type,
                 }))}
               />
@@ -583,12 +584,12 @@ export function EventFormModal({
 
         <Row gutter={16}>
           <Col xs={24} sm={8}>
-            <Form.Item name="date" label="Fecha" rules={[{ required: true }]}>
+            <Form.Item name="date" label={t('workspace.calendar.form.f_date')} rules={[{ required: true }]}>
               <DatePicker className="w-full !h-11 rounded-lg" />
             </Form.Item>
           </Col>
           <Col xs={12} sm={8}>
-            <Form.Item name="time" label="Hora de inicio">
+            <Form.Item name="time" label={t('workspace.calendar.form.f_start')}>
               <TimePicker
                 className="w-full !h-11 rounded-lg"
                 format="HH:mm"
@@ -599,7 +600,7 @@ export function EventFormModal({
           <Col xs={12} sm={8}>
             <Form.Item
               name="endTime"
-              label="Hora de fin"
+              label={t('workspace.calendar.form.f_end')}
               dependencies={['time']}
               rules={[
                 {
@@ -625,12 +626,12 @@ export function EventFormModal({
         </Row>
         {zoneNotice.showZoneLine && zoneLabel && (
           <p className="-mt-2 mb-4 break-words text-xs text-qa-secondary">
-            {capitalize(zoneLabel)}. Cada persona la verá en su hora local.
+            {t('workspace.calendar.form.zone_line', { zone: capitalize(zoneLabel) })}
           </p>
         )}
         {originalTimeText && (
           <p className="-mt-2 mb-4 break-words text-xs text-qa-secondary">
-            Hora original del evento: {originalTimeText}.
+            {t('workspace.calendar.form.original_time', { time: originalTimeText })}
           </p>
         )}
         {zoneNotice.note && (
@@ -638,17 +639,17 @@ export function EventFormModal({
             type="warning"
             showIcon
             className="mb-4"
-            title="Este evento no indica en qué zona horaria se creó"
+            title={t('workspace.calendar.form.zone_alert')}
             description={
               zoneNotice.note === 'info' ? (
-                <span>La hora se muestra tal como se escribió.</span>
+                <span>{t('workspace.calendar.form.zone_info')}</span>
               ) : zoneNotice.note === 'will-save' ? (
-                <span>Se guardará como {zoneLabel}.</span>
+                <span>{t('workspace.calendar.form.zone_will_save', { zone: zoneLabel })}</span>
               ) : (
                 <div className="flex flex-col items-start gap-2">
-                  <span>Si la hora mostrada es la tuya, confírmalo para que el resto la vea en su hora local.</span>
+                  <span>{t('workspace.calendar.form.zone_confirm_text')}</span>
                   <Button className="!h-11" onClick={() => setZoneConfirmed(true)}>
-                    Confirmar que es mi hora
+                    {t('workspace.calendar.form.zone_confirm_button')}
                   </Button>
                 </div>
               )
@@ -658,13 +659,13 @@ export function EventFormModal({
 
         <Row gutter={16}>
           <Col xs={24} sm={12}>
-            <Form.Item name="ownerSelection" label="Responsable">
+            <Form.Item name="ownerSelection" label={t('workspace.calendar.form.owner')}>
               <ParticipantSelect
                 members={participantDirectoryMembers}
                 valueField="fullName"
                 multiple
                 allowCustomOptions
-                placeholder="Selecciona un responsable del workspace o escribe uno manualmente"
+                placeholder={t('workspace.calendar.form.owner_ph')}
                 extraOptions={ownerExtraOptions}
                 getOptionNote={getOptionNote}
                 onChange={values => planForm.setFieldValue('ownerSelection', values.slice(-1))}
@@ -672,13 +673,13 @@ export function EventFormModal({
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item name="attendeeList" label="Participantes">
+            <Form.Item name="attendeeList" label={t('workspace.calendar.form.attendees')}>
               <ParticipantSelect
                 members={participantDirectoryMembers}
                 valueField="fullName"
                 multiple
                 allowCustomOptions
-                placeholder="Selecciona participantes del workspace o escribe participantes extra"
+                placeholder={t('workspace.calendar.form.attendees_ph')}
                 extraOptions={attendeeExtraOptions}
                 getOptionNote={getOptionNote}
               />
@@ -699,10 +700,10 @@ export function EventFormModal({
             <Divider className="!mt-2 !mb-5" />
             <Row gutter={16}>
               <Col xs={24} sm={8}>
-                <Form.Item name="scope" label="Alcance funcional" rules={[{ required: true }]}>
+                <Form.Item name="scope" label={t('workspace.calendar.form.scope')} rules={[{ required: true }]}>
                   <Select
                     options={Object.values(FunctionalityScope).map(value => ({
-                      label: value,
+                      label: labelFunctionalityScope(value, t),
                       value,
                     }))}
                     className="h-10 rounded-lg"
@@ -710,11 +711,11 @@ export function EventFormModal({
                 </Form.Item>
               </Col>
               <Col xs={24} sm={16}>
-                <Form.Item name="impactModules" label="Módulos de impacto" rules={[{ required: true }]}>
+                <Form.Item name="impactModules" label={t('workspace.calendar.form.impact_modules')} rules={[{ required: true }]}>
                   <Select
                     mode="multiple"
                     disabled={!activeProjectKey ? true : undefined}
-                    placeholder="Selecciona módulos"
+                    placeholder={t('workspace.calendar.form.select_modules')}
                     options={modulesData.map(module => ({
                       label: module.name,
                       value: module.name,
@@ -730,7 +731,7 @@ export function EventFormModal({
                 <Form.Item name="sprint" label="Sprint" rules={[{ required: true }]}>
                   <Select
                     disabled={!activeProjectKey ? true : undefined}
-                    placeholder="Selecciona el sprint"
+                    placeholder={t('workspace.calendar.form.select_sprint')}
                     className="h-10 rounded-lg"
                     options={sprintsData.map(sprint => ({
                       label: sprint.name,
@@ -740,10 +741,10 @@ export function EventFormModal({
                 </Form.Item>
               </Col>
               <Col xs={24} sm={8}>
-                <Form.Item name="testType" label="Tipo de prueba" rules={[{ required: true }]}>
+                <Form.Item name="testType" label={t('workspace.calendar.form.test_type')} rules={[{ required: true }]}>
                   <Select
                     options={Object.values(TestType).map(type => ({
-                      label: type,
+                      label: labelTestType(type, t),
                       value: type,
                     }))}
                     className="h-10 rounded-lg"
@@ -751,7 +752,7 @@ export function EventFormModal({
                 </Form.Item>
               </Col>
               <Col xs={24} sm={8}>
-                <Form.Item name="priority" label="Nivel de prioridad" rules={[{ required: true }]}>
+                <Form.Item name="priority" label={t('workspace.calendar.form.priority')} rules={[{ required: true }]}>
                   <Select
                     options={Object.values(Priority).map(priority => ({
                       label: labelPriority(priority, t),
@@ -763,7 +764,7 @@ export function EventFormModal({
               </Col>
             </Row>
 
-            <Form.Item name="jiraId" label="Historia de Jira (opcional)">
+            <Form.Item name="jiraId" label={t('workspace.calendar.form.jira')}>
               <Input placeholder="Ej: JIRA-123" className="h-10 rounded-lg" />
             </Form.Item>
           </>
@@ -775,25 +776,24 @@ export function EventFormModal({
               </div>
               <div>
                 <Text strong className="block text-slate-800">
-                  Evento operativo del proyecto
+                  {t('workspace.calendar.form.ops_title')}
                 </Text>
                 <Paragraph type="secondary" className="!mb-0 text-sm">
-                  Usa este tipo para reuniones con cliente, demos, inducciones, seguimientos o
-                  recordatorios. Solo necesitas la información general del evento.
+                  {t('workspace.calendar.form.ops_text')}
                 </Paragraph>
               </div>
             </div>
           </Card>
         )}
 
-        <Form.Item name="description" label="Descripción" rules={[{ required: true }]}>
+        <Form.Item name="description" label={t('workspace.calendar.form.description')} rules={[{ required: true }]}>
           <VoiceTextArea
             voiceSessionKey={`${activeProjectKey}:${editingPlan?.id || 'new'}:true`}
             rows={4}
             placeholder={
               isTestEvent
-                ? 'Describe el objetivo, alcance o detalles de la planificación de pruebas...'
-                : 'Describe el propósito, acuerdos esperados o pendiente a recordar...'
+                ? t('workspace.calendar.form.desc_ph_test')
+                : t('workspace.calendar.form.desc_ph_other')
             }
             className="rounded-lg"
           />

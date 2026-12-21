@@ -1,6 +1,7 @@
 // Real execution view; synthetic data hooks, no backend/listener/dotenv.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import ts from 'typescript';
 import { chromium, expect } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -34,9 +35,9 @@ window.fixture={cases,runs:[run,{...run,id:'run-2',title:'Synthetic second run'}
 window.writes=[];window.reads=[];window.fixtureViewer=false;
 const root=createRoot(document.getElementById('root'));let revision=0;
 window.mount=(viewer=false)=>{window.fixtureViewer=viewer;const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><TestExecutionView projectId="FILTERS"/></ConfigProvider></QueryClientProvider>);};
-` }, bundle: true, write: false, outfile: join(scratch, 'execution-filters.js'), platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent',
+` }, bundle: true, write: false, outfile: join(scratch, 'execution-filters.js'), platform: 'browser', format: 'iife', loader: { '.webp': 'dataurl' }, jsx: 'automatic', logLevel: 'silent',
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://execution-filters.invalid', DEV: false }) },
-  plugins: [{ name: 'synthetic-data-boundaries', setup(b) {
+  plugins: [i18nLocalesPlugin(), { name: 'synthetic-data-boundaries', setup(b) {
     b.onLoad({ filter: /[\\/]hooks[\\/]use(Functionalities|TestCases|TestRunSummaries|TestRuns|Modules|Sprints|Bugs|AutomationImportHistories|ParticipantDirectoryMembers)\.ts$/ }, args => {
       const name = args.path.match(/(use\w+)\.ts$/)[1];
       const data = { useFunctionalities: 'window.fixture.functionalities', useTestCases: 'window.fixture.cases', useTestRunSummaries: 'window.fixture.runs' }[name] || 'empty';
@@ -61,7 +62,7 @@ const css = compiler.build(scanner.scan()) + '\n' + bundle.outputFiles.filter(f 
 const js = bundle.outputFiles.find(f => f.path.endsWith('.js')).text;
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ locale: 'es-CO',  viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   page.on('pageerror', error => { errors.push(error.message); console.error('Browser error:', error.message); });
   page.on('console', message => { if (message.type() === 'error') console.error('Browser console:', message.text()); });
   await page.route('**/*', route => {

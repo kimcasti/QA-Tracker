@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { ProjectStatus, type Project } from '../../../types';
+import { datePattern, tr } from '../../../i18n/format';
 
 /** Valor del filtro de la lista de proyectos que muestra solo los archivados. */
 export const ARCHIVED_PROJECTS_FILTER = 'ARCHIVED';
@@ -84,29 +85,57 @@ export function isProjectQuotaError(
   return error.code === 'PLAN_LIMIT_REACHED' || (error.status === 403 && !error.code && quotaLooksFull);
 }
 
-/** `dd/mm/aaaa` de la fecha de archivado, o `null` si no es una fecha válida. */
+/** `dd/mm/aaaa` (`mm/dd/yyyy` en inglés) de la fecha de archivado, o `null` si no es una fecha válida. */
 export function formatArchivedDate(value?: string | null): string | null {
   if (!value) return null;
   const date = dayjs(value);
-  return date.isValid() ? date.format('DD/MM/YYYY') : null;
+  return date.isValid() ? date.format(datePattern('short')) : null;
 }
 
+/** Textos de archivado; son getters para resolverse al usarse y seguir el idioma activo. */
 export const ARCHIVE_COPY = {
-  filterLabel: 'Archivados',
-  emptyArchived: 'No hay proyectos archivados.',
-  archiveAction: 'Archivar proyecto',
-  archiveOk: 'Archivar',
-  unarchiveAction: 'Recuperar proyecto',
-  tag: 'Archivado',
-  archivedSuccess: 'Proyecto archivado. Lo encuentras en el filtro «Archivados».',
-  unarchivedSuccess: 'Proyecto recuperado.',
-  noQuotaTitle: 'No hay cupo para recuperarlo',
-  noQuotaBody:
-    'Tu plan ya usa todos sus cupos de proyectos. Amplía el plan o archiva otro proyecto y vuelve a intentarlo.',
-  viewPlans: 'Ver planes',
-  archiveConfirmTitle: (name: string) => `¿Archivar ${name}?`,
-  archiveConfirmBody:
-    'Dejará de aparecer en la lista y quedará en solo lectura para todo el equipo. No se borra nada y puedes recuperarlo cuando quieras. El widget de observaciones, los enlaces de UAT y las automatizaciones de este proyecto dejarán de recibir datos.',
+  get filterLabel() {
+    return tr('admin.archive.filterLabel');
+  },
+  get emptyArchived() {
+    return tr('admin.archive.emptyArchived');
+  },
+  get archiveAction() {
+    return tr('admin.archive.archiveAction');
+  },
+  get archiveOk() {
+    return tr('admin.archive.archiveOk');
+  },
+  get unarchiveAction() {
+    return tr('admin.archive.unarchiveAction');
+  },
+  get tag() {
+    return tr('admin.archive.tag');
+  },
+  get archivedSuccess() {
+    return tr('admin.archive.archivedSuccess');
+  },
+  get unarchivedSuccess() {
+    return tr('admin.archive.unarchivedSuccess');
+  },
+  get noQuotaTitle() {
+    return tr('admin.archive.noQuotaTitle');
+  },
+  get noQuotaBody() {
+    return tr('admin.archive.noQuotaBody');
+  },
+  get viewPlans() {
+    return tr('admin.archive.viewPlans');
+  },
+  archiveConfirmTitle: (name: string) => tr('admin.archive.confirmTitle', { name }),
+  get archiveConfirmBody() {
+    return tr('admin.archive.confirmBody');
+  },
   tagTooltip: (date: string | null, by?: string | null) =>
-    [date ? `Archivado el ${date}` : 'Archivado', by ? `por ${by}` : null].filter(Boolean).join(' '),
+    [
+      date ? tr('admin.archive.tooltipOn', { date }) : tr('admin.archive.tooltipPlain'),
+      by ? tr('admin.archive.tooltipBy', { name: by }) : null,
+    ]
+      .filter(Boolean)
+      .join(' '),
 };

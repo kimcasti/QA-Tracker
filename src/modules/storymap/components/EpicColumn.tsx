@@ -1,5 +1,6 @@
 import { Button, Card, Space, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { Functionality } from '../../../types';
 import type { StoryMapEpicNode } from '../types';
 import { StoryCard } from './StoryCard';
@@ -21,6 +22,7 @@ export function EpicColumn({
   onAssignFunctionality: (storyId: string, functionalityId: string) => void;
   onUnassignFunctionality: (functionalityId: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Card
       size="small"
@@ -33,13 +35,13 @@ export function EpicColumn({
           onClick={() => onCreateStory(epic.id)}
           className="rounded-lg"
         >
-          Nueva Story
+          {t('storymap.new_story')}
         </Button>
       }
     >
       <div className="space-y-3">
         {epic.stories.length === 0 ? (
-          <Text type="secondary" className="text-xs">Sin stories</Text>
+          <Text type="secondary" className="text-xs">{t('storymap.no_stories')}</Text>
         ) : (
           epic.stories.map(story => (
             <StoryCard

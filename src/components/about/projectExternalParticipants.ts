@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/format';
 import type { ExternalParticipantRecord } from '../../modules/participant-directory/types/model';
 
 export type ExternalContact = Omit<ExternalParticipantRecord, 'sourceProject'> & {
@@ -21,10 +22,10 @@ export type ExternalContactTransport = {
 export async function loadProjectExternalContacts(
   organizationDocumentId: string, projectDocumentId: string, transport: ExternalContactTransport,
 ): Promise<ExternalContactSnapshot> {
-  if (!organizationDocumentId || !projectDocumentId) throw new Error('Falta contexto del proyecto.');
+  if (!organizationDocumentId || !projectDocumentId) throw new Error(tr('project.about.contacts.errors.missing_context'));
   const project = await transport.getProject(projectDocumentId);
   if (project.organization?.documentId !== organizationDocumentId) {
-    throw new Error('La organización del proyecto no coincide con el espacio activo.');
+    throw new Error(tr('project.about.contacts.errors.org_mismatch'));
   }
   const contacts = await transport.listContacts({
     'filters[organization][documentId][$eq]': organizationDocumentId,
@@ -58,7 +59,7 @@ export function canManageProjectExternalContacts(scope: ExternalContactScope) {
 
 export class ExternalContactDeletionUnverifiedError extends Error {
   constructor() {
-    super('No pudimos verificar el resultado de la eliminación. Actualiza la lista antes de reintentar.');
+    super(tr('project.about.contacts.errors.deletion_unverified'));
     this.name = 'ExternalContactDeletionUnverifiedError';
   }
 }
@@ -68,15 +69,15 @@ export async function deleteProjectExternalContact(
   scope: ExternalContactScope, documentId: string,
   boundary: { load: () => Promise<ExternalContactSnapshot>; remove: (documentId: string) => Promise<unknown> },
 ) {
-  if (!canManageProjectExternalContacts(scope)) throw new Error('Sin permiso o contexto del proyecto.');
+  if (!canManageProjectExternalContacts(scope)) throw new Error(tr('project.about.contacts.errors.no_permission'));
   const snapshot = await boundary.load();
   if (snapshot.organizationDocumentId !== scope.organizationDocumentId) {
-    throw new Error('La organización del proyecto no coincide con el espacio activo.');
+    throw new Error(tr('project.about.contacts.errors.org_mismatch'));
   }
   if (!snapshot.contacts.some(contact => contact.documentId === documentId &&
     contact.organization?.documentId === scope.organizationDocumentId &&
     contact.sourceProject?.documentId === scope.projectDocumentId)) {
-    throw new Error('Solo se pueden eliminar contactos propios de este proyecto.');
+    throw new Error(tr('project.about.contacts.errors.delete_own_only'));
   }
   let removalFailed = false;
   let removalError: unknown;
@@ -107,23 +108,23 @@ const identity = (value?: string) => String(value || '').trim().replace(/\s+/g, 
 export async function saveProjectExternalContact(
   scope: ExternalContactScope, input: ExternalContactInput, boundary: ExternalContactBoundary,
 ) {
-  if (!canManageProjectExternalContacts(scope)) throw new Error('Sin permiso o contexto del proyecto.');
+  if (!canManageProjectExternalContacts(scope)) throw new Error(tr('project.about.contacts.errors.no_permission'));
   const fields = { name: input.name.trim(), email: input.email?.trim() || '', role: input.role?.trim() || '' };
-  if (!fields.name) throw new Error('El nombre es obligatorio.');
+  if (!fields.name) throw new Error(tr('project.about.contacts.errors.name_required'));
   // Reread before duplicate checks and edits; never trust stale cached provenance.
   const snapshot = await boundary.load();
   if (snapshot.organizationDocumentId !== scope.organizationDocumentId) {
-    throw new Error('La organización del proyecto no coincide con el espacio activo.');
+    throw new Error(tr('project.about.contacts.errors.org_mismatch'));
   }
   const contacts = selectProjectExternalContacts(snapshot.contacts, scope.organizationDocumentId, scope.projectDocumentId);
   if (input.documentId && !contacts.some(contact => contact.documentId === input.documentId &&
     contact.sourceProject?.documentId === scope.projectDocumentId)) {
-    throw new Error('Solo se pueden editar contactos propios de este proyecto.');
+    throw new Error(tr('project.about.contacts.errors.edit_own_only'));
   }
   const duplicate = contacts.find(contact => contact.documentId !== input.documentId &&
     (contact.email && fields.email ? identity(contact.email) === identity(fields.email)
       : identity(contact.name) === identity(fields.name)));
-  if (duplicate) throw new Error('Este contacto ya existe en el proyecto o directorio de la organización.');
+  if (duplicate) throw new Error(tr('project.about.contacts.errors.duplicate'));
   if (input.documentId) return boundary.update(input.documentId, fields);
   return boundary.create({ ...fields, organizationDocumentId: scope.organizationDocumentId,
     sourceProjectDocumentId: scope.projectDocumentId });

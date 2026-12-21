@@ -1,3 +1,5 @@
+import './support/spanishI18n';
+import { mergedLocale } from './support/i18nFiles';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -35,8 +37,9 @@ test('?tab=cuentas y ?tab=acceso abren su pestaña para Developer y Designer; si
 
 test('AboutView muestra a colaboradores el botón y el panel de minutas, las cuentas y el acceso; sigue ocultando métricas y salud', () => {
   const about = read('components/AboutView.tsx');
-  assert.match(about, /<HeaderSquareButton\s+label="Abrir minutas de reunión"/);
-  assert.doesNotMatch(about, /\{!isCollaborator \? \(\s+<HeaderSquareButton\s+label="Abrir minutas de reunión"/);
+  assert.match(about, /<HeaderSquareButton\s+label=\{t\('project\.about\.view\.open_meetings'\)\}/);
+  assert.equal(mergedLocale('es')['project.about.view.open_meetings'], 'Abrir minutas de reunión');
+  assert.doesNotMatch(about, /\{!isCollaborator \? \(\s+<HeaderSquareButton\s+label=\{t\('project\.about\.view\.open_meetings'\)\}/);
   assert.match(about, /\{!isCollaborator \? \(\s+<ProjectHeaderMetrics/);
   assert.match(about, /\{!isCollaborator \? \(\s+<ProjectProgressHealth/);
   assert.doesNotMatch(about, /isCollaborator \? null : <MeetingNotesDrawer/);
@@ -192,9 +195,11 @@ test('ProjectWireframes nunca llama a updateWireframe sin permiso de actualizar'
   // Con historial y sin permiso de actualizar: botón «Generar nueva versión» (exige brief) y diálogo propio.
   assert.match(component, /const revising = hasHistory && canUpdate/);
   assert.match(component, /const needsBrief = !revising/);
-  assert.match(component, /'Generar nueva versión'/);
-  assert.match(component, /'Generar una nueva versión del diseño'/);
-  assert.match(component, /'Sí, generar nueva versión'/);
+  const es = mergedLocale('es');
+  for (const [key, text] of [['generate_new_version', 'Generar nueva versión'], ['modal_new_version', 'Generar una nueva versión del diseño'], ['ok_new_version', 'Sí, generar nueva versión']]) {
+    assert.match(component, new RegExp(`t\\('project\\.about\\.wireframes\\.${key}'\\)`));
+    assert.equal(es[`project.about.wireframes.${key}`], text);
+  }
   // Eliminar sigue dependiendo solo de canDelete.
   assert.match(component, /const deleteVersion = canDelete && !busy \? removeVersion : undefined/);
 });
@@ -202,13 +207,18 @@ test('ProjectWireframes nunca llama a updateWireframe sin permiso de actualizar'
 test('sin brief, wireframes y bocetos piden generarlo (ya no se remite a un Owner)', () => {
   const wireframes = read('components/about/ProjectWireframes.tsx');
   const sketches = read('components/about/ProjectSketchWireframes.tsx');
-  assert.match(wireframes, /briefHint \?\? 'Genera el brief del proyecto para habilitar esta acción\.'/);
-  assert.match(sketches, /briefHint \?\? 'Genera el brief del proyecto para habilitar esta acción\.'/);
+  assert.match(wireframes, /briefHint \?\? t\('project\.about\.wireframes\.brief_needed'\)/);
+  assert.match(sketches, /briefHint \?\? t\('project\.about\.wireframes\.brief_needed'\)/);
+  assert.equal(mergedLocale('es')['project.about.wireframes.brief_needed'], 'Genera el brief del proyecto para habilitar esta acción.');
 });
 
 test('AboutView cambia la frase del brief: consulta para Developer, consulta y genera para Designer', () => {
   const about = read('components/AboutView.tsx');
-  assert.match(about, /isDesigner\s*\? 'Consulta el análisis guardado y genera el brief del proyecto\.'\s*: isCollaborator\s*\? 'Consulta el análisis y el brief guardados del proyecto\.'\s*: 'Genera el brief desde el objetivo/);
+  assert.match(about, /isDesigner\s*\? t\('project\.about\.view\.insights_hint_designer'\)\s*: isCollaborator\s*\? t\('project\.about\.view\.insights_hint_collaborator'\)\s*: t\('project\.about\.view\.insights_hint'\)/);
+  const es = mergedLocale('es');
+  assert.equal(es['project.about.view.insights_hint_designer'], 'Consulta el análisis guardado y genera el brief del proyecto.');
+  assert.equal(es['project.about.view.insights_hint_collaborator'], 'Consulta el análisis y el brief guardados del proyecto.');
+  assert.match(es['project.about.view.insights_hint'], /^Genera el brief desde el objetivo/);
 });
 
 test('el brief del Designer se guarda con el endpoint propio; quien edita el proyecto sigue con saveProject', () => {

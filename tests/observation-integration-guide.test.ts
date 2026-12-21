@@ -1,3 +1,4 @@
+import { mergedLocale } from './support/i18nFiles';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,7 +16,7 @@ test('el PDF de la guía existe, es un PDF y pesa más de 50 KB', () => {
 
 for (const locale of ['es', 'en']) {
   test(`${locale}.json define las claves de la guía`, () => {
-    const messages = JSON.parse(readFileSync(resolve(root, `src/i18n/locales/${locale}.json`), 'utf8'));
+    const messages = mergedLocale(locale);
     for (const key of keys) {
       assert.equal(typeof messages[key], 'string', key);
       assert.ok(messages[key].trim().length > 0, key);

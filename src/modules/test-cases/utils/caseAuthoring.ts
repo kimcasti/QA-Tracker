@@ -1,11 +1,14 @@
+import type { TFunction } from 'i18next';
 import { AutomationStatus, AutomationTool, TestType } from '../../../types';
+import { tr } from '../../../i18n/format';
+import { labelTestType } from '../../../i18n/labels';
 
 const CASE_TYPES = [TestType.FUNCTIONAL, TestType.UAT];
 
-export function caseTypeOptions(original?: TestType) {
-  const options = CASE_TYPES.map(value => ({ label: value as string, value }));
+export function caseTypeOptions(original?: TestType, t?: TFunction) {
+  const options = CASE_TYPES.map(value => ({ label: labelTestType(value, t) as string, value }));
   if (original && !CASE_TYPES.includes(original)) {
-    options.push({ label: `${original} (histórico)`, value: original });
+    options.push({ label: tr('planning.caseAuthoring.legacy', { value: labelTestType(original, t) }), value: original });
   }
   return options;
 }
@@ -19,7 +22,7 @@ export function normalizeCaseType(value: unknown, original?: TestType): TestType
 export function caseToolOptions(original?: AutomationTool) {
   const options = [{ label: 'Playwright', value: AutomationTool.PLAYWRIGHT }];
   if (original && original !== AutomationTool.PLAYWRIGHT) {
-    options.push({ label: `${original} (histórico)`, value: original });
+    options.push({ label: tr('planning.caseAuthoring.legacy', { value: original }), value: original });
   }
   return options;
 }
@@ -40,7 +43,7 @@ export function validatedCaseTool(
   const preservesAbsentTool = value == null && !original &&
     editContext?.originalAutomationStatus === AutomationStatus.AUTOMATED;
   if (status === AutomationStatus.AUTOMATED && !tool && !preservesAbsentTool) {
-    throw new Error('Selecciona Playwright para la automatización o cambia el estado a manual/candidata.');
+    throw new Error(tr('planning.caseAuthoring.selectPlaywright'));
   }
   return tool;
 }

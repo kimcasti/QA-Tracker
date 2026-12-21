@@ -1,4 +1,5 @@
 /** Selección de tablas con filtros: cuántas filas seleccionadas no se ven ahora. */
+import { tr } from '../i18n/format';
 
 type Key = string | number | bigint;
 
@@ -18,7 +19,7 @@ export function pruneSelectedKeys<T extends Key>(selectedKeys: readonly T[], exi
 export function formatSelectionSummary(
   selectedLabel: string,
   outsideCount: number,
-  outsideText = `${outsideCount} fuera del filtro actual`,
+  outsideText = tr('functionalities.selection.outsideFilter', { count: outsideCount }),
 ): string {
   return outsideCount > 0 ? `${selectedLabel} · ${outsideText}` : selectedLabel;
 }

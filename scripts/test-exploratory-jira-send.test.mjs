@@ -3,6 +3,7 @@
 // Run from client: QA_SECURITY_SCRATCH=<owned scratch> [QA_JIRA_EVIDENCE=<dir>] node scripts/test-exploratory-jira-send.test.mjs
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import ts from 'typescript';
 import { chromium, expect } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -41,7 +42,7 @@ const root=createRoot(document.getElementById('root'));let revision=0;
 window.mount=(role='owner')=>{window.fixtureRole=role;window.reads=[];const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><TestExecutionView projectId="FILTERS"/></ConfigProvider></QueryClientProvider>);};
 ` }, bundle: true, write: false, outfile: join(scratch, 'jira-send.js'), platform: 'browser', format: 'iife', loader: { '.webp': 'dataurl' }, jsx: 'automatic', logLevel: 'silent',
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: ORIGIN, DEV: false }) },
-  plugins: [{ name: 'synthetic-data-boundaries', setup(b) {
+  plugins: [i18nLocalesPlugin(), { name: 'synthetic-data-boundaries', setup(b) {
     b.onLoad({ filter: /[\\/]hooks[\\/]use(Functionalities|TestCases|TestRunSummaries|TestRuns|Modules|Sprints|Bugs|AutomationImportHistories|ParticipantDirectoryMembers)\.ts$/ }, args => {
       const name = args.path.match(/(use\w+)\.ts$/)[1];
       const data = { useFunctionalities: 'window.fixture.functionalities', useTestCases: 'window.fixture.cases', useTestRunSummaries: 'window.fixture.runs', useModules: 'moduleFixtures', useSprints: 'sprintFixtures' }[name] || 'empty';
@@ -97,7 +98,7 @@ const issueFor = key => ({ key, summary: 'La agenda no guarda la cita nueva', st
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ locale: 'es-CO',  viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   page.on('console', m => { if (m.type()==='error') console.error('console:', m.text().slice(0,300)); });
   page.on('pageerror', error => { errors.push(error.message); console.error('Browser error:', error.message); });
   await page.route('**/*', async route => {

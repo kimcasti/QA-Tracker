@@ -1,9 +1,10 @@
+import './support/spanishI18n';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  ALL_PROJECTS_ACCESS_NOTE,
-  ASSIGNED_PROJECTS_NOTE,
+  allProjectsAccessNote,
+  assignedProjectsNote,
   COLLABORATOR_ROLE_DESCRIPTIONS,
   getRoleDescription,
   memberHasProjectAccess,
@@ -49,8 +50,8 @@ test('cuentan como miembros con acceso a todos los proyectos, igual que owner, q
 });
 
 test('el aviso de la invitación incluye a Developer y Designer y conserva el de Manager y Viewer', () => {
-  assert.equal(ALL_PROJECTS_ACCESS_NOTE, 'Owner, QA Lead, QA Engineer, Developer y Designer mantienen acceso según su rol organizacional.');
-  assert.equal(ASSIGNED_PROJECTS_NOTE, 'Manager y Viewer requieren al menos un proyecto asignado desde la invitacion.');
+  assert.equal(allProjectsAccessNote(), 'Owner, QA Lead, QA Engineer, Developer y Designer mantienen acceso según su rol organizacional.');
+  assert.equal(assignedProjectsNote(), 'Manager y Viewer requieren al menos un proyecto asignado desde la invitacion.');
 });
 
 test('el formulario del equipo muestra la descripción al invitar y al cambiar el rol de un miembro', () => {
@@ -59,7 +60,7 @@ test('el formulario del equipo muestra la descripción al invitar y al cambiar e
   assert.match(modal, /designer: \{ label: 'Designer'/);
   // Invitación: el aviso lleva la descripción del rol elegido.
   assert.match(modal, /const selectedRoleDescription = getRoleDescription\(selectedRole\?\.code\)/);
-  assert.match(modal, /title=\{requiresProjectAssignment \? ASSIGNED_PROJECTS_NOTE : ALL_PROJECTS_ACCESS_NOTE\}/);
+  assert.match(modal, /title=\{requiresProjectAssignment \? assignedProjectsNote\(\) : allProjectsAccessNote\(\)\}/);
   assert.match(modal, /description=\{selectedRoleDescription \?\? undefined\}/);
   // Cambio de rol: las opciones del selector y el rol actual explican lo que pueden hacer.
   assert.match(modal, /optionRender=\{option => \{\s+const description = getRoleDescription\(/);

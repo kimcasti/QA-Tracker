@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { isValidTime, isValidTimeZone, timeToMinutes } from './eventTime';
 
 export const DEFAULT_EVENT_MINUTES = 60;
@@ -31,7 +32,7 @@ export function nextEndAfterStartChange(options: {
 /** Error de la hora de fin respecto a la de inicio; null si está bien o falta alguna. */
 export function validateEndTime(time?: string | null, endTime?: string | null): string | null {
   if (!isValidTime(time) || !isValidTime(endTime)) return null;
-  return timeToMinutes(endTime) > timeToMinutes(time) ? null : 'La hora de fin debe ser posterior a la de inicio.';
+  return timeToMinutes(endTime) > timeToMinutes(time) ? null : tr('workspace.calendar.end_after_start');
 }
 
 export interface EventTimeFields {

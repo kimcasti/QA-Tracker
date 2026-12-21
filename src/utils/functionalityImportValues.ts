@@ -1,4 +1,7 @@
 import { ImpactLevel, Priority, ProbabilityLevel, TestStatus } from '../types';
+import { tr } from '../i18n/format';
+import i18n from '../i18n/i18n';
+import { labelImpact, labelPriority, labelProbability, labelTestStatus } from '../i18n/labels';
 
 export type ImportedFunctionalityRow = Record<string, unknown>;
 
@@ -15,10 +18,11 @@ export type ImportedValueSubstitution = {
 };
 
 // Claves de columna aceptadas por la importación (nombre de la API y nombre exportado).
-export const IMPORT_STATUS_KEYS = ['status', 'Estado'];
-export const IMPORT_PRIORITY_KEYS = ['priority', 'Prioridad'];
-export const IMPORT_IMPACT_KEYS = ['impactLevel', 'Impacto'];
-export const IMPORT_PROBABILITY_KEYS = ['probabilityLevel', 'Probabilidad'];
+// La plantilla sale en el idioma de la interfaz, pero se aceptan cabeceras en español y en inglés.
+export const IMPORT_STATUS_KEYS = ['status', 'Estado', 'Status'];
+export const IMPORT_PRIORITY_KEYS = ['priority', 'Prioridad', 'Priority'];
+export const IMPORT_IMPACT_KEYS = ['impactLevel', 'Impacto', 'Impact'];
+export const IMPORT_PROBABILITY_KEYS = ['probabilityLevel', 'Probabilidad', 'Likelihood', 'Probability'];
 
 function foldImportedText(value: unknown) {
   return String(value ?? '')
@@ -137,6 +141,28 @@ export function collectImportedValueSubstitutions(
   return substitutions;
 }
 
+const IMPORT_FIELD_LABEL_KEYS: Record<string, string> = {
+  Estado: 'planning.import.field.status',
+  Prioridad: 'planning.import.field.priority',
+  Impacto: 'planning.import.field.impact',
+  Probabilidad: 'planning.import.field.probability',
+};
+
+// `field` guarda el nombre en español como identificador; solo su etiqueta visible cambia de idioma.
+function importFieldLabel(field: string) {
+  const key = IMPORT_FIELD_LABEL_KEYS[field];
+  return key ? tr(key) : field;
+}
+
+function importReplacementLabel(field: string, value: string) {
+  const t = i18n.t;
+  if (field === 'Estado') return labelTestStatus(value, t);
+  if (field === 'Prioridad') return labelPriority(value, t);
+  if (field === 'Impacto') return labelImpact(value);
+  if (field === 'Probabilidad') return labelProbability(value);
+  return value;
+}
+
 /** Líneas de texto para la confirmación: una por sustitución hasta `limit`, y el resto resumido. */
 export function summarizeImportedValueSubstitutions(
   substitutions: ImportedValueSubstitution[],
@@ -144,9 +170,13 @@ export function summarizeImportedValueSubstitutions(
 ) {
   const lines = substitutions
     .slice(0, limit)
-    .map(
-      item =>
-        `Fila ${item.row} · ${item.field}: «${item.raw}» se importará como ${item.replacement}`,
+    .map(item =>
+      tr('planning.import.substitution', {
+        row: item.row,
+        field: importFieldLabel(item.field),
+        raw: item.raw,
+        replacement: importReplacementLabel(item.field, item.replacement),
+      }),
     );
   const hidden = substitutions.length - lines.length;
 

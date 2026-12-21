@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import { QuestionCircleOutlined, RocketOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { GuideModal } from './GuideModal';
 import { getBrowserGuideStorage, guideStorageKey, markGuideSeen, type ProductGuide } from './guides';
 import { getSettingsSectionGuide, pickAutoOpenGuide } from './settingsGuides';
@@ -14,6 +15,7 @@ import { useCurrentUserId } from './useCurrentUserId';
  * se abre sola después, la primera vez que se visita.
  */
 export function SettingsGuideControls({ section }: { section: SettingsSectionKey }) {
+  const { t } = useTranslation();
   const userId = useCurrentUserId();
   const [openGuide, setOpenGuide] = useState<ProductGuide | null>(null);
 
@@ -30,10 +32,10 @@ export function SettingsGuideControls({ section }: { section: SettingsSectionKey
   return (
     <>
       <Button className="!h-11 rounded-lg px-4" icon={<QuestionCircleOutlined />} onClick={() => setOpenGuide(getSettingsSectionGuide(section))}>
-        ¿Cómo funciona?
+        {t('settings.guides.how_it_works')}
       </Button>
       <Button type="text" className="!h-11 px-3" icon={<RocketOutlined />} onClick={() => setOpenGuide(projectSetupGuide)}>
-        Primeros pasos
+        {t('settings.guides.first_steps')}
       </Button>
       {openGuide ? <GuideModal guide={openGuide} open onClose={handleClose} /> : null}
     </>

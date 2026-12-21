@@ -1,3 +1,5 @@
+import './support/spanishI18n';
+import { prepareBundledLocale } from './support/bundleLocale';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { Socket } from 'node:net';
@@ -35,6 +37,7 @@ const bundle = buildSync({
       export { createExternalParticipant, getExternalParticipants } from './src/modules/participant-directory/services/participantDirectoryService';
       import { Http } from './src/config/http';
       export { Http };
+      export { default as i18n } from './src/i18n/i18n';
       export { listDocuments, updateDocument };
       export function componentLoad(scope) { ${loadStatement.getText(source)} return load; }`,
     resolveDir: process.cwd(), loader: 'ts',
@@ -52,7 +55,9 @@ const service = createRequire(import.meta.url)(filename) as {
   updateDocument: typeof import('../src/modules/shared/services/strapi').updateDocument;
   listDocuments: typeof import('../src/modules/shared/services/strapi').listDocuments;
   Http: typeof import('../src/config/http').Http;
+  i18n: Parameters<typeof prepareBundledLocale>[0];
 };
+prepareBundledLocale(service.i18n);
 const originalAdapter = service.Http.defaults.adapter;
 test.after(() => {
   service.Http.defaults.adapter = originalAdapter;

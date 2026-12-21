@@ -1,4 +1,5 @@
 import type { Project } from '../../../types';
+import { localeFor } from '../../../i18n/format';
 import type { ParticipantDirectoryMember } from '../../participant-directory/types/model';
 import {
   buildNameToIdMap,
@@ -48,7 +49,7 @@ export function buildCalendarProjects(organizationProjects: readonly Project[]):
       archived: Boolean(project.archivedAt),
       marker: markers.get(project.documentId as string)!,
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    .sort((a, b) => a.name.localeCompare(b.name, localeFor('es')));
 }
 
 export interface EventPeople {
@@ -111,7 +112,7 @@ export function buildPeopleFilterOptions(
   const options: PersonFilterOption[] = members
     .filter(member => member.id)
     .map(member => ({ value: String(member.id), label: member.fullName }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+    .sort((a, b) => a.label.localeCompare(b.label, localeFor('es')));
   const manual = new Map<string, string>();
   entries.forEach(entry => {
     getEventPeople(entry.plan, nameToId).manualNames.forEach((name, key) => {
@@ -120,7 +121,7 @@ export function buildPeopleFilterOptions(
   });
   const manualOptions = [...manual]
     .map(([key, name]) => ({ value: `${MANUAL_PERSON_PREFIX}${key}`, label: name }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'es'));
+    .sort((a, b) => a.label.localeCompare(b.label, localeFor('es')));
   return [...options, ...manualOptions];
 }
 
@@ -187,7 +188,7 @@ export function countEntriesByProject(entries: readonly CalendarEntry[]) {
     if (current) current.count += 1;
     else counts.set(entry.project.key, { project: entry.project, count: 1 });
   });
-  return [...counts.values()].sort((a, b) => a.project.name.localeCompare(b.project.name, 'es'));
+  return [...counts.values()].sort((a, b) => a.project.name.localeCompare(b.project.name, localeFor('es')));
 }
 
 /**
@@ -200,7 +201,7 @@ export function distinctMarkEntries(entries: readonly CalendarEntry[], scope: Ca
     entries.forEach(entry => {
       if (entry.project && !byProject.has(entry.project.key)) byProject.set(entry.project.key, entry);
     });
-    return [...byProject.values()].sort((a, b) => a.project!.name.localeCompare(b.project!.name, 'es'));
+    return [...byProject.values()].sort((a, b) => a.project!.name.localeCompare(b.project!.name, localeFor('es')));
   }
   return Object.values(CalendarEventType).flatMap(type => {
     const found = entries.find(entry => entry.plan.eventType === type);

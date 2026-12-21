@@ -19,7 +19,7 @@ assert.ok(process.env.QA_SECURITY_SCRATCH);
 mkdirSync(process.env.QA_SECURITY_SCRATCH, { recursive: true });
 const dir = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH, 'brief-flow-'));
 const file = join(dir, 'flow.cjs');
-const bundle = buildSync({ stdin: { contents: `export {Http} from '../config/http'; import {isApplicationType, projectContextFingerprint} from './about/projectAiContext'; export function flow({project,ensureAiProvider,saveProject,saveWireframeBrief,canEditProject=true,wireframeAccess={canGenerateBrief:true},setActiveAiAction,message}) { ${declarations}; return handleGenerateWireframeBrief(); }`, resolveDir: join(process.cwd(), 'src/components'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://brief-fixture.invalid' }) }, logLevel: 'silent' });
+const bundle = buildSync({ stdin: { contents: `export {Http} from '../config/http'; import {toApiError} from '../config/http'; import {tr as t} from '../i18n/format'; import {isApplicationType, projectContextFingerprint} from './about/projectAiContext'; export function flow({project,ensureAiProvider,saveProject,saveWireframeBrief,canEditProject=true,wireframeAccess={canGenerateBrief:true},setActiveAiAction,message}) { ${declarations}; return handleGenerateWireframeBrief(); }`, resolveDir: join(process.cwd(), 'src/components'), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://brief-fixture.invalid' }) }, logLevel: 'silent' });
 writeFileSync(file, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(file);
 test.after(() => rmSync(dir, { recursive: true, force: true }));

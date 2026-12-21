@@ -5,6 +5,7 @@ import {
 } from './pdfInlineIcons';
 
 import { loadPdfInlineImage, validatePdfImageDimensions } from './pdfInlineImage';
+import { tr } from '../i18n/format';
 
 export type PdfReportCell = { text: string; header: boolean };
 export type PdfReportBlock = { kind: 'text'; text: string } | { kind: 'image'; source: string; alt: string }
@@ -23,7 +24,7 @@ function tableCellText(cell: Element, options?: PdfEvidenceTextOptions): string 
     if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE'].includes(node.tagName)) return;
     const block = ['P', 'DIV', 'LI', 'BR', 'TR'].includes(node.tagName);
     if (block) parts.push('\n');
-    if (node.tagName === 'IMG') parts.push('[Imagen en celda no disponible]');
+    if (node.tagName === 'IMG') parts.push(tr('execution.pdf.cellImageUnavailable'));
     node.childNodes.forEach(visit);
     if (block) parts.push('\n');
   };
@@ -34,7 +35,7 @@ function tableCellText(cell: Element, options?: PdfEvidenceTextOptions): string 
 /** Preserve editor image positions in the same flow as paragraphs and lists. */
 export function pdfReportBlocks(value?: string | null, numbered = false, options?: PdfEvidenceTextOptions): PdfReportBlock[] {
   const raw = String(value || '').trim();
-  if (!raw) return [{ kind: 'text', text: 'Sin información registrada.' }];
+  if (!raw) return [{ kind: 'text', text: tr('execution.pdf.noInfo') }];
   const blocks: PdfReportBlock[] = [];
   if (/<\/?(?:p|div|ol|ul|li|br|strong|span|b|em|img|table)\b/i.test(raw)) {
     // An inert document avoids requesting editor image URLs before validation.
@@ -58,8 +59,8 @@ export function pdfReportBlocks(value?: string | null, numbered = false, options
           // Text-only cells cannot carry images. Retain their ordered rich flow
           // and source-cell context; richSection still validates every source.
           blocks.push({ kind: 'text', text: merged
-            ? '[Tabla con celdas combinadas e imágenes: vista por filas; distribución simplificada.]'
-            : '[Tabla con imágenes: vista por filas y celdas; distribución simplificada.]' });
+            ? tr('execution.pdf.tableMergedImages')
+            : tr('execution.pdf.tableImages') });
           if (caption) { caption.childNodes.forEach(visit); flush(); }
           sourceRows.forEach((row, rowIndex) => {
             Array.from(row.children).filter(cell => ['TD', 'TH'].includes(cell.tagName)).forEach((cell, columnIndex) => {
@@ -76,8 +77,8 @@ export function pdfReportBlocks(value?: string | null, numbered = false, options
         if (merged) {
           // Do not invent associations when a pasted grid merges cells. Retain
           // every cell in source-row order with an explicit searchable warning.
-          blocks.push({ kind: 'text', text: '[Tabla con celdas combinadas: vista por filas; distribución simplificada.]' });
-          rows.forEach((row, index) => blocks.push({ kind: 'text', text: `Fila ${index + 1}: ${row.map(cell => cell.text).join(' | ')}` }));
+          blocks.push({ kind: 'text', text: tr('execution.pdf.tableMerged') });
+          rows.forEach((row, index) => blocks.push({ kind: 'text', text: tr('execution.pdf.row', { number: index + 1, cells: row.map(cell => cell.text).join(' | ') }) }));
         } else blocks.push({ kind: 'table', rows });
         return;
       }
@@ -234,7 +235,7 @@ export class TestRunPdfLayout {
     this.pdf.addPage();
     this.y = 25;
     if (this.caseTitle) {
-      const lines = this.wrap(`${this.caseTitle} · continuación`, this.width, 9, true);
+      const lines = this.wrap(tr('execution.pdf.continued', { title: this.caseTitle }), this.width, 9, true);
       for (const line of lines) {
         this.style(9, true);
         this.drawLine(line, this.margin, this.y, 9, true);
@@ -259,7 +260,7 @@ export class TestRunPdfLayout {
   }
   /** Stops the "· continuación" heading for sections that follow the last case. */
   endCase() { this.caseTitle = ''; }
-  startCase(title: string, metadata: string, status: string, statusLabel = 'Resultado') {
+  startCase(title: string, metadata: string, status: string, statusLabel = tr('execution.pdf.result')) {
     // The box insets the text by the same 4 mm on both sides; measuring and drawing share that width.
     const inset = 4;
     const lines = this.wrap(title, this.width - inset * 2, 12, true);
@@ -311,7 +312,7 @@ export class TestRunPdfLayout {
     // columns. Each equal-width panel carries its explicit source-column range.
     if (columns > 12) {
       for (let start = 0; start < columns; start += 12) {
-        this.text(`Tabla: columnas ${start + 1}-${Math.min(start + 12, columns)} de ${columns}`, 9, true);
+        this.text(tr('execution.pdf.tableColumns', { from: start + 1, to: Math.min(start + 12, columns), total: columns }), 9, true);
         this.y += 2;
         this.table(rows.map(row => Array.from({ length: Math.min(12, columns - start) }, (_, index) =>
           row[start + index] || { text: '', header: row.length > 0 && row.every(cell => cell.header) })));
@@ -414,14 +415,14 @@ export class TestRunPdfLayout {
       } catch {
         // Do not expose signed URLs/base64 payloads. A visible, searchable
         // placeholder makes incomplete exports explicit, without losing text.
-        const warning = '[Imagen no disponible: origen no permitido, datos inválidos o carga/CORS fallida.]';
+        const warning = tr('execution.pdf.imageUnavailable');
         if (headingPending) { this.section(label, [warning]); headingPending = false; }
         else { this.text(warning, 10.5, false, 2); this.y += 1.2; }
       }
     }
     if (headingPending) this.section(label, []);
   }
-  finish(footerLabel = 'Reporte de ejecución de pruebas') {
+  finish(footerLabel = tr('execution.pdf.footerDefault')) {
     const count = this.pdf.getNumberOfPages();
     for (let page = 1; page <= count; page++) {
       this.pdf.setPage(page);
@@ -439,7 +440,7 @@ export class TestRunPdfLayout {
       const footerY = this.pdf.internal.pageSize.getHeight() - 11;
       this.pdf.line(this.margin, footerY - 4, this.margin + this.width, footerY - 4);
       this.pdf.text(footerLabel, this.margin, footerY);
-      this.pdf.text(`Página ${page} de ${count}`, this.margin + this.width, footerY, { align: 'right' });
+      this.pdf.text(tr('execution.pdf.page', { page, count }), this.margin + this.width, footerY, { align: 'right' });
     }
     this.tone = null;
   }

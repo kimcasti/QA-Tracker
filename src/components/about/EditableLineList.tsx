@@ -1,6 +1,7 @@
 import { useContext, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { Button, Input, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import DisabledContext from 'antd/es/config-provider/DisabledContext';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import VoiceTextArea from '../VoiceTextArea';
@@ -36,6 +37,7 @@ export default function EditableLineList({
   id, value, onChange, maxItems, maxLength, addPlaceholder, emptyText, itemName,
   voiceSessionKey, disabled, 'aria-labelledby': labelledBy,
 }: EditableLineListProps) {
+  const { t } = useTranslation();
   const inheritedDisabled = useContext(DisabledContext);
   const isDisabled = disabled ?? inheritedDisabled;
   const lines = value ?? EMPTY;
@@ -76,15 +78,15 @@ export default function EditableLineList({
     }
     const notes: string[] = [];
     if (result.duplicates > 0) {
-      notes.push(result.duplicates === 1 ? '1 ya estaba en la lista' : `${result.duplicates} ya estaban en la lista`);
+      notes.push(t('project.about.lines.duplicates', { count: result.duplicates }));
     }
     if (result.overflow > 0) {
-      notes.push(`${result.overflow} no cupieron por el máximo de ${maxItems}`);
+      notes.push(t('project.about.lines.overflow', { count: result.overflow, max: maxItems }));
     }
     if (result.added > 1 || notes.length > 0) {
       const head = result.added > 0
-        ? `Se ${result.added === 1 ? 'añadió 1' : `añadieron ${result.added}`}`
-        : 'No se añadió ninguna';
+        ? t('project.about.lines.added', { count: result.added })
+        : t('project.about.lines.none_added');
       message.info(notes.length ? `${head}; ${notes.join('; ')}` : head);
     }
     return result.added;
@@ -173,13 +175,13 @@ export default function EditableLineList({
                   />
                   <div className="flex shrink-0 items-center">
                     <Button type="text" className={iconButtonClass} icon={<ArrowUpOutlined />}
-                      aria-label={`Subir ${itemName} ${index + 1}`}
+                      aria-label={t('project.about.lines.move_up', { item: itemName, number: index + 1 })}
                       disabled={index === 0} onClick={() => move(index, -1)} />
                     <Button type="text" className={iconButtonClass} icon={<ArrowDownOutlined />}
-                      aria-label={`Bajar ${itemName} ${index + 1}`}
+                      aria-label={t('project.about.lines.move_down', { item: itemName, number: index + 1 })}
                       disabled={index === currentRows.length - 1} onClick={() => move(index, 1)} />
                     <Button type="text" danger className="!h-11 !w-11 sm:!h-8 sm:!w-8" icon={<DeleteOutlined />}
-                      aria-label={`Quitar ${itemName} ${index + 1}`} onClick={() => remove(row.id)} />
+                      aria-label={t('project.about.lines.remove', { item: itemName, number: index + 1 })} onClick={() => remove(row.id)} />
                   </div>
                 </>
               )}
@@ -200,19 +202,19 @@ export default function EditableLineList({
                 autoSize={{ minRows: 1, maxRows: 4 }}
                 maxLength={maxLength}
                 placeholder={addPlaceholder}
-                aria-label={`Añadir ${itemName}`}
+                aria-label={t('project.about.lines.add_item', { item: itemName })}
                 disabled={full}
                 voiceSessionKey={voiceSessionKey}
               />
             </div>
             <Button type="primary" icon={<PlusOutlined />} className="!h-11 sm:!h-8"
               disabled={full || !draft.trim()} onClick={handleAdd}>
-              Añadir
+              {t('project.about.lines.add')}
             </Button>
           </div>
           {full ? (
             <p className="m-0 text-sm text-qa-secondary">
-              Llegaste al máximo de {maxItems}. Quita uno para poder añadir otro.
+              {t('project.about.lines.limit_reached', { max: maxItems })}
             </p>
           ) : null}
         </div>

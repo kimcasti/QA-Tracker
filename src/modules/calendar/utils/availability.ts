@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { formatInstantInZone } from './eventTime';
 import { formatTimeLabel } from './dateFormats';
 import type { SelectedPerson } from './eventPeople';
@@ -101,21 +102,21 @@ export function formatConflictRange(conflict: AvailabilityConflict, timeZone?: s
 /** Texto corto junto a la persona en las listas desplegables. */
 export function describeBusyNote(conflicts: AvailabilityConflict[], timeZone?: string) {
   if (conflicts.length === 0) return '';
-  return `No disponible ${conflicts.map(conflict => formatConflictRange(conflict, timeZone)).join(', ')}`;
+  return tr('workspace.calendar.busy_note', { ranges: conflicts.map(conflict => formatConflictRange(conflict, timeZone)).join(', ') });
 }
 
 /** Frase para una persona elegida con conflicto. */
 export function describeConflict(name: string, conflict: AvailabilityConflict, timeZone?: string) {
   const from = formatTimeLabel(localTime(conflict.start, timeZone));
   const to = formatTimeLabel(localTime(conflict.end, timeZone));
-  const parts = [`${name} no está disponible de ${from} a ${to}`];
+  const parts = [tr('workspace.calendar.person_unavailable', { name, from, to })];
   if (conflict.restricted || !conflict.event) {
-    parts.push('evento de otro proyecto');
+    parts.push(tr('workspace.calendar.other_project_event'));
   } else {
     parts.push(conflict.event.title);
     if (conflict.event.project?.name) parts.push(conflict.event.project.name);
   }
-  if (conflict.assumedEnd) parts.push('duración estimada (el evento no indica hora de fin)');
+  if (conflict.assumedEnd) parts.push(tr('workspace.calendar.assumed_end'));
   return parts.join(' · ');
 }
 
@@ -143,10 +144,10 @@ export function buildBusyNotes(availability: AvailabilityResult | undefined, tim
   return notes;
 }
 
-export const AVAILABILITY_UNAVAILABLE_TEXT = 'No se pudo comprobar la disponibilidad';
+export const availabilityUnavailableText = () => tr('workspace.calendar.availability_failed');
 
 export function describeUnchecked(names: string[]) {
-  return `Sin comprobar: ${names.join(', ')}. No ${names.length === 1 ? 'está guardado' : 'están guardados'} como contacto.`;
+  return tr('workspace.calendar.unchecked', { names: names.join(', '), count: names.length });
 }
 
 export type SaveCheckResult = { status: 'ok'; lines: string[] } | { status: 'failed' };

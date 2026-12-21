@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Button, App as AntdApp, Tooltip } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../config/http';
 
 type Props = {
@@ -29,7 +30,7 @@ export function ConfirmDeleteButton({
   ariaLabel,
   title,
   content,
-  confirmText = 'Eliminar',
+  confirmText,
   successMessage,
   errorMessage,
   onConfirm,
@@ -39,15 +40,16 @@ export function ConfirmDeleteButton({
   compactFromSm = false,
   className = '',
 }: Props) {
+  const { t } = useTranslation();
   const { message, modal } = AntdApp.useApp();
 
   const confirm = () => {
     modal.confirm({
       title,
       content,
-      okText: confirmText,
+      okText: confirmText ?? t('common.delete'),
       okButtonProps: { danger: true },
-      cancelText: 'Cancelar',
+      cancelText: t('common.cancel'),
       onOk: async () => {
         try {
           await onConfirm();

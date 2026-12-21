@@ -1,4 +1,5 @@
 import { Button, Space, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { LockOutlined, RocketOutlined, WarningOutlined } from '@ant-design/icons';
 import { qaPalette, softSurface } from '../../../theme/palette';
 
@@ -22,11 +23,14 @@ export function LimitGuardNotice({
   description,
   ctaHref,
   onCtaClick,
-  ctaText = 'Seguir creando proyectos \uD83D\uDE80',
+  ctaText,
   onSecondaryAction,
-  secondaryActionText = 'Ver planes',
+  secondaryActionText,
   className = '',
 }: LimitGuardNoticeProps) {
+  const { t } = useTranslation();
+  ctaText ??= t('admin.upgradeBox.keepCreating');
+  secondaryActionText ??= t('admin.plans.viewPlans');
   const toneColor = blocked
     ? qaPalette.functionalityStatus.failed
     : qaPalette.functionalityStatus.inProgress;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Button, Form, Input, Modal, Spin, message } from 'antd';
 import { toApiError } from '../../../config/http';
 import { canReopenPublicUatSession, isPublicUatSessionExpired } from '../utils/publicUatSessionLifecycle';
@@ -13,6 +14,7 @@ export function PublicUatLifecycleDialog({ target, onClose, projectId }: {
   onClose: () => void;
   projectId?: string;
 }) {
+  const { t } = useTranslation();
   const { reopen: reopenSession, isReopening, changeExpiration, isChangingExpiration } = usePublicUatSessionActions(projectId);
   const mayManage = usePublicUatManagementAccess(projectId);
   const pending = isReopening || isChangingExpiration;
@@ -37,7 +39,7 @@ export function PublicUatLifecycleDialog({ target, onClose, projectId }: {
       }
     }).catch(failure => {
       if (!cancelled) {
-        setError(`${toApiError(failure).message} Actualiza el estado antes de reintentar.`);
+        setError(t('execution.lifecycleDialog.refreshHint', { message: toApiError(failure).message }));
         setNeedsRefresh(true);
       }
     }).finally(() => { if (!cancelled) setLoading(false); });
@@ -49,7 +51,7 @@ export function PublicUatLifecycleDialog({ target, onClose, projectId }: {
     if (loading || !session || !mayManage || !eligible || needsRefresh || submitting.current) return;
     const required = !reopen || session.status === 'expired' || isPublicUatSessionExpired(session);
     if ((required && !expiresAt) || (expiresAt && (!dayjs(expiresAt).isValid() || !dayjs(expiresAt).isAfter(dayjs())))) {
-      setError('Selecciona una fecha y hora futuras.');
+      setError(t('execution.lifecycleDialog.futureDate'));
       return;
     }
     submitting.current = true;
@@ -58,34 +60,34 @@ export function PublicUatLifecycleDialog({ target, onClose, projectId }: {
       const instant = expiresAt ? dayjs(expiresAt).toISOString() : undefined;
       if (reopen) await reopenSession({ testRunDocumentId: target.id, expiresAt: instant });
       else await changeExpiration({ testRunDocumentId: target.id, expiresAt: instant! });
-      message.success(reopen ? 'Sesión UAT reabierta y verificada.' : 'Caducidad actualizada y verificada.');
+      message.success(reopen ? t('execution.lifecycleDialog.reopened') : t('execution.lifecycleDialog.expirationUpdated'));
       onClose();
     } catch (failure) {
       // A transport failure can follow a committed write; require reconciliation.
       setNeedsRefresh(true);
-      setError(`${toApiError(failure).message} Actualiza el estado antes de reintentar.`);
+      setError(t('execution.lifecycleDialog.refreshHint', { message: toApiError(failure).message }));
     } finally {
       submitting.current = false;
     }
   };
-  return <Modal open title={reopen ? 'Reabrir sesión UAT' : 'Cambiar fecha de caducidad'}
+  return <Modal open title={reopen ? t('execution.lifecycleDialog.reopenTitle') : t('execution.lifecycleDialog.expirationTitle')}
     onCancel={() => { if (!submitting.current) onClose(); }} onOk={() => void submit()} confirmLoading={pending}
     cancelButtonProps={{ disabled: pending }} closable={!pending} mask={{ closable: false }}
-    okText={reopen ? 'Reabrir sesión UAT' : 'Guardar caducidad'}
-    cancelText="Cancelar" okButtonProps={{ disabled: loading || !eligible || !mayManage || needsRefresh }}>
+    okText={reopen ? t('execution.lifecycleDialog.reopenTitle') : t('execution.lifecycleDialog.saveExpiration')}
+    cancelText={t('execution.lifecycleDialog.cancel')} okButtonProps={{ disabled: loading || !eligible || !mayManage || needsRefresh }}>
     <p className="mb-3 break-words font-semibold">{target.title}</p>
     <Alert type="info" showIcon title={reopen
-      ? 'Se usará el mismo enlace público. No se eliminarán los resultados ni las evidencias existentes.'
-      : 'Cambiar la caducidad no reabre una sesión completada ni revocada.'} />
+      ? t('execution.lifecycleDialog.reopenInfo')
+      : t('execution.lifecycleDialog.expirationInfo')} />
     {loading ? <Spin className="my-4" /> : <Form layout="vertical" className="mt-4">
-      <Form.Item label="Fecha y hora de caducidad" htmlFor="uat-lifecycle-expiry" extra="Hora local. La nueva fecha debe estar en el futuro.">
+      <Form.Item label={t('execution.lifecycleDialog.expiryLabel')} htmlFor="uat-lifecycle-expiry" extra={t('execution.lifecycleDialog.expiryExtra')}>
         <Input id="uat-lifecycle-expiry" type="datetime-local" value={expiresAt} disabled={pending || needsRefresh}
           onChange={event => setExpiresAt(event.target.value)} />
       </Form.Item>
     </Form>}
     {!loading && !eligible && <Alert type="warning" showIcon title={reopen
-      ? 'Esta sesión no se puede reabrir en su estado actual.' : 'No hay una sesión activada cuya caducidad se pueda cambiar.'} />}
+      ? t('execution.lifecycleDialog.cannotReopen') : t('execution.lifecycleDialog.noActiveSession')} />}
     {error && <Alert className="mt-3" type="error" showIcon title={error} />}
-    {needsRefresh && <Button className="mt-3" loading={loading} disabled={pending} onClick={() => setRefreshVersion(value => value + 1)}>Actualizar estado</Button>}
+    {needsRefresh && <Button className="mt-3" loading={loading} disabled={pending} onClick={() => setRefreshVersion(value => value + 1)}>{t('execution.lifecycleDialog.refreshStatus')}</Button>}
   </Modal>;
 }

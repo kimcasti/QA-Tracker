@@ -1,5 +1,6 @@
 import { Button } from 'antd';
-import { AVAILABILITY_UNAVAILABLE_TEXT, describeUnchecked } from '../utils/availability';
+import { useTranslation } from 'react-i18next';
+import { availabilityUnavailableText, describeUnchecked } from '../utils/availability';
 
 /**
  * Aviso bajo los campos de personas. La región vive siempre en el DOM (aria-live) para que los
@@ -20,6 +21,7 @@ export function AvailabilityNotice({
   savingContactName: string | null;
   onSaveContact: (name: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div aria-live="polite" className="mb-4 min-h-5 space-y-2">
       {conflictLines.length > 0 && (
@@ -44,14 +46,14 @@ export function AvailabilityNotice({
                   disabled={savingContactName !== null && savingContactName !== name}
                   onClick={() => onSaveContact(name)}
                 >
-                  {uncheckedNames.length === 1 ? 'Guardar como contacto' : `Guardar a ${name} como contacto`}
+                  {uncheckedNames.length === 1 ? t('workspace.calendar.save_contact') : t('workspace.calendar.save_contact_named', { name })}
                 </Button>
               ))}
             </div>
           )}
         </div>
       )}
-      {failed && <p className="m-0 text-xs text-qa-secondary">{AVAILABILITY_UNAVAILABLE_TEXT}</p>}
+      {failed && <p className="m-0 text-xs text-qa-secondary">{availabilityUnavailableText()}</p>}
     </div>
   );
 }

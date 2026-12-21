@@ -6,19 +6,22 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AxiosAdapter } from 'axios';
+import { prepareBundledLocale } from './support/bundleLocale';
 import { ExecutionStatus, TestType, AutomationTool, type TestRun, type TestCase, type Functionality } from '../src/types';
 
 const guard = mock.method(Socket.prototype, 'connect', () => { throw new Error('REPORT_RUNNER_NETWORK_BLOCKED'); });
 assert.ok(process.env.QA_SECURITY_SCRATCH);
 const directory = mkdtempSync(join(process.env.QA_SECURITY_SCRATCH, 'report-runner-'));
 const filename = join(directory, 'transport.cjs');
-const bundle = buildSync({ stdin: { contents: `export { Http } from './src/config/http';
+const bundle = buildSync({ stdin: { contents: `export { default as i18n } from './src/i18n/i18n';
+  export { Http } from './src/config/http';
   export { reportAutomationPortfolio } from './src/utils/reportAutomationMetrics';
   export { getReportAutomationJobs } from './src/modules/automation/services/reportAutomationJobs';`,
   resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false,
   define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://report-runner.invalid' }) }, logLevel: 'silent' });
 writeFileSync(filename, bundle.outputFiles[0].text);
 const service = createRequire(import.meta.url)(filename);
+prepareBundledLocale(service.i18n);
 test.after(() => { guard.mock.restore(); rmSync(directory, { recursive: true, force: true }); });
 const run = { id: 'run-seven', sprint: 'Sprint 7', status: ExecutionStatus.FINAL, testType: TestType.REGRESSION, results: [{ id: 'result-seven', testCaseId: 'case-seven' }] } as TestRun;
 const job = { id: 17, runId: run.id, state: 'completed', cases: [{ caseId: 'case-seven', resultId: 'result-seven', reference: 'login.spec.ts::login succeeds' }], completedCount: 1, finishedAt: '2026-10-20T10:05:00Z', outcomes: [{ automationReference: 'login.spec.ts::login succeeds', status: 'passed' }] };

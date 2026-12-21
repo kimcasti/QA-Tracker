@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import type { BugitoPose } from '../../../components/bugito/poses';
 import {
   clampGuideStep,
@@ -32,59 +33,67 @@ export const OWNER_CALENDAR_GUIDE: CalendarGuide = {
   role: 'owner',
   version: 1,
   pose: 'owner',
-  label: 'Guía del calendario para el Owner',
+  get label() { return tr('workspace.calendar.guide.label'); },
   steps: [
     {
       id: 'bienvenida',
-      title: '¡Hola! Soy Bugito Owner',
-      body: 'Este es el calendario de toda tu organización: reúne los eventos de todos tus proyectos en un solo lugar. Te enseño a usarlo en un minuto.',
+      get title() { return tr('workspace.calendar.guide.welcome.title'); },
+      get body() { return tr('workspace.calendar.guide.welcome.body'); },
     },
     {
       id: 'equipo-o-tu',
-      title: 'Equipo o solo tú',
-      body: '«Calendario del equipo» muestra todo lo de los proyectos. «Mi calendario», solo los eventos donde eres responsable o participante.',
+      get title() { return tr('workspace.calendar.guide.team_or_you.title'); },
+      get body() { return tr('workspace.calendar.guide.team_or_you.body'); },
     },
     {
       id: 'tiempo',
-      title: 'Muévete por el tiempo',
-      body: 'Cambia entre Mes, Semana, Día, Agenda y Año. Usa «Hoy», las flechas o el selector de fecha para saltar.',
+      get title() { return tr('workspace.calendar.guide.time.title'); },
+      get body() { return tr('workspace.calendar.guide.time.body'); },
     },
     {
       id: 'proyectos',
-      title: 'Cada proyecto, su color',
-      body: 'El punto de color dice de qué proyecto es cada evento. Filtra por proyecto o, en «Calendario del equipo», también por persona.',
-      items: [
-        'Los proyectos archivados (los que ya terminaron) no salen en el calendario. Si quieres ver sus eventos, activa «Incluir archivados»: podrás consultarlos, pero no cambiarlos.',
-      ],
+      get title() { return tr('workspace.calendar.guide.projects.title'); },
+      get body() { return tr('workspace.calendar.guide.projects.body'); },
+      get items() {
+        return [
+          tr('workspace.calendar.guide.projects.item1'),
+        ];
+      },
     },
     {
       id: 'crear',
-      title: 'Crea eventos',
-      body: 'Pulsa «Nuevo evento» y elige el proyecto, o en Semana y Día pulsa una hora libre.',
-      items: [
-        'Guardamos la zona horaria: cada persona ve el evento en su hora local.',
-        'Funciona igual en Puerto Rico, Venezuela, Colombia o Perú.',
-      ],
+      get title() { return tr('workspace.calendar.guide.create.title'); },
+      get body() { return tr('workspace.calendar.guide.create.body'); },
+      get items() {
+        return [
+          tr('workspace.calendar.guide.create.item1'),
+          tr('workspace.calendar.guide.create.item2'),
+        ];
+      },
     },
     {
       id: 'cruces',
-      title: 'Evita los cruces',
-      body: 'Si asignas a alguien que ya está ocupado, te aviso antes de guardar; tú decides si sigues.',
-      items: [
-        'El triángulo rojo marca los cruces, y «Solo cruces» los reúne.',
-        'Los calculo con los eventos que puedes ver.',
-      ],
+      get title() { return tr('workspace.calendar.guide.conflicts.title'); },
+      get body() { return tr('workspace.calendar.guide.conflicts.body'); },
+      get items() {
+        return [
+          tr('workspace.calendar.guide.conflicts.item1'),
+          tr('workspace.calendar.guide.conflicts.item2'),
+        ];
+      },
     },
     {
       id: 'permisos',
-      title: 'Lo que puedes hacer como Owner',
-      body: 'Puedes crear, editar y borrar eventos en todos los proyectos activos de la organización.',
-      items: [
-        'QA Lead y QA Engineer pueden lo mismo que tú.',
-        'Manager también, pero solo en los proyectos a los que lo asignes.',
-        'Viewer solo consulta, y solo en los proyectos asignados.',
-        'Los proyectos archivados son de solo lectura para todos.',
-      ],
+      get title() { return tr('workspace.calendar.guide.permissions.title'); },
+      get body() { return tr('workspace.calendar.guide.permissions.body'); },
+      get items() {
+        return [
+          tr('workspace.calendar.guide.permissions.item1'),
+          tr('workspace.calendar.guide.permissions.item2'),
+          tr('workspace.calendar.guide.permissions.item3'),
+          tr('workspace.calendar.guide.permissions.item4'),
+        ];
+      },
     },
   ],
 };

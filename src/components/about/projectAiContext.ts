@@ -1,12 +1,13 @@
 import type { ApplicationType, Project } from '../../types';
 import { parseDesignSystem } from '../../services/designSystem';
+import { tr } from '../../i18n/format';
 
 export const APPLICATION_TYPE_OPTIONS: ReadonlyArray<{ value: ApplicationType; label: string }> = [
-  { value: 'web', label: 'Web' },
-  { value: 'mobile', label: 'Móvil' },
-  { value: 'web_mobile', label: 'Web y móvil' },
-  { value: 'api', label: 'API o servicio' },
-  { value: 'desktop', label: 'Escritorio' },
+  { value: 'web', get label() { return tr('project.about.app_type.web'); } },
+  { value: 'mobile', get label() { return tr('project.about.app_type.mobile'); } },
+  { value: 'web_mobile', get label() { return tr('project.about.app_type.web_mobile'); } },
+  { value: 'api', get label() { return tr('project.about.app_type.api'); } },
+  { value: 'desktop', get label() { return tr('project.about.app_type.desktop'); } },
 ];
 
 export function isApplicationType(value: unknown): value is ApplicationType {

@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   calendarGuideStorageKey,
   getBrowserGuideStorage,
@@ -15,6 +16,7 @@ import { GuideModal } from '../../../components/guides/GuideModal';
  * La primera vez se abre sola; al cerrarla por cualquier vía se recuerda que ya se vio.
  */
 export function CalendarGuide({ roleCode, userId }: { roleCode?: string | null; userId?: string | null }) {
+  const { t } = useTranslation();
   const guide = getCalendarGuide(roleCode);
   const [open, setOpen] = useState(() =>
     shouldAutoOpenCalendarGuide({ roleCode, userId, storage: getBrowserGuideStorage() }),
@@ -30,7 +32,7 @@ export function CalendarGuide({ roleCode, userId }: { roleCode?: string | null; 
   return (
     <>
       <Button className="!h-11 rounded-lg px-4" icon={<QuestionCircleOutlined />} onClick={() => setOpen(true)}>
-        ¿Cómo funciona?
+        {t('workspace.calendar.how_it_works')}
       </Button>
       <GuideModal guide={guide} open={open} onClose={handleClose} />
     </>

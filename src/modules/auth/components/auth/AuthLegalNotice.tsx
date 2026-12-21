@@ -1,3 +1,4 @@
+import { Trans } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 const linkClass =
@@ -6,15 +7,13 @@ const linkClass =
 export function AuthLegalNotice() {
   return (
     <p className="m-0 mt-4 text-center text-sm leading-6 text-qa-secondary">
-      Al continuar aceptas los{' '}
-      <Link to="/terminos" className={linkClass}>
-        Términos
-      </Link>{' '}
-      y la{' '}
-      <Link to="/privacidad" className={linkClass}>
-        Política de Privacidad
-      </Link>{' '}
-      de QA Tracker.
+      <Trans
+        i18nKey="admin.auth.legal.prefix"
+        components={{
+          terms: <Link to="/terminos" className={linkClass} />,
+          privacy: <Link to="/privacidad" className={linkClass} />,
+        }}
+      />
     </p>
   );
 }

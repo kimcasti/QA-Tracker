@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CanvasCatalog, CanvasState, CanvasNodeVisual } from '../types';
 import { canvasKey } from '../utils/canvasState';
 import { arrangeCanvas, canvasColors } from '../hooks/canvasUiModel';
@@ -33,6 +34,7 @@ function Icon({ name }: { name: IconName }) {
 
 /** Presentation only: persistence and domain writes belong to the parent. */
 export function CanvasBoard(props: BoardProps) {
+  const { t } = useTranslation();
   const { projectId, catalog, state, expanded, canEdit, busy } = props;
   const zoom = props.zoom && Number.isFinite(props.zoom) && props.zoom > 0 ? props.zoom : 1;
   const writable = canEdit && !busy;
@@ -94,11 +96,11 @@ export function CanvasBoard(props: BoardProps) {
   const action = (label: string, name: IconName, callback: (() => void) | undefined) => <button type="button" className={`canvas-icon-button${name === 'trash' ? ' canvas-note-trash' : ''}`} aria-label={label} title={label} disabled={!writable} onClick={callback}><Icon name={name} /></button>;
   const notesButton = (anchor: string, name: string) => {
     const count = state.notes.filter(note => note.anchorId === anchor).length;
-    const label = count ? `Notas de ${name} (${count})` : `Añadir nota a ${name}`;
+    const label = count ? t('workspace.canvas.board.notes_of', { name, count }) : t('workspace.canvas.board.add_note_to', { name });
     if (!count && !canEdit) return null;
     return <button type="button" className="canvas-icon-button canvas-element-note" aria-label={label} title={label} disabled={busy || !props.onNotes} onClick={() => props.onNotes?.(anchor)}><Icon name="note" />{count > 0 && <span className="canvas-has-notes" aria-hidden="true" />}</button>;
   };
-  const colorButton = (key: string, name: string) => canEdit && <button type="button" className="canvas-icon-button canvas-card-menu" aria-label={`Color de ${name}`} title="Color y posición de la tarjeta" aria-haspopup="dialog" disabled={busy} onClick={() => props.onColor?.(key)}><span aria-hidden="true">⋯</span></button>;
+  const colorButton = (key: string, name: string) => canEdit && <button type="button" className="canvas-icon-button canvas-card-menu" aria-label={t('workspace.canvas.board.color_of', { name })} title={t('workspace.canvas.board.color_menu_title')} aria-haspopup="dialog" disabled={busy} onClick={() => props.onColor?.(key)}><span aria-hidden="true">⋯</span></button>;
   const caseHref = (caseId: string, code: string) => `/projects/${encodeURIComponent(projectId)}/canvas?case=${encodeURIComponent(caseId)}&functionality=${encodeURIComponent(code)}`;
   const editCase = (event: React.MouseEvent, code: string, caseId: string) => {
     if (canEdit && props.onEditCase) { event.preventDefault(); if (!busy) props.onEditCase(code, caseId); }
@@ -211,23 +213,23 @@ export function CanvasBoard(props: BoardProps) {
   };
 
   return <>
-    <nav className="canvas-module-navigation" aria-label="Navegación por módulos" onKeyDown={event => {
+    <nav className="canvas-module-navigation" aria-label={t('workspace.canvas.board.nav.aria')} onKeyDown={event => {
       if (event.key === 'Escape') {
         event.preventDefault(); setNavigation(previous => ({ ...previous, open: false })); navigationToggleRef.current?.focus({ preventScroll: true });
       }
     }}>
-      <button ref={navigationToggleRef} type="button" className="canvas-module-navigation-toggle" aria-label="Módulos del Canvas" aria-expanded={navigationOpen} aria-controls={`${id}-modules`} onClick={() => setNavigation({ project: projectId, open: !navigationOpen, query: navigationQuery, active: navigationActive })}>
-        <span>Módulos</span><span aria-hidden="true">{navigationOpen ? '⌃' : '⌄'}</span>
+      <button ref={navigationToggleRef} type="button" className="canvas-module-navigation-toggle" aria-label={t('workspace.canvas.board.nav.toggle_aria')} aria-expanded={navigationOpen} aria-controls={`${id}-modules`} onClick={() => setNavigation({ project: projectId, open: !navigationOpen, query: navigationQuery, active: navigationActive })}>
+        <span>{t('workspace.canvas.board.nav.toggle')}</span><span aria-hidden="true">{navigationOpen ? '⌃' : '⌄'}</span>
       </button>
       {navigationOpen && <div id={`${id}-modules`} className="canvas-module-navigation-panel">
-        <input type="search" aria-label="Buscar módulo" placeholder="Buscar módulo…" value={navigationQuery} onChange={event => setNavigation(previous => ({ ...previous, query: event.target.value }))} />
+        <input type="search" aria-label={t('workspace.canvas.board.nav.search_aria')} placeholder={t('workspace.canvas.board.nav.search_placeholder')} value={navigationQuery} onChange={event => setNavigation(previous => ({ ...previous, query: event.target.value }))} />
         <ul>{catalog.modules.filter(module => module.name.toLocaleLowerCase().includes(navigationQuery.trim().toLocaleLowerCase())).map(module => <li key={module.documentId}>
-          <button type="button" aria-label={`Ir al módulo ${module.name}`} aria-current={navigationActive === module.documentId ? 'location' : undefined} onClick={() => navigateToModule(module.documentId)}>{module.name}</button>
+          <button type="button" aria-label={t('workspace.canvas.board.nav.go_to', { name: module.name })} aria-current={navigationActive === module.documentId ? 'location' : undefined} onClick={() => navigateToModule(module.documentId)}>{module.name}</button>
         </li>)}</ul>
-        {!catalog.modules.some(module => module.name.toLocaleLowerCase().includes(navigationQuery.trim().toLocaleLowerCase())) && <p role="status">No hay módulos que coincidan.</p>}
+        {!catalog.modules.some(module => module.name.toLocaleLowerCase().includes(navigationQuery.trim().toLocaleLowerCase())) && <p role="status">{t('workspace.canvas.board.nav.none')}</p>}
       </div>}
     </nav>
-    <div ref={viewportRef} className="canvas-viewport" data-drop-active={dropTarget === 'surface' || undefined} onDragOver={dragOver} onDrop={dropTool} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null); }} role="region" aria-label="Mapa Canvas del proyecto" aria-busy={busy} tabIndex={0}>
+    <div ref={viewportRef} className="canvas-viewport" data-drop-active={dropTarget === 'surface' || undefined} onDragOver={dragOver} onDrop={dropTool} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null); }} role="region" aria-label={t('workspace.canvas.board.map_aria')} aria-busy={busy} tabIndex={0}>
     <div className="canvas-world-bounds" style={{ width: width * zoom, height: height * zoom }}>
     <div className="canvas-world" ref={worldRef} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={clearDrag} onLostPointerCapture={clearDrag} onKeyDown={event => { if (event.key === 'Escape') clearDrag(); }} style={{ width, height, transform: `scale(${zoom})` }}>
       <svg className="canvas-connectors" width={width} height={height} aria-hidden="true">
@@ -238,14 +240,14 @@ export function CanvasBoard(props: BoardProps) {
           return <path data-connection={`${item.moduleDocumentId}:${item.documentId}`} key={item.documentId} d={`M${source.x + 300} ${source.y + 64} C${source.x + 340} ${source.y + 64},${target.x - 50} ${target.y + 64},${target.x} ${target.y + 64}`} />;
         })}
       </svg>
-      {!catalog.modules.length && !catalog.functionalities.length && !state.notes.some(note => !note.anchorId) && <p className="canvas-empty">Este Canvas está vacío. {canEdit ? 'Añade un módulo o una nota desde Elementos.' : 'Todavía no hay elementos en este proyecto.'}</p>}
+      {!catalog.modules.length && !catalog.functionalities.length && !state.notes.some(note => !note.anchorId) && <p className="canvas-empty">{t('workspace.canvas.board.empty')} {canEdit ? t('workspace.canvas.board.empty_edit') : t('workspace.canvas.board.empty_view')}</p>}
       {catalog.modules.map(module => {
         const key = canvasKey('module', module.documentId);
         const count = catalog.functionalities.filter(item => item.moduleDocumentId === module.documentId).length;
-        return <article className="canvas-node canvas-module" key={key} data-node={key} tabIndex={-1} data-navigation-active={navigationActive === module.documentId || undefined} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} aria-label={`Módulo ${module.name}`}>
-          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? 'Arrastra para mover; usa el menú de color y posición como alternativa.' : undefined}><div className="canvas-head-copy"><small>Módulo</small><h3>{module.name}</h3></div><div className="canvas-head-actions">{notesButton(key, module.name)}{colorButton(key, module.name)}</div></header>
-          <div className="canvas-node-meta">{count} {count === 1 ? 'funcionalidad' : 'funcionalidades'}</div>
-          {canEdit && <footer className="canvas-node-footer"><button type="button" className="canvas-add-button" disabled={busy} onClick={() => props.onCreateFunctionality?.(module.documentId)}>+ <span>Agregar funcionalidad</span></button>{action(`Editar módulo ${module.name}`, 'pencil', () => props.onEditModule?.(module.documentId))}</footer>}
+        return <article className="canvas-node canvas-module" key={key} data-node={key} tabIndex={-1} data-navigation-active={navigationActive === module.documentId || undefined} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} aria-label={t('workspace.canvas.board.module_aria', { name: module.name })}>
+          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? t('workspace.canvas.board.drag_hint') : undefined}><div className="canvas-head-copy"><small>{t('workspace.canvas.board.module_label')}</small><h3>{module.name}</h3></div><div className="canvas-head-actions">{notesButton(key, module.name)}{colorButton(key, module.name)}</div></header>
+          <div className="canvas-node-meta">{t('workspace.canvas.board.functionality_count', { count })}</div>
+          {canEdit && <footer className="canvas-node-footer"><button type="button" className="canvas-add-button" disabled={busy} onClick={() => props.onCreateFunctionality?.(module.documentId)}>+ <span>{t('workspace.canvas.board.add_functionality')}</span></button>{action(t('workspace.canvas.board.edit_module', { name: module.name }), 'pencil', () => props.onEditModule?.(module.documentId))}</footer>}
         </article>;
       })}
       {catalog.functionalities.map(item => {
@@ -253,19 +255,19 @@ export function CanvasBoard(props: BoardProps) {
         const cases = catalog.cases.filter(row => row.functionalityDocumentId === item.documentId);
         const isExpanded = !!expanded[item.documentId];
         const listId = `${id}-cases-${item.documentId}`;
-        return <article className="canvas-node canvas-functionality" key={key} data-node={key} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} aria-label={`Funcionalidad ${item.name}`}>
-          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? 'Arrastra para mover; usa el menú de color y posición como alternativa.' : undefined}><div className="canvas-head-copy"><small>Funcionalidad · {item.code}</small><h3>{item.name}</h3></div><div className="canvas-head-actions">{notesButton(key, item.name)}{colorButton(key, item.name)}</div></header>
-          <button type="button" className="canvas-case-toggle" aria-expanded={isExpanded} aria-controls={listId} onClick={() => props.onToggle?.(item.documentId)}><span>{cases.length} {cases.length === 1 ? 'caso de prueba' : 'casos de prueba'}</span><span aria-hidden="true">{isExpanded ? '⌃' : '⌄'}</span></button>
-          {isExpanded && <ul id={listId} className="canvas-case-list">{cases.length ? cases.map(row => <li key={row.documentId} data-case={canvasKey('case', row.documentId)} data-drop-active={dropTarget === canvasKey('case', row.documentId) || undefined}><span className="canvas-case-marker" aria-hidden="true">◇</span><div className="canvas-case-title"><a href={caseHref(row.documentId, item.code)} aria-disabled={canEdit && busy || undefined} onClick={event => editCase(event, item.code, row.documentId)}>{row.title}</a>{row.testCase?.testType && <small>{row.testCase.testType}</small>}</div>{notesButton(canvasKey('case', row.documentId), row.title)}{canEdit && <a className="canvas-icon-button canvas-case-edit" aria-label={`Editar caso ${row.title}`} title={`Editar caso ${row.title}`} aria-disabled={busy || undefined} href={caseHref(row.documentId, item.code)} onClick={event => editCase(event, item.code, row.documentId)}><Icon name="pencil" /></a>}</li>) : <li className="canvas-no-cases">Todavía no hay casos de prueba.</li>}</ul>}
-          {canEdit && <footer className="canvas-node-footer"><button type="button" className="canvas-add-button" disabled={busy} onClick={() => props.onAddCases?.(item.documentId)}>+ <span>Agregar casos de prueba</span></button>{action(`Editar funcionalidad ${item.name}`, 'pencil', () => props.onEditFunctionality?.(item.documentId))}</footer>}
+        return <article className="canvas-node canvas-functionality" key={key} data-node={key} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} aria-label={t('workspace.canvas.board.functionality_aria', { name: item.name })}>
+          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? t('workspace.canvas.board.drag_hint') : undefined}><div className="canvas-head-copy"><small>{t('workspace.canvas.board.functionality_label', { code: item.code })}</small><h3>{item.name}</h3></div><div className="canvas-head-actions">{notesButton(key, item.name)}{colorButton(key, item.name)}</div></header>
+          <button type="button" className="canvas-case-toggle" aria-expanded={isExpanded} aria-controls={listId} onClick={() => props.onToggle?.(item.documentId)}><span>{t('workspace.canvas.board.case_count', { count: cases.length })}</span><span aria-hidden="true">{isExpanded ? '⌃' : '⌄'}</span></button>
+          {isExpanded && <ul id={listId} className="canvas-case-list">{cases.length ? cases.map(row => <li key={row.documentId} data-case={canvasKey('case', row.documentId)} data-drop-active={dropTarget === canvasKey('case', row.documentId) || undefined}><span className="canvas-case-marker" aria-hidden="true">◇</span><div className="canvas-case-title"><a href={caseHref(row.documentId, item.code)} aria-disabled={canEdit && busy || undefined} onClick={event => editCase(event, item.code, row.documentId)}>{row.title}</a>{row.testCase?.testType && <small>{row.testCase.testType}</small>}</div>{notesButton(canvasKey('case', row.documentId), row.title)}{canEdit && <a className="canvas-icon-button canvas-case-edit" aria-label={t('workspace.canvas.board.edit_case', { title: row.title })} title={t('workspace.canvas.board.edit_case', { title: row.title })} aria-disabled={busy || undefined} href={caseHref(row.documentId, item.code)} onClick={event => editCase(event, item.code, row.documentId)}><Icon name="pencil" /></a>}</li>) : <li className="canvas-no-cases">{t('workspace.canvas.board.no_cases')}</li>}</ul>}
+          {canEdit && <footer className="canvas-node-footer"><button type="button" className="canvas-add-button" disabled={busy} onClick={() => props.onAddCases?.(item.documentId)}>+ <span>{t('workspace.canvas.board.add_cases')}</span></button>{action(t('workspace.canvas.board.edit_functionality', { name: item.name }), 'pencil', () => props.onEditFunctionality?.(item.documentId))}</footer>}
         </article>;
       })}
       {state.notes.filter(note => !note.anchorId).map(note => {
         const key = canvasKey('note', note.id);
-        return <article className="canvas-node canvas-note canvas-node-note" key={key} data-node={key} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} tabIndex={-1} aria-label="Nota">
-          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? 'Arrastra para mover; usa el menú de color y posición como alternativa.' : undefined}><div className="canvas-head-copy"><small>Nota</small></div><div className="canvas-head-actions">{colorButton(key, 'nota')}</div></header>
+        return <article className="canvas-node canvas-note canvas-node-note" key={key} data-node={key} data-moving={preview?.project === projectId && preview.key === key || undefined} data-drop-active={dropTarget === key || undefined} data-color={color(key)} style={style(key)} tabIndex={-1} aria-label={t('workspace.canvas.board.note_aria')}>
+          <header className="canvas-node-head" data-draggable={writable && !!props.onMove} title={writable ? t('workspace.canvas.board.drag_hint') : undefined}><div className="canvas-head-copy"><small>{t('workspace.canvas.board.note_aria')}</small></div><div className="canvas-head-actions">{colorButton(key, t('workspace.canvas.board.note_word'))}</div></header>
           <div className="canvas-note-content" dangerouslySetInnerHTML={{ __html: sanitizeCanvasNoteHtml(note.html) }} />
-          {canEdit && <footer className="canvas-node-footer">{action('Editar nota', 'pencil', () => props.onEditNote?.(note.id))}{action('Eliminar nota', 'trash', () => props.onDeleteNote?.(note.id))}</footer>}
+          {canEdit && <footer className="canvas-node-footer">{action(t('workspace.canvas.reader.edit_note'), 'pencil', () => props.onEditNote?.(note.id))}{action(t('workspace.canvas.reader.delete_note'), 'trash', () => props.onDeleteNote?.(note.id))}</footer>}
         </article>;
       })}
     </div>

@@ -3,15 +3,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { Alert, Button, Col, DatePicker, Form, Input, Modal, Row, Select, message } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import dayjs, { type Dayjs } from 'dayjs';
 import { toApiError } from '../config/http';
+import { datePattern } from '../i18n/format';
+import { labelProjectStatus } from '../i18n/labels';
 import { BugitoFigure } from './bugito/BugitoFigure';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { ProjectUpgradeBox } from '../modules/projects/components/ProjectUpgradeBox';
 import { useProjects } from '../modules/projects/hooks/useProjects';
 import {
-  PROJECT_CREATION_ROLE_MESSAGE,
+  projectCreationRoleMessage,
   buildProjectUpgradeWhatsAppUrl,
   getEffectiveProjectCount,
   getProjectLimitReachedMessage,
@@ -81,6 +84,7 @@ function buildProjectKey(name: string, existingKeys: string[]) {
 }
 
 export default function CreateProjectModal({ open, onCancel, onOpenCreatedProject }: CreateProjectModalProps) {
+  const { t } = useTranslation();
   const { data: allProjects = [], save: saveProject, isSaving } = useProjects();
   // Los archivados liberan su cupo: no cuentan para el límite del plan (su clave, en cambio, sigue ocupada).
   const projects = useMemo(() => getActiveProjects(allProjects), [allProjects]);
@@ -102,7 +106,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
   const [createdProject, setCreatedProject] = useState<Project | null>(null);
   const [isOpeningCreated, setIsOpeningCreated] = useState(false);
 
-  const activeOrganizationName = activeMembership?.organization?.name || 'tu organización';
+  const activeOrganizationName = activeMembership?.organization?.name || t('admin.createProject.orgFallback');
   const activeOrganizationPlan = normalizeOrganizationPlan(
     projectQuota?.plan || activeMembership?.organization?.plan,
   );
@@ -142,10 +146,10 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
     projectLimit ?? effectiveProjectCount,
   );
   const creationBlockedMessage = !canCreateProjectsByRole
-    ? PROJECT_CREATION_ROLE_MESSAGE
+    ? projectCreationRoleMessage()
     : showUpgradeBox
       ? wasDowngradedToStarter
-        ? 'Tu organización volvió a Starter. Tus datos siguen seguros, pero para seguir creando proyectos sin interrupciones necesitas reactivar Growth.'
+        ? t('admin.createProject.downgradedMessage')
         : getProjectLimitReachedMessage({
             organizationName: activeOrganizationName,
             currentCount: upgradeCurrentCount,
@@ -184,7 +188,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? error.message : t('admin.projects.upgradeStartFailed'),
       );
     }
   };
@@ -200,7 +204,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? error.message : t('admin.projects.upgradeStartFailed'),
       );
     }
   };
@@ -215,7 +219,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
   }) => {
     if (!canCreateProjectsInUi) {
       message.warning(
-        creationBlockedMessage || 'No tienes permisos para crear proyectos en esta organización.',
+        creationBlockedMessage || t('admin.createProject.noPermissionCreate'),
       );
       return;
     }
@@ -248,7 +252,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
 
     try {
       const saved = await saveProject(newProject);
-      message.success('Proyecto creado con exito');
+      message.success(t('admin.createProject.createdOk'));
       // En vez de cerrar, se invita a preparar el proyecto (contexto, sprints y módulos).
       setCreatedProject(saved ?? newProject);
     } catch (error) {
@@ -277,7 +281,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
         return;
       }
 
-      message.error(apiError.message || 'Error al crear el proyecto');
+      message.error(apiError.message || t('admin.createProject.createFailed'));
     }
   };
 
@@ -293,7 +297,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
       await onOpenCreatedProject(createdProject, canAccessSettings ? 'config' : 'about');
       handleClose();
     } catch {
-      message.error('No pudimos abrir el proyecto. Encuéntralo en la lista de proyectos.');
+      message.error(t('admin.createProject.openFailed'));
       setIsOpeningCreated(false);
     }
   };
@@ -301,7 +305,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
   return (
     <Modal
       open={open}
-      title={createdProject ? '¡Proyecto creado!' : 'Crear nuevo proyecto'}
+      title={createdProject ? t('admin.createProject.createdTitle') : t('admin.createProject.title')}
       onCancel={handleClose}
       footer={null}
       destroyOnHidden
@@ -311,23 +315,23 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
         <div className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:text-left">
           <BugitoFigure pose="celebrando" size={150} className="shrink-0" />
           <div className="min-w-0 flex-1">
-            <h3 className="m-0 text-lg font-bold text-qa-text">«{createdProject.name}» está listo para empezar</h3>
+            <h3 className="m-0 text-lg font-bold text-qa-text">{t('admin.createProject.readyTitle', { name: createdProject.name })}</h3>
             <p className="m-0 mt-2 text-base text-qa-text">
-              Antes de registrar funcionalidades y casos de prueba, conviene dejar lista la base del proyecto:
+              {t('admin.createProject.readyIntro')}
             </p>
             <ul className="m-0 mt-2 list-disc pl-5 text-left text-sm text-qa-text">
-              <li>El contexto del proyecto: objetivo, requisitos y normas.</li>
-              <li>Los sprints en los que vas a trabajar.</li>
-              <li>Los módulos que agrupan las funcionalidades.</li>
+              <li>{t('admin.createProject.bulletContext')}</li>
+              <li>{t('admin.createProject.bulletSprints')}</li>
+              <li>{t('admin.createProject.bulletModules')}</li>
             </ul>
             <p className="m-0 mt-2 text-sm text-qa-secondary">
               {canAccessSettings
-                ? 'Sprints y módulos se crean en Configuración, y el contexto en Acerca de.'
-                : 'Sprints y módulos los crea un Owner o QA Lead en Configuración. Tú puedes empezar con el contexto, en Acerca de.'}
+                ? t('admin.createProject.hintSettings')
+                : t('admin.createProject.hintCollaborator')}
             </p>
             <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button onClick={handleClose} className="!h-11 rounded-2xl px-6 font-semibold">
-                Más tarde
+                {t('admin.createProject.later')}
               </Button>
               {onOpenCreatedProject ? (
                 <Button
@@ -336,7 +340,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
                   onClick={() => void handleOpenCreatedProject()}
                   className="!h-11 rounded-2xl px-6 font-semibold"
                 >
-                  {canAccessSettings ? 'Configurar el proyecto' : 'Completar el contexto'}
+                  {canAccessSettings ? t('admin.createProject.configure') : t('admin.createProject.completeContext')}
                 </Button>
               ) : null}
             </div>
@@ -345,7 +349,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
       ) : (
       <>
       <div className="pb-2 text-slate-500">
-        Registra un nuevo proyecto QA dentro de tu organización actual.
+        {t('admin.createProject.subtitle')}
       </div>
 
       {!canCreateProjectsInUi ? (
@@ -357,9 +361,9 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
             title={
               showUpgradeBox
                 ? wasDowngradedToStarter
-                  ? 'Tu plan volvió a Starter'
-                  : 'Límite del plan Starter alcanzado'
-                : 'No tienes permisos para crear proyectos'
+                  ? t('admin.createProject.downgradedTitle')
+                  : t('admin.createProject.limitTitle')
+                : t('admin.createProject.noPermissionTitle')
             }
             description={creationBlockedMessage || undefined}
           />
@@ -379,7 +383,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
               onClick={handleClose}
               className="h-11 rounded-2xl border-slate-200 px-6 font-semibold"
             >
-              Cerrar
+              {t('admin.common.close')}
             </Button>
           </div>
         </div>
@@ -399,22 +403,22 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
             <Col xs={24}>
               <Form.Item
                 name="name"
-                label="Nombre del proyecto"
-                rules={[{ required: true, message: 'Ingresa el nombre del proyecto' }]}
+                label={t('admin.createProject.nameLabel')}
+                rules={[{ required: true, message: t('admin.createProject.nameRequired') }]}
               >
-                <Input size="large" placeholder="Ej. Nexus Core Platform" />
+                <Input size="large" placeholder={t('admin.createProject.namePlaceholder')} />
               </Form.Item>
             </Col>
           </Row>
 
           <Form.Item
             name="description"
-            label="Descripción"
-            rules={[{ required: true, message: 'Ingresa una descripción breve' }]}
+            label={t('admin.createProject.descriptionLabel')}
+            rules={[{ required: true, message: t('admin.createProject.descriptionRequired') }]}
           >
             <VoiceTextArea voiceSessionKey={String(open)}
               rows={4}
-              placeholder="Describe el alcance, objetivos y el contexto del proyecto."
+              placeholder={t('admin.createProject.descriptionPlaceholder')}
             />
           </Form.Item>
 
@@ -422,20 +426,20 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
             <Col xs={24} md={12}>
               <Form.Item
                 name="version"
-                label="Versión del sistema"
-                rules={[{ required: true, message: 'Ingresa la versión' }]}
+                label={t('admin.createProject.versionLabel')}
+                rules={[{ required: true, message: t('admin.createProject.versionRequired') }]}
               >
                 <Input size="large" placeholder="v2.4.0" />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="status" label="Estado inicial">
+              <Form.Item name="status" label={t('admin.createProject.statusLabel')}>
                 <Select
                   size="large"
                   options={[
-                    { label: 'Activo', value: ProjectStatus.ACTIVE },
-                    { label: 'Pausado', value: ProjectStatus.PAUSED },
-                    { label: 'Completado', value: ProjectStatus.COMPLETED },
+                    { label: labelProjectStatus(ProjectStatus.ACTIVE, t), value: ProjectStatus.ACTIVE },
+                    { label: labelProjectStatus(ProjectStatus.PAUSED, t), value: ProjectStatus.PAUSED },
+                    { label: labelProjectStatus(ProjectStatus.COMPLETED, t), value: ProjectStatus.COMPLETED },
                   ]}
                 />
               </Form.Item>
@@ -446,28 +450,28 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
             <Col xs={24} sm={12}>
               <Form.Item
                 name="applicationCreatedAt"
-                label="Inicio de desarrollo"
-                extra="Opcional. Es la fecha en que empezó el desarrollo de la aplicación que vas a probar."
+                label={t('admin.createProject.devStartLabel')}
+                extra={t('admin.createProject.devStartExtra')}
               >
                 <DatePicker
                   size="large"
-                  format="DD/MM/YYYY"
+                  format={datePattern('short')}
                   allowClear
                   className="w-full"
-                  placeholder="Selecciona la fecha"
+                  placeholder={t('admin.createProject.devStartPlaceholder')}
                   disabledDate={current => !!current && current.isAfter(dayjs(), 'day')}
                 />
               </Form.Item>
             </Col>
           </Row>
 
-          <Form.Item name="teamMembers" label="Participantes base del proyecto">
+          <Form.Item name="teamMembers" label={t('admin.createProject.participantsLabel')}>
             <ParticipantSelect
               members={participantDirectoryMembers}
               size="large"
               valueField="fullName"
               loading={isParticipantDirectoryLoading}
-              placeholder="Selecciona participantes base del workspace"
+              placeholder={t('admin.createProject.participantsPlaceholder')}
             />
           </Form.Item>
 
@@ -476,8 +480,8 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
               type="warning"
               showIcon
               className="mb-6 rounded-2xl"
-              title="No se pudieron cargar los participantes del workspace"
-              description="Cuando se recupere la lista podras seleccionarlos desde aqui."
+              title={t('admin.createProject.participantsErrorTitle')}
+              description={t('admin.createProject.participantsErrorBody')}
             />
           ) : null}
 
@@ -486,7 +490,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
               onClick={handleClose}
               className="h-11 rounded-2xl border-slate-200 px-6 font-semibold"
             >
-              Cancelar
+              {t('common.cancel')}
             </Button>
             <Button
               type="primary"
@@ -494,7 +498,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
               loading={isSaving}
               className="h-11 rounded-2xl px-6 font-semibold"
             >
-              Crear proyecto
+              {t('admin.createProject.submit')}
             </Button>
           </div>
         </Form>
@@ -507,8 +511,8 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
         onClose={() => setIsUpgradeModalOpen(false)}
         organizationName={activeOrganizationName}
         currentPlan={activeOrganizationPlan}
-        title="Compara planes antes de seguir creciendo"
-        description="Revisa que desbloquea cada plan y elige la ruta que mejor acompana el momento actual de tu equipo QA."
+        title={t('admin.createProject.compareTitle')}
+        description={t('admin.createProject.compareDescription')}
         onUpgradeGrowth={() => void handleUpgradeClick()}
         onContactEnterprise={() => void handleEnterpriseClick()}
       />

@@ -1,3 +1,4 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -103,4 +104,31 @@ test('DesignSystemFields: campos por librería y estados de error', async () => 
   assert.match(versionFailing, /placeholder="Ej\.: 5\.24\.0, 6\.x, 3\.0"/);
   assert.match(versionFailing, /disabled=""/);
   assert.match(versionFailing, /id="fijo"/);
+});
+
+test('lo visible se traduce al pintar y lo guardado no cambia', async () => {
+  const { setTestLanguage } = await import('./support/useLocale');
+  const draft = (library: DesignSystemDraft['library'], version = '', customLibrary = ''): DesignSystemDraft => ({ library, version, customLibrary });
+  try {
+    setTestLanguage('es');
+    assert.equal(designSystemLabel(null), 'Sin librería');
+    assert.equal(validateDesignSystemDraft(draft('custom')).customLibrary, 'Escribe el nombre de la librería.');
+    assert.equal(validateDesignSystemDraft(draft('antd', '5<')).version, 'La versión solo admite letras, números, espacios y . _ + * ^ ~ -');
+    assert.equal(validateDesignSystemDraft(draft('antd', 'a'.repeat(31))).version, 'La versión admite como máximo 30 caracteres.');
+    assert.equal(validateDesignSystemDraft(draft('custom', '', 'a'.repeat(61))).customLibrary, 'El nombre admite como máximo 60 caracteres.');
+    assert.equal(validateDesignSystemDraft(draft('custom', '', '<b>')).customLibrary, "El nombre solo admite letras, números, espacios y . _ + & @ / ( ) ' -");
+
+    setTestLanguage('en');
+    assert.deepEqual(DESIGN_SYSTEM_OPTIONS.map(o => o.label), ['No library', 'Ant Design', 'Material UI (MUI)', 'Chakra UI', 'Other']);
+    assert.equal(designSystemLabel(null), 'No library');
+    assert.equal(designSystemLabel(antd), 'Ant Design 5.x');
+    assert.equal(validateDesignSystemDraft(draft('custom')).customLibrary, 'Enter the library name.');
+    assert.equal(validateDesignSystemDraft(draft('antd', 'a'.repeat(31))).version, 'The version can have at most 30 characters.');
+    // Los valores guardados y enviados son los mismos en cualquier idioma.
+    assert.deepEqual(DESIGN_SYSTEM_OPTIONS.map(o => o.value), ['none', 'antd', 'mui', 'chakra', 'custom']);
+    assert.deepEqual(designSystemFromDraft(draftFromDesignSystem(custom)), custom);
+    assert.deepEqual(designSystemFromDraft(draft('antd', '6.x')), { library: 'antd', version: '6.x', customLibrary: null });
+  } finally {
+    setTestLanguage('es');
+  }
 });

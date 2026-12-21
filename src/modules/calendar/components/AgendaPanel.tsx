@@ -1,7 +1,9 @@
 import { Button } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { PlusOutlined } from '@ant-design/icons';
 import type { Ref } from 'react';
 import { CalendarEventType } from '../../../types';
+import { labelCalendarEventType } from '../../../i18n/labels';
 import type { CalendarEntry, CalendarScope } from '../types';
 import type { MarkerColor, ProjectMarker } from '../utils/projectMarkers';
 import { formatShortDay, formatTimeRangeLabel } from '../utils/dateFormats';
@@ -83,12 +85,13 @@ export function EventRow({
   onOpen: (entry: CalendarEntry) => void;
   conflicts?: EventConflict[];
 }) {
+  const { t } = useTranslation();
   const { plan, local } = entry;
   const details = [
     scope === 'workspace' ? entry.project?.name || '' : '',
-    plan.eventType,
+    labelCalendarEventType(plan.eventType),
     local.time ? formatTimeRangeLabel(local.time, local.endTime) : '',
-    local.timezoneUnconfirmed ? 'zona sin confirmar' : '',
+    local.timezoneUnconfirmed ? t('workspace.calendar.zone_unconfirmed') : '',
     plan.owner || '',
   ].filter(Boolean);
 
@@ -143,6 +146,7 @@ export function AgendaPanel({
   panelRef?: Ref<HTMLDivElement>;
   conflicts?: ConflictMap;
 }) {
+  const { t } = useTranslation();
   return (
     <div ref={panelRef} className="min-w-0 rounded-2xl border border-qa-border bg-qa-card p-4">
       <div className="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between 2xl:flex-col 2xl:items-stretch">
@@ -152,7 +156,7 @@ export function AgendaPanel({
         </div>
         {onAdd && (
           <Button icon={<PlusOutlined />} onClick={onAdd} className="!h-11 !w-full md:!w-auto 2xl:!w-full">
-            Añadir evento este día
+            {t('workspace.calendar.add_event_day')}
           </Button>
         )}
       </div>

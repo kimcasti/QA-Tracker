@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Drawer, Tabs } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   clampMeetingDrawerWidth,
   getBrowserStorage,
@@ -42,6 +43,7 @@ export function MeetingNotesDrawer({
   listContent,
   formContent,
 }: MeetingNotesDrawerProps) {
+  const { t } = useTranslation();
   const [width, setWidth] = useState(() => readStoredMeetingDrawerWidth(getBrowserStorage()));
   const widthRef = useRef(width);
 
@@ -56,7 +58,7 @@ export function MeetingNotesDrawer({
       key: 'listado',
       label: (
         <span className="inline-flex items-center gap-2">
-          Minutas
+          {t('project.about.meeting.notes_tab')}
           <span
             aria-hidden="true"
             className="inline-flex min-w-5 items-center justify-center rounded-full bg-qa-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-qa-primary"
@@ -64,7 +66,7 @@ export function MeetingNotesDrawer({
             {totalNotes}
           </span>
           <span className="sr-only">
-            , {totalNotes} {totalNotes === 1 ? 'minuta' : 'minutas'}
+            , {t('project.about.meeting.notes_count', { count: totalNotes })}
           </span>
         </span>
       ),
@@ -74,7 +76,7 @@ export function MeetingNotesDrawer({
       ? [
           {
             key: 'formulario',
-            label: isEditing ? 'Editar minuta' : 'Nueva minuta',
+            label: isEditing ? t('project.about.meeting.edit') : t('project.about.meeting.new'),
             children: formContent,
           },
         ]
@@ -86,7 +88,7 @@ export function MeetingNotesDrawer({
       open={open}
       onClose={onClose}
       placement="right"
-      title="Minutas de reunión"
+      title={t('project.about.meeting.drawer_title')}
       // rc-drawer solo entiende tamaños numéricos (una expresión `min()` no se interpreta);
       // el tope de 100vw lo pone `styles.wrapper` con `max-width`, que gana al `width` en línea.
       size={width}

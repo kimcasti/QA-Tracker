@@ -7,6 +7,7 @@ import {
   planSatisfiesRequest,
 } from '../src/modules/superadmin/utils/organizationForm';
 import type { SuperadminOrganizationSummary } from '../src/modules/superadmin/types/model';
+import { localeFiles } from './support/i18nFiles';
 
 const organization = {
   documentId: 'org-1',
@@ -86,7 +87,10 @@ test('SuperadminView solo completa la solicitud si el plan guardado la cubre', (
   const guardAt = source.lastIndexOf('!planSatisfiesRequest(savedPlan', fulfilledAt);
   const elseAt = source.indexOf('} else if (billingRequestActivationContext) {', guardAt);
   assert.ok(guardAt > -1 && elseAt > guardAt && elseAt < fulfilledAt, 'el envío está en la rama que ya comprobó el plan');
-  assert.ok(!source.includes('Activacion guiada'));
-  assert.ok(source.includes('Activación guiada desde una solicitud comercial'));
+  // El texto vive en el JSON de la zona `admin`; la vista solo usa su clave.
+  const guidedTitle = localeFiles('es').admin['admin.superadmin.guidedTitle'];
+  assert.ok(!guidedTitle.includes('Activacion guiada'));
+  assert.equal(guidedTitle, 'Activación guiada desde una solicitud comercial');
+  assert.ok(source.includes("t('admin.superadmin.guidedTitle')"));
   assert.ok(source.includes('BILLING_REQUEST_PLAN_NOT_APPLIED'));
 });

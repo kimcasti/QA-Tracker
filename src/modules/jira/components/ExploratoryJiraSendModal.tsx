@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatDateTime, formatNumber } from '../../../i18n/format';
 import { Alert, Button, Checkbox, Input, Modal, Spin, Tag, Typography } from 'antd';
 import { SearchOutlined, SendOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import { toApiError } from '../../../config/http';
 import type { Functionality, TestCase, TestRun } from '../../../types';
 import { runTrackedExport } from '../../plans/services/planAccessService';
@@ -21,7 +22,7 @@ type SendRequest = JiraCommentInput & { issueKey: string };
 type Failure = { kind: SendFailureKind; message: string };
 const compactButton = 'max-sm:!h-11';
 const errorText = (error: unknown) => toApiError(error).message;
-const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+const megabytes = (bytes: number) => `${formatNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 
 /**
  * Publishes a comment (and optionally the exploration PDF) on an existing Jira ticket.
@@ -31,6 +32,7 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
   run: TestRun; projectKey: string; functionalities: Functionality[]; testCases: TestCase[];
   canExport: boolean; hasDrafts: boolean; onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const status = useJiraStatus(projectKey);
   const lookup = useJiraIssueLookup(projectKey);
   const send = useJiraSendComment(projectKey);
@@ -147,7 +149,7 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
       }
     }
     if (prepared.blob.size > JIRA_PDF_MAX_BYTES) {
-      setPdfProblem({ kind: 'too-large', message: `El PDF pesa ${megabytes(prepared.blob.size)} y el máximo para enviarlo es 25 MB.` });
+      setPdfProblem({ kind: 'too-large', message: t('execution.jiraSend.pdfTooLarge', { size: megabytes(prepared.blob.size) }) });
       return null;
     }
     return prepared;
@@ -180,7 +182,7 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
       setReviewed(false);
       setFailure({
         kind,
-        message: kind === 'unknown' ? 'No sabemos si el comentario llegó a Jira.' : info.message,
+        message: kind === 'unknown' ? t('execution.jiraSend.unknownDelivery') : info.message,
       });
     } finally {
       inFlight.current = false;
@@ -188,14 +190,14 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
     }
   };
 
-  const sendLabel = issue ? `Enviar a ${issue.key}` : 'Enviar a Jira';
+  const sendLabel = issue ? t('execution.jiraSend.sendTo', { key: issue.key }) : t('execution.jiraSend.sendToJira');
 
-  return <Modal open centered destroyOnHidden title="Enviar a Jira" width="min(680px, calc(100vw - 16px))"
+  return <Modal open centered destroyOnHidden title={t('execution.jiraSend.sendToJira')} width="min(680px, calc(100vw - 16px))"
     closable={!busy} keyboard={!busy} mask={{ closable: !busy }} onCancel={() => { if (!busy) onClose(); }}
     footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <Button className={compactButton} disabled={busy} onClick={onClose}>{result ? 'Cerrar' : 'Cancelar'}</Button>
+      <Button className={compactButton} disabled={busy} onClick={onClose}>{result ? t('execution.jiraSend.close') : t('execution.jiraSend.cancel')}</Button>
       {!result && (awaitingCheck
-        ? <Button className={compactButton} type="primary" loading={busy} onClick={() => void submit(true)}>Comprobar envío</Button>
+        ? <Button className={compactButton} type="primary" loading={busy} onClick={() => void submit(true)}>{t('execution.jiraSend.checkSend')}</Button>
         : <Button className={compactButton} type="primary" icon={<SendOutlined aria-hidden="true" />} loading={busy} disabled={!canSend} onClick={() => void submit(false)}>{sendLabel}</Button>)}
     </div>}>
     <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
@@ -203,26 +205,26 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
       {destination && accountIssue && <JiraAccountNotice issue={accountIssue} destination={destination} accountSite={status.data?.site}
         isFetching={status.isFetching} onRefetch={() => void status.refetch()} />}
       {destination && !accountIssue && <>
-        {status.data && !status.data.sendingEnabled && <Alert type="info" title="Solo vista previa: envío deshabilitado"
-          description="No se publicará ningún comentario hasta que apruebes y se habilite la prueba." />}
-        {hasDrafts && <Alert type="info" showIcon title="Los borradores sin guardar no se incluyen en el comentario ni en el PDF." />}
+        {status.data && !status.data.sendingEnabled && <Alert type="info" title={t('execution.jiraSend.previewOnly')}
+          description={t('execution.jiraSend.previewOnlyHint')} />}
+        {hasDrafts && <Alert type="info" showIcon title={t('execution.jiraSend.draftsNotIncluded')} />}
 
         <div>
-          <label htmlFor="jira-send-ticket" className="mb-1 block font-medium text-qa-text">Clave del ticket</label>
+          <label htmlFor="jira-send-ticket" className="mb-1 block font-medium text-qa-text">{t('execution.jiraSend.ticketKey')}</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input id="jira-send-ticket" className="max-sm:!h-11" placeholder="LPAS-123" value={ticketInput} disabled={locked}
               autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="jira-send-ticket-help jira-send-ticket-error"
               aria-invalid={Boolean(inputError)} onChange={event => changeTicket(event.target.value)} onPressEnter={() => void search()} />
-            <Button className={compactButton} icon={<SearchOutlined aria-hidden="true" />} loading={searching} disabled={locked || !ticketInput.trim()} onClick={() => void search()}>Buscar ticket</Button>
+            <Button className={compactButton} icon={<SearchOutlined aria-hidden="true" />} loading={searching} disabled={locked || !ticketInput.trim()} onClick={() => void search()}>{t('execution.jiraSend.searchTicket')}</Button>
           </div>
-          <div id="jira-send-ticket-help" className="mt-1 text-sm text-qa-secondary">Escribe la clave o pega el enlace del ticket.</div>
+          <div id="jira-send-ticket-help" className="mt-1 text-sm text-qa-secondary">{t('execution.jiraSend.ticketHelp')}</div>
           <div id="jira-send-ticket-error" role="alert" className="text-sm text-qa-danger">{inputError}</div>
         </div>
 
         <div aria-live="polite" className="flex flex-col gap-3">
-          {searching && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> Buscando ticket…</div>}
+          {searching && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> {t('execution.jiraSend.searching')}</div>}
           {lookupError && <Alert type="error" showIcon title={lookupError} />}
-          {issue && <section aria-label="Ticket encontrado" className="rounded-lg border border-qa-border bg-qa-bg p-3">
+          {issue && <section aria-label={t('execution.jiraSend.ticketFound')} className="rounded-lg border border-qa-border bg-qa-bg p-3">
             <div className="flex flex-wrap items-center gap-2">
               <Typography.Link strong href={issue.url} target="_blank" rel="noopener noreferrer">{issue.key}</Typography.Link>
               <Tag className="!m-0">{issue.status}</Tag>
@@ -231,48 +233,48 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
             <div className="mt-1 text-sm text-qa-secondary">{issue.projectName && issue.projectName !== issue.projectKey ? `${issue.projectKey} · ${issue.projectName}` : issue.projectKey}</div>
           </section>}
           {issue && lastSend && <Alert type="warning" showIcon
-            title={`Ya enviaste esta exploración a este ticket el ${dayjs(lastSend.sentAt).format('DD/MM/YYYY HH:mm')}.`} />}
+            title={t('execution.jiraSend.alreadySent', { date: formatDateTime(lastSend.sentAt, 'shortTime') })} />}
         </div>
 
         {issue && <div className="flex flex-col gap-3">
-          {loadError ? <Alert type="error" showIcon title={loadError} action={<Button size="small" onClick={() => setLoadTick(tick => tick + 1)}>Reintentar</Button>} />
-            : !loaded ? <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> Preparando el comentario…</div>
+          {loadError ? <Alert type="error" showIcon title={loadError} action={<Button size="small" onClick={() => setLoadTick(tick => tick + 1)}>{t('execution.jiraSend.retry')}</Button>} />
+            : !loaded ? <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> {t('execution.jiraSend.preparingComment')}</div>
             : <div>
-              <label htmlFor="jira-send-comment" className="mb-1 block font-medium text-qa-text">Comentario</label>
+              <label htmlFor="jira-send-comment" className="mb-1 block font-medium text-qa-text">{t('execution.jiraSend.comment')}</label>
               <Input.TextArea id="jira-send-comment" rows={10}
                 value={comment} disabled={locked} aria-describedby="jira-send-count jira-send-visibility"
                 onChange={event => { setComment(event.target.value); }} />
               <div id="jira-send-count" className={`mt-1 text-right text-sm ${length > JIRA_COMMENT_MAX ? 'text-qa-danger' : 'text-qa-secondary'}`}>
-                {length}/{JIRA_COMMENT_MAX}{length > JIRA_COMMENT_MAX ? ' · Acorta el comentario.' : ''}
+                {length}/{JIRA_COMMENT_MAX}{length > JIRA_COMMENT_MAX ? t('execution.jiraSend.shortenComment') : ''}
               </div>
             </div>}
 
           <Checkbox className="max-sm:!min-h-11 !items-center" checked={withPdf && canExport} disabled={!canExport || locked} onChange={event => togglePdf(event.target.checked)}>
-            Adjuntar el PDF de la exploración
+            {t('execution.jiraSend.attachPdf')}
           </Checkbox>
-          {!canExport && <div className="text-sm text-qa-secondary">Tu rol no puede exportar PDF, así que solo se enviará el comentario.</div>}
-          <div id="jira-send-visibility" className="text-sm text-qa-secondary">Lo verán todas las personas con acceso a ese ticket, incluidas las capturas del PDF.</div>
+          {!canExport && <div className="text-sm text-qa-secondary">{t('execution.jiraSend.roleNoExport')}</div>}
+          <div id="jira-send-visibility" className="text-sm text-qa-secondary">{t('execution.jiraSend.visibility')}</div>
 
           <div ref={outcomeRef} aria-live="polite" className="flex flex-col gap-3">
-            {phase === 'preparing' && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> Preparando el PDF…</div>}
-            {phase === 'sending' && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> Enviando a Jira…</div>}
-            {pdfProblem && <Alert type="warning" showIcon title={pdfProblem.kind === 'failed' ? 'No se pudo preparar el PDF.' : 'El PDF es demasiado grande.'}
+            {phase === 'preparing' && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> {t('execution.jiraSend.preparingPdf')}</div>}
+            {phase === 'sending' && <div role="status" className="flex items-center gap-2 text-qa-secondary"><Spin size="small" /> {t('execution.jiraSend.sending')}</div>}
+            {pdfProblem && <Alert type="warning" showIcon title={pdfProblem.kind === 'failed' ? t('execution.jiraSend.pdfFailed') : t('execution.jiraSend.pdfTooLargeTitle')}
               description={<div><div>{pdfProblem.message}</div>
-                <div className="mt-1">Puedes reintentar o enviar solo el comentario.</div>
-                <Button className={`mt-2 ${compactButton}`} size="small" onClick={() => togglePdf(false)}>Enviar sin PDF</Button></div>} />}
+                <div className="mt-1">{t('execution.jiraSend.retryOrSendComment')}</div>
+                <Button className={`mt-2 ${compactButton}`} size="small" onClick={() => togglePdf(false)}>{t('execution.jiraSend.sendWithoutPdf')}</Button></div>} />}
             {failure?.kind === 'rejected' && <Alert type="error" showIcon title={failure.message} />}
             {failure?.kind === 'unknown' && <Alert type="warning" showIcon title={failure.message}
-              description="No cambies el comentario ni el PDF. Usa «Comprobar envío» para confirmar qué pasó, sin duplicar nada." />}
+              description={t('execution.jiraSend.unknownHint')} />}
             {failure?.kind === 'in-progress' && <Alert type="info" showIcon title={failure.message}
-              description="Espera un momento y usa «Comprobar envío» para ver cómo terminó." />}
+              description={t('execution.jiraSend.inProgressHint')} />}
             {failure?.kind === 'uncertain' && issue && <Alert type="warning" showIcon title={failure.message}
               description={<div>
-                <div><Typography.Link href={issue.url} target="_blank" rel="noopener noreferrer">Abrir {issue.key} en Jira</Typography.Link></div>
-                <Checkbox className="mt-2 max-sm:!min-h-11 !items-center" checked={reviewed} onChange={event => confirmReview(event.target.checked)}>Ya revisé el ticket y no se envió</Checkbox>
+                <div><Typography.Link href={issue.url} target="_blank" rel="noopener noreferrer">{t('execution.jiraSend.openInJira', { key: issue.key })}</Typography.Link></div>
+                <Checkbox className="mt-2 max-sm:!min-h-11 !items-center" checked={reviewed} onChange={event => confirmReview(event.target.checked)}>{t('execution.jiraSend.reviewedTicket')}</Checkbox>
               </div>} />}
-            {result && <Alert type={result.warning ? 'warning' : 'success'} showIcon title="Comentario enviado a Jira."
+            {result && <Alert type={result.warning ? 'warning' : 'success'} showIcon title={t('execution.jiraSend.sent')}
               description={<div>
-                <Typography.Link href={result.url} target="_blank" rel="noopener noreferrer">Abrir {result.key} en Jira</Typography.Link>
+                <Typography.Link href={result.url} target="_blank" rel="noopener noreferrer">{t('execution.jiraSend.openInJira', { key: result.key })}</Typography.Link>
                 {result.warning && <div className="mt-1">{result.warning}</div>}
               </div>} />}
           </div>

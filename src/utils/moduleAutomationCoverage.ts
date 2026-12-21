@@ -1,3 +1,4 @@
+import { tr } from '../i18n/format';
 import type { Functionality, TestCase } from '../types';
 import { reportAutomationPortfolio, reportIdentityMap } from './reportAutomationMetrics';
 
@@ -12,12 +13,12 @@ export function buildModuleAutomationCoverage(functionalities: Functionality[], 
   const coverageByModule = new Map(portfolio.moduleCoverage.map(item => [item.name, item]));
   const casesByModule = new Map<string, TestCase[]>();
   portfolio.scopedTestCases.forEach(item => {
-    const name = identities.get(item.functionalityId)!.module || 'Sin módulo';
+    const name = identities.get(item.functionalityId)!.module || tr('reports.common.noModule');
     const cases = casesByModule.get(name) || [];
     cases.push(item);
     casesByModule.set(name, cases);
   });
-  const modules = [...new Set(functionalities.map(item => item.module || 'Sin módulo'))].map(name => {
+  const modules = [...new Set(functionalities.map(item => item.module || tr('reports.common.noModule')))].map(name => {
     const coverage = coverageByModule.get(name);
     return {
       name,

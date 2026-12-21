@@ -1,4 +1,6 @@
 import { FloatButton, Tooltip } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { tr } from '../i18n/format';
 
 function normalizeWhatsAppPhone(value?: string) {
   return String(value || '').replace(/\D/g, '');
@@ -6,9 +8,7 @@ function normalizeWhatsAppPhone(value?: string) {
 
 function getWhatsAppSupportUrl() {
   const phone = normalizeWhatsAppPhone(import.meta.env.VITE_UPGRADE_WHATSAPP_PHONE);
-  const message = encodeURIComponent(
-    'Hola, tengo una consulta sobre QA Tracker y necesito ayuda por WhatsApp.',
-  );
+  const message = encodeURIComponent(tr('admin.whatsapp.message'));
 
   if (phone) {
     return `https://wa.me/${phone}?text=${message}`;
@@ -27,14 +27,15 @@ function WhatsAppIcon() {
 }
 
 export function WhatsAppSupportButton() {
+  const { t } = useTranslation();
   return (
-    <Tooltip title="Consultar por WhatsApp" placement="left">
+    <Tooltip title={t('admin.whatsapp.label')} placement="left">
       <FloatButton
         onClick={() => {
           window.open(getWhatsAppSupportUrl(), '_blank', 'noopener,noreferrer');
         }}
         icon={<WhatsAppIcon />}
-        aria-label="Consultar por WhatsApp"
+        aria-label={t('admin.whatsapp.label')}
         style={{
           // Por debajo de modales y drawers de Ant (z-index 1000) para no tapar su pie en móvil.
           zIndex: 900,

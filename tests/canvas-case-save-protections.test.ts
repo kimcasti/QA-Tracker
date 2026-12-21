@@ -1,4 +1,6 @@
 import test from 'node:test';
+import './support/spanishI18n';
+import { tr } from '../src/i18n/format';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -15,7 +17,7 @@ function fixture(saveTestCase: (...args: any[]) => Promise<any>, read = async ()
     useRef: (value: any) => ({ current: value }), useState: (value: any) => [value, () => {}],
     useQueryClient: () => ({ invalidateQueries: async () => {}, setQueryData: () => {} }),
     useQuery: () => ({}), useMutation: (options: any) => ({ mutate: options.mutationFn, mutateAsync: options.mutationFn }),
-    saveTestCase, getTestCases: read, saveBatch, isAxiosError: (e: any) => e?.isAxiosError,
+    saveTestCase, getTestCases: read, saveBatch, tr, isAxiosError: (e: any) => e?.isAxiosError,
     markManualCasesAsCandidates: async () => ({}), removeTestCase: async () => {}, reorderTestCases: async () => [], invalidateWorkspaceCache: () => {},
   });
   vm.runInContext(ts.transpileModule(declaration.getText(ast).replace('export ', ''), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);

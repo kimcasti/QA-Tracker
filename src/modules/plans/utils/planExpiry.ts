@@ -2,6 +2,8 @@
  * Aviso de vencimiento de un plan de pago. Solo informa: el plan no cambia por sí solo
  * al vencer, el Owner recibe el aviso y el equipo de QA Tracker decide.
  */
+import { formatDate, tr } from '../../../i18n/format';
+
 export type PlanExpiryNotice = 'none' | 'expiring' | 'expired';
 
 export const PLAN_EXPIRY_WARNING_DAYS = 7;
@@ -59,22 +61,24 @@ export function formatPlanExpiryDate(value?: string | null) {
   const day = parsePlanExpiryDay(value);
   if (!day) return null;
 
-  const dd = String(day.getDate()).padStart(2, '0');
-  const mm = String(day.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${day.getFullYear()}`;
+  return formatDate(day, 'short');
 }
 
 /** «vence hoy», «vence mañana» o «vence el 23/12/2026». */
 export function describePlanExpiryWhen(daysLeft: number, dateLabel: string | null) {
-  if (daysLeft === 0) return 'vence hoy';
-  if (daysLeft === 1) return 'vence mañana';
-  return dateLabel ? `vence el ${dateLabel}` : `vence en ${daysLeft} días`;
+  if (daysLeft === 0) return tr('admin.planExpiry.expiresToday');
+  if (daysLeft === 1) return tr('admin.planExpiry.expiresTomorrow');
+  return dateLabel
+    ? tr('admin.planExpiry.expiresOn', { date: dateLabel })
+    : tr('admin.planExpiry.expiresIn', { count: daysLeft });
 }
 
 /** Etiqueta corta para listas: «Vence en 3 días», «Vence hoy», «Vencido el 17/12/2026». */
 export function formatPlanExpiryTag(daysLeft: number, dateLabel: string | null) {
-  if (daysLeft < 0) return dateLabel ? `Vencido el ${dateLabel}` : 'Vencido';
-  if (daysLeft === 0) return 'Vence hoy';
-  if (daysLeft === 1) return 'Vence mañana';
-  return `Vence en ${daysLeft} días`;
+  if (daysLeft < 0) {
+    return dateLabel ? tr('admin.planExpiry.tagExpiredOn', { date: dateLabel }) : tr('admin.planExpiry.tagExpired');
+  }
+  if (daysLeft === 0) return tr('admin.planExpiry.tagToday');
+  if (daysLeft === 1) return tr('admin.planExpiry.tagTomorrow');
+  return tr('admin.planExpiry.tagIn', { count: daysLeft });
 }

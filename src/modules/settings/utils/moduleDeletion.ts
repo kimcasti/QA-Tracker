@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import type { Functionality, Module } from '../../../types';
 
 /**
@@ -14,8 +15,7 @@ export function countFunctionalitiesInModule(
 }
 
 export function buildModuleDeletionDescription(count: number | null): string {
-  if (count === null) return 'Las funcionalidades de este módulo se quedarán sin módulo.';
-  if (count === 0) return 'Ninguna funcionalidad usa este módulo.';
-  if (count === 1) return '1 funcionalidad se quedará sin módulo. La funcionalidad no se elimina.';
-  return `${count} funcionalidades se quedarán sin módulo. Las funcionalidades no se eliminan.`;
+  if (count === null) return tr('settings.module_delete.unknown');
+  if (count === 0) return tr('settings.module_delete.none');
+  return tr('settings.module_delete.count', { count });
 }

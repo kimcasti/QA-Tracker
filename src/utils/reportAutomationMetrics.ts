@@ -1,3 +1,4 @@
+import { tr } from '../i18n/format';
 import type { ReportAutomationJob } from '../modules/automation/services/reportAutomationJobs';
 import { automationReportTimestamp } from './automationReportTimestamp';
 import {
@@ -56,7 +57,7 @@ export function reportAutomationPortfolio(functionalities: Functionality[], test
   })).sort((a, b) => b.coverage - a.coverage || b.automatedCases - a.automatedCases);
   const modules = new Map<string, { name: string; totalCases: number; automatedCases: number }>();
   grouped.forEach((cases, item) => {
-    const name = item.module || 'Sin módulo';
+    const name = item.module || tr('reports.common.noModule');
     const row = modules.get(name) || { name, totalCases: 0, automatedCases: 0 };
     row.totalCases += cases.length;
     row.automatedCases += cases.filter(reportHasAutomatedCoverage).length;

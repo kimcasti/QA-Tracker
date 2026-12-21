@@ -1,46 +1,48 @@
 import { CheckCircleOutlined, CopyOutlined, LinkOutlined, SearchOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 
 const guides = {
   unassigned: {
-    label: 'Sin asignar',
+    label: 'workspace.automation.guide.unassigned.label',
     Icon: LinkOutlined,
-    title: 'Pruebas que aún necesitan un caso',
-    description: 'Referencias detectadas en esta carpeta que no están vinculadas a ningún caso del proyecto.',
-    action: 'Elige un caso libre y confirma en Revisar vínculos. Seleccionar no guarda el vínculo.',
+    title: 'workspace.automation.guide.unassigned.title',
+    description: 'workspace.automation.guide.unassigned.description',
+    action: 'workspace.automation.guide.unassigned.action',
   },
   registered: {
-    label: 'Registradas',
+    label: 'workspace.automation.guide.registered.label',
     Icon: CheckCircleOutlined,
-    title: 'Referencias ya vinculadas',
-    description: 'Pruebas de este catálogo que ya tienen un caso asociado. Aquí puedes comprobar qué caso usa cada referencia.',
-    action: 'Un vínculo registrado no indica que la prueba haya pasado; los resultados se consultan en las ejecuciones.',
+    title: 'workspace.automation.guide.registered.title',
+    description: 'workspace.automation.guide.registered.description',
+    action: 'workspace.automation.guide.registered.action',
   },
   missing: {
-    label: 'Casos por revisar',
+    label: 'workspace.automation.guide.missing.label',
     Icon: SearchOutlined,
-    title: 'Casos automatizados que necesitan revisión',
-    description: 'Casos marcados como automatizados que no tienen referencia o cuya referencia no aparece en este catálogo.',
-    action: 'Revisa la ruta, el nombre del test y el ambiente seleccionado. No significa que la ejecución haya fallado.',
+    title: 'workspace.automation.guide.missing.title',
+    description: 'workspace.automation.guide.missing.description',
+    action: 'workspace.automation.guide.missing.action',
   },
   duplicates: {
-    label: 'Duplicadas',
+    label: 'workspace.automation.guide.duplicates.label',
     Icon: CopyOutlined,
-    title: 'Referencias con más de una coincidencia',
-    description: 'La misma referencia aparece varias veces en el catálogo o está vinculada a más de un caso del proyecto.',
-    action: 'Revisa los tests y los casos asociados antes de vincular. Una referencia repetida en el catálogo no se puede asignar desde Sin asignar.',
+    title: 'workspace.automation.guide.duplicates.title',
+    description: 'workspace.automation.guide.duplicates.description',
+    action: 'workspace.automation.guide.duplicates.action',
   },
 } as const;
 
 export default function CatalogTabGuide({ tab }: { tab: keyof typeof guides }) {
+  const { t } = useTranslation();
   const guide = guides[tab];
   const Icon = guide.Icon;
   return (
-    <aside role="note" aria-label={`Ayuda de ${guide.label}`} className={`catalog-tab-guide is-${tab}`}>
+    <aside role="note" aria-label={t('workspace.automation.guide.aria', { label: t(guide.label) })} className={`catalog-tab-guide is-${tab}`}>
       <span className="catalog-tab-guide-icon"><Icon aria-hidden="true" /></span>
       <div>
-        <strong>{guide.title}</strong>
-        <p>{guide.description}</p>
-        <div className="catalog-tab-guide-action"><span>Qué hacer</span>{guide.action}</div>
+        <strong>{t(guide.title)}</strong>
+        <p>{t(guide.description)}</p>
+        <div className="catalog-tab-guide-action"><span>{t('workspace.automation.guide.what_to_do')}</span>{t(guide.action)}</div>
       </div>
     </aside>
   );

@@ -10,6 +10,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { normalizeEvidenceHtml } from '../utils/evidenceRichText';
 
 type BasicRichTextEditorProps = {
@@ -50,10 +51,12 @@ export default function BasicRichTextEditor({
   value,
   onChange,
   disabled = false,
-  placeholder = 'Escribe aquí...',
+  placeholder: placeholderProp,
   minHeightClassName = 'min-h-[120px]',
   className,
 }: BasicRichTextEditorProps) {
+  const { t } = useTranslation();
+  const placeholder = placeholderProp ?? t('execution.editor.basicPlaceholder');
   const voiceScopeRef = useRef<HTMLDivElement>(null);
   const normalizedValue = useMemo(() => normalizeEvidenceHtml(value), [value]);
 

@@ -1,4 +1,6 @@
 import { Alert, Card, Progress, Skeleton, Space, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { tr } from '../../../i18n/format';
 import { qaPalette, softBorder, softSurface } from '../../../theme/palette';
 
 const { Text, Title } = Typography;
@@ -48,30 +50,27 @@ function buildWarningMessage(metric: PlanUsageMetric, percent: number) {
   if (metric.limit === null) return null;
 
   const remaining = Math.max(metric.limit - metric.current, 0);
-  const labels: Record<string, { singular: string; plural: string }> = {
-    projects: { singular: 'proyecto', plural: 'proyectos' },
-    users: { singular: 'usuario', plural: 'usuarios' },
-    features: { singular: 'funcionalidad', plural: 'funcionalidades' },
-    testCases: { singular: 'caso de prueba', plural: 'casos de prueba' },
+  const nounKey = ['projects', 'users', 'features', 'testCases'].includes(metric.key) ? metric.key : 'other';
+  const noun = {
+    singular: tr(`admin.plans.noun.${nounKey}.singular`),
+    plural: tr(`admin.plans.noun.${nounKey}.plural`),
   };
-
-  const noun = labels[metric.key] || { singular: 'elemento', plural: 'elementos' };
   const overLimit = getOverLimit(metric);
 
   if (metric.key === 'projects' && overLimit > 0) {
-    return `Has usado ${metric.current} de ${metric.limit} proyectos disponibles en Starter.`;
+    return tr('admin.plans.usage.projectsOverStarter', { current: metric.current, limit: metric.limit });
   }
 
   if (remaining === 0) {
-    return `Ya alcanzaste el limite de ${noun.plural} de tu plan.`;
+    return tr('admin.plans.usage.limitReachedOf', { noun: noun.plural });
   }
 
   if (remaining === 1) {
-    return `Te queda 1 ${noun.singular} disponible en ${metric.label}.`;
+    return tr('admin.plans.usage.oneLeft', { noun: noun.singular, label: metric.label });
   }
 
   if (percent >= 80) {
-    return `Estas cerca del limite de ${metric.label.toLowerCase()}.`;
+    return tr('admin.plans.usage.nearLimitOf', { label: metric.label.toLowerCase() });
   }
 
   return null;
@@ -83,6 +82,7 @@ export function PlanUsageCard({
   loading = false,
   className = '',
 }: PlanUsageCardProps) {
+  const { t } = useTranslation();
   const projectMetric = metrics.find(metric => metric.key === 'projects');
   const projectsOverLimit = projectMetric ? getOverLimit(projectMetric) : 0;
   const warnings = metrics
@@ -106,13 +106,13 @@ export function PlanUsageCard({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Plan actual
+              {t('admin.plans.usage.currentPlan')}
             </Text>
             <div className="mt-1 flex items-center gap-3">
               <Title level={4} className="!mb-0 !text-slate-900">
                 {projectsOverLimit > 0
-                  ? 'Has alcanzado el limite de tu plan'
-                  : `Consumo del plan ${planLabel}`}
+                  ? t('admin.plans.usage.limitReachedTitle')
+                  : t('admin.plans.usage.consumption', { plan: planLabel })}
               </Title>
               <Tag
                 variant="filled"
@@ -127,8 +127,11 @@ export function PlanUsageCard({
             </div>
             <Text className="mt-1 block text-sm text-slate-500">
               {projectMetric?.limit !== null && projectsOverLimit > 0
-                ? `Has usado ${projectMetric?.current} de ${projectMetric?.limit} proyectos disponibles en Starter.`
-                : 'Monitorea el uso actual antes de llegar al limite del plan.'}
+                ? t('admin.plans.usage.projectsOverStarter', {
+                    current: projectMetric?.current,
+                    limit: projectMetric?.limit,
+                  })
+                : t('admin.plans.usage.monitor')}
             </Text>
           </div>
         </div>
@@ -176,8 +179,13 @@ export function PlanUsageCard({
                         <div className="mt-2">
                           <Title level={4} className="!mb-0 !text-slate-900">
                             {isUnlimited
-                              ? `${metric.current} usados`
-                              : `${metric.current} / ${metric.limit} ${isProjectsMetric ? 'proyectos usados' : 'usados'}`}
+                              ? t('admin.plans.usage.usedUnlimited', { current: metric.current })
+                              : t(
+                                  isProjectsMetric
+                                    ? 'admin.plans.usage.usedOfProjects'
+                                    : 'admin.plans.usage.usedOf',
+                                  { current: metric.current, limit: metric.limit },
+                                )}
                           </Title>
                         </div>
                       </div>
@@ -191,12 +199,12 @@ export function PlanUsageCard({
                         }}
                       >
                         {isUnlimited
-                          ? 'Sin limite'
+                          ? t('admin.plans.usage.noLimit')
                           : percent >= 100
-                            ? 'Limite alcanzado'
+                            ? t('admin.plans.usage.reached')
                             : percent >= 70
-                              ? 'Cerca del limite'
-                              : 'Disponible'}
+                              ? t('admin.plans.usage.nearLimit')
+                              : t('admin.plans.usage.available')}
                       </Tag>
                     </div>
 
@@ -210,10 +218,10 @@ export function PlanUsageCard({
                     <Space size={[8, 8]} wrap>
                       <Text className="text-xs text-slate-500">
                         {isUnlimited
-                          ? 'Este plan no tiene limite visible para esta metrica.'
+                          ? t('admin.plans.usage.noVisibleLimit')
                           : isProjectsMetric && overLimit > 0
-                            ? `${overLimit} proyecto${overLimit === 1 ? '' : 's'} por encima del limite`
-                            : `${remaining} disponibles`}
+                            ? t('admin.plans.usage.overLimit', { count: overLimit })
+                            : t('admin.plans.usage.availableCount', { count: remaining })}
                       </Text>
                     </Space>
                   </div>

@@ -3,6 +3,8 @@
  * El cobro es siempre en pesos (COP); los dólares son una referencia aproximada
  * calculada por la API con la tasa del día y pueden no estar disponibles.
  */
+import { currentLanguage, formatDate, tr } from '../../../i18n/format';
+
 export const GROWTH_PRICE_COP = 24900;
 
 export type GrowthPricing = {
@@ -29,6 +31,23 @@ export function normalizeUsd(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function groupThousandsEn(integerPart: string) {
+  return integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** Pesos con los separadores del idioma activo (`24.900` en español, `24,900` en inglés). */
+function localizedCop(value: number) {
+  const integerPart = String(Math.round(value));
+  return currentLanguage() === 'en' ? groupThousandsEn(integerPart) : groupThousands(integerPart);
+}
+
+/** Dólares con los separadores del idioma activo (`7,10` en español, `7.10` en inglés). */
+function localizedUsdAmount(value: number) {
+  if (currentLanguage() !== 'en') return formatUsdAmount(value);
+  const [integerPart, decimals] = value.toFixed(2).split('.');
+  return `${groupThousandsEn(integerPart)}.${decimals}`;
+}
+
 /** `24900` -> `24.900` (es-CO). */
 export function formatCop(value: number) {
   return groupThousands(String(Math.round(value)));
@@ -48,26 +67,26 @@ export function formatRateDate(value?: string | null) {
 
 /** Pantalla: `24.900 COP / mes`. */
 export function formatGrowthPriceLabel() {
-  return `${formatCop(GROWTH_PRICE_COP)} COP / mes`;
+  return tr('admin.price.perMonthLabel', { price: localizedCop(GROWTH_PRICE_COP) });
 }
 
 /** Línea secundaria: `aprox. 7,10 USD`, o `null` sin dato. */
 export function formatUsdApproxLabel(usd?: number | null) {
   const value = normalizeUsd(usd);
-  return value === null ? null : `aprox. ${formatUsdAmount(value)} USD`;
+  return value === null ? null : tr('admin.price.approx', { amount: localizedUsdAmount(value) });
 }
 
 /** Texto de ayuda de la línea en dólares. */
 export function formatUsdApproxTooltip(pricing: Pick<GrowthPricing, 'exchangeRateDate'>) {
   const date = formatRateDate(pricing.exchangeRateDate);
-  return date
-    ? `Según la TRM del ${date}. El cobro es en pesos.`
-    : 'Según la TRM del día. El cobro es en pesos.';
+  if (!date) return tr('admin.price.rateTooltipToday');
+  const [day, month, year] = date.split('/').map(Number);
+  return tr('admin.price.rateTooltipDate', { date: formatDate(new Date(year, month - 1, day), 'short') });
 }
 
 /** Frases y WhatsApp: `24.900 COP/mes (aprox. 7,10 USD)`, o sin paréntesis si no hay dato. */
 export function formatGrowthPriceSentence(usd?: number | null) {
-  const base = `${formatCop(GROWTH_PRICE_COP)} COP/mes`;
+  const base = tr('admin.price.perMonth', { price: localizedCop(GROWTH_PRICE_COP) });
   const approx = formatUsdApproxLabel(usd);
   return approx ? `${base} (${approx})` : base;
 }
@@ -85,12 +104,12 @@ export function formatBillingRequestPrice({ priceMonthlyCop, priceMonthlyUsd }: 
   const usd = normalizeUsd(priceMonthlyUsd);
 
   if (typeof priceMonthlyCop === 'number' && Number.isFinite(priceMonthlyCop) && priceMonthlyCop > 0) {
-    const base = `${formatCop(priceMonthlyCop)} COP/mes`;
-    return usd === null ? base : `${base} (aprox. ${formatUsdAmount(usd)} USD)`;
+    const base = tr('admin.price.perMonth', { price: localizedCop(priceMonthlyCop) });
+    return usd === null ? base : `${base} (${tr('admin.price.approx', { amount: localizedUsdAmount(usd) })})`;
   }
 
   if (usd !== null) {
-    return `$${Number.isInteger(usd) ? usd : formatUsdAmount(usd)} USD/mes`;
+    return tr('admin.price.usdPerMonth', { amount: Number.isInteger(usd) ? usd : localizedUsdAmount(usd) });
   }
 
   return '-';

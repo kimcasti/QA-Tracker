@@ -1,4 +1,5 @@
 import { ExportOutlined, GlobalOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { ProjectEnvironment } from '../../types';
 import { normalizeEnvironmentUrl } from '../../modules/projects/utils/environmentUrl';
 import { environmentHost } from '../../modules/projects/utils/projectEnvironments';
@@ -26,6 +27,7 @@ export function ProjectEnvironmentBadges({
   showLabelIcon = false,
   showExternalIcon = false,
 }: ProjectEnvironmentBadgesProps) {
+  const { t } = useTranslation();
   const compact = size === 'compact';
   const items = environments.flatMap(environment => {
     const url = normalizeEnvironmentUrl(environment.url);
@@ -37,7 +39,7 @@ export function ProjectEnvironmentBadges({
   if (items.length === 0) return null;
 
   const list = (
-    <ul aria-label="Entornos del proyecto" className="m-0 flex list-none flex-wrap gap-2 p-0">
+    <ul aria-label={t('project.about.environments.list_label')} className="m-0 flex list-none flex-wrap gap-2 p-0">
       {items.map(item => (
         <li key={`${item.name}-${item.href}`} className="flex min-w-0 max-w-full">
           <a
@@ -45,7 +47,7 @@ export function ProjectEnvironmentBadges({
             title={item.href}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Abrir el entorno ${item.name} en una pestaña nueva`}
+            aria-label={t('project.about.environments.open_in_new_tab', { name: item.name })}
             className={`inline-flex min-w-0 max-w-full items-stretch overflow-hidden rounded-md border border-qa-border font-semibold no-underline shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qa-accent focus-visible:ring-offset-1 ${
               compact ? 'h-6 text-[11px]' : 'h-7 text-xs'
             }`}

@@ -1,6 +1,9 @@
+import './support/useLocale';
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mergedLocale } from './support/i18nFiles';
 import {
   buildModuleDeletionDescription,
   countFunctionalitiesInModule,
@@ -44,7 +47,8 @@ test('TestExecutionView no elimina una ejecución sin pasar por la confirmación
 
 test('el campo Responsable de la propuesta usa un texto de ejemplo neutro', () => {
   const source = readFileSync(new URL('../src/modules/project-proposals/components/ProjectProposalManager.tsx', import.meta.url), 'utf8');
-  assert.match(source, /name="proposalOwner"[\s\S]{0,160}placeholder="Nombre de la persona responsable"/);
+  assert.match(source, /name="proposalOwner"[\s\S]{0,160}placeholder=\{t\('project\.proposals\.owner_placeholder'\)\}/);
+  assert.equal(mergedLocale('es')['project.proposals.owner_placeholder'], 'Nombre de la persona responsable');
 });
 
 test('useModules invalida las funcionalidades al guardar y al eliminar un módulo', () => {

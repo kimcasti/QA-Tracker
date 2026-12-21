@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import {
   PublicHttp,
   clearStoredToken,
@@ -24,7 +25,7 @@ import type {
 } from '../types/model';
 
 const AUTH_USER_STORAGE_KEY = 'qa_tracker_auth_user';
-const INVALID_INVITATION = 'La invitación no es válida o venció. Solicita que te reenvíen el correo.';
+const invalidInvitationText = () => tr('apiErrors.service.invalidInvitation');
 
 export function readInvitationToken(hash: string) {
   return new URLSearchParams(hash.replace(/^#/, '')).get('invitationToken') || '';
@@ -39,21 +40,19 @@ export function authNavigationTarget(mode: 'login' | 'signup' | 'forgot-password
 
 export function invitationProofForSubmit(documentId: string, token: string, verified: boolean) {
   if (!documentId && !token) return {};
-  if (!documentId || !verified || !/^[a-f0-9]{64}$/.test(token)) throw new Error(INVALID_INVITATION);
+  if (!documentId || !verified || !/^[a-f0-9]{64}$/.test(token)) throw new Error(invalidInvitationText());
   return { invitationDocumentId: documentId, invitationToken: token };
 }
 
 export async function fetchPublicInvitation(documentId: string, token: string) {
   invitationProofForSubmit(documentId, token, true);
-  if (!documentId) throw new Error(INVALID_INVITATION);
+  if (!documentId) throw new Error(invalidInvitationText());
   return PublicHttp.get(`/api/organization-team/invitations/${encodeURIComponent(documentId)}/public`, {
     headers: { 'X-Invitation-Token': token },
   });
 }
-const INACTIVE_MEMBERSHIP_ACCESS_MESSAGE =
-  'Tu membresía está inactiva. Pide a un administrador de tu organización que la reactive para volver a entrar.';
-const INACTIVE_ORGANIZATION_ACCESS_MESSAGE =
-  'Tu organización está inactiva. Un superadmin debe reactivarla para que el equipo recupere el acceso.';
+const inactiveMembershipAccessText = () => tr('apiErrors.service.inactiveMembershipAccess');
+const inactiveOrganizationAccessText = () => tr('apiErrors.service.inactiveOrganizationAccess');
 
 function normalizeText(value?: string) {
   return (value || '').trim();
@@ -112,7 +111,7 @@ async function fetchWorkspaceAuthUser(token: string): Promise<AuthUser> {
   const user = response.data?.user;
 
   if (!user?.id || !user.username || !user.email) {
-    throw new Error('No se pudo validar la sesión actual.');
+    throw new Error(tr('apiErrors.service.sessionValidation'));
   }
 
   return mapAuthUser({
@@ -138,7 +137,7 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     const jwt = response.data?.jwt as string | undefined;
 
     if (!jwt) {
-      throw new Error('La autenticacion no devolvio un token valido.');
+      throw new Error(tr('apiErrors.service.authNoToken'));
     }
 
     const user = await fetchWorkspaceAuthUser(jwt);
@@ -155,17 +154,17 @@ export async function login(input: LoginInput): Promise<AuthResult> {
 
     // Contraseña correcta pero cuenta bloqueada: es una membresía desactivada.
     if (isBlockedAccountHttpError(error)) {
-      throw new AccessRestrictedError('inactive_membership', INACTIVE_MEMBERSHIP_ACCESS_MESSAGE);
+      throw new AccessRestrictedError('inactive_membership', inactiveMembershipAccessText());
     }
 
     const accessRestrictionReason = getAccessRestrictionReason(error);
 
     if (accessRestrictionReason === 'inactive_organization') {
-      throw new AccessRestrictedError(accessRestrictionReason, INACTIVE_ORGANIZATION_ACCESS_MESSAGE);
+      throw new AccessRestrictedError(accessRestrictionReason, inactiveOrganizationAccessText());
     }
 
     if (accessRestrictionReason === 'inactive_membership') {
-      throw new AccessRestrictedError(accessRestrictionReason, INACTIVE_MEMBERSHIP_ACCESS_MESSAGE);
+      throw new AccessRestrictedError(accessRestrictionReason, inactiveMembershipAccessText());
     }
 
     throw error;

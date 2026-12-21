@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './support/spanishI18n';
 import {
   MAX_PEOPLE_PER_CHECK,
   buildAvailabilityParams,

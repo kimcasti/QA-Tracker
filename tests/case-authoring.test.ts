@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './support/spanishI18n';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { TestType, AutomationTool, AutomationStatus } from '../src/types';

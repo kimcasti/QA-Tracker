@@ -3,6 +3,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Collapse, Empty, Input, Modal, Popconfirm, Skeleton, Tag, Typography } from 'antd';
 import { CopyOutlined, DownloadOutlined, FilePdfOutlined, FileZipOutlined, LayoutOutlined, PlusOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
+import { Trans, useTranslation } from 'react-i18next';
+import { localeFor, tr } from '../../i18n/format';
 import { deleteSketchVersion, expandSketches, generateSketches, hadServerResponse, loadSketches, SKETCH_LIMITS, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
 import { designSystemLabel, sameDesignSystem, type DesignSystem } from '../../services/designSystem';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
@@ -45,21 +47,22 @@ const MAX_SCREENS = SKETCH_LIMITS.screens;
 /** Texto de error de la petición de ampliación; vacío si es válida. */
 function expandRequestError(text: string): string {
   const length = text.trim().length;
-  if (length === 0) return 'Escribe qué pantalla o módulo quieres añadir.';
-  if (length < EXPAND_MIN) return `Escribe al menos ${EXPAND_MIN} caracteres.`;
-  if (length > EXPAND_MAX) return `Máximo ${EXPAND_MAX} caracteres.`;
+  if (length === 0) return tr('project.about.sketch.expand_required');
+  if (length < EXPAND_MIN) return tr('project.about.sketch.expand_min', { count: EXPAND_MIN });
+  if (length > EXPAND_MAX) return tr('project.about.sketch.expand_max', { count: EXPAND_MAX });
   return '';
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleString('es');
+const formatDate = (iso: string) => new Date(iso).toLocaleString(localeFor('es'));
 
 // Descargar todo / Copiar para Figma (SVG) / Copiar con Auto Layout (JSON para el plugin local de Figma).
 // Solo hay un aviso a la vez: el de la última copia sustituye al de la anterior.
 function useVersionActions(screens: SketchScreen[], projectName: string, tour?: string) {
+  const { t } = useTranslation();
   const [copy, setCopy] = useState<{ kind: 'svg' | 'layout'; ok: boolean } | null>(null);
   const noteId = useId();
   const [helpOpen, setHelpOpen] = useState(readSketchHelpOpen);
-  const downloadAll = () => downloadSvg(buildBoardSvg(screens), `bocetos-${slugify(projectName, 'proyecto')}.svg`);
+  const downloadAll = () => downloadSvg(buildBoardSvg(screens), t('project.about.sketch.file_all', { name: slugify(projectName, tr('project.about.sketch.file_project_fallback')) }));
   const copyAs = async (kind: 'svg' | 'layout') => {
     setCopy(null);
     const text = kind === 'svg' ? serializeSvg(buildBoardSvg(screens)) : JSON.stringify(buildFigmaPayload(screens, projectName));
@@ -67,9 +70,9 @@ function useVersionActions(screens: SketchScreen[], projectName: string, tour?: 
     setCopy({ kind, ok });
   };
   const buttons = <div className="flex flex-wrap items-center gap-3" {...(tour ? { 'data-tour': tour } : {})}>
-    <Button className="!min-h-11" icon={<DownloadOutlined />} onClick={downloadAll}>Descargar todo (SVG)</Button>
-    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAs('svg')}>Copiar para Figma</Button>
-    <Button className="!min-h-11" icon={<LayoutOutlined />} aria-describedby={noteId} onClick={() => void copyAs('layout')}>Copiar con Auto Layout</Button>
+    <Button className="!min-h-11" icon={<DownloadOutlined />} onClick={downloadAll}>{t('project.about.sketch.download_all')}</Button>
+    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAs('svg')}>{t('project.about.sketch.copy_figma')}</Button>
+    <Button className="!min-h-11" icon={<LayoutOutlined />} aria-describedby={noteId} onClick={() => void copyAs('layout')}>{t('project.about.sketch.copy_layout')}</Button>
   </div>;
   // La nota va en `feedback`, que cada sitio pinta una sola vez justo debajo de la fila de botones.
   const linkClass = 'inline-flex min-h-11 items-center gap-1.5 rounded text-qa-primary underline underline-offset-2 hover:text-qa-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-primary';
@@ -77,38 +80,39 @@ function useVersionActions(screens: SketchScreen[], projectName: string, tour?: 
     {tour
       ? <>
         {/* Siempre en el DOM (aunque la ayuda esté plegada) para que aria-describedby del botón no se quede sin destino. */}
-        <span id={noteId} className="sr-only">«Copiar con Auto Layout» requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.</span>
+        <span id={noteId} className="sr-only">{t('project.about.sketch.layout_requires_plugin')}</span>
         <Collapse size="small" className="!mb-3" styles={{ header: { minHeight: 44, alignItems: 'center' } }} activeKey={helpOpen ? ['help'] : []}
           onChange={keys => { const next = keys.length > 0; setHelpOpen(next); writeSketchHelpOpen(next); }}
           items={[{
             key: 'help',
-            label: <span className="font-medium">Cómo usar los bocetos</span>,
+            label: <span className="font-medium">{t('project.about.sketch.help_title')}</span>,
             children: <div className="text-sm text-qa-secondary">
-              <p className="m-0">Una pantalla por módulo del proyecto, en marco de escritorio, generadas desde el brief.</p>
-              <p className="m-0 mt-3 font-semibold text-qa-text">Llevarlos a Figma</p>
+              <p className="m-0">{t('project.about.sketch.help_intro')}</p>
+              <p className="m-0 mt-3 font-semibold text-qa-text">{t('project.about.sketch.help_to_figma')}</p>
               <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-5">
-                <li><strong className="font-medium text-qa-text">Descargar todo (SVG)</strong>: archivo para arrastrar a Figma.</li>
-                <li><strong className="font-medium text-qa-text">Copiar para Figma</strong>: se pega en el lienzo.</li>
-                <li><strong className="font-medium text-qa-text">Copiar con Auto Layout</strong>: capas editables con Auto Layout. Requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.
+                <li><Trans i18nKey="project.about.sketch.help_download" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
+                <li><Trans i18nKey="project.about.sketch.help_copy" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
+                <li><Trans i18nKey="project.about.sketch.help_layout" components={{ strong: <strong className="font-medium text-qa-text" /> }} />
                   <span className="flex flex-wrap items-center gap-x-4">
-                    <a className={linkClass} href="/guias/instalar-plugin-figma.pdf" download><FilePdfOutlined aria-hidden />Guía de instalación (PDF)</a>
-                    <a className={linkClass} href="/guias/qa-tracker-bocetos-plugin.zip" download><FileZipOutlined aria-hidden />Descargar plugin (ZIP)</a>
+                    <a className={linkClass} href="/guias/instalar-plugin-figma.pdf" download><FilePdfOutlined aria-hidden />{t('project.about.sketch.install_guide')}</a>
+                    <a className={linkClass} href="/guias/qa-tracker-bocetos-plugin.zip" download><FileZipOutlined aria-hidden />{t('project.about.sketch.download_plugin')}</a>
                   </span>
                 </li>
               </ul>
             </div>,
           }]} />
       </>
-      : <Typography.Paragraph id={noteId} className="text-qa-secondary !mb-3 text-sm">«Copiar con Auto Layout» requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.</Typography.Paragraph>}
-    {copy?.ok && copy.kind === 'svg' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. Abre tu archivo de Figma y pulsa Ctrl+V para pegarlo como capas editables.</Typography.Paragraph>}
-    {copy?.ok && copy.kind === 'layout' && <Typography.Paragraph role="status" className="text-qa-secondary">Copiado. En Figma, abre el plugin «QA Tracker · Bocetos» y pega con Ctrl+V.</Typography.Paragraph>}
-    {copy && !copy.ok && copy.kind === 'svg' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Usa «Descargar todo (SVG)» y arrastra el archivo a Figma." />}
-    {copy && !copy.ok && copy.kind === 'layout' && <Alert className="mb-3" type="warning" showIcon title="No se pudo copiar al portapapeles. Comprueba que el navegador permita el acceso al portapapeles y vuelve a pulsar «Copiar con Auto Layout»." />}
+      : <Typography.Paragraph id={noteId} className="text-qa-secondary !mb-3 text-sm">{t('project.about.sketch.layout_requires_plugin')}</Typography.Paragraph>}
+    {copy?.ok && copy.kind === 'svg' && <Typography.Paragraph role="status" className="text-qa-secondary">{t('project.about.sketch.copied_svg')}</Typography.Paragraph>}
+    {copy?.ok && copy.kind === 'layout' && <Typography.Paragraph role="status" className="text-qa-secondary">{t('project.about.sketch.copied_layout')}</Typography.Paragraph>}
+    {copy && !copy.ok && copy.kind === 'svg' && <Alert className="mb-3" type="warning" showIcon title={t('project.about.sketch.copy_failed_svg')} />}
+    {copy && !copy.ok && copy.kind === 'layout' && <Alert className="mb-3" type="warning" showIcon title={t('project.about.sketch.copy_failed_layout')} />}
   </>;
   return { buttons, feedback };
 }
 
 function VersionGallery({ version, projectName, onOpen, showActions = false, onDelete }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean; onDelete?: (version: SketchVersion) => Promise<void> }) {
+  const { t } = useTranslation();
   const { screens, expansion } = version.spec;
   const firstNew = expansion ? screens.length - expansion.addedScreens : screens.length;
   const nodes = useMemo(() => screens.map((screen: SketchScreen, index) => buildScreenSvg(screen, index)), [screens]);
@@ -129,25 +133,25 @@ function VersionGallery({ version, projectName, onOpen, showActions = false, onD
       </div>
       {(showActions || onDelete) && <div className="flex flex-wrap items-center gap-3">
         {showActions && actions.buttons}
-        {onDelete && <ConfirmDeleteButton variant="text" label="Eliminar versión"
-          title="¿Eliminar esta versión?"
+        {onDelete && <ConfirmDeleteButton variant="text" label={t('project.about.wireframes.delete_version')}
+          title={t('project.about.wireframes.delete_version_confirm')}
           content={<>
-            <p className="m-0">Versión del {formatDate(version.createdAt)}.</p>
-            <p className="m-0 mt-2">No se puede deshacer y no devuelve la consulta de IA usada.</p>
+            <p className="m-0">{t('project.about.sketch.version_dated', { date: formatDate(version.createdAt) })}</p>
+            <p className="m-0 mt-2">{t('project.about.sketch.delete_consequence')}</p>
           </>}
-          successMessage="Versión eliminada." errorMessage="No pudimos eliminar la versión."
+          successMessage={t('project.about.wireframes.version_deleted')} errorMessage={t('project.about.wireframes.version_delete_failed')}
           onConfirm={() => onDelete(version)} />}
       </div>}
     </div>
     {showActions && actions.feedback}
     <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 xl:grid-cols-2">
       {screens.map((screen: SketchScreen, index) => <li key={screen.id} className="min-w-0">
-        <Card className="qa-wireframe-design-card" size="small" title={<span className="whitespace-normal break-words">{screen.title}{index >= firstNew && <Tag color="blue" className="!ml-2">Nueva</Tag>}</span>}
+        <Card className="qa-wireframe-design-card" size="small" title={<span className="whitespace-normal break-words">{screen.title}{index >= firstNew && <Tag color="blue" className="!ml-2">{t('project.about.sketch.new_tag')}</Tag>}</span>}
           extra={<Button className="!min-h-11" size="small" icon={<DownloadOutlined />}
-            onClick={() => downloadSvg(nodes[index], `boceto-${String(index + 1).padStart(2, '0')}-${slugify(screen.title, 'pantalla')}.svg`)}>Descargar SVG</Button>}>
-          <button type="button" aria-label={`Ampliar boceto: ${screen.title}`} onClick={() => onOpen(nodes[index], screen.title)}
+            onClick={() => downloadSvg(nodes[index], t('project.about.sketch.file_screen', { number: String(index + 1).padStart(2, '0'), name: slugify(screen.title, tr('project.about.sketch.file_screen_fallback')) }))}>{t('project.about.sketch.download_svg')}</Button>}>
+          <button type="button" aria-label={t('project.about.sketch.enlarge', { title: screen.title })} onClick={() => onOpen(nodes[index], screen.title)}
             className="block w-full cursor-zoom-in rounded border border-qa-border bg-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-primary">
-            <SketchSvgView node={nodes[index]} label={`Boceto de la pantalla ${screen.title}`} />
+            <SketchSvgView node={nodes[index]} label={t('project.about.sketch.screen_sketch', { title: screen.title })} />
           </button>
         </Card>
       </li>)}
@@ -160,6 +164,7 @@ export function ProjectSketchWireframes(props: Props) {
 }
 
 function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canGenerate, canDelete = false, briefHint, designSystem, onChangeDesignSystem, collapsible }: Props) {
+  const { t } = useTranslation();
   const bodyId = useId();
   const open = collapsible ? collapsible.open : true;
   const [versions, setVersions] = useState<SketchVersion[] | null>(null);
@@ -191,7 +196,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       setVersions(next); setLoadError('');
       return true;
     } catch (cause) {
-      if (alive.current) setLoadError(cause instanceof Error && cause.message ? cause.message : 'No pudimos cargar los bocetos.');
+      if (alive.current) setLoadError(cause instanceof Error && cause.message ? cause.message : t('project.about.sketch.load_failed'));
       return false;
     } finally {
       if (alive.current) setLoading(false);
@@ -225,10 +230,10 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       if (!alive.current) return;
       if (hadServerResponse(cause)) {
         attempt.current = null;
-        setError(cause instanceof Error && cause.message ? cause.message : 'No se pudieron generar los bocetos.');
+        setError(cause instanceof Error && cause.message ? cause.message : t('project.about.sketch.generate_failed'));
       } else {
         setNeedsRetry(true);
-        setError('No recibimos respuesta del servidor. Es posible que la versión sí se haya guardado: revisa la lista o reintenta sin riesgo de duplicar.');
+        setError(t('project.about.sketch.no_response_retry'));
         void refresh();
       }
     } finally {
@@ -264,9 +269,9 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       if (!alive.current) return;
       if (hadServerResponse(cause)) {
         expandAttempt.current = null;
-        setExpandError(cause instanceof Error && cause.message ? cause.message : 'No se pudieron añadir las pantallas.');
+        setExpandError(cause instanceof Error && cause.message ? cause.message : t('project.about.sketch.expand_failed'));
       } else {
-        setExpandError('No recibimos respuesta del servidor. Es posible que la versión sí se haya guardado: revisa la lista o vuelve a pulsar «Añadir pantallas» sin riesgo de duplicar.');
+        setExpandError(t('project.about.sketch.no_response_expand'));
         void refresh();
       }
     } finally {
@@ -290,50 +295,50 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
   const expandBlocked = disabled || atMaxScreens;
   const expandValidation = expandTouched ? expandRequestError(expandText) : '';
   const generateButton = <Button type="primary" data-tour="sketch-generate" className="!min-h-11" icon={<RobotOutlined />} loading={busy} disabled={disabled}
-    onClick={latest ? undefined : () => void generate()}>{latest ? 'Regenerar bocetos' : 'Generar bocetos'}</Button>;
+    onClick={latest ? undefined : () => void generate()}>{latest ? t('project.about.sketch.regenerate') : t('project.about.sketch.generate')}</Button>;
 
   const summary = collapsible && !open && latest
-    ? `${latest.spec.screens.length} ${latest.spec.screens.length === 1 ? 'pantalla' : 'pantallas'}`
+    ? t('project.about.sketch.screens_short', { count: latest.spec.screens.length })
     : null;
 
-  return <section aria-label="Bocetos de pantallas" data-tour="sketch-section" className={`min-w-0 ${collapsible ? '' : 'mt-6'}`.trim()}>
+  return <section aria-label={t('project.about.sketch.title')} data-tour="sketch-section" className={`min-w-0 ${collapsible ? '' : 'mt-6'}`.trim()}>
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <div className={`flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 ${collapsible ? 'flex-1' : ''}`.trim()}>
-        <Typography.Title level={4} style={{ margin: 0 }}>Bocetos de pantallas</Typography.Title>
+        <Typography.Title level={4} style={{ margin: 0 }}>{t('project.about.sketch.title')}</Typography.Title>
         {summary && <span className="text-sm text-qa-secondary">{summary}</span>}
       </div>
-      {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title="Bocetos de pantallas" open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
+      {collapsible && <div className="order-2 shrink-0 sm:order-3"><SectionToggleButton title={t('project.about.sketch.title')} open={open} controlsId={bodyId} onToggle={collapsible.onToggle} /></div>}
       {open && (canGenerate || latest) && <div className={`flex flex-wrap items-center gap-3 ${collapsible ? 'order-3 w-full sm:order-2 sm:w-auto sm:justify-end' : ''}`.trim()}>
-        {canGenerate && (latest ? <Popconfirm title="Se creará una versión nueva y contará como un uso de IA." okText="Regenerar" cancelText="Cancelar" onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
-        {canGenerate && noBrief && <span className="text-sm text-qa-secondary">{briefHint ?? 'Genera el brief del proyecto para habilitar esta acción.'}</span>}
-        {canGenerate && latest && <Button className="!min-h-11" data-tour="sketch-expand" icon={<PlusOutlined />} disabled={expandBlocked} onClick={() => openExpand()}>Añadir pantallas</Button>}
+        {canGenerate && (latest ? <Popconfirm title={t('project.about.sketch.confirm_new_version')} okText={t('project.about.sketch.regenerate_ok')} cancelText={t('common.cancel')} onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
+        {canGenerate && noBrief && <span className="text-sm text-qa-secondary">{briefHint ?? t('project.about.wireframes.brief_needed')}</span>}
+        {canGenerate && latest && <Button className="!min-h-11" data-tour="sketch-expand" icon={<PlusOutlined />} disabled={expandBlocked} onClick={() => openExpand()}>{t('project.about.sketch.add_screens')}</Button>}
         {latest && latestActions.buttons}
       </div>}
     </div>
     <div id={bodyId} hidden={!open} className="mt-3">
-    {canGenerate && latest && atMaxScreens && <Typography.Paragraph className="text-qa-secondary !mb-3 text-sm">Esta versión ya tiene {MAX_SCREENS} pantallas, el máximo. No se pueden añadir más.</Typography.Paragraph>}
+    {canGenerate && latest && atMaxScreens && <Typography.Paragraph className="text-qa-secondary !mb-3 text-sm">{t('project.about.sketch.max_screens', { count: MAX_SCREENS })}</Typography.Paragraph>}
     {latest && latestActions.feedback}
 
     {versions && <ProjectDesignSystemLine tour={canGenerate ? 'sketch-design-system' : undefined} designSystem={projectDesignSystem} onChange={onChangeDesignSystem} />}
     {versions && latest && mismatch && <Alert className="mb-3" type="info" showIcon data-testid="sketch-design-system-mismatch"
-      title={<span className="[overflow-wrap:anywhere]">Esta versión se generó {latest.designSystem ? `con ${versionLibraryName(latest.designSystem)}` : 'sin librería'}. Regenera los bocetos para {projectDesignSystem ? `aplicar ${designSystemLabel(projectDesignSystem)}` : 'quitar la librería'}.</span>}
-      action={canGenerate && <Popconfirm title="Se creará una versión nueva y contará como un uso de IA." okText="Regenerar" cancelText="Cancelar" onConfirm={() => void generate()} disabled={disabled}>
-        <Button className="!min-h-11" size="small" icon={<RobotOutlined />} loading={busy} disabled={disabled}>Regenerar bocetos</Button>
+      title={<span className="[overflow-wrap:anywhere]">{t('project.about.sketch.mismatch', { library: latest.designSystem ? t('project.about.wireframes.with_library', { name: versionLibraryName(latest.designSystem) }) : t('project.about.wireframes.without_library'), action: projectDesignSystem ? t('project.about.sketch.apply_library', { name: designSystemLabel(projectDesignSystem) }) : t('project.about.sketch.remove_library') })}</span>}
+      action={canGenerate && <Popconfirm title={t('project.about.sketch.confirm_new_version')} okText={t('project.about.sketch.regenerate_ok')} cancelText={t('common.cancel')} onConfirm={() => void generate()} disabled={disabled}>
+        <Button className="!min-h-11" size="small" icon={<RobotOutlined />} loading={busy} disabled={disabled}>{t('project.about.sketch.regenerate')}</Button>
       </Popconfirm>} />}
 
     {busy && !expanding && <AiGeneratingBugito mode="sketch-generate" size={120} className="mb-3" />}
     {error && <Alert className="mb-3" type="warning" showIcon title={error}
-      action={needsRetry && <Button className="!min-h-11" size="small" disabled={busy} onClick={() => void generate()}>Reintentar</Button>} />}
+      action={needsRetry && <Button className="!min-h-11" size="small" disabled={busy} onClick={() => void generate()}>{t('project.about.retry')}</Button>} />}
     {loadError && <Alert className="mb-3" type="error" showIcon title={loadError}
-      action={<Button className="!min-h-11" size="small" icon={<ReloadOutlined />} disabled={loading} onClick={() => void refresh()}>Reintentar</Button>} />}
+      action={<Button className="!min-h-11" size="small" icon={<ReloadOutlined />} disabled={loading} onClick={() => void refresh()}>{t('project.about.retry')}</Button>} />}
 
     {!versions ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null)
-      : !latest ? (busy ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Aún no has generado bocetos de pantallas." />)
+      : !latest ? (busy ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('project.about.sketch.empty')} />)
       : <>
         <VersionGallery key={latest.id} version={latest} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />
         {older.length > 0 && <Collapse className="mt-4" items={[{
           key: 'history',
-          label: `Versiones anteriores (${older.length})`,
+          label: t('project.about.sketch.previous_versions', { count: older.length }),
           children: <Collapse accordion items={older.map(version => ({
             key: version.id,
             label: version.designSystem ? `${formatDate(version.createdAt)} · ${designSystemLabel(version.designSystem)}` : formatDate(version.createdAt),
@@ -343,40 +348,40 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
       </>}
     </div>
 
-    <Modal open={expandOpen} title="Añadir pantallas al boceto" onCancel={closeExpand} destroyOnHidden width="min(560px, 96vw)"
+    <Modal open={expandOpen} title={t('project.about.sketch.expand_title')} onCancel={closeExpand} destroyOnHidden width="min(560px, 96vw)"
       closable={!expanding} mask={{ closable: false }} keyboard={!expanding}
       footer={<div className="flex flex-wrap justify-end gap-2">
-        <Button className="!min-h-11" disabled={expanding} onClick={closeExpand}>Cancelar</Button>
-        <Button type="primary" className="!min-h-11" icon={<PlusOutlined />} loading={expanding} onClick={() => void expand()}>Añadir pantallas</Button>
+        <Button className="!min-h-11" disabled={expanding} onClick={closeExpand}>{t('common.cancel')}</Button>
+        <Button type="primary" className="!min-h-11" icon={<PlusOutlined />} loading={expanding} onClick={() => void expand()}>{t('project.about.sketch.add_screens')}</Button>
       </div>}>
       <div className="flex flex-col gap-3">
         <div>
-          <label htmlFor={expandFieldId} className="mb-1 block text-sm font-medium text-qa-text">¿Qué pantalla o módulo quieres añadir?</label>
+          <label htmlFor={expandFieldId} className="mb-1 block text-sm font-medium text-qa-text">{t('project.about.sketch.expand_label')}</label>
           <Input.TextArea id={expandFieldId} autoFocus rows={4} value={expandText} disabled={expanding} onChange={event => setExpandText(event.target.value)}
             status={expandValidation ? 'error' : undefined} aria-invalid={expandValidation ? true : undefined} aria-required
             aria-describedby={`${expandFieldId}-help ${expandFieldId}-count${expandValidation ? ` ${expandFieldId}-error` : ''}`} />
           <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-sm">
-            <span id={`${expandFieldId}-help`} className="min-w-0 flex-1 text-qa-secondary">Describe la pantalla o el módulo con tus palabras. Ejemplos: «Detalle de un caso de prueba», «Módulo de reportes con filtros por fecha».</span>
+            <span id={`${expandFieldId}-help`} className="min-w-0 flex-1 text-qa-secondary">{t('project.about.sketch.expand_help')}</span>
             <span id={`${expandFieldId}-count`} className={expandText.trim().length > EXPAND_MAX ? 'text-qa-danger' : 'text-qa-secondary'}>{expandText.trim().length}/{EXPAND_MAX}</span>
           </div>
           {expandValidation && <span id={`${expandFieldId}-error`} role="alert" className="mt-1 block text-sm text-qa-danger">{expandValidation}</span>}
         </div>
-        {latest?.spec.expansion && <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm [overflow-wrap:anywhere]">Última ampliación: «{clip(latest.spec.expansion.request, SUMMARY_REQUEST_MAX)}»</Typography.Paragraph>}
+        {latest?.spec.expansion && <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm [overflow-wrap:anywhere]">{t('project.about.sketch.last_expansion', { request: clip(latest.spec.expansion.request, SUMMARY_REQUEST_MAX) })}</Typography.Paragraph>}
         {latest?.spec.pending && latest.spec.pending.length > 0 && <div>
-          <Typography.Text className="mb-1 block text-sm font-medium text-qa-text" id={`${expandFieldId}-pending`}>Módulos pendientes</Typography.Text>
+          <Typography.Text className="mb-1 block text-sm font-medium text-qa-text" id={`${expandFieldId}-pending`}>{t('project.about.sketch.pending_modules')}</Typography.Text>
           <div role="group" aria-labelledby={`${expandFieldId}-pending`} className="flex flex-wrap gap-2">
             {latest.spec.pending.map(item => <Button key={item} size="small" className="!h-auto !min-h-11 max-w-full !whitespace-normal [overflow-wrap:anywhere]" disabled={expanding} onClick={() => setExpandText(item.slice(0, EXPAND_MAX))}>{item}</Button>)}
           </div>
         </div>}
-        {latest && mismatch && <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm" data-testid="expand-design-system-note">Las pantallas nuevas mantienen la librería de esta versión ({versionLibraryName(latest.designSystem)}) para que combinen con las actuales.</Typography.Paragraph>}
-        <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm">Las pantallas actuales no cambian. Se crea una versión nueva y cuenta como un uso de IA.</Typography.Paragraph>
+        {latest && mismatch && <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm" data-testid="expand-design-system-note">{t('project.about.sketch.keep_library', { name: versionLibraryName(latest.designSystem) })}</Typography.Paragraph>}
+        <Typography.Paragraph className="text-qa-secondary !mb-0 text-sm">{t('project.about.sketch.current_unchanged')}</Typography.Paragraph>
         {expanding && <AiGeneratingBugito mode="sketch-expand" size={96} />}
         {expandError && <Alert type="error" showIcon title={expandError} />}
       </div>
     </Modal>
 
     <Modal open={Boolean(preview)} onCancel={() => setPreview(null)} footer={null} destroyOnHidden width="min(1200px, 96vw)" title={preview?.title}>
-      {preview && <SketchSvgView node={preview.node} label={`Boceto ampliado: ${preview.title}`} />}
+      {preview && <SketchSvgView node={preview.node} label={t('project.about.sketch.enlarged', { title: preview.title })} />}
     </Modal>
   </section>;
 }

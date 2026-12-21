@@ -1,4 +1,5 @@
 import { useContext, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import DisabledContext from 'antd/es/config-provider/DisabledContext';
 import {
   ApiOutlined,
@@ -30,13 +31,14 @@ export default function ApplicationTypeSelect({
   onChange,
   'aria-labelledby': labelledBy,
 }: ApplicationTypeSelectProps) {
+  const { t } = useTranslation();
   const disabled = useContext(DisabledContext);
   const current = isApplicationType(value) ? value : undefined;
 
   if (disabled) {
     return (
       <span aria-labelledby={labelledBy} className="text-sm text-qa-text">
-        {current ? applicationTypeLabel(current) : 'Sin definir'}
+        {current ? applicationTypeLabel(current) : t('project.about.app_type.undefined')}
       </span>
     );
   }

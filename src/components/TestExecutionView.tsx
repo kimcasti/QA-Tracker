@@ -68,7 +68,8 @@ import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import React, { Suspense, lazy, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
+import { currentLocale, formatDate, formatDateTime, tr } from '../i18n/format';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { useParticipantDirectoryMembers } from '../modules/participant-directory/hooks/useParticipantDirectoryMembers';
 import { ParticipantSelect } from '../modules/participant-directory/components/ParticipantSelect';
@@ -129,10 +130,14 @@ import {
   deriveAutomationStatus,
 } from '../types';
 import {
+  labelAutomationResultStatus,
+  labelAutomationStatus,
   labelEnvironment,
   labelExecutionStatus,
   labelPriority,
+  labelSeverity,
   labelTestResult,
+  labelTestType,
 } from '../i18n/labels';
 import { qaPalette } from '../theme/palette';
 import { softTagStyle } from '../theme/statusStyles';
@@ -177,35 +182,35 @@ const operatingSystemOptions = Object.values(OperatingSystem).map(value => ({
   value,
 }));
 const EXECUTION_RISK_OPTIONS = [
-  { label: 'Cambios en base de datos', value: 'database-changes' },
-  { label: 'Cambios de autenticación', value: 'auth-changes' },
-  { label: 'Integraciones externas', value: 'external-integrations' },
-  { label: 'Cambios UI/UX', value: 'ui-ux-changes' },
-  { label: 'APIs modificadas', value: 'api-changes' },
-  { label: 'Riesgo alto de regresión', value: 'high-regression-risk' },
-  { label: 'Otro', value: 'other' },
+  { get label() { return tr('execution.risk.database'); }, value: 'database-changes' },
+  { get label() { return tr('execution.risk.auth'); }, value: 'auth-changes' },
+  { get label() { return tr('execution.risk.integrations'); }, value: 'external-integrations' },
+  { get label() { return tr('execution.risk.uiux'); }, value: 'ui-ux-changes' },
+  { get label() { return tr('execution.risk.api'); }, value: 'api-changes' },
+  { get label() { return tr('execution.risk.regression'); }, value: 'high-regression-risk' },
+  { get label() { return tr('execution.risk.other'); }, value: 'other' },
 ];
 const EXECUTION_EXIT_CRITERIA_OPTIONS = [
-  { label: '100% de casos ejecutados', value: 'all-executed' },
-  { label: 'Sin bugs críticos', value: 'no-critical-bugs' },
-  { label: 'Sin bloqueos activos', value: 'no-active-blockers' },
-  { label: 'Pass Rate >= 90%', value: 'pass-rate-90' },
-  { label: 'Todos los bugs corregidos', value: 'all-bugs-fixed' },
-  { label: 'Aprobación del Product Owner', value: 'po-approval' },
+  { get label() { return tr('execution.exit.allExecuted'); }, value: 'all-executed' },
+  { get label() { return tr('execution.exit.noCritical'); }, value: 'no-critical-bugs' },
+  { get label() { return tr('execution.exit.noBlockers'); }, value: 'no-active-blockers' },
+  { get label() { return tr('execution.exit.passRate'); }, value: 'pass-rate-90' },
+  { get label() { return tr('execution.exit.bugsFixed'); }, value: 'all-bugs-fixed' },
+  { get label() { return tr('execution.exit.poApproval'); }, value: 'po-approval' },
 ];
 
 const EXPLORATORY_EXIT_CRITERIA_OPTIONS = [
-  { label: 'Exploración documentada en la bitácora', value: 'exploration-documented' },
-  { label: 'Conclusiones registradas', value: 'conclusions-recorded' },
-  { label: 'Pendientes y siguientes pasos identificados', value: 'exploration-pending-reviewed' },
+  { get label() { return tr('execution.exit.explDocumented'); }, value: 'exploration-documented' },
+  { get label() { return tr('execution.exit.explConclusions'); }, value: 'conclusions-recorded' },
+  { get label() { return tr('execution.exit.explPending'); }, value: 'exploration-pending-reviewed' },
 ];
 
-const executionRiskLabelByValue = new Map(
-  EXECUTION_RISK_OPTIONS.map(option => [option.value, option.label] as const),
-);
-const executionExitCriteriaLabelByValue = new Map(
-  [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS].map(option => [option.value, option.label] as const),
-);
+const executionRiskLabelByValue = { get: (value: string) => EXECUTION_RISK_OPTIONS.find(option => option.value === value)?.label };
+  
+
+const executionExitCriteriaLabelByValue = { get: (value: string) => [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS].find(option => option.value === value)?.label };
+  
+
 
 function buildExpectedResultEvidenceTemplate(expectedResult?: string | null) {
   const normalizedExpectedResult = normalizeEvidenceHtml(expectedResult);
@@ -214,9 +219,9 @@ function buildExpectedResultEvidenceTemplate(expectedResult?: string | null) {
   }
 
   return [
-    '<p><strong>Resultado esperado:</strong></p>',
+    `<p><strong>${tr('execution.evidenceTemplate.expected')}</strong></p>`,
     normalizedExpectedResult,
-    '<p><strong>Resultado obtenido:</strong></p>',
+    `<p><strong>${tr('execution.evidenceTemplate.actual')}</strong></p>`,
   ].join('');
 }
 
@@ -267,11 +272,11 @@ type AutomationHistoryRow = {
 };
 
 const scopeAutomationFilterOptions: Array<{ label: string; value: ScopeAutomationFilter }> = [
-  { label: 'Todos los casos', value: 'all' },
-  { label: 'Solo automatizados', value: 'automated' },
+  { get label() { return tr('execution.scopeFilter.all'); }, value: 'all' },
+  { get label() { return tr('execution.scopeFilter.automated'); }, value: 'automated' },
 ];
 const executionAutomationToolFilterOptions = [
-  { label: 'Todas las herramientas', value: 'all' },
+  { get label() { return tr('execution.toolFilter.all'); }, value: 'all' },
   ...ACTIVE_AUTOMATION_TOOLS.map(tool => ({
     label: tool,
     value: tool,
@@ -294,10 +299,10 @@ const AUTOMATION_IMPORT_GUIDES: Record<
   }
 > = {
   playwright: {
-    matchRule:
-      'QA Tracker hace match por automationReference. Recomendado: guardar la ruta del spec o el identificador exacto del caso.',
+    get matchRule() { return (
+      tr('execution.guide.playwright.matchRule')); },
     supportedStatuses: 'passed, failed, skipped',
-    placeholder: 'Pega aquí el JSON del reporter de Playwright',
+    get placeholder() { return tr('execution.guide.playwright.placeholder'); },
     example: `{
   "suites": [
     {
@@ -320,10 +325,10 @@ const AUTOMATION_IMPORT_GUIDES: Record<
 }`,
   },
   cypress: {
-    matchRule:
-      'QA Tracker hace match por automationReference. Recomendado: usar el título del test o la ruta/nombre estable del spec.',
+    get matchRule() { return (
+      tr('execution.guide.cypress.matchRule')); },
     supportedStatuses: 'passed, failed, skipped',
-    placeholder: 'Pega aquí el JSON exportado de Cypress',
+    get placeholder() { return tr('execution.guide.cypress.placeholder'); },
     example: `{
   "results": [
     {
@@ -343,10 +348,10 @@ const AUTOMATION_IMPORT_GUIDES: Record<
 }`,
   },
   postman: {
-    matchRule:
-      'QA Tracker hace match por automationReference. Recomendado: usar item.id, item.name o cursor.ref según tu colección.',
-    supportedStatuses: 'response code 2xx = aprobada, error/assertion = fallida',
-    placeholder: 'Pega aquí el JSON exportado de Postman/Newman',
+    get matchRule() { return (
+      tr('execution.guide.postman.matchRule')); },
+    get supportedStatuses() { return tr('execution.guide.postman.statuses'); },
+    get placeholder() { return tr('execution.guide.postman.placeholder'); },
     example: `{
   "run": {
     "executions": [
@@ -372,11 +377,11 @@ const AUTOMATION_IMPORT_GUIDES: Record<
 }`,
   },
   k6: {
-    matchRule:
-      'QA Tracker hace match por automationReference. Recomendado: usar tags.name, automationReference o group en el script de k6 para identificar cada caso.',
-    supportedStatuses:
-      'http_req_failed > 0 = fallida, checks = 0 = fallida, status 2xx/3xx = aprobada',
-    placeholder: 'Pega aquÃ­ el JSON o JSON Lines exportado de k6',
+    get matchRule() { return (
+      tr('execution.guide.k6.matchRule')); },
+    get supportedStatuses() { return (
+      tr('execution.guide.k6.statuses')); },
+    get placeholder() { return tr('execution.guide.k6.placeholder'); },
     example: `[
   {
     "type": "Point",
@@ -500,45 +505,45 @@ const TEST_TYPE_DEFAULTS: Partial<
     environment: Environment.TEST,
     identifiedRisks: ['ui-ux-changes'],
     exitCriteria: ['all-executed', 'no-critical-bugs'],
-    helperText: 'Pensada para validar flujos funcionales y comportamiento esperado por módulo.',
+    get helperText() { return tr('execution.typeHelper.functional'); },
   },
   [TestType.INTEGRATION]: {
     environment: Environment.TEST,
     identifiedRisks: ['api-changes', 'external-integrations', 'database-changes'],
     exitCriteria: ['all-executed', 'no-critical-bugs', 'no-active-blockers'],
-    helperText: 'Prioriza dependencias entre componentes, servicios y flujos de integración.',
+    get helperText() { return tr('execution.typeHelper.integration'); },
   },
   [TestType.SANITY]: {
     environment: Environment.TEST,
     identifiedRisks: ['high-regression-risk'],
     exitCriteria: ['all-executed', 'no-critical-bugs'],
-    helperText: 'Ideal para una validación rápida después de cambios sensibles o despliegues.',
+    get helperText() { return tr('execution.typeHelper.sanity'); },
   },
   [TestType.REGRESSION]: {
     environment: Environment.TEST,
     identifiedRisks: ['high-regression-risk', 'api-changes', 'database-changes'],
     exitCriteria: ['all-executed', 'no-critical-bugs', 'no-active-blockers', 'pass-rate-90'],
-    helperText:
-      'Pensada para validar funcionalidades marcadas para regresion y proteger flujos sensibles del producto.',
+    get helperText() { return (
+      tr('execution.typeHelper.regression')); },
   },
   [TestType.SMOKE]: {
     environment: Environment.TEST,
     identifiedRisks: ['high-regression-risk', 'external-integrations'],
     exitCriteria: ['all-executed', 'no-critical-bugs'],
-    helperText:
-      'Enfocada en una validación rápida de funcionalidades clave antes de avanzar con más detalle.',
+    get helperText() { return (
+      tr('execution.typeHelper.smoke')); },
   },
   [TestType.EXPLORATORY]: {
     environment: Environment.TEST,
     identifiedRisks: ['ui-ux-changes', 'other'],
     exitCriteria: ['exploration-documented', 'conclusions-recorded'],
-    helperText: 'Útil para descubrir comportamientos no previstos y explorar riesgo residual.',
+    get helperText() { return tr('execution.typeHelper.exploratory'); },
   },
   [TestType.UAT]: {
     environment: Environment.PRODUCTION,
     identifiedRisks: ['external-integrations', 'ui-ux-changes'],
     exitCriteria: ['no-critical-bugs', 'po-approval'],
-    helperText: 'Enfocada en validación de negocio y aprobación final con participantes externos.',
+    get helperText() { return tr('execution.typeHelper.uat'); },
   },
 };
 
@@ -574,18 +579,18 @@ function renderTestTypeTag(
   return (
     <div className="inline-flex items-center gap-1.5">
       {subtle ? (
-        <span className="text-xs font-normal text-qa-secondary">{type || 'Sin tipo'}</span>
+        <span className="text-xs font-normal text-qa-secondary">{type ? labelTestType(type) : tr('execution.common.noType')}</span>
       ) : (
         <Tag className="m-0 text-[11px] font-semibold uppercase" style={getTestTypeTagStyle(type)}>
-          {type || 'Sin tipo'}
+          {type ? labelTestType(type) : tr('execution.common.noType')}
         </Tag>
       )}
       {automationMeta && automationMeta.automatedCount > 0 ? (
         <Tooltip
           title={
             automationMeta.tools.length > 0
-              ? `${automationMeta.automatedCount} caso(s) automatizado(s) - ${automationMeta.tools.join(', ')}`
-              : `${automationMeta.automatedCount} caso(s) automatizado(s)`
+              ? tr('execution.automatedCasesTools', { count: automationMeta.automatedCount, tools: automationMeta.tools.join(', ') })
+              : tr('execution.automatedCases', { count: automationMeta.automatedCount })
           }
         >
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-qa-accent-soft text-qa-primary">
@@ -603,13 +608,13 @@ function compactMenuLabel(label: string) {
 
 function EvidenceRichEditorField(props: React.ComponentProps<typeof EvidenceRichEditor>) {
   return (
-    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">Cargando editor...</div>}>
+    <Suspense fallback={<div className="py-3 text-sm text-qa-secondary">{tr('execution.common.loadingEditor')}</div>}>
       <EvidenceRichEditor {...props} />
     </Suspense>
   );
 }
 
-function formatPublicSessionDate(value?: string | null, fallback = 'No disponible') {
+function formatPublicSessionDate(value?: string | null, fallback = tr('execution.common.notAvailable')) {
   if (!value) return fallback;
 
   const date = new Date(value);
@@ -617,7 +622,7 @@ function formatPublicSessionDate(value?: string | null, fallback = 'No disponibl
     return fallback;
   }
 
-  return new Intl.DateTimeFormat('es-CO', {
+  return new Intl.DateTimeFormat(currentLocale(), {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
@@ -868,8 +873,8 @@ function buildAutomationImportStatusTotals(
   );
 }
 
-function pluralizeAutomationSummaryLabel(count: number, singular: string, plural = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : plural}`;
+function pluralizeAutomationSummaryLabel(count: number, key: string) {
+  return tr(key, { count });
 }
 
 type AutomationSummaryMetric = {
@@ -879,7 +884,7 @@ type AutomationSummaryMetric = {
 
 function renderAutomationSummaryMetrics(metrics: AutomationSummaryMetric[]) {
   if (metrics.length === 0) {
-    return <span className="text-sm text-qa-secondary">Sin novedades</span>;
+    return <span className="text-sm text-qa-secondary">{tr('execution.automationSummary.none')}</span>;
   }
 
   return (
@@ -904,13 +909,13 @@ function buildAutomationImportSummaryMetrics(
     record.matchedCount > 0
       ? {
           toneClassName: 'text-emerald-600',
-          text: pluralizeAutomationSummaryLabel(record.matchedCount, 'vinculado'),
+          text: pluralizeAutomationSummaryLabel(record.matchedCount, 'execution.automationSummary.linked'),
         }
       : null,
     record.unmatchedReportReferenceCount > 0
       ? {
           toneClassName: 'text-qa-primary',
-          text: pluralizeAutomationSummaryLabel(record.unmatchedReportReferenceCount, 'extra'),
+          text: pluralizeAutomationSummaryLabel(record.unmatchedReportReferenceCount, 'execution.automationSummary.extra'),
         }
       : null,
     record.duplicateReferenceCount > 0
@@ -918,8 +923,8 @@ function buildAutomationImportSummaryMetrics(
           toneClassName: 'text-violet-600',
           text: pluralizeAutomationSummaryLabel(
             record.duplicateReferenceCount,
-            'repetida',
-            'repetidas',
+            'execution.automationSummary.repeated',
+            
           ),
         }
       : null,
@@ -935,19 +940,19 @@ function buildAutomationResultSummaryMetrics(
     totals.passed > 0
       ? {
           toneClassName: 'text-emerald-600',
-          text: pluralizeAutomationSummaryLabel(totals.passed, 'aprobada'),
+          text: pluralizeAutomationSummaryLabel(totals.passed, 'execution.automationSummary.passed'),
         }
       : null,
     totals.failed > 0
       ? {
           toneClassName: 'text-rose-600',
-          text: pluralizeAutomationSummaryLabel(totals.failed, 'fallida'),
+          text: pluralizeAutomationSummaryLabel(totals.failed, 'execution.automationSummary.failed'),
         }
       : null,
     totals.skipped > 0
       ? {
           toneClassName: 'text-amber-600',
-          text: `${pluralizeAutomationSummaryLabel(totals.skipped, 'omitida')} (sin resultado nuevo)`,
+          text: tr('execution.automationSummary.skippedNote', { summary: pluralizeAutomationSummaryLabel(totals.skipped, 'execution.automationSummary.skipped') }),
         }
       : null,
   ].filter((metric): metric is AutomationSummaryMetric => metric !== null);
@@ -961,13 +966,13 @@ function renderAutomationHistorySummary(record: AutomationHistoryRow) {
     <div className="flex min-w-0 flex-col gap-1.5 py-1">
       <div className="space-y-0.5">
         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-qa-secondary">
-          Tests ejecutados
+          {tr('execution.automationSummary.testsRun')}
         </div>
         {renderAutomationSummaryMetrics(importMetrics)}
       </div>
       <div className="space-y-0.5">
         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-qa-secondary">
-          Resultados
+          {tr('execution.automationSummary.results')}
         </div>
         {renderAutomationSummaryMetrics(resultMetrics)}
       </div>
@@ -1427,7 +1432,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const handlePublicUatLockError = async (error: unknown) => {
     if (!isPublicUatLockError(error)) return false;
     message.warning(
-      'Esta ejecución tiene una sesión UAT pública activa. La edición interna está bloqueada hasta que la sesión termine.',
+      t('execution.lockedByPublicUat'),
     );
     const runId = activeTestRun?.id;
     if (runId) {
@@ -1501,7 +1506,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('execution.upgradeRequestFailed'),
       );
     }
   };
@@ -1516,7 +1521,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('execution.upgradeRequestFailed'),
       );
     }
   };
@@ -1820,14 +1825,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       }
 
       closeEvidenceModal();
-      message.success('Evidencia guardada correctamente');
+      message.success(t('execution.evidenceSaved'));
     } catch (error) {
       console.error('Error saving evidence:', error);
       if (isPayloadTooLargeError(error)) {
         showPayloadTooLargeMessage();
         return;
       }
-      message.error('Error al guardar la evidencia. Por favor revisa los campos.');
+      message.error(t('execution.evidenceSaveFailed'));
     }
   };
 
@@ -2004,14 +2009,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setExecutionResults(savedRun.results);
       setLastSyncedExecutionResults(savedRun.results);
       setIsReorderModalOpen(false);
-      message.success('El orden de los casos fue actualizado.');
+      message.success(t('execution.orderUpdated'));
     } catch (error) {
       console.error('Failed to save execution order:', error);
       if (await handlePublicUatLockError(error)) return;
       message.error(
         error instanceof Error && error.message
           ? toApiError(error).message
-          : 'No fue posible guardar el orden de los casos.',
+          : t('execution.orderSaveFailed'),
       );
     } finally {
       setIsSavingOrder(false);
@@ -2077,55 +2082,55 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
         if (sameModule) {
           score += 4;
-          reasons.push('pertenece a un módulo seleccionado');
+          reasons.push('execution.reason.selectedModule');
         }
         if (recentChange) {
           score += 4;
-          reasons.push('tuvo un cambio reciente');
+          reasons.push('execution.reason.recentChange');
         }
         if (func.isCore) {
           score += 3;
-          reasons.push('es parte del core');
+          reasons.push('execution.reason.core');
         }
         if (hasHighPriority) {
           score += 2;
-          reasons.push('tiene prioridad alta');
+          reasons.push('execution.reason.highPriority');
         }
         if (hasHighRisk) {
           score += 2;
-          reasons.push('presenta riesgo alto');
+          reasons.push('execution.reason.highRisk');
         }
         if (sharesRoles) {
           score += 1;
-          reasons.push('comparte roles con el flujo seleccionado');
+          reasons.push('execution.reason.sharedRoles');
         }
 
         if (selectedTestType === TestType.SANITY && func.isCore) {
           score += 2;
-          reasons.push('encaja bien para una validación sanity');
+          reasons.push('execution.reason.sanity');
         }
         if (selectedTestType === TestType.INTEGRATION && (hasHighRisk || recentChange)) {
           score += 2;
-          reasons.push('podría impactar integraciones relacionadas');
+          reasons.push('execution.reason.integrations');
         }
         if (selectedTestType === TestType.REGRESSION && func.isRegression) {
           score += 3;
-          reasons.push('esta marcada para regresion');
+          reasons.push('execution.reason.regression');
         }
         if (selectedTestType === TestType.SMOKE && func.isSmoke) {
           score += 3;
-          reasons.push('esta marcada para smoke');
+          reasons.push('execution.reason.smoke');
         }
         if (
           selectedTestType === TestType.EXPLORATORY &&
           (recentChange || hasHighRisk || hasHighPriority)
         ) {
           score += 1;
-          reasons.push('vale la pena explorarlo por su nivel de cambio o riesgo');
+          reasons.push('execution.reason.explore');
         }
         if (selectedTestType === TestType.UAT && (func.isCore || hasHighPriority)) {
           score += 1;
-          reasons.push('podría afectar un flujo relevante para negocio');
+          reasons.push('execution.reason.business');
         }
 
         return {
@@ -2288,26 +2293,26 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const buildRuleBasedSuggestions = () => {
     return ruleBasedSuggestionPool.slice(0, 5).map(item => ({
       functionalityId: item.func.id,
-      reason: item.reasons.slice(0, 2).join(' y '),
+      reason: item.reasons.slice(0, 2).map(reason => tr(reason)).join(tr('execution.reason.and')),
       source: 'rules' as const,
     }));
   };
 
   const handleSuggestWithAI = async () => {
     if (!canUseAi) {
-      message.warning('Las sugerencias con IA están disponibles en el plan Growth.');
+      message.warning(t('execution.aiGrowthOnly'));
       return;
     }
 
     if (!selectedModules.length) {
-      message.warning('Selecciona al menos un módulo antes de pedir sugerencias.');
+      message.warning(t('execution.aiPickModule'));
       return;
     }
 
     if (ruleBasedSuggestionPool.length === 0) {
       setAiSuggestions([]);
       setAiSuggestionMode(null);
-      message.info('No hay candidatas relevantes para sugerir en este momento.');
+      message.info(t('execution.aiNoCandidates'));
       return;
     }
 
@@ -2319,7 +2324,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setAiSuggestions(fallbackSuggestions);
       setAiSuggestionMode('rules');
       message.warning(
-        'No se encontró configuración de proveedor IA. Se muestran sugerencias automáticas basadas en reglas.',
+        t('execution.aiNoProvider'),
       );
       return;
     }
@@ -2353,27 +2358,27 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         setAiSuggestions(fallbackSuggestions);
         setAiSuggestionMode('rules');
         message.info(
-          'La IA no encontro nuevas candidatas claras. Se muestran sugerencias automaticas.',
+          t('execution.aiNoNew'),
         );
         return;
       }
 
       setAiSuggestions(nextSuggestions);
       setAiSuggestionMode('ai');
-      message.success('Sugerencias con IA listas');
+      message.success(t('execution.aiReady'));
     } catch (error) {
       console.error('AI suggestion error:', error);
       const msg = (error instanceof Error ? error.message : (error as any)?.message) || '';
       if (msg === 'AI_PROVIDER_MISSING' || msg === 'GEMINI_API_KEY_MISSING') {
         message.warning(
-          'Configura GEMINI_API_KEY o GROQ_API_KEY en el backend para usar sugerencias con IA.',
+          t('execution.aiConfigureKey'),
         );
       } else if (msg === 'GEMINI_API_KEY_INVALID' || msg === 'GEMINI_API_KEY_LEAKED') {
         message.error(
-          'La configuración actual del proveedor IA no es válida. Se usarán sugerencias automáticas.',
+          t('execution.aiInvalidProvider'),
         );
       } else {
-        message.warning('No fue posible consultar la IA. Se muestran sugerencias automaticas.');
+        message.warning(t('execution.aiFailed'));
       }
 
       setAiSuggestions(fallbackSuggestions);
@@ -2416,7 +2421,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       })
       .catch(error => {
         console.error('Error loading test run detail:', error);
-        message.error('No se pudo abrir la ejecución seleccionada.');
+        message.error(t('execution.openRunFailed'));
       })
       .finally(() => {
         setOpeningRunId(current => (current === record.id ? null : current));
@@ -2448,19 +2453,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       await queryClient.invalidateQueries({ queryKey: ['test-runs', 'summary', projectId] });
       const hasExpired = Boolean(session?.expiresAt && dayjs(session.expiresAt).isBefore(dayjs()));
       if (hasExpired || session?.status === 'expired') {
-        message.warning('El enlace público está vencido. Cambia la fecha de caducidad o reabre la sesión antes de copiarlo.');
+        message.warning(t('execution.uatLinkExpired'));
         return;
       }
       if (!session?.publicUrl) {
-        message.warning('Esta ejecución UAT aún no tiene un enlace público disponible.');
+        message.warning(t('execution.uatLinkMissing'));
         return;
       }
 
       await navigator.clipboard.writeText(session.publicUrl);
-      message.success('Enlace público copiado al portapapeles.');
+      message.success(t('execution.uatLinkCopied'));
     } catch (error) {
       console.error('Error copying public UAT link:', error);
-      message.error('No pudimos obtener el enlace público de esta ejecución UAT.');
+      message.error(t('execution.uatLinkFailed'));
     }
   };
 
@@ -2502,22 +2507,22 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       if (session?.publicUrl) {
         try {
           await navigator.clipboard.writeText(session.publicUrl);
-          message.success('Sesión UAT pública activada y enlace copiado.');
+          message.success(t('execution.uatActivatedCopied'));
         } catch (clipboardError) {
           console.error('Could not copy public UAT link:', clipboardError);
           message.warning(
-            'La sesión UAT pública se activó, pero no pudimos copiar el enlace. Cópialo a mano desde la lista de ejecuciones.',
+            t('execution.uatActivatedNoCopy'),
           );
         }
       } else {
-        message.success('Sesión UAT pública activada correctamente.');
+        message.success(t('execution.uatActivated'));
       }
     } catch (error) {
       console.error('Error activating public UAT session:', error);
       message.error(
         error instanceof Error
           ? toApiError(error).message
-          : 'No fue posible activar la sesión pública para esta ejecución UAT.',
+          : t('execution.uatActivateFailed'),
       );
     }
   };
@@ -2532,7 +2537,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     } catch (error) {
       console.error('Error loading public UAT status:', error);
       setPublicUatStatusInfo(null);
-      message.error('No pudimos consultar el estado de la sesión pública.');
+      message.error(t('execution.uatStatusFailed'));
     } finally {
       setIsLoadingPublicUatStatus(false);
     }
@@ -2545,23 +2550,23 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const confirmDeleteTestRun = (record: TestRun) => {
     Modal.confirm({
-      title: '¿Eliminar la ejecución?',
+      title: t('execution.deleteRunTitle'),
       content: (
         <>
           <p>«{record.title}»</p>
           <p>{buildTestRunDeletionDetail(record.totalResults ?? record.results?.length)}</p>
         </>
       ),
-      okText: 'Eliminar',
+      okText: t('execution.common.delete'),
       okButtonProps: { danger: true },
-      cancelText: 'Cancelar',
+      cancelText: t('execution.common.cancel'),
       onOk: async () => {
         try {
           await deleteTestRun(record.id);
-          message.success('Ejecución eliminada');
+          message.success(t('execution.runDeleted'));
         } catch (error) {
           console.error('Error deleting test run:', error);
-          message.error('No se pudo eliminar la ejecución. Inténtalo de nuevo.');
+          message.error(t('execution.runDeleteFailed'));
         }
       },
     });
@@ -2569,18 +2574,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const handleClosePublicUatSession = (record: TestRun) => {
     Modal.confirm({
-      title: 'Revocar acceso público',
-      content: 'El enlace público dejará de permitir el acceso. Esta acción no finaliza la ejecución ni elimina sus resultados o evidencias.',
-      okText: 'Revocar acceso público',
-      cancelText: 'Cancelar',
+      title: t('execution.revokeTitle'),
+      content: t('execution.revokeBody'),
+      okText: t('execution.revokeTitle'),
+      cancelText: t('execution.common.cancel'),
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           await revokePublicUatSession(record.id);
-          message.success('El acceso público UAT fue revocado correctamente.');
+          message.success(t('execution.revoked'));
         } catch (error) {
           console.error('Error revoking public UAT session:', error);
-          message.error(error instanceof Error ? toApiError(error).message : 'No fue posible revocar el acceso público UAT.');
+          message.error(error instanceof Error ? toApiError(error).message : t('execution.revokeFailed'));
         }
       },
     });
@@ -2652,14 +2657,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setIsSubmittingTestRun(true);
       message.loading({
         key: loadingMessageKey,
-        content: 'Se esta creando la ejecucion de prueba, por favor espere.',
+        content: t('execution.creatingRun'),
         duration: 0,
       });
       if (pendingExploratoryCreationRef.current) {
         const pending = pendingExploratoryCreationRef.current;
         const recovered = await getTestRunById(pending.documentId);
         if (recovered.id !== pending.documentId || recovered.projectId !== pending.projectId || recovered.testType !== TestType.EXPLORATORY) {
-          throw new Error('No se pudo verificar la identidad de la ejecución creada. No vuelvas a crearla.');
+          throw new Error(t('execution.verifyCreatedFailed'));
         }
         pendingExploratoryCreationRef.current = null;
         setPendingExploratoryCreation(null);
@@ -2667,13 +2672,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         setExecutionResults(recovered.results);
         setLastSyncedExecutionResults(recovered.results);
         resetTestRunModal();
-        message.success('Se recuperó la ejecución ya creada, sin generar otra.');
+        message.success(t('execution.recoveredRun'));
         return;
       }
       const values = await form.validateFields();
       if (selectedFuncIds.length === 0 || (values.testType !== TestType.EXPLORATORY && selectedTestCaseCount === 0)) {
         message.destroy(loadingMessageKey);
-        message.error(selectedTestType === TestType.EXPLORATORY ? 'Selecciona al menos una funcionalidad para explorar.' : 'Selecciona al menos un caso compatible con el filtro actual.');
+        message.error(selectedTestType === TestType.EXPLORATORY ? t('execution.selectFunctionality') : t('execution.selectCase'));
         return;
       }
 
@@ -2782,7 +2787,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setLastSyncedExecutionResults(savedRun.results);
       resetTestRunModal();
 
-      message.success('Ejecución de pruebas creada. Iniciando fase de ejecución...');
+      message.success(t('execution.runCreated'));
     } catch (error) {
       const failure = error as { uncertain?: boolean; documentId?: string };
       if (failure?.uncertain && typeof failure.documentId === 'string' && failure.documentId) {
@@ -2794,7 +2799,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       message.error(
         error instanceof Error && error.message
           ? toApiError(error).message
-          : 'No fue posible crear la ejecucion de pruebas.',
+          : t('execution.runCreateFailed'),
       );
     } finally {
       message.destroy(loadingMessageKey);
@@ -2812,7 +2817,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       const values = await form.validateFields();
       message.loading({
         key: loadingMessageKey,
-        content: 'Se estan guardando los cambios de la ejecucion, por favor espere.',
+        content: t('execution.savingRunChanges'),
         duration: 0,
       });
       const updatedRun: TestRun = {
@@ -2853,7 +2858,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       resetTestRunModal();
       message.success({
         key: loadingMessageKey,
-        content: 'Información de la ejecución actualizada',
+        content: t('execution.runInfoUpdated'),
       });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) {
@@ -2871,7 +2876,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         content:
           error instanceof Error && error.message
             ? toApiError(error).message
-            : 'No fue posible actualizar la información de la ejecución.',
+            : t('execution.runInfoUpdateFailed'),
       });
     } finally {
       setIsSubmittingTestRun(false);
@@ -2890,7 +2895,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       if (notExecutedResults.length > 0) {
         message.error(
-          `No puedes finalizar la ejecución mientras existan casos sin ejecutar (${notExecutedResults.length} pendiente${notExecutedResults.length === 1 ? '' : 's'}).`,
+          t('execution.cannotFinishPending', { count: notExecutedResults.length }),
         );
         return;
       }
@@ -2903,7 +2908,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       if (incompleteFailedRecord) {
         message.error(
-          'No puedes finalizar la ejecución mientras exista una prueba fallida sin notas, título del bug o severidad.',
+          t('execution.cannotFinishFailed'),
         );
         openEvidenceModal(incompleteFailedRecord);
         return;
@@ -2915,7 +2920,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         setIsFinalizingExecution(true);
         message.loading({
           key: loadingMessageKey,
-          content: 'Se esta finalizando la ejecucion, por favor espere.',
+          content: t('execution.finishingRun'),
           duration: 0,
         });
       }
@@ -2943,7 +2948,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           blocked: executionResults.filter(result => result.result === TestResult.BLOCKED).length,
         });
       } else {
-        message.success(`Ejecución guardada como ${status}`);
+        message.success(t('execution.runSavedAs', { status: labelExecutionStatus(status, t) }));
       }
       if (isFinalStatus) {
         setActiveTestRun(null);
@@ -2961,8 +2966,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         error instanceof Error && error.message
           ? toApiError(error).message
           : isFinalStatus
-            ? 'No fue posible finalizar la ejecucion.'
-            : 'No fue posible guardar la ejecucion.',
+            ? t('execution.runFinishFailed')
+            : t('execution.runSaveFailed'),
       );
     } finally {
       if (isFinalStatus) {
@@ -2978,20 +2983,20 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         r.result === TestResult.NOT_EXECUTED ? { ...r, result: TestResult.PASSED } : r,
       ),
     );
-    message.success('Todos los casos pendientes marcados como Aprobados');
+    message.success(t('execution.allMarkedPassed'));
   };
 
   const handleImportPlaywrightFile = async (file: File) => {
     try {
       const text = await file.text();
       setPlaywrightImportJson(text);
-      message.success(`Archivo ${labelAutomationImportTool(automationImportTool)} cargado.`);
+      message.success(t('execution.importFileLoaded', { tool: labelAutomationImportTool(automationImportTool) }));
     } catch (importError) {
       console.error(
         `Error reading ${labelAutomationImportTool(automationImportTool)} report:`,
         importError,
       );
-      message.error('No pudimos leer el archivo JSON.');
+      message.error(t('execution.importReadFailed'));
     }
 
     return false;
@@ -2999,7 +3004,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const handleApplyPlaywrightImportStrict = async () => {
     if (!activeTestRun) {
-      message.warning('Primero abre una ejecución activa.');
+      message.warning(t('execution.openActiveFirst'));
       return;
     }
 
@@ -3008,7 +3013,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       const trimmedJson = playwrightImportJson.trim();
       if (!trimmedJson) {
         message.warning(
-          `Pega o carga primero un JSON de ${labelAutomationImportToolPlural(automationImportTool)}.`,
+          t('execution.importPasteFirst', { tool: labelAutomationImportToolPlural(automationImportTool) }),
         );
         return;
       }
@@ -3021,13 +3026,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           `Invalid ${labelAutomationImportToolPlural(automationImportTool)} JSON:`,
           parseError,
         );
-        message.error('El archivo no es un JSON válido.');
+        message.error(t('execution.importInvalidJson'));
         return;
       }
 
       if (reportResults.length === 0) {
         message.warning(
-          `No encontramos resultados válidos en el JSON de ${labelAutomationImportToolPlural(automationImportTool)}.`,
+          t('execution.importNoResults', { tool: labelAutomationImportToolPlural(automationImportTool) }),
         );
         return;
       }
@@ -3157,7 +3162,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       setIsPlaywrightImportModalOpen(false);
       setPlaywrightImportJson('');
       message.success(
-        `Importación completada. ${matchedExecutionCases.length} caso(s) actualizados.`,
+        t('execution.importDone', { count: matchedExecutionCases.length }),
       );
     } catch (importError) {
       console.error(
@@ -3167,8 +3172,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       if (await handlePublicUatLockError(importError)) return;
       message.error(
         importError instanceof Error
-          ? `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}: ${toApiError(importError).message}`
-          : `No pudimos importar el reporte de ${labelAutomationImportToolPlural(automationImportTool)}.`,
+          ? t('execution.importFailedWithMessage', { tool: labelAutomationImportToolPlural(automationImportTool), message: toApiError(importError).message })
+          : t('execution.importFailed', { tool: labelAutomationImportToolPlural(automationImportTool) }),
       );
     } finally {
       setIsImportingPlaywright(false);
@@ -3179,26 +3184,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     if (!activeTestRun) return;
 
     try {
-      const dataToExport = executionResults.map(r => {
-        const tc = testCases.find(t => t.id === r.testCaseId);
-        const func = functionalities.find(f => f.id === r.functionalityId);
-        return {
-          'ID Caso': tc?.id,
-          Módulo: func?.module,
-          Funcionalidad: func?.name,
-          'Título Caso': tc?.title,
-          Tester: activeTestRun.tester || '',
-          'Build Version': activeTestRun.buildVersion || '',
-          Environment: activeTestRun.environment || '',
-          Resultado: r.result,
-          'Bug ID': r.bugId || 'N/A',
-          Severidad: r.severity || 'N/A',
-          Notas: r.notes || '',
-        };
-      });
-
       if (!projectId) {
-        message.warning('No se encontro el proyecto activo para exportar.');
+        message.warning(t('execution.noActiveProject'));
         return;
       }
 
@@ -3213,10 +3200,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             publicUatSession: activeTestRun.publicUatSession,
           }),
       });
-      message.success('PDF exportado correctamente');
+      message.success(t('execution.pdfExported'));
     } catch (error) {
       const exportErrorMessage =
-        error instanceof Error && error.message ? toApiError(error).message : 'Error al exportar el PDF';
+        error instanceof Error && error.message ? toApiError(error).message : t('execution.pdfExportError');
       message.error(exportErrorMessage);
     }
   };
@@ -3227,7 +3214,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       const projectIdForExport = fullRun.projectId || projectId;
 
       if (!projectIdForExport) {
-        message.warning('No se encontro el proyecto activo para exportar.');
+        message.warning(t('execution.noActiveProject'));
         return;
       }
 
@@ -3247,13 +3234,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 publicUatSession: fullRun.publicUatSession,
               }),
       });
-      message.success('PDF exportado correctamente');
+      message.success(t('execution.pdfExported'));
     } catch (error) {
       console.error('Error exporting run pdf:', error);
       message.error(
         error instanceof Error && error.message
           ? toApiError(error).message
-          : 'No fue posible exportar el PDF de esta ejecución.',
+          : t('execution.pdfExportRunFailed'),
       );
     }
   };
@@ -3278,7 +3265,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       });
     } catch (error) {
       console.error('Failed to discard test case from execution:', error);
-      message.error('No fue posible descartar el caso de prueba de esta ejecucion.');
+      message.error(t('execution.discardCaseFailed'));
       return;
     }
 
@@ -3299,7 +3286,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         results: nextResults,
       };
     });
-    message.success('Caso de prueba descartado de esta ejecución.');
+    message.success(t('execution.caseDiscarded'));
   };
 
   // Filters state
@@ -3323,10 +3310,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const nativeTestTypeFilters = useMemo(
     () =>
       Array.from(new Set(testRuns.map(run => run.testType).filter(Boolean))).map(testType => ({
-        text: String(testType),
+        text: labelTestType(testType, t),
         value: String(testType),
       })),
-    [testRuns],
+    [testRuns, t],
   );
 
   const nativeEnvironmentFilters = useMemo(
@@ -3389,13 +3376,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   );
 
   const testRunModalTitle = isEditingRunInfo
-    ? 'Editar planificación de la ejecución'
-    : 'Nueva planificación de pruebas';
+    ? t('execution.plan.editTitle')
+    : t('execution.plan.newTitle');
   const testRunModalPrimaryLabel = isEditingRunInfo
-    ? 'Guardar información'
-    : pendingExploratoryCreation ? 'Verificar ejecución creada' : 'Crear Ejecución de Pruebas';
+    ? t('execution.plan.saveInfo')
+    : pendingExploratoryCreation ? t('execution.plan.verifyCreated') : t('execution.plan.createRun');
 
-  const planningStepLabels = ['General', 'Alcance', 'Riesgos y criterios', 'Ambiente', 'Resumen'];
+  const planningStepLabels = [t('execution.plan.step.general'), t('execution.plan.step.scope'), t('execution.plan.step.risks'), t('execution.plan.step.environment'), t('execution.plan.step.summary')];
   const testRunModalLayout: React.ComponentProps<typeof Modal> = {
     width: '92vw',
     centered: true,
@@ -3422,7 +3409,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     if (step === 1 && !isEditingRunInfo &&
         (selectedModules.length === 0 || selectedFuncIds.length === 0 || (selectedTestType !== TestType.EXPLORATORY && selectedTestCaseCount === 0))) {
       goToPlanningStep(1);
-      message.error(selectedTestType === TestType.EXPLORATORY ? 'Selecciona al menos una funcionalidad para explorar.' : 'Selecciona al menos un caso compatible con el filtro actual.');
+      message.error(selectedTestType === TestType.EXPLORATORY ? t('execution.selectFunctionality') : t('execution.selectCase'));
       return false;
     }
     return true;
@@ -3438,17 +3425,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const testRunModalFooter = (
     <div className="flex flex-wrap justify-end gap-2">
-      <Button onClick={resetTestRunModal} disabled={isSubmittingTestRun}>Cancelar</Button>
+      <Button onClick={resetTestRunModal} disabled={isSubmittingTestRun}>{t('execution.common.cancel')}</Button>
       {planningStep > 0 && (
-        <Button onClick={() => goToPlanningStep(planningStep - 1)} disabled={isSubmittingTestRun}>Anterior</Button>
+        <Button onClick={() => goToPlanningStep(planningStep - 1)} disabled={isSubmittingTestRun}>{t('execution.common.previous')}</Button>
       )}
       {planningStep < planningStepLabels.length - 1 && !pendingExploratoryCreation ? (
         <Button type="primary" disabled={isSubmittingTestRun} onClick={async () => {
           if (await validatePlanningStep(planningStep)) goToPlanningStep(planningStep + 1);
-        }}>Siguiente</Button>
+        }}>{t('execution.common.next')}</Button>
       ) : canRunTests ? (
         <Button type="primary" onClick={() => void submitPlanning()} loading={isSubmittingTestRun} disabled={isSubmittingTestRun}>
-          {isSubmittingTestRun ? (isEditingRunInfo ? 'Guardando información...' : 'Creando ejecución...') : testRunModalPrimaryLabel}
+          {isSubmittingTestRun ? (isEditingRunInfo ? t('execution.plan.savingInfo') : t('execution.plan.creatingRun')) : testRunModalPrimaryLabel}
         </Button>
       ) : null}
     </div>
@@ -3472,8 +3459,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         priority: Priority.MEDIUM,
       }}
     >
-      {pendingExploratoryCreation && <div role="alert" className="mb-4 shrink-0 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">La ejecución {pendingExploratoryCreation.documentId} ya fue creada, pero falta verificar su lectura. Usa «Verificar ejecución creada» para recuperarla sin crear otra. Los cambios del formulario no se reenviarán.</div>}
-      <div ref={planningHeadingRef} tabIndex={-1} aria-label={`Paso ${planningStep + 1}: ${planningStepLabels[planningStep]}`} className="mb-4 shrink-0 overflow-x-auto outline-none">
+      {pendingExploratoryCreation && <div role="alert" className="mb-4 shrink-0 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('execution.plan.pendingCreated', { id: pendingExploratoryCreation.documentId })}</div>}
+      <div ref={planningHeadingRef} tabIndex={-1} aria-label={t('execution.plan.stepAria', { number: planningStep + 1, label: planningStepLabels[planningStep] })} className="mb-4 shrink-0 overflow-x-auto outline-none">
         <Steps
           current={planningStep}
           size="small"
@@ -3486,7 +3473,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         />
         {!isSmUp && (
           <div className="mt-2 text-[11px] text-qa-secondary">
-            Paso {planningStep + 1} de {planningStepLabels.length} · <span className="font-semibold text-qa-text">{planningStepLabels[planningStep]}</span>
+            {t('execution.plan.stepOf', { current: planningStep + 1, total: planningStepLabels.length })} · <span className="font-semibold text-qa-text">{planningStepLabels[planningStep]}</span>
           </div>
         )}
       </div>
@@ -3494,54 +3481,54 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <div hidden={planningStep !== 0}>
         <PlanningSectionCard
           step="1"
-          title="Información general"
-          subtitle="Define el contexto principal de la ejecución antes de entrar al alcance."
+          title={t('execution.plan.general.title')}
+          subtitle={t('execution.plan.general.subtitle')}
         >
           <div className="mb-4 rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
             <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
-              Perfil recomendado
+              {t('execution.plan.recommendedProfile')}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {selectedTestType ? (
                 <Tag className="m-0 rounded-full border-qa-accent/30 bg-qa-accent-soft px-3 py-1 text-[11px] font-semibold text-qa-primary">
-                  {selectedTestType}
+                  {labelTestType(selectedTestType, t)}
                 </Tag>
               ) : null}
               {watchedPriority ? (
                 <Tag className="m-0 rounded-full border-violet-200 bg-violet-50 px-3 py-1 text-[11px] font-semibold text-violet-700">
-                  Prioridad: {labelPriority(watchedPriority, t)}
+                  {t('execution.plan.priorityTag', { value: labelPriority(watchedPriority, t) })}
                 </Tag>
               ) : null}
               {watchedEnvironment ? (
                 <Tag className="m-0 rounded-full border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-                  Ambiente: {labelEnvironment(watchedEnvironment, t)}
+                  {t('execution.plan.environmentTag', { value: labelEnvironment(watchedEnvironment, t) })}
                 </Tag>
               ) : null}
             </div>
             <div className="mt-3 text-sm text-qa-secondary">
               {currentTestTypeDefaults?.helperText ||
-                'Selecciona el tipo de prueba para cargar una guía inicial de riesgos y criterios.'}
+                t('execution.plan.selectTypeHint')}
             </div>
           </div>
 
           <Row gutter={20}>
             <Col span={24}>
-              <Form.Item name="title" label="Título de la ejecución" rules={[{ required: true }]}>
+              <Form.Item name="title" label={t('execution.plan.runTitle')} rules={[{ required: true }]}>
                 <Input
-                  placeholder="Ej: Regresión módulo de pagos - Sprint 25"
+                  placeholder={t('execution.plan.runTitlePlaceholder')}
                   className="h-10 rounded-lg"
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="testType" label="Tipo de prueba" rules={[{ required: true }]}>
+              <Form.Item name="testType" label={t('execution.plan.testType')} rules={[{ required: true }]}>
                 <Select className="h-10 rounded-lg" options={executionTestTypeOptions} disabled={isEditingRunInfo} />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
               <Form.Item
                 name="executionDate"
-                label="Fecha de ejecución"
+                label={t('execution.plan.runDate')}
                 rules={[{ required: true }]}
               >
                 <DatePicker className="h-10 w-full rounded-lg" />
@@ -3550,14 +3537,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             <Col xs={24} sm={12} lg={8}>
               <Form.Item name="sprint" label="Sprint" rules={[{ required: true }]}>
                 <Select
-                  placeholder="Selecciona el sprint"
+                  placeholder={t('execution.plan.selectSprint')}
                   className="h-10 rounded-lg"
                   options={sprintsData.map(s => ({ label: s.name, value: s.name }))}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="priority" label="Prioridad" rules={[{ required: true }]}>
+              <Form.Item name="priority" label={t('execution.plan.priority')} rules={[{ required: true }]}>
                 <Select
                   options={Object.values(Priority).map(v => ({
                     label: labelPriority(v, t),
@@ -3573,31 +3560,31 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   members={participantDirectoryMembers}
                   valueField="fullName"
                   multiple={false}
-                  extraOptions={[{ label: 'Cliente', value: 'Cliente' }]}
-                  placeholder="Selecciona el tester o Cliente"
+                  extraOptions={[{ label: t('execution.plan.client'), value: 'Cliente' }]}
+                  placeholder={t('execution.plan.selectTester')}
                   className="h-10 rounded-lg"
                   loading={isParticipantDirectoryLoading}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="environment" label="Environment" rules={[{ required: true }]}>
+              <Form.Item name="environment" label={t('execution.plan.environment')} rules={[{ required: true }]}>
                 <Select
-                  placeholder="Selecciona el environment"
+                  placeholder={t('execution.plan.selectEnvironment')}
                   className="h-10 rounded-lg"
                   options={[
-                    { label: Environment.TEST, value: Environment.TEST },
-                    { label: Environment.LOCAL, value: Environment.LOCAL },
-                    { label: Environment.PRODUCTION, value: Environment.PRODUCTION },
+                    { label: labelEnvironment(Environment.TEST, t), value: Environment.TEST },
+                    { label: labelEnvironment(Environment.LOCAL, t), value: Environment.LOCAL },
+                    { label: labelEnvironment(Environment.PRODUCTION, t), value: Environment.PRODUCTION },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="description" label="Descripción / objetivo">
+              <Form.Item name="description" label={t('execution.plan.description')}>
                 <VoiceTextArea voiceSessionKey={`${activeTestRun?.id || ""}:${selectedPublicUatRun?.id || ""}:${isModalOpen}:${isPublicUatModalOpen}`}
                   rows={3}
-                  placeholder="Describe qué quieres validar, por qué se ejecuta esta prueba y qué esperas confirmar."
+                  placeholder={t('execution.plan.descriptionPlaceholder')}
                   className="rounded-lg"
                 />
               </Form.Item>
@@ -3609,34 +3596,34 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <div hidden={planningStep !== 1}>
         <PlanningSectionCard
           step="2"
-          title="Alcance de la prueba"
-          subtitle="Selecciona el alcance funcional antes de entrar en detalles del ambiente."
+          title={t('execution.plan.scope.title')}
+          subtitle={t('execution.plan.scope.subtitle')}
         >
           <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
               <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
-                Módulos
+                {t('execution.plan.scope.modules')}
               </div>
               <div className="mt-1 text-2xl font-bold text-qa-text">{selectedModules.length}</div>
             </div>
             <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
               <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
-                Funcionalidades
+                {t('execution.plan.scope.functionalities')}
               </div>
               <div className="mt-1 text-2xl font-bold text-qa-text">{selectedFuncIds.length}</div>
             </div>
 {selectedTestType !== TestType.EXPLORATORY && (            <div className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
               <div className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
-                Casos incluidos
+                {t('execution.plan.scope.includedCases')}
               </div>
               <div className="mt-1 text-2xl font-bold text-qa-text">{displayedTestCaseCount}</div>
             </div>)}
           </div>
 
-          <Form.Item label="Módulos relacionados" required>
+          <Form.Item label={t('execution.plan.scope.relatedModules')} required>
             <Select
               mode="multiple"
-              placeholder="Selecciona uno o más módulos"
+              placeholder={t('execution.plan.scope.selectModules')}
               className="w-full rounded-lg"
               onChange={setSelectedModules}
               value={selectedModules}
@@ -3645,7 +3632,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             />
           </Form.Item>
 
-          {selectedTestType !== TestType.EXPLORATORY && <Form.Item label="Cobertura de automatización">
+          {selectedTestType !== TestType.EXPLORATORY && <Form.Item label={t('execution.plan.scope.automationCoverage')}>
             <Select
               value={scopeAutomationFilter}
               onChange={value => {
@@ -3661,7 +3648,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           </Form.Item>}
 
           {selectedTestType !== TestType.EXPLORATORY && scopeAutomationFilter === 'automated' ? (
-            <Form.Item label="Herramienta de automatizacion">
+            <Form.Item label={t('execution.plan.scope.automationTool')}>
               <Select
                 value={scopeAutomationToolFilter}
                 onChange={value => setScopeAutomationToolFilter(value)}
@@ -3674,17 +3661,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
           {isEditingRunInfo ? (
             <div className="rounded-lg border border-qa-border bg-qa-bg px-4 py-3 text-sm text-qa-secondary">
-              En modo edición solo se actualiza la información general. Los módulos, funcionalidades
-              y resultados actuales se conservan.
+              {t('execution.plan.scope.editMode')}
+
             </div>
           ) : selectedModules.length > 0 ? (
             <div className="mt-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[11px] font-bold uppercase tracking-widest text-qa-secondary">
-                  Funcionalidades seleccionables
+                  {t('execution.plan.scope.selectable')}
                 </span>
                 <Space wrap>
-                  <Tooltip title="Analiza el tipo de prueba, los módulos seleccionados y cambios recientes para sugerir funcionalidades relacionadas.">
+                  <Tooltip title={t('execution.plan.scope.suggestTooltip')}>
                     <Button
                       size="small"
                       icon={<ThunderboltOutlined />}
@@ -3693,7 +3680,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       onClick={() => void handleSuggestWithAI()}
                       className="rounded-full"
                     >
-                      Sugerir con IA
+                      {t('execution.plan.scope.suggestWithAi')}
                     </Button>
                   </Tooltip>
                   <Button
@@ -3705,7 +3692,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     }}
                     className="text-[11px] p-0"
                   >
-                    Seleccionar todas
+                    {t('execution.plan.scope.selectAll')}
                   </Button>
                   <Divider orientation="vertical" />
                   <Button
@@ -3719,7 +3706,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     }}
                     className="text-[11px] p-0"
                   >
-                    Limpiar selección
+                    {t('execution.plan.scope.clearSelection')}
                   </Button>
                 </Space>
               </div>
@@ -3728,11 +3715,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <PlanUpgradeCard
                   className="mb-4"
                   variant="inline-banner"
-                  eyebrow="IA disponible en Growth"
-                  title="Activa sugerencias automáticas para este flujo"
-                  description="Desbloquea recomendaciones inteligentes para esta ejecución sin salir del proyecto."
+                  eyebrow={t('execution.plan.upgrade.eyebrow')}
+                  title={t('execution.plan.upgrade.title')}
+                  description={t('execution.plan.upgrade.description')}
                   ctaHref={aiUpgradeUrl}
-                  ctaText="Probar IA"
+                  ctaText={t('execution.plan.upgrade.cta')}
                   onCtaClick={() => handleUpgradeClick('test-execution-ai-lock')}
                 />
               ) : null}
@@ -3742,54 +3729,54 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 onClose={() => setIsUpgradeModalOpen(false)}
                 organizationName={activeMembership?.organization?.name}
                 currentPlan={effectiveOrganizationPlan}
-                title="Compara planes para priorizar mejor tus ejecuciones"
-                description="Si quieres sumar sugerencias inteligentes, más capacidad y una operación más robusta, aquí puedes revisar el siguiente paso."
+                title={t('execution.plan.upgrade.modalTitle')}
+                description={t('execution.plan.upgrade.modalDescription')}
                 onUpgradeGrowth={() => handleUpgradeClick('test-execution-upgrade-modal-growth')}
                 onContactEnterprise={() => handleEnterpriseClick()}
               />
 
               {shouldShowScopeCoverageNotice ? (
                 <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <div className="font-semibold">Cobertura parcial del alcance seleccionado</div>
+                  <div className="font-semibold">{t('execution.plan.coverage.title')}</div>
                   <div className="mt-1 text-amber-800">
-                    {availableExecutableFunctionalities.length} funcionalidades ya tienen casos
-                    compatibles con el filtro actual y {unavailableFunctionalitiesCount} aún no.
+                    {t('execution.plan.coverage.counts', { available: availableExecutableFunctionalities.length, unavailable: unavailableFunctionalitiesCount })}
+
                   </div>
                   <div className="mt-1 text-xs text-amber-700">
-                    Las funcionalidades sin casos compatibles siguen visibles como referencia, pero
-                    no se pueden seleccionar hasta que exista cobertura alineada con este filtro.
+                    {t('execution.plan.coverage.hint')}
+
                   </div>
                 </div>
               ) : null}
 
               {selectedTestType === TestType.UAT ? (
                 <div className="mb-4 rounded-2xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-primary-deep">
-                  <div className="font-semibold">Ejecución UAT con alcance exclusivo</div>
+                  <div className="font-semibold">{t('execution.plan.uat.title')}</div>
                   <div className="mt-1 text-qa-primary-deep">
-                    Esta ejecución solo incluirá casos de prueba marcados como <strong>UAT</strong>.
+                    <Trans i18nKey="execution.plan.uat.only" components={{ strong: <strong /> }} />
                   </div>
                   <div className="mt-1 text-xs text-qa-primary">
-                    Si una funcionalidad no tiene casos UAT, seguirá visible como referencia pero no
-                    podrá seleccionarse para la ejecución.
+                    {t('execution.plan.uat.hint')}
+
                   </div>
                 </div>
               ) : null}
 
               {selectedTestType === TestType.EXPLORATORY ? (
-                <div className="mb-4 rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900">El alcance se documenta por funcionalidades en una bitácora, sin incluir casos manuales ni automatizados.</div>
+                <div className="mb-4 rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900">{t('execution.plan.exploratoryScope')}</div>
               ) : <div className="mb-4 flex flex-wrap gap-2">
-                <Tag color="blue">Casos incluidos: {displayedTestCaseCount}</Tag>
+                <Tag color="blue">{t('execution.plan.tag.includedCases', { count: displayedTestCaseCount })}</Tag>
                 <Tag color="green">
-                  Funcionalidades ejecutables: {availableExecutableFunctionalities.length}
+                  {t('execution.plan.tag.executableFunctionalities', { count: availableExecutableFunctionalities.length })}
                 </Tag>
                 <Tag color="default">
-                  Filtro activo:{' '}
-                  {scopeAutomationFilterOptions.find(
-                    option => option.value === scopeAutomationFilter,
-                  )?.label || 'Todos los casos'}
+                  {t('execution.plan.tag.activeFilter', { value: scopeAutomationFilterOptions.find(option => option.value === scopeAutomationFilter)?.label || scopeAutomationFilterOptions[0].label })}
+
+
+
                 </Tag>
                 {scopeAutomationFilter === 'automated' && scopeAutomationToolFilter !== 'all' ? (
-                  <Tag color="cyan">Herramienta: {scopeAutomationToolFilter}</Tag>
+                  <Tag color="cyan">{t('execution.plan.tag.tool', { value: scopeAutomationToolFilter })}</Tag>
                 ) : null}
               </div>}
 
@@ -3854,8 +3841,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                           />
                           <span className="text-sm font-bold text-qa-text">{moduleName}</span>
                           <Tag className="m-0 rounded-full border-none bg-qa-bg text-[11px] text-qa-secondary">
-                            {selectedExecutableInModule.length} / {executableFuncIds.length}{' '}
-                            {selectedTestType === TestType.EXPLORATORY ? 'del alcance' : 'ejecutables'}
+                            {t('execution.plan.moduleCount', { selected: selectedExecutableInModule.length, total: executableFuncIds.length, label: selectedTestType === TestType.EXPLORATORY ? t('execution.plan.ofScope') : t('execution.plan.executable') })}
+
                           </Tag>
                         </Space>
                       </div>
@@ -3914,7 +3901,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                         {item.id}
                                         {addedBySuggestionIds.includes(item.id) ? (
                                           <Tag className="ml-2 rounded-full border-none bg-qa-accent-soft text-[10px] text-qa-primary-deep">
-                                            Añadida por sugerencia
+                                            {t('execution.plan.addedBySuggestion')}
                                           </Tag>
                                         ) : null}
                                       </span>
@@ -3925,16 +3912,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                         {item.name}
                                       </span>
                                       <span className="text-[11px] text-qa-secondary">
-                                        {selectedTestType === TestType.EXPLORATORY ? 'Explorar mediante notas y evidencias' : isExecutable
-                                          ? `${selectedCases.length} de ${testCaseCount} caso${testCaseCount === 1 ? '' : 's'} incluido${selectedCases.length === 1 ? '' : 's'}`
-                                          : 'Sin casos compatibles con el filtro actual'}
+                                        {selectedTestType === TestType.EXPLORATORY ? t('execution.plan.exploreVia') : isExecutable
+                                          ? t('execution.plan.casesIncluded', { count: testCaseCount, selected: selectedCases.length })
+                                          : t('execution.plan.noCompatibleCases')}
                                       </span>
                                     </div>
                                   </Checkbox>
                                   {selectedTestType !== TestType.EXPLORATORY && selectedFuncIds.includes(item.id) && isExecutable ? (
                                     <div className="mt-3 space-y-2 border-t border-qa-accent/30 pt-3">
                                       <span className="block text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                                        Casos a ejecutar
+                                        {t('execution.plan.casesToRun')}
                                       </span>
                                       {(filteredTestCasesByFunctionality.get(item.id) || []).map(
                                         testCase => (
@@ -3969,8 +3956,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 })}
                 {Object.keys(groupedFunctionalities).length === 0 && (
                   <div className="rounded-xl border border-dashed border-qa-border bg-qa-bg px-4 py-6 text-center text-sm text-qa-secondary">
-                    No hay funcionalidades compatibles con el tipo de prueba en los módulos
-                    seleccionados.
+                    {t('execution.plan.noCompatibleFunctionalities')}
+
                   </div>
                 )}
               </div>
@@ -3985,18 +3972,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       <div className="flex items-center gap-2">
                         <ThunderboltOutlined className="text-cyan-600" />
                         <span className="font-semibold text-qa-text">
-                          Funcionalidades sugeridas
+                          {t('execution.plan.suggestedFunctionalities')}
                         </span>
                         <Tag
                           className="m-0 rounded-full border-none"
                           color={aiSuggestionMode === 'ai' ? 'blue' : 'gold'}
                         >
-                          {aiSuggestionMode === 'ai' ? 'IA' : 'Reglas'}
+                          {aiSuggestionMode === 'ai' ? t('execution.plan.sourceAi') : t('execution.plan.sourceRules')}
                         </Tag>
                       </div>
                       <Text type="secondary" className="text-xs">
-                        Recomendaciones complementarias para ampliar el alcance de esta ejecución.
-                        Pueden venir de otros módulos, además de los elegidos.
+                        {t('execution.plan.suggestionsHint')}
+
                       </Text>
                     </div>
                     {visibleAiSuggestions.length > 0 && (
@@ -4009,7 +3996,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                           )
                         }
                       >
-                        Agregar sugeridas
+                        {t('execution.plan.addSuggested')}
                       </Button>
                     )}
                   </div>
@@ -4029,10 +4016,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                 {functionality.id} - {functionality.name}
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-qa-secondary">
-                                <span>Módulo: {functionality.module || 'Sin módulo'}</span>
+                                <span>{t('execution.plan.suggestionModule', { name: functionality.module || t('execution.common.noModule') })}</span>
                                 {selectedModules.includes(functionality.module || '') ? null : (
                                   <Tag className="m-0 rounded-full border-none bg-qa-accent-soft text-[10px] text-qa-primary-deep">
-                                    Otro módulo
+                                    {t('execution.plan.otherModule')}
                                   </Tag>
                                 )}
                               </div>
@@ -4042,7 +4029,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                               size="small"
                               onClick={() => addSuggestedFunctionalities([suggestion.functionalityId])}
                             >
-                              Agregar
+                              {t('execution.common.add')}
                             </Button>
                           </div>
                         </div>
@@ -4054,7 +4041,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-qa-border bg-qa-bg px-4 py-4 text-sm text-qa-secondary">
-              Selecciona al menos un módulo para definir el alcance funcional de esta ejecución.
+              {t('execution.plan.selectModuleHint')}
             </div>
           )}
         </PlanningSectionCard>
@@ -4063,19 +4050,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <div hidden={planningStep !== 2}>
           <PlanningSectionCard
             step="3"
-            title="Riesgos y criterios de salida"
-            subtitle="Opcional. Identifica los riesgos y define las condiciones para cerrar esta ejecución."
+            title={t('execution.plan.risks.title')}
+            subtitle={t('execution.plan.risks.subtitle')}
           >
-          <Form.Item name="identifiedRisks" label="Riesgos de esta ejecución">
+          <Form.Item name="identifiedRisks" label={t('execution.plan.risks.risks')}>
             <Select
               mode="multiple"
               allowClear
-              placeholder="Selecciona uno o más riesgos"
+              placeholder={t('execution.plan.risks.select')}
               className="w-full rounded-lg"
               options={EXECUTION_RISK_OPTIONS}
             />
           </Form.Item>
-          <Form.Item name="exitCriteria" label="Checklist de cierre">
+          <Form.Item name="exitCriteria" label={t('execution.plan.risks.checklist')}>
             <Checkbox.Group
               className="grid grid-cols-1 gap-3 md:grid-cols-2"
               options={selectedTestType === TestType.EXPLORATORY ? EXPLORATORY_EXIT_CRITERIA_OPTIONS : EXECUTION_EXIT_CRITERIA_OPTIONS}
@@ -4087,58 +4074,58 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <div hidden={planningStep !== 3}>
         <PlanningSectionCard
           step="4"
-          title="Ambiente de ejecución"
-          subtitle="Documenta el contexto técnico para reproducibilidad y trazabilidad."
+          title={t('execution.plan.env.title')}
+          subtitle={t('execution.plan.env.subtitle')}
         >
           <Row gutter={20}>
             <Col span={24}>
-              <Form.Item name="buildVersion" label="Build version">
-                <Input placeholder="Ej: v1.2.3 (1234)" className="h-10 rounded-lg" />
+              <Form.Item name="buildVersion" label={t('execution.plan.env.buildVersion')}>
+                <Input placeholder={t('execution.plan.env.buildPlaceholder')} className="h-10 rounded-lg" />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="browser" label="Navegador">
+              <Form.Item name="browser" label={t('execution.plan.env.browser')}>
                 <Select
                   allowClear
-                  placeholder="Selecciona navegador"
+                  placeholder={t('execution.plan.env.selectBrowser')}
                   className="h-10 rounded-lg"
                   options={browserOptions}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="deviceType" label="Tipo de dispositivo">
+              <Form.Item name="deviceType" label={t('execution.plan.env.deviceType')}>
                 <Select
                   allowClear
-                  placeholder="Selecciona dispositivo"
+                  placeholder={t('execution.plan.env.selectDevice')}
                   className="h-10 rounded-lg"
                   options={deviceTypeOptions}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="operatingSystem" label="Sistema operativo">
+              <Form.Item name="operatingSystem" label={t('execution.plan.env.os')}>
                 <Select
                   allowClear
-                  placeholder="Selecciona sistema operativo"
+                  placeholder={t('execution.plan.env.selectOs')}
                   className="h-10 rounded-lg"
                   options={operatingSystemOptions}
                 />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="browserVersion" label="Versión del navegador">
-                <Input placeholder="Ej: Chrome 122" className="h-10 rounded-lg" />
+              <Form.Item name="browserVersion" label={t('execution.plan.env.browserVersion')}>
+                <Input placeholder={t('execution.plan.env.chromePlaceholder')} className="h-10 rounded-lg" />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="osVersion" label="Versión del sistema operativo">
-                <Input placeholder="Ej: iOS 17" className="h-10 rounded-lg" />
+              <Form.Item name="osVersion" label={t('execution.plan.env.osVersion')}>
+                <Input placeholder={t('execution.plan.env.iosPlaceholder')} className="h-10 rounded-lg" />
               </Form.Item>
             </Col>
             <Col xs={24} sm={12} lg={8}>
-              <Form.Item name="resolution" label="Resolución de pantalla">
-                <Input placeholder="Ej: 1920x1080" className="h-10 rounded-lg" />
+              <Form.Item name="resolution" label={t('execution.plan.env.resolution')}>
+                <Input placeholder={t('execution.plan.env.resolutionPlaceholder')} className="h-10 rounded-lg" />
               </Form.Item>
             </Col>
           </Row>
@@ -4146,31 +4133,31 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         </div>
 
         <div hidden={planningStep !== 4}>
-          <PlanningSectionCard step="5" title="Resumen" subtitle="Revisa la información antes de confirmar.">
+          <PlanningSectionCard step="5" title={t('execution.plan.step.summary')} subtitle={t('execution.plan.summary.subtitle')}>
             <Form.Item noStyle shouldUpdate>
               {() => {
                 const values = form.getFieldsValue(true);
                 const display = (value: unknown): string => {
-                  if (Array.isArray(value)) return value.length ? value.map(String).join(', ') : 'Sin especificar';
-                  return value === undefined || value === null || String(value).trim() === '' ? 'Sin especificar' : String(value);
+                  if (Array.isArray(value)) return value.length ? value.map(String).join(', ') : t('execution.plan.summary.unspecified');
+                  return value === undefined || value === null || String(value).trim() === '' ? t('execution.plan.summary.unspecified') : String(value);
                 };
                 const optionLabels = (values: string[] | undefined, options: { value: string; label: string }[]) =>
                   (values || []).map(value => options.find(option => option.value === value)?.label || value);
                 const modules = isEditingRunInfo ? activeTestRun?.selectedModules || [] : selectedModules;
                 const functionalityIds = isEditingRunInfo ? activeTestRun?.selectedFunctionalities || [] : selectedFuncIds;
                 const items = [
-                  ['Título', values.title], ['Tipo de prueba', values.testType],
-                  ['Fecha', values.executionDate ? dayjs(values.executionDate).format('DD/MM/YYYY') : undefined],
-                  ['Sprint', values.sprint], ['Prioridad', values.priority ? labelPriority(values.priority, t) : undefined],
-                  ['Tester', values.tester], ['Descripción / objetivo', values.description],
-                  ['Módulos', modules], ['Funcionalidades', functionalityIds.length],
-                  ...(selectedTestType === TestType.EXPLORATORY ? [] : [['Casos incluidos', displayedTestCaseCount]]),
-                  ['Environment', values.environment], ['Build version', values.buildVersion],
-                  ['Navegador', values.browser], ['Tipo de dispositivo', values.deviceType],
-                  ['Sistema operativo', values.operatingSystem], ['Versión del navegador', values.browserVersion],
-                  ['Versión del sistema operativo', values.osVersion], ['Resolución', values.resolution],
-                  ['Riesgos', optionLabels(values.identifiedRisks, EXECUTION_RISK_OPTIONS)],
-                  ['Criterios de salida', optionLabels(values.exitCriteria, [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS])],
+                  [t('execution.plan.summary.title'), values.title], [t('execution.plan.testType'), values.testType ? labelTestType(values.testType, t) : undefined],
+                  [t('execution.plan.summary.date'), values.executionDate ? formatDate(dayjs(values.executionDate).toDate(), 'short') : undefined],
+                  ['Sprint', values.sprint], [t('execution.plan.priority'), values.priority ? labelPriority(values.priority, t) : undefined],
+                  ['Tester', values.tester], [t('execution.plan.description'), values.description],
+                  [t('execution.plan.scope.modules'), modules], [t('execution.plan.scope.functionalities'), functionalityIds.length],
+                  ...(selectedTestType === TestType.EXPLORATORY ? [] : [[t('execution.plan.scope.includedCases'), displayedTestCaseCount]]),
+                  [t('execution.plan.environment'), values.environment ? labelEnvironment(values.environment, t) : undefined], [t('execution.plan.env.buildVersion'), values.buildVersion],
+                  [t('execution.plan.env.browser'), values.browser], [t('execution.plan.env.deviceType'), values.deviceType],
+                  [t('execution.plan.env.os'), values.operatingSystem], [t('execution.plan.env.browserVersion'), values.browserVersion],
+                  [t('execution.plan.env.osVersion'), values.osVersion], [t('execution.plan.summary.resolution'), values.resolution],
+                  [t('execution.plan.summary.risks'), optionLabels(values.identifiedRisks, EXECUTION_RISK_OPTIONS)],
+                  [t('execution.plan.summary.exitCriteria'), optionLabels(values.exitCriteria, [...EXECUTION_EXIT_CRITERIA_OPTIONS, ...EXPLORATORY_EXIT_CRITERIA_OPTIONS])],
                 ];
                 return <Descriptions bordered size="small" column={1} items={items.map(([label, value]) => ({
                   key: String(label), label: String(label), children: <span className="whitespace-pre-wrap break-words">{display(value)}</span>,
@@ -4187,7 +4174,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          NOMBRE DE LA PLANIFICACIÓN
+          {t('execution.table.planName')}
         </span>
       ),
       key: 'testType',
@@ -4229,8 +4216,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             ) : null}
             {record.testType === TestType.UAT ? (
               <div className="min-w-0 space-y-1 break-words text-xs text-qa-secondary" data-testid="uat-access-editing">
-                <div><span className="font-semibold">Acceso público:</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).access}</div>
-                <div><span className="font-semibold">Edición del cliente:</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).editing}</div>
+                <div><span className="font-semibold">{t('execution.uat.publicAccess')}</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).access}</div>
+                <div><span className="font-semibold">{t('execution.uat.clientEditing')}</span>{' '}{describePublicUatSession(record.publicUatSession, record.status).editing}</div>
               </div>
             ) : null}
           </div>
@@ -4240,7 +4227,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          MÓDULOS
+          {t('execution.table.modules')}
         </span>
       ),
       key: 'modules',
@@ -4265,7 +4252,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          TESTER
+          {t('execution.table.tester')}
         </span>
       ),
       dataIndex: 'tester',
@@ -4280,7 +4267,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          ENVIRONMENT
+          {t('execution.table.environment')}
         </span>
       ),
       dataIndex: 'environment',
@@ -4293,7 +4280,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       render: (env: Environment | undefined) =>
         env ? (
           <Tag className="m-0 text-[11px] font-semibold bg-qa-bg border-qa-border text-qa-secondary">
-            {env}
+            {labelEnvironment(env, t)}
           </Tag>
         ) : (
           '—'
@@ -4302,7 +4289,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          PROGRESO / ESTADO
+          {t('execution.table.progressStatus')}
         </span>
       ),
       key: 'status',
@@ -4311,7 +4298,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       filteredValue: tableFilters.status,
       onFilter: (value: boolean | React.Key, record: TestRun) => record.status === String(value),
       render: (_: any, record: TestRun) => {
-        if (record.testType === TestType.EXPLORATORY) return <div><Tag color="cyan">Exploración</Tag><div className="text-xs text-qa-secondary">{record.selectedFunctionalities.length} funcionalidades · {record.status === ExecutionStatus.FINAL ? 'Finalizada' : 'En curso'}</div></div>;
+        if (record.testType === TestType.EXPLORATORY) return <div><Tag color="cyan">{t('execution.table.exploration')}</Tag><div className="text-xs text-qa-secondary">{t('execution.table.explorationSummary', { count: record.selectedFunctionalities.length, status: record.status === ExecutionStatus.FINAL ? t('execution_history.status.final') : t('execution_history.status.in_progress') })}</div></div>;
         const total = record.totalResults ?? record.results.length;
         const executed =
           record.executedResults ??
@@ -4346,19 +4333,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          FECHA DE CREACIÓN
+          {t('execution.table.createdAt')}
         </span>
       ),
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 170,
       render: (date: string | undefined) =>
-        date && dayjs(date).isValid() ? dayjs(date).format('DD/MM/YYYY') : '—',
+        date && dayjs(date).isValid() ? formatDate(dayjs(date).toDate(), 'short') : '—',
     },
     {
       title: (
         <span className="text-[11px] font-bold text-qa-secondary tracking-wider uppercase">
-          ACCIONES
+          {t('execution.table.actions')}
         </span>
       ),
       key: 'actions',
@@ -4375,21 +4362,21 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             icon: hasCompletedOrActivePublicSession ? <CopyOutlined /> : <LinkOutlined />,
             label: compactMenuLabel(
               hasCompletedOrActivePublicSession
-                ? 'Copiar enlace público'
-                : 'Generar enlace público',
+                ? t('execution.uat.copyLink')
+                : t('execution.uat.generateLink'),
             ),
             onClick: () => void handlePrimaryPublicUatAction(record),
           });
 
           if (canManagePublicUat && record.publicUatSession && record.publicUatSession.status !== 'draft') {
-            if (canReopenPublicUatSession(record.publicUatSession)) extraActions.push({ key: 'public-uat-reopen', icon: <ReloadOutlined aria-hidden="true" />, label: compactMenuLabel('Reabrir sesión UAT'), onClick: () => setPublicUatLifecycleTarget({ id: record.id, title: record.title, mode: 'reopen' }) });
-            extraActions.push({ key: 'public-uat-expiration', icon: <CalendarOutlined aria-hidden="true" />, label: compactMenuLabel('Cambiar fecha de caducidad'), onClick: () => setPublicUatLifecycleTarget({ id: record.id, title: record.title, mode: 'expiration' }) });
+            if (canReopenPublicUatSession(record.publicUatSession)) extraActions.push({ key: 'public-uat-reopen', icon: <ReloadOutlined aria-hidden="true" />, label: compactMenuLabel(t('execution.uat.reopenSession')), onClick: () => setPublicUatLifecycleTarget({ id: record.id, title: record.title, mode: 'reopen' }) });
+            extraActions.push({ key: 'public-uat-expiration', icon: <CalendarOutlined aria-hidden="true" />, label: compactMenuLabel(t('execution.uat.changeExpiration')), onClick: () => setPublicUatLifecycleTarget({ id: record.id, title: record.title, mode: 'expiration' }) });
           }
 
           if (canManagePublicUat) extraActions.push({
             key: 'public-uat-status',
             icon: <EyeOutlined />,
-            label: compactMenuLabel('Ver estado de sesión'),
+            label: compactMenuLabel(t('execution.uat.viewSessionStatus')),
             disabled: !hasCompletedOrActivePublicSession && record.publicUatSession?.status !== 'revoked',
             onClick: () => void openPublicUatStatusModal(record),
           });
@@ -4398,7 +4385,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             extraActions.push({
               key: 'public-uat-close',
               icon: <StopOutlined />,
-              label: compactMenuLabel('Revocar acceso público'),
+              label: compactMenuLabel(t('execution.revokeTitle')),
               danger: true,
               onClick: () => void handleClosePublicUatSession(record),
             });
@@ -4408,7 +4395,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             extraActions.push({
               key: 'export-pdf',
               icon: <ExportOutlined />,
-              label: compactMenuLabel('Descargar PDF'),
+              label: compactMenuLabel(t('execution.table.downloadPdf')),
               disabled: !hasCompletedOrActivePublicSession,
               onClick: () => void handleExportPdfForRun(record),
             });
@@ -4419,7 +4406,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           extraActions.push({
             key: 'export-pdf',
             icon: <ExportOutlined />,
-            label: compactMenuLabel('Descargar PDF'),
+            label: compactMenuLabel(t('execution.table.downloadPdf')),
             onClick: () => void handleExportPdfForRun(record),
           });
         }
@@ -4427,7 +4414,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           extraActions.push({
             key: 'send-jira',
             icon: <SendOutlined aria-hidden="true" />,
-            label: compactMenuLabel('Enviar a Jira'),
+            label: compactMenuLabel(t('execution.table.sendToJira')),
             onClick: () => setJiraSendRun(record),
           });
         }
@@ -4436,7 +4423,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           extraActions.push({
             key: 'delete',
             icon: <DeleteOutlined />,
-            label: compactMenuLabel('Eliminar'),
+            label: compactMenuLabel(t('execution.common.delete')),
             danger: true,
             onClick: () => confirmDeleteTestRun(record),
           });
@@ -4451,9 +4438,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         const isDraftForUser = canRunTests && record.status === ExecutionStatus.DRAFT;
         const executionActionLabel = isDraftForUser
           ? executedResults > 0
-            ? 'Continuar ejecución de Prueba'
-            : 'Iniciar ejecución de Prueba'
-          : 'Ver';
+            ? t('execution.table.continueRun')
+            : t('execution.table.startRun')
+          : t('execution.table.view');
 
         return (
           <Space size="small" className="flex-nowrap items-center">
@@ -4471,7 +4458,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </Tooltip>
             {shouldCollapseActions ? (
               <Dropdown trigger={['click']} menu={{ items: extraActions }} placement="bottomRight">
-                <Button icon={<MoreOutlined />} size="small" aria-label="Más acciones" />
+                <Button icon={<MoreOutlined />} size="small" aria-label={t('execution.table.moreActions')} />
               </Dropdown>
             ) : (
               <>
@@ -4479,23 +4466,23 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <Tooltip
                     title={
                       hasCompletedOrActivePublicSession
-                        ? 'Copiar enlace público'
-                        : 'Generar enlace público'
+                        ? t('execution.uat.copyLink')
+                        : t('execution.uat.generateLink')
                     }
                   >
                     <Button
                       icon={hasCompletedOrActivePublicSession ? <CopyOutlined /> : <LinkOutlined />}
-                      aria-label={hasCompletedOrActivePublicSession ? 'Copiar enlace público' : 'Generar enlace público'}
+                      aria-label={hasCompletedOrActivePublicSession ? t('execution.uat.copyLink') : t('execution.uat.generateLink')}
                       size="small"
                       onClick={() => void handlePrimaryPublicUatAction(record)}
                     />
                   </Tooltip>
                 ) : null}
                 {canManagePublicUat && record.testType === TestType.UAT ? (
-                  <Tooltip title="Ver estado de sesión">
+                  <Tooltip title={t('execution.uat.viewSessionStatus')}>
                     <Button
                       icon={<EyeOutlined />}
-                      aria-label="Ver estado de sesión"
+                      aria-label={t('execution.uat.viewSessionStatus')}
                       size="small"
                       disabled={!hasCompletedOrActivePublicSession}
                       onClick={() => void openPublicUatStatusModal(record)}
@@ -4504,10 +4491,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 ) : null}
                 {canManagePublicUat && record.testType === TestType.UAT &&
                 record.publicUatSession?.status === 'active' ? (
-                  <Tooltip title="Revocar acceso público">
+                  <Tooltip title={t('execution.revokeTitle')}>
                     <Button
                       icon={<StopOutlined />}
-                      aria-label="Revocar acceso público"
+                      aria-label={t('execution.revokeTitle')}
                       size="small"
                       danger
                       loading={isRevokingPublicUatSession}
@@ -4516,10 +4503,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   </Tooltip>
                 ) : null}
                 {canExport && record.testType === TestType.UAT ? (
-                  <Tooltip title="Descargar PDF">
+                  <Tooltip title={t('execution.table.downloadPdf')}>
                     <Button
                       icon={<ExportOutlined />}
-                      aria-label="Descargar PDF"
+                      aria-label={t('execution.table.downloadPdf')}
                       size="small"
                       disabled={!hasCompletedOrActivePublicSession}
                       onClick={() => void handleExportPdfForRun(record)}
@@ -4527,30 +4514,30 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   </Tooltip>
                 ) : null}
                 {canExport && record.testType === TestType.EXPLORATORY ? (
-                  <Tooltip title="Descargar PDF">
+                  <Tooltip title={t('execution.table.downloadPdf')}>
                     <Button
                       icon={<ExportOutlined />}
-                      aria-label="Descargar PDF"
+                      aria-label={t('execution.table.downloadPdf')}
                       size="small"
                       onClick={() => void handleExportPdfForRun(record)}
                     />
                   </Tooltip>
                 ) : null}
                 {canRunTests && record.testType === TestType.EXPLORATORY ? (
-                  <Tooltip title="Enviar a Jira">
+                  <Tooltip title={t('execution.table.sendToJira')}>
                     <Button
                       icon={<SendOutlined aria-hidden="true" />}
-                      aria-label="Enviar a Jira"
+                      aria-label={t('execution.table.sendToJira')}
                       size="small"
                       onClick={() => setJiraSendRun(record)}
                     />
                   </Tooltip>
                 ) : null}
                 {canDeleteTestRuns && (
-                  <Tooltip title="Eliminar ejecución">
+                  <Tooltip title={t('execution.table.deleteRun')}>
                     <Button
                       icon={<DeleteOutlined />}
-                      aria-label="Eliminar ejecución"
+                      aria-label={t('execution.table.deleteRun')}
                       size="small"
                       danger
                       onClick={() => confirmDeleteTestRun(record)}
@@ -4648,7 +4635,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
   const leaveExploratoryNotebook = (next: () => void) => {
     if (!hasExploratoryDrafts) return next();
-    Modal.confirm({ title: '¿Salir sin guardar los borradores?', content: 'Las notas guardadas se conservan. Los borradores sin guardar se perderán al salir de la bitácora.', okText: 'Salir sin guardar', okButtonProps: { className: 'en-confirm-primary' }, cancelText: 'Seguir escribiendo', onOk: next });
+    Modal.confirm({ title: t('execution.navGuard.title'), content: t('execution.navGuard.body'), okText: t('execution.navGuard.ok'), okButtonProps: { className: 'en-confirm-primary' }, cancelText: t('execution.navGuard.cancel'), onOk: next });
   };
 
   const jiraSendModal = jiraSendRun ? <ExploratoryJiraSendModal
@@ -4675,7 +4662,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       return saved;
     };
     return <div className="space-y-4 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>Volver</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">Exploratoria</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {activeTestRun.environment}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>{t('execution.common.back')}</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">{t('execution.detail.exploratory')}</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {labelEnvironment(activeTestRun.environment, t)}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
       <Space wrap>
         {canExport && <Button
           icon={<ExportOutlined />}
@@ -4683,18 +4670,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           onClick={async () => {
             if (isExportingExploratoryPdf) return;
             // handleExportPdfForRun re-reads what is saved; drafts stay untouched in the editor.
-            if (hasExploratoryDrafts) message.info('Los borradores sin guardar no se incluyen en el PDF.');
+            if (hasExploratoryDrafts) message.info(t('execution.detail.draftsNotInPdf'));
             setIsExportingExploratoryPdf(true);
             try { await handleExportPdfForRun(activeTestRun); } finally { setIsExportingExploratoryPdf(false); }
           }}
         >
-          Descargar PDF
+          {t('execution.table.downloadPdf')}
         </Button>}
-        {canRunTests && <Button icon={<SendOutlined aria-hidden="true" />} onClick={() => setJiraSendRun(activeTestRun)}>Enviar a Jira</Button>}
-        {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>Editar información</Button>}
+        {canRunTests && <Button icon={<SendOutlined aria-hidden="true" />} onClick={() => setJiraSendRun(activeTestRun)}>{t('execution.table.sendToJira')}</Button>}
+        {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>{t('execution.detail.editInfo')}</Button>}
       </Space></div>
-      {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">Esta ejecución conserva {activeTestRun.results.length} resultados históricos. No se convierten ni se eliminan al usar la bitácora. <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>Ver resultados históricos</Button></div>}
-      <Suspense fallback={<Spin description="Cargando bitácora..." />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
+      {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">{t('execution.detail.legacyResults', { count: activeTestRun.results.length })} <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>{t('execution.detail.viewLegacy')}</Button></div>}
+      <Suspense fallback={<Spin description={t('execution.detail.loadingLog')} />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
       {jiraSendModal}
     </div>;
@@ -4737,19 +4724,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         {
           type: 'group',
           key: 'configuration',
-          label: 'CONFIGURACIÓN',
+          label: t('execution.manage.configuration'),
           children: [
-            { key: 'edit', label: 'Editar información', icon: <EditOutlined />, onClick: openEditTestRunModal },
-            { key: 'reorder', label: 'Ordenar casos', icon: <MenuOutlined />, onClick: openReorderModal },
+            { key: 'edit', label: t('execution.detail.editInfo'), icon: <EditOutlined />, onClick: openEditTestRunModal },
+            { key: 'reorder', label: t('execution.manage.reorder'), icon: <MenuOutlined />, onClick: openReorderModal },
           ],
         },
         { type: 'divider' },
         {
           type: 'group',
           key: 'automation',
-          label: 'AUTOMATIZACIÓN',
+          label: t('execution.manage.automation'),
           children: [
-            { key: 'import', label: 'Importar automatización', icon: <UploadOutlined />, onClick: () => setIsPlaywrightImportModalOpen(true) },
+            { key: 'import', label: t('execution.manage.importAutomation'), icon: <UploadOutlined />, onClick: () => setIsPlaywrightImportModalOpen(true) },
           ],
         },
         { type: 'divider' },
@@ -4760,9 +4747,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       managementItems.push({
         type: 'group',
         key: 'export',
-        label: 'EXPORTACIÓN',
+        label: t('execution.manage.export'),
         children: [
-          { key: 'pdf', label: 'Descargar PDF', icon: <ExportOutlined />, onClick: () => void handleExportReport() },
+          { key: 'pdf', label: t('execution.table.downloadPdf'), icon: <ExportOutlined />, onClick: () => void handleExportReport() },
         ],
       });
     }
@@ -4776,11 +4763,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               onClick={() => { if (showLegacyExploratoryResults) setShowLegacyExploratoryResults(false); else setActiveTestRun(null); }}
               className="w-fit rounded-lg"
             >
-              Volver
+              {t('execution.common.back')}
             </Button>
             <div className="min-w-0 flex-1">
               <Title level={2} className="m-0 font-bold text-qa-text">
-                Ejecución de Pruebas
+                {t('execution.detail.title')}
               </Title>
               <div className="flex items-center gap-2">
                 {readOnlyBadge && (
@@ -4796,16 +4783,16 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </Title>
               </div>
               <Text type="secondary" className="text-xs text-qa-secondary">
-                {formatCompactId(activeTestRun.id)} • {activeTestRun.sprint || 'Sin Sprint'} •{' '}
-                {activeTestRun.tester || 'Sin Tester'}
-                {activeTestRun.environment ? ` • ${activeTestRun.environment}` : ''}
-                {activeTestRun.buildVersion ? ` • Build ${activeTestRun.buildVersion}` : ''}
+                {formatCompactId(activeTestRun.id)} • {activeTestRun.sprint || t('execution.detail.noSprint')} •{' '}
+                {activeTestRun.tester || t('execution.detail.noTester')}
+                {activeTestRun.environment ? ` • ${labelEnvironment(activeTestRun.environment, t)}` : ''}
+                {activeTestRun.buildVersion ? ` • ${t('execution.detail.build', { version: activeTestRun.buildVersion })}` : ''}
               </Text>
               {(activeTestRun.identifiedRisks?.length || activeTestRun.exitCriteria?.length) ? (
                 <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-xs">
                   {activeTestRun.identifiedRisks?.length ? (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 text-qa-secondary">Riesgos:</span>
+                      <span className="shrink-0 text-qa-secondary">{t('execution.detail.risks')}</span>
                       <Tooltip title={activeTestRun.identifiedRisks.map(risk => executionRiskLabelByValue.get(risk) || risk).join(', ')}>
                         <span tabIndex={0} className="max-w-[280px] truncate text-qa-secondary">
                           {activeTestRun.identifiedRisks.map(risk => executionRiskLabelByValue.get(risk) || risk).join(', ')}
@@ -4815,7 +4802,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   ) : null}
                   {activeTestRun.exitCriteria?.length ? (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="shrink-0 text-qa-secondary">Criterios:</span>
+                      <span className="shrink-0 text-qa-secondary">{t('execution.detail.criteria')}</span>
                       <Tooltip title={activeTestRun.exitCriteria.map(criteria => executionExitCriteriaLabelByValue.get(criteria) || criteria).join(', ')}>
                         <span tabIndex={0} className="max-w-[360px] truncate text-qa-secondary">
                           {activeTestRun.exitCriteria.map(criteria => executionExitCriteriaLabelByValue.get(criteria) || criteria).join(', ')}
@@ -4831,19 +4818,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <div className="mt-2 flex flex-wrap gap-2">
                   {activeTestRun.browser && (
                     <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Navegador:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('execution.detail.browser')}</span>{' '}
                       {activeTestRun.browser}
                     </Tag>
                   )}
                   {activeTestRun.deviceType && (
                     <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Dispositivo:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('execution.detail.device')}</span>{' '}
                       {activeTestRun.deviceType}
                     </Tag>
                   )}
                   {activeTestRun.operatingSystem && (
                     <Tag className="m-0 rounded-full border-qa-border bg-qa-bg px-3 py-1 text-qa-secondary">
-                      <span className="font-semibold text-qa-secondary">Sistema operativo:</span>{' '}
+                      <span className="font-semibold text-qa-secondary">{t('execution.detail.os')}</span>{' '}
                       {activeTestRun.operatingSystem}
                     </Tag>
                   )}
@@ -4854,7 +4841,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   <div className="mb-1 flex justify-end">
                     <button
                       type="button"
-                      aria-label="Ocultar alerta de referencias"
+                      aria-label={t('execution.detail.hideReferenceAlert')}
                       className="rounded-full p-1 text-amber-500 transition hover:bg-amber-100 hover:text-amber-700"
                       onClick={() =>
                         setDismissedReferenceAlertRunIds(prev =>
@@ -4865,11 +4852,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       <CloseCircleOutlined className="text-base" />
                     </button>
                   </div>
-                  <div className="font-semibold">Faltan referencias de automatización</div>
+                  <div className="font-semibold">{t('execution.detail.missingReferences')}</div>
                   <div className="mt-1 text-amber-800">
-                    {automatedCasesWithoutReference.length} caso(s) automatizado(s) de esta
-                    ejecución no tienen `Referencia`, así que la herramienta seleccionada no podrá
-                    hacer match con ellos.
+                    <Trans i18nKey="execution.detail.missingReferencesBody" values={{ count: automatedCasesWithoutReference.length }} components={{ code: <code /> }} />
+
+
                   </div>
                 </div>
               )}
@@ -4883,7 +4870,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               classNames={{ root: '[&_.ant-dropdown-menu]:min-w-[280px] [&_.ant-dropdown-menu]:rounded-2xl [&_.ant-dropdown-menu]:p-2 [&_.ant-dropdown-menu-item]:rounded-lg [&_.ant-dropdown-menu-item-group-title]:text-xs [&_.ant-dropdown-menu-item-group-title]:font-semibold' }}
             >
               <Button icon={<ControlOutlined />} className="rounded-lg">
-                Gestionar <DownOutlined className="text-xs" />
+                {t('execution.detail.manage')} <DownOutlined className="text-xs" />
               </Button>
             </Dropdown>
           </Space> : null}
@@ -4896,7 +4883,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <BarChartOutlined className="text-qa-muted text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Total de pruebas
+                  {t('execution.metrics.total')}
                 </div>
               </div>
               <div className="text-2xl font-black text-qa-text">{executionResults.length}</div>
@@ -4907,7 +4894,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CheckCircleOutlined className="text-qa-primary text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Automatizados
+                  {t('execution.metrics.automated')}
                 </div>
               </div>
               <div className="text-2xl font-black text-qa-primary">
@@ -4920,7 +4907,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <ClockCircleOutlined className="text-qa-secondary text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Manuales
+                  {t('execution.metrics.manual')}
                 </div>
               </div>
               <div className="text-2xl font-black text-qa-text">
@@ -4933,7 +4920,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CheckCircleOutlined className="text-emerald-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Aprobadas
+                  {t('execution.metrics.passed')}
                 </div>
               </div>
               <div className="flex items-center justify-center gap-2">
@@ -4953,7 +4940,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <CloseCircleOutlined className="text-rose-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Fallidas
+                  {t('execution.metrics.failed')}
                 </div>
               </div>
               <div className="text-2xl font-black text-rose-600">{failedCount}</div>
@@ -4964,7 +4951,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="mb-1 flex min-h-[42px] flex-col items-center justify-center gap-1">
                 <ClockCircleOutlined className="text-amber-500 text-lg" />
                 <div className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-normal sm:tracking-wide leading-tight text-qa-secondary">
-                  Pendientes
+                  {t('execution.metrics.pending')}
                 </div>
               </div>
               <div className="text-2xl font-black text-amber-600">{notExecutedCount}</div>
@@ -4975,7 +4962,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <Card className="rounded-2xl shadow-sm border-qa-border overflow-hidden">
           <div className="p-4 border-b border-qa-border flex flex-wrap items-end gap-4 bg-white">
             <Input
-              placeholder="Buscar por módulo o funcionalidad..."
+              placeholder={t('execution.filters.search')}
               prefix={<SearchOutlined className="text-qa-muted" />}
               className="rounded-lg h-10 border-qa-border"
               style={{ flex: '1 1 240px', minWidth: 0, maxWidth: 320 }}
@@ -4985,19 +4972,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             <Space size={12} align="end" wrap className="max-w-full [&_.ant-btn]:h-10">
               <div className="flex min-w-0 flex-col gap-1">
                 <label htmlFor="execution-automation-filter" className="text-xs text-qa-secondary">
-                  Automatización
+                  {t('execution.filters.automation')}
                 </label>
                 <Select
                   id="execution-automation-filter"
-                  aria-label="Filtrar por automatización"
+                  aria-label={t('execution.filters.byAutomation')}
                   value={executionAutomationFilter}
                   onChange={setExecutionAutomationFilter}
                   className="!w-full sm:!w-[190px]"
                   style={{ maxWidth: '100%', height: 40 }}
                   options={[
-                    { label: 'Todos', value: 'all' },
-                    { label: 'Automatizados', value: 'automated' },
-                    { label: 'No automatizados', value: 'notAutomated' },
+                    { label: t('execution.filters.all'), value: 'all' },
+                    { label: t('execution.filters.automated'), value: 'automated' },
+                    { label: t('execution.filters.notAutomated'), value: 'notAutomated' },
                   ]}
                 />
               </div>
@@ -5007,7 +4994,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 className="rounded-lg px-6"
                 onClick={() => setExecutionResultFilter('all')}
               >
-                Todos
+                {t('execution.filters.all')}
               </Button>
               <Button
                 type={executionResultFilter === TestResult.FAILED ? 'primary' : 'default'}
@@ -5015,7 +5002,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 className="rounded-lg px-6"
                 onClick={() => setExecutionResultFilter(TestResult.FAILED)}
               >
-                Test fallidos
+                {t('execution.filters.failedTests')}
               </Button>
               <Button
                 type={executionResultFilter === TestResult.NOT_EXECUTED ? 'primary' : 'default'}
@@ -5023,10 +5010,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 className="rounded-lg px-6"
                 onClick={() => setExecutionResultFilter(TestResult.NOT_EXECUTED)}
               >
-                Test pendientes
+                {t('execution.filters.pendingTests')}
               </Button>
               <Button
-                title="Limpiar búsqueda, resultado y automatización"
+                title={t('execution.filters.clearTitle')}
                 disabled={!executionSearchText && executionResultFilter === 'all' && executionAutomationFilter === 'all'}
                 onClick={() => {
                   setExecutionSearchText('');
@@ -5034,7 +5021,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   setExecutionAutomationFilter('all');
                 }}
               >
-                Limpiar filtros
+                {t('execution.filters.clear')}
               </Button>
             </Space>
           </div>
@@ -5048,7 +5035,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    MODULO
+                    {t('execution.cols.module')}
                   </span>
                 ),
                 key: 'module',
@@ -5071,7 +5058,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    FUNCIONALIDAD / CASO
+                    {t('execution.cols.functionalityCase')}
                   </span>
                 ),
                 key: 'case',
@@ -5092,7 +5079,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    AUTOMATIZACIÓN
+                    {t('execution.cols.automation')}
                   </span>
                 ),
                 key: 'automation',
@@ -5107,12 +5094,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         color={getAutomationStatusTagColor(automationStatus)}
                         className="m-0 w-fit"
                       >
-                        {automationStatus}
+                        {labelAutomationStatus(automationStatus, t)}
                       </Tag>
                       {tc?.automationTool ? (
                         <span className="text-[11px] text-qa-secondary">{tc.automationTool}</span>
                       ) : (
-                        <span className="text-[11px] text-qa-secondary">Sin herramienta</span>
+                        <span className="text-[11px] text-qa-secondary">{t('execution.cols.noTool')}</span>
                       )}
                     </div>
                   );
@@ -5121,7 +5108,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    EJECUTADO
+                    {t('execution.cols.executed')}
                   </span>
                 ),
                 key: 'executed',
@@ -5148,7 +5135,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    REGISTRADO
+                    {t('execution.cols.recorded')}
                   </span>
                 ),
                 key: 'date',
@@ -5162,19 +5149,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     return <span className="text-[11px] text-qa-secondary">—</span>;
                   }
                   if (cell.kind === 'unsaved') {
-                    return <span className="text-[11px] text-qa-secondary">Sin guardar</span>;
+                    return <span className="text-[11px] text-qa-secondary">{t('execution.cols.unsaved')}</span>;
                   }
                   if (cell.kind === 'legacy') {
-                    return <span className="text-[11px] text-qa-secondary">Sin registro</span>;
+                    return <span className="text-[11px] text-qa-secondary">{t('execution.cols.noRecord')}</span>;
                   }
                   const executedAt = dayjs(cell.executedAt);
                   return (
                     <Tooltip
-                      title={`${executedAt.format('DD/MM/YYYY HH:mm')}${cell.executedByName ? ` · ${cell.executedByName}` : ''}`}
+                      title={`${formatDateTime(executedAt.toDate(), 'shortTime')}${cell.executedByName ? ` · ${cell.executedByName}` : ''}`}
                     >
                       <div className="flex min-w-0 flex-col text-[11px] text-qa-secondary leading-tight">
-                        <span>{executedAt.format('DD MMM,')}</span>
-                        <span>{executedAt.format('YYYY')}</span>
+                        <span>{formatDate(executedAt.toDate(), 'dayMonth')}</span>
+                        <span>{formatDate(executedAt.toDate(), 'year')}</span>
                         {cell.executedByName ? (
                           <span className="mt-0.5 truncate">{cell.executedByName}</span>
                         ) : null}
@@ -5186,7 +5173,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    RESULTADO
+                    {t('execution.cols.result')}
                   </span>
                 ),
                 key: 'result',
@@ -5241,7 +5228,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         </Tag>
                         {record.severity && (
                           <Tag className="m-0 text-[11px] font-black uppercase bg-qa-primary-deep text-white border-none px-1.5 rounded-sm">
-                            {record.severity}
+                            {labelSeverity(record.severity, t)}
                           </Tag>
                         )}
                       </div>
@@ -5252,7 +5239,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {
                 title: (
                   <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                    EVIDENCIA
+                    {t('execution.cols.evidence')}
                   </span>
                 ),
                 key: 'evidence',
@@ -5266,11 +5253,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   >
                     {record.evidenceImage || record.notes ? (
                       <>
-                        <EyeOutlined /> Ver
+                        <EyeOutlined /> {t('execution.cols.viewEvidence')}
                       </>
                     ) : (
                       <>
-                        <PlusOutlined /> Nota
+                        <PlusOutlined /> {t('execution.cols.addNote')}
                       </>
                     )}
                   </Button>
@@ -5281,7 +5268,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     {
                       title: (
                         <span className="text-[11px] font-bold text-qa-secondary uppercase tracking-widest">
-                          ACCIONES
+                          {t('execution.table.actions')}
                         </span>
                       ),
                       key: 'actions',
@@ -5289,17 +5276,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       align: 'center' as const,
                       render: (_: unknown, record: TestRunResult) => (
                         <Popconfirm
-                          title="Descartar caso de prueba"
-                          description="Este caso se quitará de esta ejecución."
-                          okText="Descartar"
-                          cancelText="Cancelar"
+                          title={t('execution.cols.discardCase')}
+                          description={t('execution.cols.discardCaseHint')}
+                          okText={t('execution.cols.discard')}
+                          cancelText={t('execution.common.cancel')}
                           onConfirm={() => removeTestCase(record.testCaseId)}
                         >
                           <Button
                             type="text"
                             danger
                             icon={<DeleteOutlined />}
-                            aria-label="Descartar caso de prueba"
+                            aria-label={t('execution.cols.discardCase')}
                             className="text-rose-500"
                           />
                         </Popconfirm>
@@ -5313,7 +5300,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               expandIcon: ({ expanded, onExpand, record }) => (
                 <button
                   type="button"
-                  aria-label={expanded ? 'Ocultar detalle del caso' : 'Ver detalle del caso'}
+                  aria-label={expanded ? t('execution.cols.hideCaseDetail') : t('execution.cols.showCaseDetail')}
                   className="flex h-6 w-6 items-center justify-center rounded-full border border-qa-border bg-white text-qa-secondary transition-colors hover:border-qa-accent/30 hover:text-qa-primary"
                   onClick={event => onExpand(record, event)}
                 >
@@ -5332,19 +5319,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 return (
                   <div className="rounded-xl bg-qa-bg p-5">
                     <div className="mb-4">
-                      <Text strong>Descripción:</Text>
+                      <Text strong>{t('execution.cols.descriptionColon')}</Text>
                       {renderRichTextContent(testCase.description)}
                     </div>
                     <div className="mb-4">
-                      <Text strong>Precondiciones:</Text>
+                      <Text strong>{t('execution.cols.preconditionsColon')}</Text>
                       {renderRichTextContent(testCase.preconditions)}
                     </div>
                     <div className="mb-4">
-                      <Text strong>Pasos de Prueba:</Text>
+                      <Text strong>{t('execution.cols.stepsColon')}</Text>
                       {renderRichTextContent(testCase.testSteps)}
                     </div>
                     <div>
-                      <Text strong>Resultado Esperado:</Text>
+                      <Text strong>{t('execution.cols.expectedColon')}</Text>
                       {renderRichTextContent(testCase.expectedResult)}
                     </div>
                   </div>
@@ -5354,7 +5341,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           />
         </Card>
         <Modal
-          title="Ordenar casos de prueba"
+          title={t('execution.reorder.title')}
           open={isReorderModalOpen}
           onCancel={() => {
             if (!isSavingOrder) {
@@ -5372,7 +5359,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               disabled={isSavingOrder}
               onClick={() => setIsReorderModalOpen(false)}
             >
-              Cancelar
+              {t('execution.common.cancel')}
             </Button>,
             <Button
               key="save"
@@ -5380,18 +5367,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               loading={isSavingOrder}
               onClick={() => void handleSaveExecutionOrder()}
             >
-              Guardar orden
+              {t('execution.reorder.save')}
             </Button>,
           ]}
         >
           <Text type="secondary" className="mb-4 block text-sm">
-            Arrastra los casos para definir la secuencia de ejecución. Este mismo orden se usará en
-            el PDF.
+            {t('execution.reorder.hint')}
+
           </Text>
           <List
             className="max-h-[55vh] overflow-y-auto rounded-xl border border-qa-border"
             dataSource={reorderDraft}
-            locale={{ emptyText: 'No hay casos para ordenar.' }}
+            locale={{ emptyText: t('execution.reorder.empty') }}
             renderItem={(result, index) => {
               const testCase = testCaseById.get(result.testCaseId);
               const functionality = functionalityById.get(result.functionalityId);
@@ -5425,11 +5412,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     <MenuOutlined className="shrink-0 text-qa-muted" />
                     <div className="min-w-0">
                       <Text strong className="block truncate text-qa-text">
-                        {testCase?.title || result.testCaseTitle || 'Caso de prueba'}
+                        {testCase?.title || result.testCaseTitle || t('execution.common.testCase')}
                       </Text>
                       <Text type="secondary" className="block truncate text-xs">
-                        {functionality?.module || result.moduleName || 'Sin módulo'} •{' '}
-                        {functionality?.name || result.functionalityName || 'Sin funcionalidad'}
+                        {functionality?.module || result.moduleName || t('execution.common.noModule')} •{' '}
+                        {functionality?.name || result.functionalityName || t('execution.common.noFunctionality')}
                       </Text>
                     </div>
                   </div>
@@ -5461,12 +5448,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               onClick={() => void handleSaveExecution(ExecutionStatus.DRAFT)}
               className="rounded-lg h-10 px-6"
             >
-              Guardar Borrador
+              {t('execution.footer.saveDraft')}
             </Button>
             <Tooltip
               title={
                 notExecutedCount > 0
-                  ? `Debes ejecutar todos los casos antes de finalizar. Quedan ${notExecutedCount} pendiente${notExecutedCount === 1 ? '' : 's'}.`
+                  ? t('execution.footer.finishPending', { count: notExecutedCount })
                   : undefined
               }
             >
@@ -5479,7 +5466,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   loading={isFinalizingExecution}
                   className="rounded-lg h-10 px-8"
                 >
-                  Finalizar Ejecución
+                  {t('execution.footer.finish')}
                 </Button>
               </span>
             </Tooltip>
@@ -5502,8 +5489,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <Spin size="small" />
                 <span className="text-sm font-medium">
                   {isEditingRunInfo
-                    ? 'Se están guardando los cambios de la ejecución, por favor espere.'
-                    : 'Se está creando la ejecución de prueba, por favor espere.'}
+                    ? t('execution.footer.savingChanges')
+                    : t('execution.footer.creating')}
                 </span>
               </div>
             )}
@@ -5513,7 +5500,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
         {/* Evidence Modal */}
         <Modal
-          title={<span className="text-lg font-bold text-qa-text">Evidencia de Ejecución</span>}
+          title={<span className="text-lg font-bold text-qa-text">{t('execution.evidenceModal.title')}</span>}
           open={isEvidenceModalOpen}
           onCancel={restoreEvidenceChanges}
           width={1440}
@@ -5523,7 +5510,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           centered
           footer={[
             <Button key="close" onClick={restoreEvidenceChanges} className="rounded-lg">
-              Cancelar
+              {t('execution.common.cancel')}
             </Button>,
             !isReadOnly && (
               <Button
@@ -5532,7 +5519,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 onClick={handleSaveEvidence}
                 className="rounded-lg"
               >
-                Guardar Evidencia
+                {t('execution.evidenceModal.save')}
               </Button>
             ),
           ]}
@@ -5546,7 +5533,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       type="secondary"
                       className="text-[11px] font-bold uppercase tracking-widest block mb-1"
                     >
-                      Funcionalidad
+                      {t('execution.common.functionality')}
                     </Text>
                     <Text strong className="text-qa-text block mb-2">
                       {activeEvidenceFunctionality.id} - {activeEvidenceFunctionality.name}
@@ -5557,7 +5544,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   type="secondary"
                   className="text-[11px] font-bold uppercase tracking-widest block mb-1"
                 >
-                  Caso
+                  {t('execution.common.case')}
                 </Text>
                 <Text strong className="text-qa-text">
                   {activeEvidenceTestCase?.title}
@@ -5566,10 +5553,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
               <Form form={evidenceForm} layout="vertical">
                 <div className={`execution-evidence-layout${isFailureEvidenceRequired ? ' execution-evidence-layout-split' : ''}`}>
-                <section aria-label="Notas y evidencia" className="execution-evidence-notes">
+                <section aria-label={t('execution.evidenceModal.notesSection')} className="execution-evidence-notes">
                 <Form.Item
                   name="evidence"
-                  label={<span className="font-semibold text-qa-secondary">Notas de Ejecución</span>}
+                  label={<span className="font-semibold text-qa-secondary">{t('execution.evidenceModal.notes')}</span>}
                 >
                   <EvidenceRichEditorField
                     projectId={isEvidenceModalOpen ? projectId : undefined}
@@ -5582,18 +5569,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                       testSteps: activeEvidenceTestCase.testSteps,
                       expectedResult: activeEvidenceTestCase.expectedResult,
                     })}
-                    placeholder="Escribe aquí las notas de la ejecución. Puedes usar emojis, pegar una captura o subir una imagen."
+                    placeholder={t('execution.evidenceModal.notesPlaceholder')}
                     disabled={isReadOnly}
                   />
                 </Form.Item>
                 </section>
                 {isFailureEvidenceRequired && (
-                  <section aria-label="Reporte de Bug"
+                  <section aria-label={t('execution.evidenceModal.bugReport')}
                     className="execution-evidence-bug">
                       <h3 className="mb-4 flex items-center gap-2 text-xs font-bold text-qa-secondary uppercase tracking-widest">
-                        <span>Reporte de Bug</span>
+                        <span>{t('execution.evidenceModal.bugReport')}</span>
                         <Tooltip
-                          title="Al registrar un bug desde una prueba fallida, se creará o actualizará automáticamente en el Historial de Bugs con estado inicial Pendiente."
+                          title={t('execution.evidenceModal.bugTooltip')}
                           placement="top"
                           trigger={['hover', 'focus', 'click']}
                         >
@@ -5601,7 +5588,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                             type="text"
                             size="small"
                             shape="circle"
-                            aria-label="Información sobre el registro de bugs"
+                            aria-label={t('execution.evidenceModal.bugInfo')}
                             icon={<InfoCircleOutlined />}
                             className="!text-qa-muted hover:!text-qa-primary"
                           />
@@ -5611,11 +5598,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     <Form.Item
                       name="bugTitle"
                       required
-                      label={<span className="font-semibold text-qa-secondary">Título del Bug</span>}
-                      rules={[{ required: true, whitespace: true, max: 255, message: 'El título del bug es obligatorio y admite hasta 255 caracteres.' }]}
+                      label={<span className="font-semibold text-qa-secondary">{t('execution.evidenceModal.bugTitle')}</span>}
+                      rules={[{ required: true, whitespace: true, max: 255, message: t('execution.evidenceModal.bugTitleRequired') }]}
                     >
                       <Input
-                        placeholder="Resume el error detectado"
+                        placeholder={t('execution.evidenceModal.bugTitlePlaceholder')}
                         disabled={isReadOnly}
                         className="rounded-lg border-qa-border"
                       />
@@ -5623,19 +5610,19 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
                     <Form.Item
                       name="severity"
-                      label={<span className="font-semibold text-qa-secondary">Severidad</span>}
+                      label={<span className="font-semibold text-qa-secondary">{t('execution.evidenceModal.severity')}</span>}
                     >
                       <Select
                         className="w-full rounded-lg"
-                        placeholder="Seleccionar"
+                        placeholder={t('execution.common.select')}
                         disabled={isReadOnly}
-                        options={Object.values(Severity).map(s => ({ label: s, value: s }))}
+                        options={Object.values(Severity).map(s => ({ label: labelSeverity(s, t), value: s }))}
                       />
                     </Form.Item>
 
                     <Form.Item
                       name="bugLink"
-                      label={<span className="font-semibold text-qa-secondary">Link al Bug</span>}
+                      label={<span className="font-semibold text-qa-secondary">{t('execution.evidenceModal.bugLink')}</span>}
                     >
                       <Input
                         placeholder="https://jira.atlassian.net/browse/..."
@@ -5674,15 +5661,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         </Modal>
 
         <Modal
-          title={`Importar resultados de ${labelAutomationImportTool(automationImportTool)}`}
+          title={t('execution.importModal.title', { tool: labelAutomationImportTool(automationImportTool) })}
           open={isPlaywrightImportModalOpen}
           onCancel={() => {
             if (isImportingPlaywright) return;
             setIsPlaywrightImportModalOpen(false);
           }}
           onOk={() => void handleApplyPlaywrightImportStrict()}
-          okText="Aplicar resultados"
-          cancelText="Cancelar"
+          okText={t('execution.importModal.apply')}
+          cancelText={t('execution.common.cancel')}
           confirmLoading={isImportingPlaywright}
           destroyOnHidden
         >
@@ -5693,7 +5680,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <div className="space-y-4">
                 <div>
                   <Text type="secondary" className="mb-2 block text-xs uppercase tracking-wide">
-                    Herramienta
+                    {t('execution.importModal.tool')}
                   </Text>
                   <Select
                     className="w-full"
@@ -5703,18 +5690,18 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   />
                 </div>
                 <div className="rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
-                  QA Tracker hará match solo por `automationReference` para evitar falsos positivos.
+                  {t('execution.importModal.matchNote')}
                 </div>
                 <div className="rounded-xl border border-qa-border bg-white px-4 py-3 text-sm text-qa-secondary">
                   {importGuide.matchRule}
                 </div>
                 <details className="rounded-xl border border-qa-border bg-qa-bg px-4 py-3">
                   <summary className="cursor-pointer list-none text-sm font-medium text-qa-text">
-                    Ver estructura esperada del JSON
+                    {t('execution.importModal.viewStructure')}
                   </summary>
                   <div className="mt-3 space-y-3">
                     <div className="text-xs text-qa-secondary">
-                      <span className="font-semibold text-qa-text">Estados interpretados:</span>{' '}
+                      <span className="font-semibold text-qa-text">{t('execution.importModal.statuses')}</span>{' '}
                       {importGuide.supportedStatuses}
                     </div>
                     <div className="flex justify-end">
@@ -5723,11 +5710,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         icon={<CopyOutlined />}
                         onClick={() => {
                           void navigator.clipboard.writeText(importGuide.example).then(() => {
-                            message.success('Ejemplo copiado.');
+                            message.success(t('execution.importModal.exampleCopied'));
                           });
                         }}
                       >
-                        Copiar ejemplo
+                        {t('execution.importModal.copyExample')}
                       </Button>
                     </div>
                     <pre className="overflow-x-auto rounded-xl bg-qa-primary-deep/95 p-3 text-xs text-white">
@@ -5740,7 +5727,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   beforeUpload={handleImportPlaywrightFile}
                   showUploadList={false}
                 >
-                  <Button icon={<UploadOutlined />}>Cargar JSON</Button>
+                  <Button icon={<UploadOutlined />}>{t('execution.importModal.loadJson')}</Button>
                 </Upload>
                 <Input.TextArea
                   rows={10}
@@ -5756,14 +5743,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         <Modal
           title={
             playwrightImportSummary && playwrightImportSummary.matchedExecutionCases.length === 0
-              ? 'Importación sin coincidencias'
-              : `Resumen de importación ${labelAutomationImportTool(automationImportTool)}`
+              ? t('execution.importSummary.noMatches')
+              : t('execution.importSummary.title', { tool: labelAutomationImportTool(automationImportTool) })
           }
           open={Boolean(playwrightImportSummary)}
           onCancel={() => setPlaywrightImportSummary(null)}
           footer={[
             <Button key="close" type="primary" onClick={() => setPlaywrightImportSummary(null)}>
-              Cerrar
+              {t('execution.common.close')}
             </Button>,
           ]}
           width={760}
@@ -5775,13 +5762,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 <Alert
                   type="warning"
                   showIcon
-                  title="Ninguna referencia del reporte coincide con los casos de esta ejecución. No se actualizó ningún resultado."
+                  title={t('execution.importSummary.noMatchWarning')}
                 />
               )}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
                 <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                    Match
+                    {t('execution.importSummary.match')}
                   </div>
                   <div className="mt-1 text-2xl font-bold text-emerald-800">
                     {playwrightImportSummary.matchedExecutionCases.length}
@@ -5789,7 +5776,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
                 <div className="rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-                    Sin referencia
+                    {t('execution.importSummary.noReference')}
                   </div>
                   <div className="mt-1 text-2xl font-bold text-amber-800">
                     {playwrightImportSummary.missingReferenceCases.length}
@@ -5797,7 +5784,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
                 <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
-                    Casos sin match
+                    {t('execution.importSummary.unmatchedCases')}
                   </div>
                   <div className="mt-1 text-2xl font-bold text-rose-800">
                     {playwrightImportSummary.unmatchedExecutionCases.length}
@@ -5805,7 +5792,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
                 <div className="rounded-2xl border border-qa-border bg-qa-bg px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                    Referencias extra
+                    {t('execution.importSummary.extraReferences')}
                   </div>
                   <div className="mt-1 text-2xl font-bold text-qa-text">
                     {playwrightImportSummary.unmatchedReportReferences.length}
@@ -5813,7 +5800,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                 </div>
                 <div className="rounded-2xl border border-violet-100 bg-violet-50 px-4 py-3">
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
-                    Repetidas
+                    {t('execution.importSummary.repeated')}
                   </div>
                   <div className="mt-1 text-2xl font-bold text-violet-800">
                     {playwrightImportSummary.duplicateReportReferences.length}
@@ -5824,14 +5811,14 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.matchedExecutionCases.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Casos actualizados
+                    {t('execution.importSummary.updatedCases')}
                   </div>
                   {playwrightImportSummary.matchedExecutionCases.some(
                     item => item.status === AutomationResultStatus.SKIPPED,
                   ) ? (
                     <div className="mb-2 text-xs text-qa-secondary">
-                      Los casos omitidos quedan como No ejecutado; si ya tenían un resultado, se
-                      conserva.
+                      {t('execution.importSummary.skippedNote')}
+
                     </div>
                   ) : null}
                   <List
@@ -5846,7 +5833,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                             <span className="ml-2 text-xs text-qa-secondary">{item.reference}</span>
                           </span>
                           <Tag color="green" className="m-0 w-fit">
-                            {item.status}
+                            {labelAutomationResultStatus(item.status, t)}
                           </Tag>
                         </div>
                       </List.Item>
@@ -5858,7 +5845,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.missingReferenceCases.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Casos automatizados sin referencia
+                    {t('execution.importSummary.automatedNoRef')}
                   </div>
                   <List
                     size="small"
@@ -5872,8 +5859,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.unmatchedExecutionCases.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Casos de la ejecución sin match en{' '}
-                    {labelAutomationImportTool(automationImportTool)}
+                    {t('execution.importSummary.unmatchedIn', { tool: labelAutomationImportTool(automationImportTool) })}
+
                   </div>
                   <List
                     size="small"
@@ -5892,7 +5879,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.unmatchedReportReferences.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Referencias del JSON sin caso asociado
+                    {t('execution.importSummary.jsonNoCase')}
                   </div>
                   <List
                     size="small"
@@ -5906,10 +5893,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               {playwrightImportSummary.duplicateReportReferences.length > 0 && (
                 <div>
                   <div className="mb-2 text-sm font-semibold text-qa-text">
-                    Referencias repetidas en el reporte
+                    {t('execution.importSummary.repeatedInReport')}
                   </div>
                   <div className="mb-2 text-xs text-qa-secondary">
-                    Estas referencias aparecen en más de un resultado. Para cada caso se usó el primero.
+                    {t('execution.importSummary.repeatedHint')}
                   </div>
                   <List
                     size="small"
@@ -5939,12 +5926,12 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       <div className="flex flex-wrap justify-between items-start gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="m-0 font-bold text-qa-text">
-            Planificación y Ejecución de Pruebas
+            {t('execution.page.title')}
           </Title>
           <Text type="secondary" className="text-qa-secondary">
             {canRunTests
-              ? 'Planifica el alcance de las pruebas, crea ejecuciones y monitorea sus resultados.'
-              : 'Consulta las ejecuciones del equipo y el avance de sus resultados.'}
+              ? t('execution.page.subtitleCanRun')
+              : t('execution.page.subtitleReadOnly')}
           </Text>
         </div>
         {canRunTests ? (
@@ -5954,7 +5941,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             onClick={openCreateTestRunModal}
             className="rounded-lg h-10 px-6"
           >
-            Nueva planificación
+            {t('execution.page.newPlanning')}
           </Button>
         ) : null}
       </div>
@@ -5964,8 +5951,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           <Button
             type="text"
             icon={<CloseOutlined />}
-            aria-label="Cerrar aviso de planificación"
-            title="Cerrar aviso"
+            aria-label={t('execution.page.closeNoticeAria')}
+            title={t('execution.page.closeNotice')}
             onClick={() => setIsPlanningNoticeVisible(false)}
             className="!absolute right-2 top-2"
           />
@@ -5975,13 +5962,13 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-qa-text">
-                Planifica antes de ejecutar
+                {t('execution.page.noticeTitle')}
               </div>
               <div className="mt-1 text-sm text-qa-secondary">
-                Selecciona los módulos impactados, identifica las funcionalidades aplicables y elige
-                los casos de prueba que formarán parte de la validación.
+                {t('execution.page.noticeBody1')}
+
                 <br />
-                Cuando la planificación esté lista, podrás registrar los resultados de la ejecución.
+                {t('execution.page.noticeBody2')}
               </div>
             </div>
           </div>
@@ -5993,7 +5980,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         items={[
           {
             key: 'executions',
-            label: 'Historial de Ejecuciones',
+            label: t('execution.page.tabRuns'),
             children: (
               <div className="space-y-6">
                 <Card
@@ -6001,10 +5988,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                   title={
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 flex-col gap-1 max-sm:whitespace-normal">
-                        <span className="text-qa-text font-bold">Historial de Ejecuciones</span>
+                        <span className="text-qa-text font-bold">{t('execution.page.tabRuns')}</span>
                         <span className="text-xs text-qa-secondary">
-                          Usa los filtros nativos de la tabla en estado, tipo de prueba y
-                          environment.
+                          {t('execution.page.runsHint')}
+
                         </span>
                       </div>
                       <Button
@@ -6012,7 +5999,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         disabled={!hasActiveNativeTableFilters}
                         className="self-start rounded-lg h-9 px-4 text-qa-secondary sm:self-auto"
                       >
-                        Limpiar filtros tabla
+                        {t('execution.page.clearTableFilters')}
                       </Button>
                     </div>
                   }
@@ -6045,17 +6032,17 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           },
           {
             key: 'automation-history',
-            label: 'Historial de Automatización',
+            label: t('execution.page.tabAutomation'),
             children: (
               <div className="space-y-6">
                 <Card
                   className="rounded-2xl shadow-sm border-qa-border"
                   title={
                     <div className="flex flex-col gap-1 max-sm:whitespace-normal">
-                      <span className="text-qa-text font-bold">Historial de Automatización</span>
+                      <span className="text-qa-text font-bold">{t('execution.page.tabAutomation')}</span>
                       <span className="text-xs text-qa-secondary">
-                        Registro de importaciones automáticas por ejecución, herramienta y match
-                        aplicado.
+                        {t('execution.page.automationHint')}
+
                       </span>
                     </div>
                   }
@@ -6067,11 +6054,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                     dataSource={automationHistoryRows}
                     locale={{
                       emptyText:
-                        'Aún no hay importaciones automáticas registradas en este proyecto.',
+                        t('execution.autoHistory.empty'),
                     }}
                     columns={[
                       {
-                        title: 'Ejecución',
+                        title: t('execution.autoHistory.run'),
                         key: 'runTitle',
                         render: (_, record: AutomationHistoryRow) => (
                           <div className="flex flex-col gap-1">
@@ -6084,27 +6071,27 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         ),
                       },
                       {
-                        title: 'Herramienta',
+                        title: t('execution.importModal.tool'),
                         dataIndex: 'tool',
                         key: 'tool',
                         width: 140,
                         render: (tool: AutomationTool) => <Tag color="blue">{tool}</Tag>,
                       },
                       {
-                        title: 'Fecha de ejecución',
+                        title: t('execution.plan.runDate'),
                         dataIndex: 'importedAt',
                         key: 'importedAt',
                         width: 170,
-                        render: (value: string) => dayjs(value).format('DD/MM/YYYY HH:mm'),
+                        render: (value: string) => formatDateTime(dayjs(value).toDate(), 'shortTime'),
                       },
                       {
-                        title: 'Resumen',
+                        title: t('execution.plan.step.summary'),
                         key: 'summary',
                         render: (_, record: AutomationHistoryRow) =>
                           renderAutomationHistorySummary(record),
                       },
                       {
-                        title: 'Acción',
+                        title: t('execution.autoHistory.action'),
                         key: 'action',
                         width: 120,
                         render: (_, record: AutomationHistoryRow) => {
@@ -6121,7 +6108,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                 }
                               }}
                             >
-                              Ver
+                              {t('execution.table.view')}
                             </Button>
                           );
                         },
@@ -6133,7 +6120,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                         <div className="space-y-3 rounded-xl bg-qa-bg p-4">
                           {renderAutomationHistorySummary(record)}
                           <div className="text-sm font-semibold text-qa-text">
-                            Casos actualizados en esta importación
+                            {t('execution.autoHistory.updatedCases')}
                           </div>
                           <List
                             size="small"
@@ -6149,9 +6136,9 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     <div className="flex flex-wrap gap-2">
                                       <Tag color="default">{item.reference}</Tag>
                                       {item.bugId ? (
-                                        <Tag color="red">Bug: {item.bugId}</Tag>
+                                        <Tag color="red">{t('execution.autoHistory.bug', { id: item.bugId })}</Tag>
                                       ) : item.status === AutomationResultStatus.FAILED ? (
-                                        <Tag color="warning">Bug sin registrar</Tag>
+                                        <Tag color="warning">{t('execution.autoHistory.bugNotLogged')}</Tag>
                                       ) : null}
                                     </div>
                                   </div>
@@ -6167,7 +6154,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
                                     }
                                     className="m-0 w-fit"
                                   >
-                                    {item.status}
+                                    {labelAutomationResultStatus(item.status, t)}
                                   </Tag>
                                 </div>
                               </List.Item>
@@ -6183,7 +6170,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           },
           {
             key: 'bugs',
-            label: 'Historial de Bugs',
+            label: t('execution.page.tabBugs'),
             children: <BugHistoryView projectId={projectId} />,
           },
         ]}
@@ -6191,53 +6178,53 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       {publicUatLifecycleTarget && <PublicUatLifecycleDialog key={publicUatLifecycleTarget.id + publicUatLifecycleTarget.mode} projectId={projectId} target={publicUatLifecycleTarget} onClose={() => setPublicUatLifecycleTarget(null)} />}
       <Modal
-        title={<span className="text-lg font-bold text-qa-text">Generar enlace público UAT</span>}
+        title={<span className="text-lg font-bold text-qa-text">{t('execution.uatModal.title')}</span>}
         open={isPublicUatModalOpen}
         onCancel={closePublicUatActivationModal}
         confirmLoading={isActivatingPublicUatSession}
         onOk={() => void handleSubmitPublicUatActivation()}
-        okText="Activar y copiar enlace"
-        cancelText="Cancelar"
+        okText={t('execution.uatModal.ok')}
+        cancelText={t('execution.common.cancel')}
       >
         <div className="mb-4 rounded-xl border border-qa-accent/30 bg-qa-accent-soft px-4 py-3 text-sm text-qa-secondary">
           <p className="m-0 font-semibold text-qa-text">
-            {selectedPublicUatRun?.title || 'Ejecución UAT'}
+            {selectedPublicUatRun?.title || t('execution.uatModal.defaultTitle')}
           </p>
           <p className="m-0 mt-1">
-            Al activar esta sesión, la ejecución se compartirá mediante un enlace público y la
-            edición interna de resultados quedará bloqueada mientras la sesión esté activa.
+            {t('execution.uatModal.info')}
+
           </p>
         </div>
 
         <Form form={publicUatForm} layout="vertical">
           <Form.Item
             name="participantNameSnapshot"
-            label="Nombre del participante"
-            rules={[{ required: true, message: 'Ingresa el nombre del participante.' }]}
+            label={t('execution.uatModal.participantName')}
+            rules={[{ required: true, message: t('execution.uatModal.participantNameRequired') }]}
           >
-            <Input placeholder="Ej: María Gómez" className="rounded-lg" />
+            <Input placeholder={t('execution.uatModal.participantNamePlaceholder')} className="rounded-lg" />
           </Form.Item>
           <Form.Item
             name="participantEmailSnapshot"
-            label="Correo del participante"
+            label={t('execution.uatModal.participantEmail')}
             rules={[
-              { required: true, message: 'Ingresa el correo del participante.' },
-              { type: 'email', message: 'Ingresa un correo válido.' },
+              { required: true, message: t('execution.uatModal.participantEmailRequired') },
+              { type: 'email', message: t('execution.uatModal.emailInvalid') },
             ]}
           >
-            <Input placeholder="cliente@empresa.com" className="rounded-lg" />
+            <Input placeholder={t('execution.uatModal.emailPlaceholder')} className="rounded-lg" />
           </Form.Item>
           <Form.Item
             name="expiresAt"
-            label="Fecha de expiración"
-            extra="El enlace vence al finalizar el día seleccionado, según tu hora local."
+            label={t('execution.uatModal.expiration')}
+            extra={t('execution.uatModal.expirationHint')}
           >
             <DatePicker className="w-full rounded-lg" />
           </Form.Item>
-          <Form.Item name="deliveryNotes" label="Indicaciones para el cliente">
+          <Form.Item name="deliveryNotes" label={t('execution.uatModal.notes')}>
             <VoiceTextArea voiceSessionKey={`${activeTestRun?.id || ""}:${selectedPublicUatRun?.id || ""}:${isModalOpen}:${isPublicUatModalOpen}`}
               rows={4}
-              placeholder="Comparte aquí el contexto o las instrucciones de esta validación UAT."
+              placeholder={t('execution.uatModal.notesPlaceholder')}
               className="rounded-lg"
             />
           </Form.Item>
@@ -6246,15 +6233,15 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
 
       <Modal
         title={
-          <span className="text-lg font-bold text-qa-text">Estado de sesión pública UAT</span>
+          <span className="text-lg font-bold text-qa-text">{t('execution.uatStatus.title')}</span>
         }
         open={Boolean(publicUatStatusModalRun)}
         onCancel={closePublicUatStatusModal}
         footer={[
-          !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && canReopenPublicUatSession(publicUatStatusInfo) ? <Button key="reopen" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'reopen' }); closePublicUatStatusModal(); }}>Reabrir sesión UAT</Button> : null,
-          !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && publicUatStatusInfo && publicUatStatusInfo.status !== 'draft' ? <Button key="expiration" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'expiration' }); closePublicUatStatusModal(); }}>Cambiar fecha de caducidad</Button> : null,
+          !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && canReopenPublicUatSession(publicUatStatusInfo) ? <Button key="reopen" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'reopen' }); closePublicUatStatusModal(); }}>{t('execution.uat.reopenSession')}</Button> : null,
+          !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && publicUatStatusInfo && publicUatStatusInfo.status !== 'draft' ? <Button key="expiration" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'expiration' }); closePublicUatStatusModal(); }}>{t('execution.uat.changeExpiration')}</Button> : null,
           <Button key="close" onClick={closePublicUatStatusModal}>
-            Cerrar
+            {t('execution.common.close')}
           </Button>,
           publicUatStatusInfo?.publicUrl ? (
             <Button
@@ -6263,11 +6250,11 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               icon={<CopyOutlined />}
               onClick={() => {
                 void navigator.clipboard.writeText(publicUatStatusInfo.publicUrl || '').then(() => {
-                  message.success('Enlace público copiado.');
+                  message.success(t('execution.uatStatus.copied'));
                 });
               }}
             >
-              Copiar enlace
+              {t('execution.uatStatus.copyLink')}
             </Button>
           ) : null,
         ]}
@@ -6280,51 +6267,51 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
           <div className="space-y-4 text-sm text-qa-secondary">
             <div className="rounded-xl border border-qa-border bg-qa-bg p-4">
               <div className="space-y-2 break-words">
-                <div><span className="font-semibold text-qa-text">Ejecución:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).execution}</div>
-                <div><span className="font-semibold text-qa-text">Acceso público:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).access}</div>
-                <div><span className="font-semibold text-qa-text">Edición del cliente:</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).editing}</div>
+                <div><span className="font-semibold text-qa-text">{t('execution.uatStatus.run')}</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).execution}</div>
+                <div><span className="font-semibold text-qa-text">{t('execution.uat.publicAccess')}</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).access}</div>
+                <div><span className="font-semibold text-qa-text">{t('execution.uat.clientEditing')}</span>{' '}{describePublicUatSession(publicUatStatusInfo, publicUatStatusModalRun?.status || ExecutionStatus.DRAFT).editing}</div>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-qa-secondary">
-                Ampliar la caducidad recupera el acceso de un enlace vencido, pero no elimina el bloqueo por finalización ni la revocación.
-                {' '}Reabrir habilita la edición según los permisos configurados y devuelve la ejecución a En curso; si el enlace venció, requiere una fecha futura.
+                {t('execution.uatStatus.extendHint')}
+                {' '}{t('execution.uatStatus.reopenHint')}
               </p>
               <div className="mt-3 space-y-1 break-words border-t border-qa-border pt-3 text-xs">
-                <div className="font-semibold text-qa-text">Permisos configurados (no anulan los bloqueos):</div>
-                <div>Resultados: {publicUatStatusInfo.allowResultEditing !== false ? 'Permitido' : 'No permitido'}</div>
-                <div>Evidencias: {publicUatStatusInfo.allowEvidenceUpload !== false ? 'Permitido' : 'No permitido'}</div>
-                <div>Comentarios: {publicUatStatusInfo.allowCommentEditing !== false ? 'Permitido' : 'No permitido'}</div>
+                <div className="font-semibold text-qa-text">{t('execution.uatStatus.permissions')}</div>
+                <div>{t('execution.uatStatus.permResults', { value: publicUatStatusInfo.allowResultEditing !== false ? t('execution.uatStatus.allowed') : t('execution.uatStatus.notAllowed') })}</div>
+                <div>{t('execution.uatStatus.permEvidence', { value: publicUatStatusInfo.allowEvidenceUpload !== false ? t('execution.uatStatus.allowed') : t('execution.uatStatus.notAllowed') })}</div>
+                <div>{t('execution.uatStatus.permComments', { value: publicUatStatusInfo.allowCommentEditing !== false ? t('execution.uatStatus.allowed') : t('execution.uatStatus.notAllowed') })}</div>
               </div>
               <div className="mt-3 space-y-1">
                 <div>
-                  <span className="font-semibold text-qa-text">Nombre de la ejecución:</span>{' '}
+                  <span className="font-semibold text-qa-text">{t('execution.uatStatus.runName')}</span>{' '}
                   {publicUatStatusModalRun?.title}
                 </div>
                 <div>
-                  <span className="font-semibold text-qa-text">Participante:</span>{' '}
-                  {publicUatStatusInfo.participant?.name || 'No definido'}
+                  <span className="font-semibold text-qa-text">{t('execution.uatPage.participant')}</span>{' '}
+                  {publicUatStatusInfo.participant?.name || t('execution.uatStatus.notDefined')}
                 </div>
                 <div>
-                  <span className="font-semibold text-qa-text">Correo:</span>{' '}
-                  {publicUatStatusInfo.participant?.email || 'No definido'}
+                  <span className="font-semibold text-qa-text">{t('execution.uatStatus.email')}</span>{' '}
+                  {publicUatStatusInfo.participant?.email || t('execution.uatStatus.notDefined')}
                 </div>
                 <div>
-                  <span className="font-semibold text-qa-text">Activada:</span>{' '}
+                  <span className="font-semibold text-qa-text">{t('execution.uatStatus.activated')}</span>{' '}
                   {formatPublicSessionDate(publicUatStatusInfo.activatedAt)}
                 </div>
                 <div>
-                  <span className="font-semibold text-qa-text">Caducidad del acceso público:</span>{' '}
+                  <span className="font-semibold text-qa-text">{t('execution.uatStatus.expiration')}</span>{' '}
                   {formatPublicSessionDate(publicUatStatusInfo.expiresAt)}
                 </div>
                 <div>
-                  <span className="font-semibold text-qa-text">Último acceso:</span>{' '}
-                  {formatPublicSessionDate(publicUatStatusInfo.lastAccessedAt, 'Sin accesos aún')}
+                  <span className="font-semibold text-qa-text">{t('execution.uatStatus.lastAccess')}</span>{' '}
+                  {formatPublicSessionDate(publicUatStatusInfo.lastAccessedAt, t('execution.uatStatus.noAccess'))}
                 </div>
               </div>
             </div>
           </div>
         ) : (
           <div className="py-6 text-sm text-qa-secondary">
-            Esta ejecución aún no tiene una sesión pública asociada.
+            {t('execution.uatStatus.noSession')}
           </div>
         )}
       </Modal>
@@ -6345,8 +6332,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
               <Spin size="small" />
               <span className="text-sm font-medium">
                 {isEditingRunInfo
-                  ? 'Se están guardando los cambios de la ejecución, por favor espere.'
-                  : 'Se está creando la ejecución de prueba, por favor espere.'}
+                  ? t('execution.footer.savingChanges')
+                  : t('execution.footer.creating')}
               </span>
             </div>
           )}

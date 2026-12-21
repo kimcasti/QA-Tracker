@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { tr } from '../../../i18n/format';
+import { labelProposalStatus, labelProposalType } from '../../../i18n/labels';
 import {
   Button,
   Card,
@@ -36,48 +39,45 @@ import { isPrimarySwitchLocked } from '../utils/proposalSelection';
 
 const { Title, Text } = Typography;
 
-const proposalStatusOptions = [
-  { label: 'Borrador', value: ProjectProposalStatus.DRAFT },
-  { label: 'Enviada', value: ProjectProposalStatus.SENT },
-  { label: 'Aprobada', value: ProjectProposalStatus.APPROVED },
-  { label: 'Rechazada', value: ProjectProposalStatus.REJECTED },
-  { label: 'Archivada', value: ProjectProposalStatus.ARCHIVED },
+const proposalStatusValues = [
+  ProjectProposalStatus.DRAFT,
+  ProjectProposalStatus.SENT,
+  ProjectProposalStatus.APPROVED,
+  ProjectProposalStatus.REJECTED,
+  ProjectProposalStatus.ARCHIVED,
 ];
 
-const proposalTypeOptions = [
-  { label: 'Por fases', value: ProposalType.PHASES },
-  { label: 'Por servicios', value: ProposalType.SERVICES },
-  { label: 'Mixta', value: ProposalType.MIXED },
-];
+const proposalTypeValues = [ProposalType.PHASES, ProposalType.SERVICES, ProposalType.MIXED];
+
+const STATUS_COLORS: Record<ProjectProposalStatus, string> = {
+  [ProjectProposalStatus.DRAFT]: 'default',
+  [ProjectProposalStatus.SENT]: 'blue',
+  [ProjectProposalStatus.APPROVED]: 'green',
+  [ProjectProposalStatus.REJECTED]: 'red',
+  [ProjectProposalStatus.ARCHIVED]: 'orange',
+};
 
 function getStatusTag(status: ProjectProposalStatus) {
-  const config: Record<ProjectProposalStatus, { color: string; label: string }> = {
-    [ProjectProposalStatus.DRAFT]: { color: 'default', label: 'Borrador' },
-    [ProjectProposalStatus.SENT]: { color: 'blue', label: 'Enviada' },
-    [ProjectProposalStatus.APPROVED]: { color: 'green', label: 'Aprobada' },
-    [ProjectProposalStatus.REJECTED]: { color: 'red', label: 'Rechazada' },
-    [ProjectProposalStatus.ARCHIVED]: { color: 'orange', label: 'Archivada' },
-  };
-
-  return <Tag color={config[status].color}>{config[status].label}</Tag>;
+  return <Tag color={STATUS_COLORS[status]}>{labelProposalStatus(status)}</Tag>;
 }
 
 function buildNextProposalName(proposals: ProjectProposal[]) {
   const highestSequence = proposals.reduce((maxValue, proposal) => {
-    const nameMatch = String(proposal.name || '').match(/propuesta\s*(\d+)/i);
+    // El nombre propuesto sigue el idioma activo, pero se reconoce el de ambos idiomas.
+    const nameMatch = String(proposal.name || '').match(/(?:propuesta|proposal)\s*(\d+)/i);
     const proposalNumberMatch = String(proposal.proposalNumber || '').match(/(\d+)/);
     const candidate = Number(nameMatch?.[1] || proposalNumberMatch?.[1] || 0);
 
     return Number.isFinite(candidate) && candidate > maxValue ? candidate : maxValue;
   }, 0);
 
-  return `Propuesta ${String(highestSequence + 1).padStart(3, '0')}`;
+  return tr('project.proposals.default_name', { number: String(highestSequence + 1).padStart(3, '0') });
 }
 
 function buildNextProposalNumber(proposals: ProjectProposal[]) {
   const highestSequence = proposals.reduce((maxValue, proposal) => {
     const proposalNumberMatch = String(proposal.proposalNumber || '').match(/(\d+)/);
-    const nameMatch = String(proposal.name || '').match(/propuesta\s*(\d+)/i);
+    const nameMatch = String(proposal.name || '').match(/(?:propuesta|proposal)\s*(\d+)/i);
     const candidate = Number(proposalNumberMatch?.[1] || nameMatch?.[1] || 0);
 
     return Number.isFinite(candidate) && candidate > maxValue ? candidate : maxValue;
@@ -93,6 +93,9 @@ type Props = {
 };
 
 export function ProjectProposalManager({ projectId, canManage }: Props) {
+  const { t } = useTranslation();
+  const proposalStatusOptions = proposalStatusValues.map(value => ({ label: labelProposalStatus(value, t), value }));
+  const proposalTypeOptions = proposalTypeValues.map(value => ({ label: labelProposalType(value, t), value }));
   const { data: proposals = [], isLoading, save, delete: deleteProposal, isSaving } =
     useProjectProposals(projectId);
   const [form] = Form.useForm();
@@ -154,12 +157,12 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
             : undefined,
         proposalOwner: String(values.proposalOwner || '').trim(),
       });
-      message.success(editingProposal ? 'Propuesta actualizada' : 'Propuesta creada');
+      message.success(editingProposal ? t('project.proposals.updated') : t('project.proposals.created'));
       closeModal();
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'errorFields' in error) return;
       console.error('Proposal save failed:', error);
-      message.error('No se pudo guardar la propuesta.');
+      message.error(t('project.proposals.save_failed'));
     }
   };
 
@@ -168,10 +171,10 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
 
     try {
       await deleteProposal(proposal.documentId);
-      message.success('Propuesta eliminada');
+      message.success(t('project.proposals.deleted'));
     } catch (error) {
       console.error('Proposal delete failed:', error);
-      message.error('No se pudo eliminar la propuesta.');
+      message.error(t('project.proposals.delete_failed'));
     }
   };
 
@@ -182,46 +185,46 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
         isPrimary: true,
         serviceBillingPhases: normalizeProjectServiceBillingPhases(proposal.serviceBillingPhases),
       });
-      message.success('Propuesta principal actualizada');
+      message.success(t('project.proposals.primary_updated'));
     } catch (error) {
       console.error('Set primary proposal failed:', error);
-      message.error('No se pudo marcar la propuesta como principal.');
+      message.error(t('project.proposals.primary_failed'));
     }
   };
 
   const columns = [
     {
-      title: 'Propuesta',
+      title: t('project.proposals.column_proposal'),
       dataIndex: 'name',
       key: 'name',
       render: (_: string, record: ProjectProposal) => (
         <div>
           <Space size={8}>
             <Text strong>{record.name}</Text>
-            {record.isPrimary ? <Tag color="gold">Principal</Tag> : null}
+            {record.isPrimary ? <Tag color="gold">{t('project.proposals.primary')}</Tag> : null}
           </Space>
           <div className="mt-1">
             <Text type="secondary">
-              {record.proposalNumber ? `No. ${record.proposalNumber}` : 'Sin número de propuesta'}
+              {record.proposalNumber ? t('project.proposals.number', { number: record.proposalNumber }) : t('project.proposals.no_number')}
             </Text>
           </div>
         </div>
       ),
     },
     {
-      title: 'Estado',
+      title: t('project.proposals.column_status'),
       dataIndex: 'status',
       key: 'status',
       render: (value: ProjectProposalStatus) => getStatusTag(value),
     },
     {
-      title: 'Responsable',
+      title: t('project.proposals.column_owner'),
       dataIndex: 'proposalOwner',
       key: 'proposalOwner',
-      render: (value?: string) => value || 'No definido',
+      render: (value?: string) => value || t('project.proposals.not_defined'),
     },
     {
-      title: 'Fases',
+      title: t('project.proposals.column_phases'),
       key: 'serviceBillingPhases',
       render: (_: unknown, record: ProjectProposal) => {
         const phases = normalizeProjectServiceBillingPhases(record.serviceBillingPhases);
@@ -229,19 +232,19 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       },
     },
     {
-      title: 'Acciones',
+      title: t('project.proposals.column_actions'),
       key: 'actions',
       render: (_: unknown, record: ProjectProposal) => (
         <Space wrap>
           {!record.isPrimary && canManage ? (
             <Button type="link" onClick={() => void handleSetPrimary(record)}>
-              Marcar principal
+              {t('project.proposals.mark_primary')}
             </Button>
           ) : null}
           {canManage ? (
             <>
               <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(record)} />
-              <Popconfirm title="Eliminar propuesta?" onConfirm={() => void handleDelete(record)}>
+              <Popconfirm title={t('project.proposals.delete_confirm')} onConfirm={() => void handleDelete(record)}>
                 <Button type="text" danger icon={<DeleteOutlined />} />
               </Popconfirm>
             </>
@@ -256,9 +259,9 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       <Card className="rounded-2xl border-gray-100">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <Title level={4}>Propuestas del proyecto</Title>
+            <Title level={4}>{t('project.proposals.title')}</Title>
             <Text type="secondary">
-              Administra varias propuestas comerciales por proyecto sin mezclar el alcance operativo.
+              {t('project.proposals.subtitle')}
             </Text>
           </div>
           {canManage ? (
@@ -268,7 +271,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
                 icon={<PlusOutlined />}
                 onClick={openCreateModal}
               >
-                Nueva propuesta
+                {t('project.proposals.new')}
               </Button>
             </Space>
           ) : null}
@@ -277,7 +280,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Total propuestas
+              {t('project.proposals.total')}
             </Text>
             <Title level={3} className="!mb-0 !mt-2">
               {proposals.length}
@@ -285,7 +288,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Enviadas
+              {t('project.proposals.sent')}
             </Text>
             <Title level={3} className="!mb-0 !mt-2">
               {proposals.filter(proposal => proposal.status === ProjectProposalStatus.SENT).length}
@@ -293,7 +296,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Aprobadas
+              {t('project.proposals.approved')}
             </Text>
             <Title level={3} className="!mb-0 !mt-2">
               {proposals.filter(proposal => proposal.status === ProjectProposalStatus.APPROVED).length}
@@ -301,10 +304,10 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
           </div>
           <div className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4">
             <Text className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Propuesta principal
+              {t('project.proposals.primary_proposal')}
             </Text>
             <Text className="mt-2 block text-sm font-medium text-slate-700">
-              {primaryProposal?.name || 'No definida'}
+              {primaryProposal?.name || t('project.proposals.not_defined_f')}
             </Text>
           </div>
         </div>
@@ -317,8 +320,8 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
               {getStatusTag(primaryProposal.status)}
             </Space>
             <div className="mt-2 grid grid-cols-1 gap-2 text-sm text-slate-600 md:grid-cols-3">
-              <span>{primaryProposal.proposalNumber || 'Sin número de propuesta'}</span>
-              <span>{primaryProposal.proposalOwner || 'Sin responsable asignado'}</span>
+              <span>{primaryProposal.proposalNumber || t('project.proposals.no_number')}</span>
+              <span>{primaryProposal.proposalOwner || t('project.proposals.no_owner')}</span>
               <span>{primaryProposal.currency || 'USD'}</span>
             </div>
           </div>
@@ -327,7 +330,7 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
 
       <Card className="rounded-2xl border-gray-100">
         {proposals.length === 0 && !isLoading ? (
-          <Empty description="Todavía no hay propuestas registradas para este proyecto." />
+          <Empty description={t('project.proposals.empty')} />
         ) : (
           <Table
             columns={columns}
@@ -342,12 +345,12 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
       </Card>
 
       <Modal
-        title={editingProposal ? 'Editar propuesta' : 'Nueva propuesta'}
+        title={editingProposal ? t('project.proposals.edit') : t('project.proposals.new')}
         open={isModalOpen}
         onCancel={closeModal}
         onOk={() => void handleSave()}
-        okText={editingProposal ? 'Guardar cambios' : 'Crear propuesta'}
-        cancelText="Cancelar"
+        okText={editingProposal ? t('project.proposals.save_changes') : t('project.proposals.create')}
+        cancelText={t('common.cancel')}
         width={860}
         confirmLoading={isSaving}
         destroyOnHidden
@@ -357,17 +360,17 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
             <Col xs={24} md={14}>
               <Form.Item
                 name="name"
-                label="Nombre de la propuesta"
-                rules={[{ required: true, message: 'Ingresa un nombre para la propuesta.' }]}
+                label={t('project.proposals.name')}
+                rules={[{ required: true, message: t('project.proposals.name_required') }]}
               >
-                <Input placeholder="Ej: Propuesta QA Junio 2026" />
+                <Input placeholder={t('project.proposals.name_placeholder')} />
               </Form.Item>
             </Col>
             <Col xs={24} md={5}>
               <Form.Item
                 name="status"
-                label="Estado"
-                rules={[{ required: true, message: 'Campo requerido' }]}
+                label={t('project.proposals.column_status')}
+                rules={[{ required: true, message: t('project.proposals.field_required') }]}
               >
                 <Select options={proposalStatusOptions} />
               </Form.Item>
@@ -375,28 +378,28 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
             <Col xs={24} md={5}>
               <Form.Item
                 name="isPrimary"
-                label="Principal"
+                label={t('project.proposals.primary')}
                 valuePropName="checked"
-                extra={primarySwitchLocked ? 'Para cambiarla, marca otra propuesta como principal.' : undefined}
+                extra={primarySwitchLocked ? t('project.proposals.primary_locked') : undefined}
               >
-                <Switch checkedChildren="Si" unCheckedChildren="No" disabled={primarySwitchLocked} />
+                <Switch checkedChildren={t('project.proposals.yes')} unCheckedChildren={t('project.proposals.no')} disabled={primarySwitchLocked} />
               </Form.Item>
             </Col>
           </Row>
 
           <Row gutter={16}>
             <Col xs={24} md={8}>
-              <Form.Item name="proposalType" label="Tipo de propuesta">
+              <Form.Item name="proposalType" label={t('project.proposals.type')}>
                 <Select options={proposalTypeOptions} />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="proposalSentAt" label="Fecha de envío">
+              <Form.Item name="proposalSentAt" label={t('project.proposals.sent_at')}>
                 <Input type="date" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="projectStartAt" label="Fecha de inicio proyectada">
+              <Form.Item name="projectStartAt" label={t('project.proposals.start_at')}>
                 <Input type="date" />
               </Form.Item>
             </Col>
@@ -404,25 +407,25 @@ export function ProjectProposalManager({ projectId, canManage }: Props) {
 
           <Row gutter={16}>
             <Col xs={24} md={12}>
-              <Form.Item name="contractNumber" label="Número de contrato">
-                <Input placeholder="Ej: CTR-8892" />
+              <Form.Item name="contractNumber" label={t('project.proposals.contract_number')}>
+                <Input placeholder={t('project.proposals.contract_placeholder')} />
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>
-              <Form.Item name="proposalOwner" label="Responsable">
-                <Input placeholder="Nombre de la persona responsable" />
+              <Form.Item name="proposalOwner" label={t('project.proposals.column_owner')}>
+                <Input placeholder={t('project.proposals.owner_placeholder')} />
               </Form.Item>
             </Col>
           </Row>
 
           <Row gutter={16}>
             <Col xs={24} md={8}>
-              <Form.Item name="currency" label="Moneda">
+              <Form.Item name="currency" label={t('project.proposals.currency')}>
                 <Input placeholder="USD" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="paymentTermsDays" label="Términos de pago (días)">
+              <Form.Item name="paymentTermsDays" label={t('project.proposals.payment_terms')}>
                 <InputNumber className="!w-full" min={0} controls={false} />
               </Form.Item>
             </Col>

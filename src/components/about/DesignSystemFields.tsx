@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { Input, Select } from 'antd';
+import { useTranslation } from 'react-i18next';
 import {
   DESIGN_SYSTEM_LIMITS, DESIGN_SYSTEM_OPTIONS, changeDraftLibrary,
   type DesignSystemDraft, type DesignSystemDraftLibrary, type DesignSystemErrors,
@@ -23,6 +24,7 @@ const errorClass = 'mt-1 block text-sm text-qa-danger';
 
 /** Campos de la librería de diseño (librería, nombre si es «Otra» y versión). Controlado: no envía nada por sí mismo. */
 export function DesignSystemFields({ value, onChange, disabled = false, errors = {}, selectId: fixedSelectId }: Props) {
+  const { t } = useTranslation();
   const id = useId();
   const selectId = fixedSelectId ?? `${id}-library`;
   const customId = `${id}-custom`;
@@ -34,21 +36,21 @@ export function DesignSystemFields({ value, onChange, disabled = false, errors =
 
   return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div className="min-w-0">
-      <label htmlFor={selectId} className={labelClass}>Librería de diseño</label>
+      <label htmlFor={selectId} className={labelClass}>{t('project.about.design_system.library')}</label>
       <Select<DesignSystemDraftLibrary> id={selectId} size="large" className="w-full ![--ant-select-height:44px]"
         value={value.library} disabled={disabled} options={DESIGN_SYSTEM_OPTIONS.map(({ value: option, label }) => ({ value: option, label }))}
         onChange={library => onChange(changeDraftLibrary(value, library))} />
     </div>
     {custom && <div className="min-w-0">
-      <label htmlFor={customId} className={labelClass}>Nombre de la librería</label>
+      <label htmlFor={customId} className={labelClass}>{t('project.about.design_system.library_name')}</label>
       <Input id={customId} size="large" className={`!min-h-11 ${errors.customLibrary ? errorBorder : ''}`.trim()} value={value.customLibrary} disabled={disabled} maxLength={DESIGN_SYSTEM_LIMITS.customLibrary + 20}
         status={errors.customLibrary ? 'error' : undefined} aria-invalid={errors.customLibrary ? true : undefined} aria-describedby={errors.customLibrary ? customErrorId : undefined}
         onChange={event => onChange({ ...value, customLibrary: event.target.value })} />
       {errors.customLibrary && <span id={customErrorId} role="alert" className={errorClass}>{errors.customLibrary}</span>}
     </div>}
     {selected && <div className="min-w-0">
-      <label htmlFor={versionId} className={labelClass}>Versión (opcional)</label>
-      <Input id={versionId} size="large" className={`!min-h-11 ${errors.version ? errorBorder : ''}`.trim()} value={value.version} disabled={disabled} placeholder="Ej.: 5.24.0, 6.x, 3.0" maxLength={DESIGN_SYSTEM_LIMITS.version + 20}
+      <label htmlFor={versionId} className={labelClass}>{t('project.about.design_system.version_optional')}</label>
+      <Input id={versionId} size="large" className={`!min-h-11 ${errors.version ? errorBorder : ''}`.trim()} value={value.version} disabled={disabled} placeholder={t('project.about.design_system.version_placeholder')} maxLength={DESIGN_SYSTEM_LIMITS.version + 20}
         status={errors.version ? 'error' : undefined} aria-invalid={errors.version ? true : undefined} aria-describedby={errors.version ? versionErrorId : undefined}
         onChange={event => onChange({ ...value, version: event.target.value })} />
       {errors.version && <span id={versionErrorId} role="alert" className={errorClass}>{errors.version}</span>}

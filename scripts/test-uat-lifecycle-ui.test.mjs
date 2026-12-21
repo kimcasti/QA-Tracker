@@ -1,6 +1,7 @@
 // Offline real TestExecutionView, lifecycle dialogs/hooks/services and intercepted HTTP. No services/dotenv.
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 import { chromium, expect } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -11,7 +12,7 @@ assert.ok(scratch && !resolve(scratch).toLowerCase().startsWith(resolve('.').toL
 await mkdir(scratch,{recursive:true});
 const phase=process.env.QA_UAT_PHASE || 'reopen';
 const results=[],unexpected=[],errors=[];
-const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
+const bundle=await build({ stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
@@ -27,9 +28,9 @@ window.mount=(role='owner',foreign=false)=>{
  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
  root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><TestExecutionView projectId="SYNTHETIC"/></ConfigProvider></QueryClientProvider>);
 };
-window.mountPublic=()=>{const client=new QueryClient({defaultOptions:{queries:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><MemoryRouter initialEntries={['/uat/existing-token']}><PublicUatSessionPage/></MemoryRouter></ConfigProvider></QueryClientProvider>);};`},bundle:true,outfile:join(scratch,'uat-lifecycle.js'),write:false,platform:'browser',format:'iife',jsx:'automatic',logLevel:'silent',
+window.mountPublic=()=>{const client=new QueryClient({defaultOptions:{queries:{retry:false}}});root.render(<QueryClientProvider key={++revision} client={client}><ConfigProvider theme={{token:{motion:false}}}><MemoryRouter initialEntries={['/uat/existing-token']}><PublicUatSessionPage/></MemoryRouter></ConfigProvider></QueryClientProvider>);};`},bundle:true,outfile:join(scratch,'uat-lifecycle.js'),write:false,platform:'browser',format:'iife',loader:{'.webp':'dataurl'},jsx:'automatic',logLevel:'silent',
  define:{'import.meta.env':JSON.stringify({VITE_API_URL:'https://uat-lifecycle.invalid',VITE_USE_SERVICE_AUTH:'false',DEV:false})},
- plugins:[{name:'unrelated-fixtures',setup(b){
+ plugins: [i18nLocalesPlugin(), { name:'unrelated-fixtures',setup(b){
  b.onLoad({filter:/[\\/]hooks[\\/]use(Functionalities|Modules|Sprints|TestCases|AutomationImportHistories|Bugs|ParticipantDirectoryMembers)\.ts$/},args=>({contents:`export function ${args.path.match(/(use\w+)\.ts$/)[1]}(){return {data:[],save:async()=>{},saveManyWithSingleRefresh:async()=>{}}}`,loader:'ts'}));
  b.onLoad({filter:/[\\/]hooks[\\/]useWorkspaceAccess\.ts$/},()=>({contents:`export function useWorkspaceAccess(){const role=window.fixtureRole;const membership={documentId:'membership',role:{code:role},organization:{documentId:window.fixtureForeign?'foreign':'org1',name:'Synthetic',plan:'enterprise'}};return {data:{memberships:[membership],projects:[{id:'SYNTHETIC',documentId:'project1'}]},activeMembership:membership,isOwner:role==='owner',isViewer:role==='viewer',projectQuota:{plan:'enterprise',features:{exports:true,ai:false},billing:{planStatus:'active'}}}}`,loader:'ts'}));
  }}]});
@@ -42,7 +43,7 @@ await writeFile(join(scratch,'lifecycle-browser-bundle.js'),js);
 const browser=await chromium.launch({channel:'msedge',headless:true});
 let session,writes=[],reads=[],readbacks=[],traffic=[],failWrite=false,failRead=false,hold,release;
 try {
- const page=await browser.newPage({viewport:{width:1280,height:1000},reducedMotion:'reduce'});
+ const page=await browser.newPage({ locale: 'es-CO', viewport:{width:1280,height:1000},reducedMotion:'reduce'});
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());

@@ -1,8 +1,9 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  JIRA_COMMENT_MAX, PDF_LINE, buildExploratoryJiraComment, classifySendFailure, htmlToCommentText,
-  newSendId, parseIssueInput, resolveSendIntent, setPdfLine,
+  JIRA_COMMENT_MAX, buildExploratoryJiraComment, classifySendFailure, htmlToCommentText,
+  newSendId, parseIssueInput, pdfLine, resolveSendIntent, setPdfLine,
 } from '../src/modules/jira/utils/exploratoryJiraComment';
 
 const functionalities: any[] = [
@@ -40,7 +41,7 @@ test('default comment follows the agreed layout', () => {
     '',
     'Fin & cierre',
     '',
-    PDF_LINE,
+    pdfLine(),
   ].join('\n'));
 });
 
@@ -77,8 +78,8 @@ test('long conclusions are cut with an ellipsis, keep the rest and never split a
     assert.ok(text.length <= JIRA_COMMENT_MAX, `${text.length}`);
     assert.ok(text.includes('Bugs:\n- Falla (Pacientes / Alta)'));
     assert.ok(text.includes('Conclusiones:\n'));
-    assert.equal(text.endsWith(PDF_LINE), withPdf);
-    const body = text.slice(text.indexOf('Conclusiones:\n') + 14).replace(`\n\n${PDF_LINE}`, '');
+    assert.equal(text.endsWith(pdfLine()), withPdf);
+    const body = text.slice(text.indexOf('Conclusiones:\n') + 14).replace(`\n\n${pdfLine()}`, '');
     assert.ok(body.endsWith('…'));
     assert.ok(!/[\ud800-\udbff]…$/.test(body), 'No lone high surrogate before the ellipsis');
     assert.ok(!/(?:^|[^\ud800-\udbff])[\udc00-\udfff]/.test(body.replace(/[\ud800-\udbff][\udc00-\udfff]/g, '')), 'No lone low surrogate');
@@ -90,7 +91,7 @@ test('too many bugs are summarised so the comment still fits', () => {
   const text = buildExploratoryJiraComment({ testRun: run(notes, '<p>Conclusión</p>'), functionalities, withPdf: true });
   assert.ok(text.length <= JIRA_COMMENT_MAX);
   assert.match(text, /- … y \d+ más/);
-  assert.ok(text.endsWith(PDF_LINE));
+  assert.ok(text.endsWith(pdfLine()));
 });
 
 test('html to text keeps paragraphs, lists, tables and entities', () => {
@@ -109,10 +110,10 @@ test('toggling the PDF only touches the last line and respects edits', () => {
   assert.equal(setPdfLine(withLine, true), withLine);
   assert.equal(setPdfLine(base, false), base);
   const edited = `${base}\n\nMi nota extra`;
-  assert.equal(setPdfLine(edited, true), `${edited}\n\n${PDF_LINE}`);
-  assert.equal(setPdfLine(`${edited}\n\n${PDF_LINE}\n`, false), edited);
+  assert.equal(setPdfLine(edited, true), `${edited}\n\n${pdfLine()}`);
+  assert.equal(setPdfLine(`${edited}\n\n${pdfLine()}\n`, false), edited);
   assert.equal(setPdfLine('', true), '');
-  assert.equal(setPdfLine(`Mención de: ${PDF_LINE} en medio`, false), `Mención de: ${PDF_LINE} en medio`);
+  assert.equal(setPdfLine(`Mención de: ${pdfLine()} en medio`, false), `Mención de: ${pdfLine()} en medio`);
 });
 
 test('ticket key and URL extraction', () => {

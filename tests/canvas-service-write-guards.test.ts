@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { AxiosError, isAxiosError, type AxiosAdapter } from 'axios';
 import type { TestCase } from '../src/types';
 
 type Service = typeof import('../src/modules/canvas/services/canvasService');
-type Runtime = Service & { Http: typeof import('../src/config/http').Http;
+type Runtime = Service & { Http: typeof import('../src/config/http').Http; i18n: typeof import('../src/i18n/i18n').default;
   CanvasWriteGate: typeof import('../src/modules/canvas/hooks/canvasUiModel').CanvasWriteGate };
 let runtime: Runtime;
 function load(): Runtime {
@@ -18,11 +19,13 @@ function load(): Runtime {
   const file = join(dir, 'service.cjs');
   const bundle = buildSync({ stdin: { contents: `export * from './src/modules/canvas/services/canvasService';
     export { Http } from './src/config/http';
-    export { CanvasWriteGate } from './src/modules/canvas/hooks/canvasUiModel';`,
+    export { CanvasWriteGate } from './src/modules/canvas/hooks/canvasUiModel';
+    export { default as i18n } from './src/i18n/i18n';`,
     resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false,
     logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://canvas.invalid' }) } });
   writeFileSync(file, bundle.outputFiles[0].text);
   runtime = createRequire(import.meta.url)(file);
+  prepareBundledLocale(runtime.i18n);
   test.after(() => rmSync(dir, { recursive: true, force: true }));
   return runtime;
 }

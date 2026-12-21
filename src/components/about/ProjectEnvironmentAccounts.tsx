@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined, KeyOutlined } from '@ant-design/icons';
 import { useEnvironmentAccounts } from '../../modules/projects/hooks/useEnvironmentAccounts';
 import {
@@ -40,6 +41,7 @@ async function copyToClipboard(text: string) {
 }
 
 function AccountRow({ projectDocumentId, environmentName, account, canReveal }: AccountRowProps) {
+  const { t } = useTranslation();
   // La contraseña en claro vive SOLO aquí (estado local). Nunca en la caché de React Query,
   // ni en storage, ni en logs. Se borra al ocultar, a los 30 s y al desmontar.
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -70,7 +72,7 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
     [clearTimer],
   );
 
-  const label = `${account.role} en ${environmentName}`;
+  const label = t('project.about.accounts.role_in_environment', { role: account.role, environment: environmentName });
 
   const handleShow = async () => {
     const epoch = ++epochRef.current;
@@ -83,7 +85,7 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
       timerRef.current = window.setTimeout(hide, REVEAL_VISIBLE_MS);
     } catch (error) {
       if (epoch !== epochRef.current) return;
-      message.error(serverErrorMessage(error) || 'No pudimos mostrar la contraseña.');
+      message.error(serverErrorMessage(error) || t('project.about.accounts.reveal_failed'));
     } finally {
       if (epoch === epochRef.current) setBusy(null);
     }
@@ -92,9 +94,9 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
   const handleCopyPassword = async () => {
     if (revealed !== null) {
       if (await copyToClipboard(revealed)) {
-        message.success('Contraseña copiada');
+        message.success(t('project.about.accounts.password_copied'));
       } else {
-        message.error('No pudimos copiar la contraseña.');
+        message.error(t('project.about.accounts.password_copy_failed'));
       }
       return;
     }
@@ -106,13 +108,13 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
       const password = await revealEnvironmentAccountPassword(projectDocumentId, account.documentId);
       if (epoch !== epochRef.current) return;
       if (await copyToClipboard(password)) {
-        message.success('Contraseña copiada');
+        message.success(t('project.about.accounts.password_copied'));
       } else {
-        message.error('No pudimos copiar la contraseña.');
+        message.error(t('project.about.accounts.password_copy_failed'));
       }
     } catch (error) {
       if (epoch !== epochRef.current) return;
-      message.error(serverErrorMessage(error) || 'No pudimos mostrar la contraseña.');
+      message.error(serverErrorMessage(error) || t('project.about.accounts.reveal_failed'));
     } finally {
       if (epoch === epochRef.current) setBusy(null);
     }
@@ -120,38 +122,38 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
 
   const handleCopyUsername = async () => {
     if (await copyToClipboard(account.username)) {
-      message.success('Usuario copiado');
+      message.success(t('project.about.accounts.username_copied'));
     } else {
-      message.error('No pudimos copiar el usuario.');
+      message.error(t('project.about.accounts.username_copy_failed'));
     }
   };
 
   return (
     <li className="grid min-w-0 grid-cols-1 gap-2 py-3 first:pt-0 last:pb-0 @xl:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,1fr)] @xl:items-center @xl:gap-4">
       <div className="min-w-0">
-        <span className="block text-xs text-qa-secondary @xl:sr-only">Rol</span>
+        <span className="block text-xs text-qa-secondary @xl:sr-only">{t('project.about.accounts.role')}</span>
         <span className="block break-words text-sm font-semibold text-qa-text">{account.role}</span>
       </div>
 
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
-          <span className="block text-xs text-qa-secondary @xl:sr-only">Usuario</span>
+          <span className="block text-xs text-qa-secondary @xl:sr-only">{t('project.about.accounts.username')}</span>
           <span className="block select-text break-all text-sm text-qa-text">{account.username}</span>
         </div>
         <Button
           icon={<CopyOutlined />}
           onClick={() => void handleCopyUsername()}
-          aria-label={`Copiar usuario de ${label}`}
-          title="Copiar usuario"
+          aria-label={t('project.about.accounts.copy_username_aria', { label })}
+          title={t('project.about.accounts.copy_username')}
           className={`shrink-0 ${ACTION_BUTTON}`}
         />
       </div>
 
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
-          <span className="block text-xs text-qa-secondary @xl:sr-only">Contraseña</span>
+          <span className="block text-xs text-qa-secondary @xl:sr-only">{t('project.about.accounts.password')}</span>
           {!account.hasPassword ? (
-            <span className="block text-sm text-qa-secondary">Sin contraseña</span>
+            <span className="block text-sm text-qa-secondary">{t('project.about.accounts.no_password')}</span>
           ) : revealed !== null ? (
             <span className="block select-text break-all font-mono text-sm text-qa-text">
               {revealed}
@@ -159,7 +161,7 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
           ) : (
             <span className="block text-sm text-qa-text">
               <span aria-hidden="true">••••••••</span>
-              <span className="sr-only">Contraseña oculta</span>
+              <span className="sr-only">{t('project.about.accounts.password_hidden')}</span>
             </span>
           )}
         </div>
@@ -170,20 +172,20 @@ function AccountRow({ projectDocumentId, environmentName, account, canReveal }: 
               loading={busy === 'show'}
               disabled={busy === 'copy'}
               onClick={() => (revealed !== null ? hide() : void handleShow())}
-              aria-label={`${revealed !== null ? 'Ocultar' : 'Mostrar'} la contraseña de ${label}`}
+              aria-label={revealed !== null ? t('project.about.accounts.hide_password_aria', { label }) : t('project.about.accounts.show_password_aria', { label })}
               className={ACTION_BUTTON}
             >
-              <span className="hidden sm:inline">{revealed !== null ? 'Ocultar' : 'Mostrar'}</span>
+              <span className="hidden sm:inline">{revealed !== null ? t('project.about.accounts.hide') : t('project.about.accounts.show')}</span>
             </Button>
             <Button
               icon={<CopyOutlined />}
               loading={busy === 'copy'}
               disabled={busy === 'show'}
               onClick={() => void handleCopyPassword()}
-              aria-label={`Copiar la contraseña de ${label}`}
+              aria-label={t('project.about.accounts.copy_password_aria', { label })}
               className={ACTION_BUTTON}
             >
-              <span className="hidden sm:inline">Copiar</span>
+              <span className="hidden sm:inline">{t('project.about.accounts.copy')}</span>
             </Button>
           </div>
         ) : null}
@@ -228,6 +230,7 @@ function AccountsCard({
   projectDocumentId: string;
   environments: ProjectEnvironment[];
 }) {
+  const { t } = useTranslation();
   const { canRevealEnvironmentAccounts } = useWorkspaceAccess();
   const { data: accounts } = useEnvironmentAccounts(projectDocumentId, true);
 
@@ -260,10 +263,10 @@ function AccountsCard({
               id="project-environment-accounts-title"
               className="m-0 text-lg font-semibold text-qa-text"
             >
-              Cuentas de prueba
+              {t('project.about.accounts.title')}
             </h3>
             <p className="m-0 text-sm text-qa-secondary">
-              Accesos para probar cada entorno. Las contraseñas se guardan cifradas.
+              {t('project.about.accounts.subtitle')}
             </p>
           </div>
         </div>

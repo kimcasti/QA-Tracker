@@ -26,6 +26,8 @@ import {
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { datePattern } from '../../../i18n/format';
 import { BugitoFigure } from '../../../components/bugito/BugitoFigure';
 import { toApiError } from '../../../config/http';
 import { UpgradeModal } from '../../plans/components/UpgradeModal';
@@ -51,8 +53,8 @@ import type {
 } from '../types/model';
 import { computeTeamCapacity } from '../utils/teamCapacity';
 import {
-  ALL_PROJECTS_ACCESS_NOTE,
-  ASSIGNED_PROJECTS_NOTE,
+  allProjectsAccessNote,
+  assignedProjectsNote,
   getRoleDescription,
   roleRequiresProjectAssignment,
 } from '../utils/teamRoles';
@@ -81,21 +83,23 @@ const ROLE_META: Record<OrganizationTeamRoleCode, { label: string; color: string
   designer: { label: 'Designer', color: qaPalette.functionalityStatus.backlog },
 };
 
-const MEMBER_STATUS_META: Record<MemberStatus, { label: string; color: string }> = {
-  active: { label: 'Activo', color: qaPalette.functionalityStatus.completed },
-  inactive: { label: 'Desactivado', color: qaPalette.functionalityStatus.failed },
+// `labelKey` es la clave de i18n: se traduce al pintar la etiqueta.
+const MEMBER_STATUS_META: Record<MemberStatus, { labelKey: string; color: string }> = {
+  active: { labelKey: 'admin.team.statusActive', color: qaPalette.functionalityStatus.completed },
+  inactive: { labelKey: 'admin.team.statusInactive', color: qaPalette.functionalityStatus.failed },
 };
 
-const INVITATION_STATUS_META: Record<InvitationStatus, { label: string; color: string }> = {
-  pending: { label: 'Pendiente', color: qaPalette.functionalityStatus.inProgress },
-  accepted: { label: 'Aceptada', color: qaPalette.functionalityStatus.completed },
-  expired: { label: 'Expirada', color: qaPalette.functionalityStatus.failed },
-  cancelled: { label: 'Cancelada', color: qaPalette.secondary },
+const INVITATION_STATUS_META: Record<InvitationStatus, { labelKey: string; color: string }> = {
+  pending: { labelKey: 'admin.team.invPending', color: qaPalette.functionalityStatus.inProgress },
+  accepted: { labelKey: 'admin.team.invAccepted', color: qaPalette.functionalityStatus.completed },
+  expired: { labelKey: 'admin.team.invExpired', color: qaPalette.functionalityStatus.failed },
+  cancelled: { labelKey: 'admin.team.invCancelled', color: qaPalette.secondary },
 };
 
 function RoleTag({ role }: { role: OrganizationTeamRole | null }) {
+  const { t } = useTranslation();
   if (!role) {
-    return <Text type="secondary">Sin rol</Text>;
+    return <Text type="secondary">{t('admin.team.noRole')}</Text>;
   }
 
   const roleMeta = ROLE_META[role.code] || {
@@ -122,8 +126,9 @@ function StatusTag({
   meta,
 }: {
   status: InvitationStatus | MemberStatus;
-  meta: { label: string; color: string };
+  meta: { labelKey: string; color: string };
 }) {
+  const { t } = useTranslation();
   return (
     <Tag
       variant="filled"
@@ -133,7 +138,7 @@ function StatusTag({
         backgroundColor: softSurface(meta.color),
       }}
     >
-      {meta.label}
+      {t(meta.labelKey)}
     </Tag>
   );
 }
@@ -143,6 +148,7 @@ export function OrganizationTeamModal({
   onCancel,
   projects,
 }: OrganizationTeamModalProps) {
+  const { t } = useTranslation();
   const [form] = Form.useForm<{
     email: string;
     roleDocumentId: string;
@@ -244,7 +250,7 @@ export function OrganizationTeamModal({
   const buildProjectOption = (project: Project) => {
     const label = project.version?.trim() ? `${project.name} - ${project.version}` : project.name;
     return {
-      label: isProjectArchived(project) ? `${label} (archivado)` : label,
+      label: isProjectArchived(project) ? `${label} (${t('admin.team.archivedSuffix')})` : label,
       value: String(project.documentId),
     };
   };
@@ -296,7 +302,7 @@ export function OrganizationTeamModal({
           ? values.workspaceProjectDocumentIds
           : undefined,
       });
-      message.success('Invitación creada');
+      message.success(t('admin.team.invitationCreated'));
       form.setFieldsValue({
         email: '',
         workspaceProjectDocumentIds: requiresProjectAssignment
@@ -316,7 +322,7 @@ export function OrganizationTeamModal({
         membershipDocumentId: member.documentId,
         roleDocumentId,
       });
-      message.success(`Rol actualizado para ${member.name}`);
+      message.success(t('admin.team.roleUpdated', { name: member.name }));
     } catch (updateError) {
       message.error(toApiError(updateError).message);
     }
@@ -341,7 +347,7 @@ export function OrganizationTeamModal({
         membershipDocumentId: editingProjectsMember.documentId,
         workspaceProjectDocumentIds: values.workspaceProjectDocumentIds,
       });
-      message.success(`Acceso por proyectos actualizado para ${editingProjectsMember.name}`);
+      message.success(t('admin.team.projectsUpdated', { name: editingProjectsMember.name }));
       setEditingProjectsMember(null);
       projectAccessForm.resetFields();
     } catch (updateError) {
@@ -352,7 +358,7 @@ export function OrganizationTeamModal({
   const handleDeactivate = async (member: OrganizationTeamMember) => {
     try {
       await deactivateMember(member.documentId);
-      message.success(`Acceso desactivado para ${member.name}`);
+      message.success(t('admin.team.accessDeactivated', { name: member.name }));
     } catch (deactivateError) {
       message.error(toApiError(deactivateError).message);
     }
@@ -361,7 +367,7 @@ export function OrganizationTeamModal({
   const handleReactivate = async (member: OrganizationTeamMember) => {
     try {
       await reactivateMember(member.documentId);
-      message.success(`Acceso reactivado para ${member.name}`);
+      message.success(t('admin.team.accessReactivated', { name: member.name }));
     } catch (reactivateError) {
       message.error(toApiError(reactivateError).message);
     }
@@ -370,7 +376,7 @@ export function OrganizationTeamModal({
   const handleResend = async (invitation: OrganizationTeamInvitation) => {
     try {
       await resendInvitation(invitation.documentId);
-      message.success(`Invitación reenviada a ${invitation.email}`);
+      message.success(t('admin.team.invitationResent', { email: invitation.email }));
     } catch (resendError) {
       message.error(toApiError(resendError).message);
       refreshTeamAfterFailure();
@@ -380,7 +386,7 @@ export function OrganizationTeamModal({
   const handleCancelInvitation = async (invitation: OrganizationTeamInvitation) => {
     try {
       await cancelInvitation(invitation.documentId);
-      message.success(`Invitación cancelada para ${invitation.email}`);
+      message.success(t('admin.team.invitationCancelledFor', { email: invitation.email }));
     } catch (cancelError) {
       message.error(toApiError(cancelError).message);
     }
@@ -393,7 +399,7 @@ export function OrganizationTeamModal({
 
   const memberColumns: ColumnsType<OrganizationTeamMember> = [
     {
-      title: 'Nombre',
+      title: t('admin.team.colName'),
       dataIndex: 'name',
       key: 'name',
       render: (_, member) => (
@@ -401,20 +407,20 @@ export function OrganizationTeamModal({
           <Text strong>{member.name}</Text>
           {member.isCurrentUser ? (
             <Text type="secondary" className="text-xs">
-              Tu usuario actual
+              {t('admin.team.currentUser')}
             </Text>
           ) : null}
         </div>
       ),
     },
     {
-      title: 'Correo',
+      title: t('admin.team.colEmail'),
       dataIndex: 'email',
       key: 'email',
-      render: value => value || <Text type="secondary">Sin correo</Text>,
+      render: value => value || <Text type="secondary">{t('admin.team.noEmail')}</Text>,
     },
     {
-      title: 'Rol',
+      title: t('admin.team.colRole'),
       key: 'role',
       render: (_, member) =>
         canManageOrganizationAccess &&
@@ -458,7 +464,7 @@ export function OrganizationTeamModal({
         ),
     },
     {
-      title: 'Proyecto(s)',
+      title: t('admin.team.colProjects'),
       key: 'assignedProjects',
       render: (_, member) =>
         member.role?.code === 'manager' || member.role?.code === 'viewer' ? (
@@ -471,68 +477,68 @@ export function OrganizationTeamModal({
               ))}
             </Space>
           ) : (
-            <Text type="secondary">Sin proyectos asignados</Text>
+            <Text type="secondary">{t('admin.team.noProjectsAssigned')}</Text>
           )
         ) : (
-          <Text type="secondary">No aplica</Text>
+          <Text type="secondary">{t('admin.team.notApplicable')}</Text>
         ),
     },
     {
-      title: 'Estado',
+      title: t('admin.team.colStatus'),
       key: 'status',
       render: (_, member) => (
         <StatusTag status={member.status} meta={MEMBER_STATUS_META[member.status]} />
       ),
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       align: 'right',
       render: (_, member) => {
         if (member.isCurrentUser) {
-          return <Text type="secondary">Sin acciones</Text>;
+          return <Text type="secondary">{t('admin.team.noActions')}</Text>;
         }
 
         if (member.status === 'inactive') {
           if (!canManage) {
-            return <Text type="secondary">Sin acciones</Text>;
+            return <Text type="secondary">{t('admin.team.noActions')}</Text>;
           }
 
           return (
             <Popconfirm
-              title="Reactivar acceso"
-              description={`Se restaurara el acceso de ${member.name}.`}
-              okText="Reactivar"
-              cancelText="Cancelar"
+              title={t('admin.team.reactivateTitle')}
+              description={t('admin.team.reactivateDesc', { name: member.name })}
+              okText={t('admin.team.reactivateOk')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleReactivate(member)}
             >
               <Button type="text" icon={<ReloadOutlined />} loading={isReactivatingMember}>
-                Reactivar acceso
+                {t('admin.team.reactivateTitle')}
               </Button>
             </Popconfirm>
           );
         }
 
         if (!canManageOrganizationAccess) {
-          return <Text type="secondary">Solo Owner</Text>;
+          return <Text type="secondary">{t('admin.team.onlyOwner')}</Text>;
         }
 
         return (
           <Space size="small" wrap className="justify-end">
             {canEditProjectAssignments(member) ? (
               <Button type="text" icon={<EditOutlined />} onClick={() => openProjectAccessEditor(member)}>
-                Editar proyectos
+                {t('admin.team.editProjects')}
               </Button>
             ) : null}
             <Popconfirm
-              title="Desactivar acceso"
-              description={`Se revocara el acceso actual de ${member.name}.`}
-              okText="Desactivar"
-              cancelText="Cancelar"
+              title={t('admin.team.deactivateTitle')}
+              description={t('admin.team.deactivateDesc', { name: member.name })}
+              okText={t('admin.team.deactivateOk')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDeactivate(member)}
             >
               <Button danger type="text" icon={<StopOutlined />} loading={isDeactivatingMember}>
-                Desactivar acceso
+                {t('admin.team.deactivateTitle')}
               </Button>
             </Popconfirm>
           </Space>
@@ -543,55 +549,58 @@ export function OrganizationTeamModal({
 
   const invitationColumns: ColumnsType<OrganizationTeamInvitation> = [
     {
-      title: 'Correo',
+      title: t('admin.team.colEmail'),
       dataIndex: 'email',
       key: 'email',
     },
     {
-      title: 'Rol',
+      title: t('admin.team.colRole'),
       key: 'role',
       render: (_, invitation) => <RoleTag role={invitation.role} />,
     },
     {
-      title: 'Proyecto(s)',
+      title: t('admin.team.colProjects'),
       key: 'workspaceName',
       render: (_, invitation) =>
         invitation.workspaceName || invitation.workspaceProjectDocumentIds?.length ? (
           <Text>
             {invitation.workspaceName ||
-              `${invitation.workspaceProjectDocumentIds?.length || 0} proyectos asignados`}
+              t('admin.team.assignedCount', {
+                count: invitation.workspaceProjectDocumentIds?.length || 0,
+              })}
           </Text>
         ) : (
-          <Text type="secondary">Sin restriccion</Text>
+          <Text type="secondary">{t('admin.team.noRestriction')}</Text>
         ),
     },
     {
-      title: 'Fecha',
+      title: t('admin.team.colDate'),
       dataIndex: 'invitedAt',
       key: 'invitedAt',
-      render: value => dayjs(value).format('DD/MM/YYYY HH:mm'),
+      render: value =>
+        dayjs(value).format(datePattern('shortTime')),
     },
     {
-      title: 'Estado',
+      title: t('admin.team.colStatus'),
       key: 'status',
       render: (_, invitation) => (
         <StatusTag status={invitation.status} meta={INVITATION_STATUS_META[invitation.status]} />
       ),
     },
     {
-      title: 'Acciones',
+      title: t('admin.team.colActions'),
       key: 'actions',
       align: 'right',
       render: (_, invitation) => {
         // Una invitación cancelada ya no admite acciones.
         if (invitation.status === 'cancelled') {
-          return <Text type="secondary">Sin mas acciones</Text>;
+          return <Text type="secondary">{t('admin.team.noMoreActions')}</Text>;
         }
 
         return (
           <Space size="small">
-            <Text type="secondary">Enlace seguro solo por correo</Text>
-            {!canManage ? <Text type="secondary">Sin mas acciones</Text> : null}
+            <Text type="secondary">{t('admin.team.secureLinkEmailOnly')}</Text>
+            {!canManage ? <Text type="secondary">{t('admin.team.noMoreActions')}</Text> : null}
             {canManage ? (
               <Button
                 type="text"
@@ -599,19 +608,19 @@ export function OrganizationTeamModal({
                 onClick={() => handleResend(invitation)}
                 loading={isResendingInvitation}
               >
-                Reenviar
+                {t('admin.team.resend')}
               </Button>
             ) : null}
             {canManage ? (
               <Popconfirm
-                title="Cancelar invitacion"
-                description={`Se cancelara la invitacion para ${invitation.email}.`}
-                okText="Cancelar invitacion"
-                cancelText="Volver"
+                title={t('admin.team.cancelInvTitle')}
+                description={t('admin.team.cancelInvDesc', { email: invitation.email })}
+                okText={t('admin.team.cancelInvTitle')}
+                cancelText={t('common.back')}
                 onConfirm={() => handleCancelInvitation(invitation)}
               >
                 <Button danger type="text" icon={<StopOutlined />} loading={isCancellingInvitation}>
-                  Cancelar
+                  {t('common.cancel')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -639,9 +648,9 @@ export function OrganizationTeamModal({
           </div>
           <div>
             <Title level={4} className="!mb-0">
-              Crear equipo de trabajo
+              {t('admin.team.modalTitle')}
             </Title>
-            <Text type="secondary">{data?.organization.name || 'Organización actual'}</Text>
+            <Text type="secondary">{data?.organization.name || t('admin.app.currentOrganization')}</Text>
           </div>
         </div>
       }
@@ -651,7 +660,7 @@ export function OrganizationTeamModal({
           <Alert
             type="error"
             showIcon
-            title="No se pudo cargar el equipo"
+            title={t('admin.team.loadError')}
             description={toApiError(error).message}
           />
         ) : null}
@@ -665,11 +674,10 @@ export function OrganizationTeamModal({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
               <Title level={5} className="!mb-1">
-                Equipo de la organización
+                {t('admin.team.teamTitle')}
               </Title>
               <Paragraph className="!mb-0 text-slate-500">
-                Gestiona miembros activos e invitaciones pendientes sin salir de la escena principal
-                del workspace.
+                {t('admin.team.teamIntro')}
               </Paragraph>
             </div>
 
@@ -683,7 +691,7 @@ export function OrganizationTeamModal({
                 ),
               }}
             >
-              {isOwner ? 'Owner' : canManage ? 'QA Lead' : 'Solo lectura'}
+              {isOwner ? 'Owner' : canManage ? 'QA Lead' : t('admin.team.readOnlyTag')}
             </Tag>
           </div>
 
@@ -692,24 +700,28 @@ export function OrganizationTeamModal({
               className="mt-5"
               type="info"
               showIcon
-              title="Solo Owner y QA Lead pueden gestionar miembros e invitaciones."
+              title={t('admin.team.onlyOwnerLead')}
             />
           ) : !canManageOrganizationAccess ? (
             <Alert
               className="mt-5"
               type="info"
               showIcon
-              title="Solo el Owner puede invitar, cambiar roles y desactivar accesos."
+              title={t('admin.team.onlyOwnerInvite')}
             />
           ) : teamCapacity.isFull ? (
             <div className="mt-5 flex flex-col items-center gap-4 rounded-[20px] border border-qa-border bg-qa-accent-soft p-5 text-center sm:flex-row sm:text-left">
               <BugitoFigure pose="sorpresa" size={110} className="shrink-0" />
               <div className="min-w-0 flex-1">
                 <Title level={5} className="!mb-1 !text-qa-text">
-                  Tu equipo está completo
+                  {t('admin.team.fullTitle')}
                 </Title>
                 <Paragraph className="!mb-0 text-qa-secondary">
-                  {`Usas ${teamCapacity.occupied} de ${teamCapacity.limit} usuarios del plan ${formatPlanLabel(effectivePlan)}, contando las invitaciones pendientes. Amplía el plan o libera un lugar desactivando un acceso o cancelando una invitación.`}
+                  {t('admin.team.fullBody', {
+                    occupied: teamCapacity.occupied,
+                    limit: teamCapacity.limit,
+                    plan: formatPlanLabel(effectivePlan),
+                  })}
                 </Paragraph>
               </div>
               <Button
@@ -718,7 +730,7 @@ export function OrganizationTeamModal({
                 className="w-full min-h-11 sm:w-auto"
                 onClick={() => setIsUpgradeModalOpen(true)}
               >
-                Ver planes
+                {t('admin.plans.viewPlans')}
               </Button>
             </div>
           ) : (
@@ -726,7 +738,7 @@ export function OrganizationTeamModal({
               <div className="mb-4 flex items-center gap-3">
                 <MailOutlined style={{ color: qaPalette.primary }} />
                   <div>
-                    <Text strong>Invitar miembro</Text>
+                    <Text strong>{t('admin.team.inviteMember')}</Text>
                     <div></div>
                   </div>
                 </div>
@@ -735,7 +747,7 @@ export function OrganizationTeamModal({
                 className="mb-4"
                 type={requiresProjectAssignment ? 'warning' : 'info'}
                 showIcon
-                title={requiresProjectAssignment ? ASSIGNED_PROJECTS_NOTE : ALL_PROJECTS_ACCESS_NOTE}
+                title={requiresProjectAssignment ? assignedProjectsNote() : allProjectsAccessNote()}
                 description={selectedRoleDescription ?? undefined}
               />
 
@@ -754,20 +766,20 @@ export function OrganizationTeamModal({
                 >
                   <Form.Item
                     name="email"
-                    label="Correo"
+                    label={t('admin.team.colEmail')}
                     rules={[
-                      { required: true, message: 'Ingresa un correo.' },
-                      { type: 'email', message: 'Ingresa un correo válido.' },
+                      { required: true, message: t('admin.team.emailRequired') },
+                      { type: 'email', message: t('admin.team.emailInvalid') },
                     ]}
                     className="mb-0"
                   >
-                    <Input size="large" placeholder="equipo@empresa.com" />
+                    <Input size="large" placeholder={t('admin.team.emailPlaceholder')} />
                   </Form.Item>
 
                   <Form.Item
                     name="roleDocumentId"
-                    label="Rol"
-                    rules={[{ required: true, message: 'Selecciona un rol.' }]}
+                    label={t('admin.team.colRole')}
+                    rules={[{ required: true, message: t('admin.team.roleRequired') }]}
                     className="mb-0"
                   >
                     <Select
@@ -782,11 +794,11 @@ export function OrganizationTeamModal({
                   {requiresProjectAssignment ? (
                     <Form.Item
                       name="workspaceProjectDocumentIds"
-                      label="Proyectos asignados"
+                      label={t('admin.team.assignedLabel')}
                       rules={[
                         {
                           required: true,
-                          message: 'Selecciona al menos un proyecto para este perfil.',
+                          message: t('admin.team.projectsRequiredProfile'),
                         },
                       ]}
                       className="mb-0"
@@ -794,7 +806,7 @@ export function OrganizationTeamModal({
                       <Select
                         mode="multiple"
                         size="large"
-                        placeholder="Selecciona uno o varios proyectos"
+                        placeholder={t('admin.team.projectsPlaceholder')}
                         options={projectOptions}
                         disabled={projectOptions.length === 0}
                       />
@@ -802,7 +814,7 @@ export function OrganizationTeamModal({
                   ) : null}
 
                   <Form.Item
-                    label={<span className="opacity-0 select-none">Accion</span>}
+                    label={<span className="opacity-0 select-none">{t('admin.team.actionLabel')}</span>}
                     className="mb-0"
                   >
                     <Button
@@ -814,7 +826,7 @@ export function OrganizationTeamModal({
                       disabled={requiresProjectAssignment && projectOptions.length === 0}
                       className="h-10 w-full rounded-2xl"
                     >
-                      Invitar
+                      {t('admin.team.invite')}
                     </Button>
                   </Form.Item>
                 </div>
@@ -825,8 +837,8 @@ export function OrganizationTeamModal({
                   className="mt-4"
                   type="error"
                   showIcon
-                  title="No hay proyectos disponibles para asignar."
-                  description="Crea o habilita al menos un proyecto antes de invitar managers o viewers."
+                  title={t('admin.team.noProjectsAvailable')}
+                  description={t('admin.team.noProjectsHint')}
                 />
               ) : null}
             </Card>
@@ -837,13 +849,13 @@ export function OrganizationTeamModal({
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <Title level={5} className="!mb-1">
-                Miembros actuales
+                {t('admin.team.currentMembers')}
               </Title>
               <Text type="secondary">
-                {data?.members.length || 0} miembros registrados en la organización.
+                {t('admin.team.membersRegistered', { count: data?.members.length || 0 })}
               </Text>
             </div>
-            {isFetching ? <Text type="secondary">Actualizando...</Text> : null}
+            {isFetching ? <Text type="secondary">{t('admin.team.updating')}</Text> : null}
           </div>
 
           <Table
@@ -855,7 +867,7 @@ export function OrganizationTeamModal({
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="No hay miembros disponibles."
+                  description={t('admin.team.noMembers')}
                 />
               ),
             }}
@@ -866,14 +878,14 @@ export function OrganizationTeamModal({
         <Card variant="borderless" className="rounded-[24px]" styles={{ body: { padding: 24 } }}>
           <div className="mb-4">
             <Title level={5} className="!mb-1">
-              Invitaciones pendientes
+              {t('admin.team.pendingInvites')}
             </Title>
             <Text type="secondary">
-              Historial operativo de invitaciones abiertas, expiradas o canceladas.
+              {t('admin.team.invHistory')}
             </Text>
             <div className="mt-2">
               <Text type="secondary">
-                El enlace seguro se entrega solo por correo y vence en 48 horas. Si no llega, revisa la configuración de correo y reenvía la invitación.
+                {t('admin.team.invLinkNote')}
               </Text>
             </div>
           </div>
@@ -883,7 +895,7 @@ export function OrganizationTeamModal({
               className="mb-4"
               type={data.invitationEmailHealth.manualShareRecommended ? 'warning' : 'info'}
               showIcon
-              title="Estado del correo de invitaciones"
+              title={t('admin.team.emailHealth')}
               description={data.invitationEmailHealth.summary}
             />
           ) : null}
@@ -897,7 +909,7 @@ export function OrganizationTeamModal({
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="No hay invitaciones pendientes."
+                  description={t('admin.team.noInvites')}
                 />
               ),
             }}
@@ -912,39 +924,39 @@ export function OrganizationTeamModal({
         organizationName={activeOrganization?.name}
         currentPlan={effectivePlan}
         hideGrowthRecommendation={effectivePlan !== 'starter'}
-        title="Amplía tu equipo de trabajo"
-        description="Compara planes y elige el que da lugar a más personas en tu organización."
+        title={t('admin.team.expandTitle')}
+        description={t('admin.team.expandDesc')}
         onUpgradeGrowth={() => void handleUpgradeRequest('growth')}
         onContactEnterprise={() => void handleUpgradeRequest('enterprise')}
       />
       <Modal
         open={Boolean(editingProjectsMember)}
-        title={`Editar proyectos de ${editingProjectsMember?.name || ''}`}
+        title={t('admin.team.editProjectsOf', { name: editingProjectsMember?.name || '' })}
         onCancel={() => {
           setEditingProjectsMember(null);
           projectAccessForm.resetFields();
         }}
         onOk={() => projectAccessForm.submit()}
-        okText="Guardar cambios"
-        cancelText="Cancelar"
+        okText={t('admin.projects.saveChanges')}
+        cancelText={t('common.cancel')}
         confirmLoading={isUpdatingProjects}
         destroyOnHidden
       >
         <Form form={projectAccessForm} layout="vertical" onFinish={handleProjectAccessSave}>
           <Form.Item
             name="workspaceProjectDocumentIds"
-            label="Proyectos asignados"
+            label={t('admin.team.assignedLabel')}
             rules={[
               {
                 required: true,
-                message: 'Selecciona al menos un proyecto para este miembro.',
+                message: t('admin.team.projectsRequiredMember'),
               },
             ]}
           >
             <Select
               mode="multiple"
               size="large"
-              placeholder="Selecciona uno o varios proyectos"
+              placeholder={t('admin.team.projectsPlaceholder')}
               options={editProjectOptions}
               disabled={editProjectOptions.length === 0}
             />
@@ -954,7 +966,7 @@ export function OrganizationTeamModal({
             <Alert
               type="warning"
               showIcon
-              title="No hay proyectos disponibles para asignar."
+              title={t('admin.team.noProjectsAvailable')}
             />
           ) : null}
         </Form>

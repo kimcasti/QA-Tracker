@@ -3,6 +3,7 @@
 // que se descarga (y se arrastra a Figma). El trazo a mano sale de roughjs en modo generador.
 import rough from 'roughjs';
 import type { Drawable } from 'roughjs/bin/core';
+import { tr } from '../../../i18n/format';
 import type { SketchBlock, SketchScreen } from '../../../services/sketchWireframeService';
 
 /**
@@ -447,7 +448,7 @@ export function buildBoardSvg(screens: SketchScreen[]): SvgNode {
     tag: 'svg',
     attrs: rootAttrs(width, height),
     children: [
-      { tag: 'title', attrs: {}, children: ['Bocetos de pantallas'] },
+      { tag: 'title', attrs: {}, children: [tr('project.about.sketch.title')] },
       paper(width, height),
       ...drawings.map((drawing, k): SvgNode => ({
         tag: 'g',

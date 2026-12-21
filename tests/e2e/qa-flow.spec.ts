@@ -31,9 +31,9 @@ test.describe.serial('QA Tracker seeded visual flow', () => {
     await expect(page.getByText(seed.regressionBugTitles[1])).toBeVisible();
     await expect(page.getByText(seed.smokeBugTitles[0])).toBeVisible();
     await expect(page.getByText(seed.smokeBugTitles[1])).toBeVisible();
-    await expect(page.getByText(`Regression Cycle - ${seed.regressionCode}`)).toHaveCount(2);
-    await expect(page.getByText(`Smoke Cycle - ${seed.smokeCode}`)).toHaveCount(2);
-    await expect(page.getByText('General Execution')).toHaveCount(1);
+    await expect(page.getByText(`Ciclo de regresión - ${seed.regressionCode}`)).toHaveCount(2);
+    await expect(page.getByText(`Ciclo de smoke - ${seed.smokeCode}`)).toHaveCount(2);
+    await expect(page.getByText('Ejecución general')).toHaveCount(1);
   });
 
   test('shows seeded dashboard and coverage metrics', async ({ page }) => {

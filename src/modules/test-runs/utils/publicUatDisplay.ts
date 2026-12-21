@@ -1,4 +1,5 @@
 import type { PublicUatSessionStatus } from '../../../types';
+import { currentLocale, tr } from '../../../i18n/format';
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -9,10 +10,11 @@ const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
  */
 export function formatPublicDate(
   value?: string | null,
-  fallback = 'No disponible',
+  fallback?: string,
   timeZone?: string,
 ) {
-  if (!value) return fallback;
+  const missing = fallback ?? tr('execution.publicDisplay.notAvailable');
+  if (!value) return missing;
 
   const dateOnly = DATE_ONLY.exec(value.trim());
   if (dateOnly) {
@@ -22,28 +24,30 @@ export function formatPublicDate(
       probe.getUTCFullYear() === Number(year) &&
       probe.getUTCMonth() === Number(month) - 1 &&
       probe.getUTCDate() === Number(day);
-    return isRealDay ? `${day}/${month}/${year}` : fallback;
+    if (!isRealDay) return missing;
+    return currentLocale() === 'en-US' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`;
   }
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
+  if (Number.isNaN(date.getTime())) return missing;
 
-  return new Intl.DateTimeFormat('es-CO', {
+  return new Intl.DateTimeFormat(currentLocale(), {
     dateStyle: 'short',
     timeStyle: 'short',
     ...(timeZone ? { timeZone } : {}),
   }).format(date);
 }
 
-const SESSION_STATUS_LABELS: Record<PublicUatSessionStatus, string> = {
-  draft: 'Borrador',
-  active: 'Activa',
-  completed: 'Completada',
-  expired: 'Expirada',
-  revoked: 'Revocada',
+const SESSION_STATUS_KEYS: Record<PublicUatSessionStatus, string> = {
+  draft: 'execution.publicDisplay.draft',
+  active: 'execution.publicDisplay.active',
+  completed: 'execution.publicDisplay.completed',
+  expired: 'execution.publicDisplay.expired',
+  revoked: 'execution.publicDisplay.revoked',
 };
 
 export function labelPublicUatSessionStatus(status?: string | null) {
-  if (!status) return 'Sin estado';
-  return SESSION_STATUS_LABELS[status as PublicUatSessionStatus] ?? status;
+  if (!status) return tr('execution.publicDisplay.noStatus');
+  const key = SESSION_STATUS_KEYS[status as PublicUatSessionStatus];
+  return key ? tr(key) : status;
 }

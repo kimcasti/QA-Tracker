@@ -1,6 +1,8 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { mergedLocale } from './support/i18nFiles';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -41,6 +43,7 @@ test('external section labels non-login contacts, separates project/directory, a
 
 test('About keeps authenticated members separate and mounts scoped external management', () => {
   const about = readFileSync(new URL('../src/components/AboutView.tsx', import.meta.url), 'utf8');
-  assert.match(about, /Miembros con cuenta/);
+  assert.match(about, /t\('project\.about\.view\.members_with_account'\)/);
+  assert.equal(mergedLocale('es')['project.about.view.members_with_account'], 'Miembros con cuenta');
   assert.match(about, /<ProjectExternalContacts/);
 });

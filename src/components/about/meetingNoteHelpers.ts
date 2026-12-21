@@ -1,14 +1,15 @@
 import dayjs from 'dayjs';
+import { datePattern, tr } from '../../i18n/format';
 import { normalizeEvidenceHtml, stripHtmlToText } from '../../utils/evidenceRichText';
 
 export function formatMeetingNoteDate(value?: string) {
-  if (!value) return 'Sin fecha';
+  if (!value) return tr('project.about.meeting.no_date');
   const parsed = dayjs(value);
-  return parsed.isValid() ? parsed.format('DD MMM YYYY') : value;
+  return parsed.isValid() ? parsed.format(datePattern('medium')) : value;
 }
 
 export function getDefaultMeetingNoteTitle(date?: string) {
-  return `Minuta del ${formatMeetingNoteDate(date)}`;
+  return tr('project.about.meeting.default_title', { date: formatMeetingNoteDate(date) });
 }
 
 const LEGACY_DEFAULT_TITLE = /^Minuta del (\d{4}-\d{2}-\d{2})$/;
@@ -29,13 +30,13 @@ export function getMeetingParticipantCountLabel(value?: string) {
     .map(item => item.trim())
     .filter(Boolean).length;
 
-  if (count === 0) return 'Sin participantes';
-  return `${count} participante${count === 1 ? '' : 's'}`;
+  if (count === 0) return tr('project.about.meeting.no_participants');
+  return tr('project.about.meeting.participants_count', { count });
 }
 
 export function getMeetingPreview(value?: string) {
   const compact = stripHtmlToText(normalizeEvidenceHtml(value))
     .replace(/\s+/g, ' ')
     .trim();
-  return compact || 'Sin notas registradas.';
+  return compact || tr('project.about.meeting.no_notes');
 }

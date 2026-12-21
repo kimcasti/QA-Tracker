@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
@@ -8,8 +9,9 @@ const scratch = process.env.QA_SECURITY_SCRATCH!;
 assert.ok(scratch); mkdirSync(scratch, { recursive: true });
 const dir = mkdtempSync(join(scratch, 'case-readback-'));
 const file = join(dir, 'service.cjs');
-writeFileSync(file, buildSync({ stdin: { contents: `export * from './src/modules/test-cases/services/testCasesService'; export { Http } from './src/config/http';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://canvas.invalid' }) } }).outputFiles[0].text);
+writeFileSync(file, buildSync({ stdin: { contents: `export * from './src/modules/test-cases/services/testCasesService'; export { Http } from './src/config/http'; export { default as i18n } from './src/i18n/i18n';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'https://canvas.invalid' }) } }).outputFiles[0].text);
 const service = createRequire(import.meta.url)(file);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 const project = { documentId: 'p', key: 'P', organization: { documentId: 'o' } };
 const parent = { documentId: 'b', code: 'SAME', project };

@@ -1,10 +1,11 @@
+import { mergedLocale } from '../tests/support/i18nFiles';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 
-const es = JSON.parse(readFileSync(new URL('../src/i18n/locales/es.json', import.meta.url), 'utf8'));
-const en = JSON.parse(readFileSync(new URL('../src/i18n/locales/en.json', import.meta.url), 'utf8'));
+const es = mergedLocale('es');
+const en = mergedLocale('en');
 const i18n = createInstance();
 await i18n.init({ resources: { es: { translation: es }, en: { translation: en } }, lng: 'es', fallbackLng: 'es', interpolation: { escapeValue: false } });
 

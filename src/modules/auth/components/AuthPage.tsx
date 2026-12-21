@@ -7,6 +7,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toApiError } from '../../../config/http';
 import { NavyBackdropDecor, PUBLIC_NAVY_SURFACE } from '../../public/components/NavyBackdrop';
@@ -54,35 +55,24 @@ type InvitationContext = {
   status: InvitationStatus;
 };
 
-const heroCopy = {
-  login: {
-    title: 'Vuelve a tu centro de calidad.',
-    description:
-      'Entra a tu workspace para continuar con proyectos, pruebas, bugs, reportes y decisiones operativas.',
-  },
-  signup: {
-    title: 'Empieza a operar tu QA con estructura.',
-    description:
-      'Registra a tu equipo, crea tu primera organización y entra a un flujo más claro desde el primer proyecto.',
-  },
+// Claves de i18n (textos en `locales/<idioma>/admin.json`): se traducen al pintar.
+const heroCopyKeys = {
+  login: { title: 'admin.auth.hero.login.title', description: 'admin.auth.hero.login.description' },
+  signup: { title: 'admin.auth.hero.signup.title', description: 'admin.auth.hero.signup.description' },
   'forgot-password': {
-    title: 'Te ayudamos a volver a entrar.',
-    description:
-      'Ingresa tu correo y te enviaremos un enlace seguro para crear una nueva contraseña.',
+    title: 'admin.auth.hero.forgot.title',
+    description: 'admin.auth.hero.forgot.description',
   },
   'reset-password': {
-    title: 'Crea una contraseña nueva.',
-    description: 'Usa una contraseña segura para recuperar tu acceso y volver a tu workspace.',
+    title: 'admin.auth.hero.reset.title',
+    description: 'admin.auth.hero.reset.description',
   },
 } as const;
 
-const marketingPoints = [
-  'Trazabilidad real entre funcionalidades, pruebas y bugs',
-  'Workspace centralizado para QA, producto y coordinación',
-  'Starter gratis y Growth con IA, reportes avanzados y más capacidad',
-] as const;
+const marketingPointKeys = ['admin.auth.point1', 'admin.auth.point2', 'admin.auth.point3'] as const;
 
 export default function AuthPage() {
+  const { t } = useTranslation();
   const { login, signup, dismissSessionNotice } = useAuthSession();
   const [loginForm] = Form.useForm<LoginValues>();
   const [signupForm] = Form.useForm<SignupValues>();
@@ -187,79 +177,83 @@ export default function AuthPage() {
   const activeCopy = useMemo(() => {
     if (hasPendingInvitation && invitationContext && mode === 'signup') {
       return {
-        title: `Únete a ${invitationContext.organizationName}.`,
-        description: `Crea tu acceso para colaborar como ${invitationContext.roleName} dentro de QA Tracker.`,
+        title: t('admin.auth.hero.invite.signupTitle', { org: invitationContext.organizationName }),
+        description: t('admin.auth.hero.invite.signupDescription', { role: invitationContext.roleName }),
       };
     }
 
     if (hasPendingInvitation && invitationContext && mode === 'login') {
       return {
-        title: 'Entra con tu cuenta existente.',
-        description: `Inicia sesión con ${invitationContext.email} para sumarte a ${invitationContext.organizationName}.`,
+        title: t('admin.auth.hero.invite.loginTitle'),
+        description: t('admin.auth.hero.invite.loginDescription', {
+          email: invitationContext.email,
+          org: invitationContext.organizationName,
+        }),
       };
     }
 
-    return heroCopy[mode];
-  }, [hasPendingInvitation, invitationContext, mode]);
+    return { title: t(heroCopyKeys[mode].title), description: t(heroCopyKeys[mode].description) };
+  }, [hasPendingInvitation, invitationContext, mode, t]);
 
   const panelCopy = useMemo(() => {
     if (mode === 'forgot-password') {
       return {
-        title: 'Recupera tu contraseña',
-        description: 'Te enviaremos un enlace de recuperación al correo asociado a tu cuenta.',
-        submitLabel: 'Enviar enlace de recuperación',
-        helper:
-          'Si el correo existe en QA Tracker, recibirás instrucciones para restablecer tu contraseña. Después, vuelve a abrir el enlace original de invitación del correo para aceptar el acceso; otra pestaña no conserva esta invitación.',
+        title: t('admin.auth.panel.forgotTitle'),
+        description: t('admin.auth.panel.forgotDescription'),
+        submitLabel: t('admin.auth.panel.forgotSubmit'),
+        helper: t('admin.auth.panel.forgotHelper'),
       };
     }
 
     if (mode === 'reset-password') {
       return {
-        title: 'Define tu nueva contraseña',
-        description:
-          'Crea una contraseña nueva para volver a entrar a tu workspace de forma segura.',
-        submitLabel: 'Guardar nueva contraseña',
-        helper:
-          'Cuando la actualices, podrás iniciar sesión con tu nueva contraseña. Para aceptar una invitación, vuelve a abrir el enlace original de invitación del correo.',
+        title: t('admin.auth.panel.resetTitle'),
+        description: t('admin.auth.panel.resetDescription'),
+        submitLabel: t('admin.auth.panel.resetSubmit'),
+        helper: t('admin.auth.panel.resetHelper'),
       };
     }
 
     if (mode === 'login') {
       if (hasPendingInvitation && invitationContext) {
         return {
-          title: 'Inicia sesión',
-          description: `Si ya tienes cuenta, entra con ${invitationContext.email} para aceptar el acceso a ${invitationContext.organizationName}.`,
-          submitLabel: 'Entrar y unirme',
-          helper:
-            '¿Necesitas una cuenta? Cambia a Registro para completar tu acceso con esta invitación.',
+          title: t('admin.auth.panel.loginTitle'),
+          description: t('admin.auth.panel.loginInviteDescription', {
+            email: invitationContext.email,
+            org: invitationContext.organizationName,
+          }),
+          submitLabel: t('admin.auth.panel.loginInviteSubmit'),
+          helper: t('admin.auth.panel.loginInviteHelper'),
         };
       }
 
       return {
-        title: 'Inicia sesión',
-        description: 'Usa tus credenciales para continuar con tu workspace.',
-        submitLabel: 'Entrar a QA Tracker',
-        helper: '¿Necesitas una cuenta? Cambia a Registro y crea tu organización en un solo paso.',
+        title: t('admin.auth.panel.loginTitle'),
+        description: t('admin.auth.panel.loginDescription'),
+        submitLabel: t('admin.auth.panel.loginSubmit'),
+        helper: t('admin.auth.panel.loginHelper'),
       };
     }
 
     if (hasPendingInvitation && invitationContext) {
       return {
-        title: 'Crea tu cuenta',
-        description: `Completa tu usuario y contraseña para unirte a ${invitationContext.organizationName} como ${invitationContext.roleName}.`,
-        submitLabel: 'Crear cuenta y unirme',
-        helper: '¿Ya tienes una cuenta? Vuelve a Ingresar y usa el mismo correo invitado.',
+        title: t('admin.auth.panel.signupTitle'),
+        description: t('admin.auth.panel.signupInviteDescription', {
+          org: invitationContext.organizationName,
+          role: invitationContext.roleName,
+        }),
+        submitLabel: t('admin.auth.panel.signupInviteSubmit'),
+        helper: t('admin.auth.panel.signupInviteHelper'),
       };
     }
 
     return {
-      title: 'Crea tu cuenta',
-      description:
-        'Crea tu usuario administrador y te ayudaremos a poner en marcha tu primera organización.',
-      submitLabel: 'Crear organización',
-      helper: '¿Ya te registraste? Vuelve a Ingresar y continúa con tu operación QA.',
+      title: t('admin.auth.panel.signupTitle'),
+      description: t('admin.auth.panel.signupDescription'),
+      submitLabel: t('admin.auth.panel.signupSubmit'),
+      helper: t('admin.auth.panel.signupHelper'),
     };
-  }, [hasPendingInvitation, invitationContext, mode]);
+  }, [hasPendingInvitation, invitationContext, mode, t]);
 
   usePublicDocumentTitle(`${panelCopy.title} | QA Tracker`);
 
@@ -269,24 +263,27 @@ export default function AuthPage() {
     if (invitationContext.status === 'pending') {
       return {
         type: 'info' as const,
-        message: `Invitación a ${invitationContext.organizationName}`,
-        description: `${invitationContext.email} fue invitado como ${invitationContext.roleName}.`,
+        message: t('admin.auth.invitation.to', { org: invitationContext.organizationName }),
+        description: t('admin.auth.invitation.invitedAs', {
+          email: invitationContext.email,
+          role: invitationContext.roleName,
+        }),
       };
     }
 
-    const statusLabel =
+    const statusMessage =
       invitationContext.status === 'accepted'
-        ? 'aceptada'
+        ? t('admin.auth.invitation.accepted')
         : invitationContext.status === 'expired'
-          ? 'expirada'
-          : 'cancelada';
+          ? t('admin.auth.invitation.expired')
+          : t('admin.auth.invitation.cancelled');
 
     return {
       type: 'warning' as const,
-      message: `Invitación ${statusLabel}`,
-      description: 'Puedes iniciar sesión o registrarte de forma normal si necesitas continuar.',
+      message: statusMessage,
+      description: t('admin.auth.invitation.normalFlow'),
     };
-  }, [invitationContext]);
+  }, [invitationContext, t]);
 
   const signupInitialValues = useMemo(
     () => ({
@@ -343,9 +340,7 @@ export default function AuthPage() {
       setErrorMessage(null);
       setSuccessMessage(null);
       await requestPasswordReset(values);
-      setSuccessMessage(
-        'Si encontramos una cuenta con ese correo, te enviaremos un enlace para recuperar tu contraseña.',
-      );
+      setSuccessMessage(t('admin.auth.forgotSuccess'));
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
       setErrorMessage(translateAuthError(toApiError(error).message));
@@ -361,9 +356,7 @@ export default function AuthPage() {
       setSuccessMessage(null);
 
       if (!resetCode) {
-        throw new Error(
-          'El enlace de recuperación no es válido o ya no contiene el código requerido.',
-        );
+        throw new Error(t('admin.auth.resetLinkInvalid'));
       }
 
       await resetPassword({
@@ -372,7 +365,7 @@ export default function AuthPage() {
         passwordConfirmation: values.passwordConfirmation,
       });
 
-      setSuccessMessage('Tu contraseña fue actualizada. Ahora puedes iniciar sesión con la nueva.');
+      setSuccessMessage(t('admin.auth.resetSuccess'));
       resetPasswordForm.resetFields();
       navigate(authNavigationTarget('login', invitationId, invitationToken), { replace: true });
     } catch (error) {
@@ -391,7 +384,7 @@ export default function AuthPage() {
           to="/"
           className="inline-flex min-h-11 items-center rounded-sm font-semibold text-qa-primary no-underline underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-accent"
         >
-          Volver al inicio
+          {t('admin.auth.backToHome')}
         </Link>
       }
     >
@@ -407,8 +400,8 @@ export default function AuthPage() {
                 size="large"
                 value={mode}
                 options={[
-                  { label: 'Ingresar', value: 'login' },
-                  { label: 'Registro', value: 'signup' },
+                  { label: t('admin.auth.tabLogin'), value: 'login' },
+                  { label: t('admin.auth.tabSignup'), value: 'signup' },
                 ]}
                 onChange={value => {
                   setMode(value);
@@ -431,7 +424,7 @@ export default function AuthPage() {
                 }}
               >
                 <ArrowLeftOutlined />
-                Volver al inicio de sesión
+                {t('admin.auth.backToLogin')}
               </Button>
             )}
 
@@ -445,8 +438,8 @@ export default function AuthPage() {
               <Alert
                 type="info"
                 showIcon
-                title="Validando invitación"
-                description="Estamos cargando los datos de la organización invitante."
+                title={t('admin.auth.invitation.validatingTitle')}
+                description={t('admin.auth.invitation.validatingBody')}
                 className="mb-6"
               />
             ) : invitationAlert ? (
@@ -491,26 +484,24 @@ export default function AuthPage() {
               >
                 <Form.Item
                   name="identifier"
-                  label="Correo o usuario"
-                  rules={[{ required: true, message: 'Ingresa tu correo o tu usuario.' }]}
+                  label={t('admin.auth.label.identifier')}
+                  rules={[{ required: true, message: t('admin.auth.rule.identifier') }]}
                 >
                   <Input
                     prefix={<UserOutlined className="text-qa-muted" />}
-                    placeholder="tu-correo@empresa.com"
-                   
+                    placeholder={t('admin.auth.placeholder.email')}
                     disabled={hasPendingInvitation}
                     style={lockedFieldStyle}
                   />
                 </Form.Item>
                 <Form.Item
                   name="password"
-                  label="Contraseña"
-                  rules={[{ required: true, message: 'Ingresa tu contraseña.' }]}
+                  label={t('admin.auth.label.password')}
+                  rules={[{ required: true, message: t('admin.auth.rule.password') }]}
                 >
                   <Input.Password
                     prefix={<LockOutlined className="text-qa-muted" />}
-                    placeholder="Tu contraseña segura"
-                   
+                    placeholder={t('admin.auth.placeholder.password')}
                   />
                 </Form.Item>
                 <div className="mb-4 flex justify-end">
@@ -527,7 +518,7 @@ export default function AuthPage() {
                       navigate(authNavigationTarget('forgot-password', invitationId, invitationToken), { replace: true });
                     }}
                   >
-                    Olvidé mi contraseña
+                    {t('admin.auth.forgotLink')}
                   </Button>
                 </div>
 
@@ -550,16 +541,15 @@ export default function AuthPage() {
               >
                 <Form.Item
                   name="email"
-                  label="Correo electrónico"
+                  label={t('admin.auth.label.email')}
                   rules={[
-                    { required: true, message: 'Ingresa tu correo.' },
-                    { type: 'email', message: 'Usa un correo válido.' },
+                    { required: true, message: t('admin.auth.rule.email') },
+                    { type: 'email', message: t('admin.auth.rule.emailValid') },
                   ]}
                 >
                   <Input
                     prefix={<MailOutlined className="text-qa-muted" />}
-                    placeholder="tu-correo@empresa.com"
-                   
+                    placeholder={t('admin.auth.placeholder.email')}
                   />
                 </Form.Item>
 
@@ -581,39 +571,37 @@ export default function AuthPage() {
               >
                 <Form.Item
                   name="password"
-                  label="Nueva contraseña"
+                  label={t('admin.auth.label.newPassword')}
                   rules={[
-                    { required: true, message: 'Ingresa tu nueva contraseña.' },
-                    { min: 6, message: 'Usa al menos 6 caracteres.' },
+                    { required: true, message: t('admin.auth.rule.newPassword') },
+                    { min: 6, message: t('admin.auth.rule.minChars') },
                   ]}
                 >
                   <Input.Password
                     prefix={<LockOutlined className="text-qa-muted" />}
-                    placeholder="Mínimo 6 caracteres"
-                   
+                    placeholder={t('admin.auth.placeholder.minChars')}
                   />
                 </Form.Item>
                 <Form.Item
                   name="passwordConfirmation"
-                  label="Confirma tu nueva contraseña"
+                  label={t('admin.auth.label.confirmNew')}
                   dependencies={['password']}
                   rules={[
-                    { required: true, message: 'Confirma tu nueva contraseña.' },
+                    { required: true, message: t('admin.auth.rule.confirmNew') },
                     ({ getFieldValue }) => ({
                       validator(_, value) {
                         if (!value || getFieldValue('password') === value) {
                           return Promise.resolve();
                         }
 
-                        return Promise.reject(new Error('Las contraseñas no coinciden.'));
+                        return Promise.reject(new Error(t('admin.auth.rule.mismatch')));
                       },
                     }),
                   ]}
                 >
                   <Input.Password
                     prefix={<LockOutlined className="text-qa-muted" />}
-                    placeholder="Repite la nueva contraseña"
-                   
+                    placeholder={t('admin.auth.placeholder.repeatNew')}
                   />
                 </Form.Item>
 
@@ -621,8 +609,8 @@ export default function AuthPage() {
                   <Alert
                     type="warning"
                     showIcon
-                    title="Enlace incompleto"
-                    description="Este enlace no incluye un código válido de recuperación. Solicita uno nuevo desde el inicio de sesión."
+                    title={t('admin.auth.incompleteLinkTitle')}
+                    description={t('admin.auth.incompleteLinkBody')}
                     className="mb-4"
                   />
                 ) : null}
@@ -650,27 +638,25 @@ export default function AuthPage() {
                 <div className="grid items-start gap-x-4 @[34rem]:grid-cols-2">
                 <Form.Item
                   name="username"
-                  label="Nombre de usuario"
-                  rules={[{ required: true, message: 'Elige un nombre de usuario.' }]}
+                  label={t('admin.auth.label.username')}
+                  rules={[{ required: true, message: t('admin.auth.rule.username') }]}
                 >
                   <Input
                     prefix={<UserOutlined className="text-qa-muted" />}
-                    placeholder="María"
-                   
+                    placeholder={t('admin.auth.placeholder.username')}
                   />
                 </Form.Item>
                 <Form.Item
                   name="email"
-                  label="Correo electrónico"
+                  label={t('admin.auth.label.email')}
                   rules={[
-                    { required: true, message: 'Ingresa tu correo.' },
-                    { type: 'email', message: 'Usa un correo válido.' },
+                    { required: true, message: t('admin.auth.rule.email') },
+                    { type: 'email', message: t('admin.auth.rule.emailValid') },
                   ]}
                 >
                   <Input
                     prefix={<MailOutlined className="text-qa-muted" />}
-                    placeholder="maria@empresa.com"
-                   
+                    placeholder={t('admin.auth.placeholder.signupEmail')}
                     disabled={hasPendingInvitation}
                     style={lockedFieldStyle}
                     value={hasPendingInvitation ? invitationContext?.email || '' : undefined}
@@ -678,67 +664,63 @@ export default function AuthPage() {
                 </Form.Item>
                 <Form.Item
                   name="password"
-                  label="Contraseña"
+                  label={t('admin.auth.label.password')}
                   rules={[
-                    { required: true, message: 'Crea una contraseña.' },
-                    { min: 6, message: 'Usa al menos 6 caracteres.' },
+                    { required: true, message: t('admin.auth.rule.createPassword') },
+                    { min: 6, message: t('admin.auth.rule.minChars') },
                   ]}
                 >
                   <Input.Password
                     prefix={<LockOutlined className="text-qa-muted" />}
-                    placeholder="Mínimo 6 caracteres"
-                 
+                    placeholder={t('admin.auth.placeholder.minChars')}
                   />
                 </Form.Item>
                 <Form.Item
                   name="passwordConfirmation"
-                  label="Confirmar contraseña"
+                  label={t('admin.auth.label.confirmPassword')}
                   dependencies={['password']}
                   rules={[
-                    { required: true, message: 'Confirma tu contraseña.' },
+                    { required: true, message: t('admin.auth.rule.confirmPassword') },
                     ({ getFieldValue }) => ({
                       validator(_, value) {
                         if (!value || getFieldValue('password') === value) {
                           return Promise.resolve();
                         }
 
-                        return Promise.reject(new Error('Las contraseñas no coinciden.'));
+                        return Promise.reject(new Error(t('admin.auth.rule.mismatch')));
                       },
                     }),
                   ]}
                 >
                   <Input.Password
                     prefix={<LockOutlined className="text-qa-muted" />}
-                    placeholder="Repite tu contraseña"
-                 
+                    placeholder={t('admin.auth.placeholder.repeatPassword')}
                   />
                 </Form.Item>
                 <Form.Item
                   name="contactNumber"
-                  label="Número de contacto"
+                  label={t('admin.auth.label.contact')}
                   rules={[
-                    { required: true, message: 'Ingresa tu número de contacto.' },
+                    { required: true, message: t('admin.auth.rule.contact') },
                     {
                       pattern: /^[0-9+\s()-]{7,20}$/,
-                      message: 'Usa un número de contacto válido.',
+                      message: t('admin.auth.rule.contactValid'),
                     },
                   ]}
                 >
                   <Input
                     prefix={<UserOutlined className="text-qa-muted" />}
                     placeholder="+57 300 123 4567"
-                   
                   />
                 </Form.Item>
                 <Form.Item
                   name="organizationName"
-                  label="Nombre de la organización"
-                  rules={[{ required: true, message: 'Ingresa el nombre de tu organización.' }]}
+                  label={t('admin.auth.label.organization')}
+                  rules={[{ required: true, message: t('admin.auth.rule.organization') }]}
                 >
                   <Input
                     prefix={<SafetyCertificateOutlined className="text-qa-muted" />}
-                    placeholder="Organización QA"
-                   
+                    placeholder={t('admin.auth.placeholder.organization')}
                     disabled={hasPendingInvitation}
                     style={lockedFieldStyle}
                     value={
@@ -769,7 +751,7 @@ export default function AuthPage() {
           <AuthAside
             title={activeCopy.title}
             description={activeCopy.description}
-            points={marketingPoints}
+            points={marketingPointKeys.map(key => t(key))}
           />
         </div>
       </div>

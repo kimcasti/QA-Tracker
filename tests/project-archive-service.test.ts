@@ -1,3 +1,4 @@
+import { prepareBundledLocale } from './support/bundleLocale';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -9,8 +10,9 @@ const scratch = process.env.QA_SECURITY_SCRATCH;
 assert.ok(scratch, 'QA_SECURITY_SCRATCH required outside Git');
 const dir = mkdtempSync(join(scratch, 'project-archive-'));
 const filename = join(dir, 'service.cjs');
-writeFileSync(filename, buildSync({ stdin: { contents: `export * from './src/modules/projects/services/projectsService'; export { Http } from './src/config/http'; export { invalidateWorkspaceCache, findProjectContext } from './src/modules/workspace/services/workspaceService';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://project-archive.invalid' }) } }).outputFiles[0].text);
+writeFileSync(filename, buildSync({ stdin: { contents: `export * from './src/modules/projects/services/projectsService'; export { Http } from './src/config/http'; export { invalidateWorkspaceCache, findProjectContext } from './src/modules/workspace/services/workspaceService'; export { default as i18n } from './src/i18n/i18n';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'silent', define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: 'http://project-archive.invalid' }) } }).outputFiles[0].text);
 const service = createRequire(import.meta.url)(filename);
+prepareBundledLocale(service.i18n);
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 
 const org = { documentId: 'org-a', name: 'Org A' };

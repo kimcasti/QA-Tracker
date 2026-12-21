@@ -2,11 +2,15 @@ import type { ExploratoryNoteType } from '../../test-runs/types/exploratory';
 import { safeReferenceUrl } from '../../test-runs/components/exploratoryNotebookModel';
 import { hasMeaningfulEvidenceContent } from '../../../utils/evidenceRichText';
 import { buildExploratoryRunModel, exploratoryNoteTitle, type ExploratoryRunPdfData } from '../../../utils/exploratoryRunPdf';
+import { tr } from '../../../i18n/format';
 import { normalizeSite, siteHost } from './jiraSite';
 
 export const JIRA_COMMENT_MAX = 16000;
 export const JIRA_PDF_MAX_BYTES = 25 * 1024 * 1024;
-export const PDF_LINE = 'PDF completo en los adjuntos del ticket.';
+/** Línea final del comentario: sigue el idioma de la interfaz de quien lo envía. */
+export const pdfLine = () => tr('settings.jira_comment.pdf_line');
+/** Todas las versiones de la línea (idioma actual, es y en), para reconocerla aunque se cambie de idioma. */
+const knownPdfLines = () => [...new Set([pdfLine(), tr('settings.jira_comment.pdf_line', { lng: 'es' }), tr('settings.jira_comment.pdf_line', { lng: 'en' })])];
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decodeEntities = (value: string) => value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, dec, hex, name) => {
@@ -31,12 +35,11 @@ export function htmlToCommentText(html?: string | null): string {
 }
 
 const TYPE_ORDER: ExploratoryNoteType[] = ['Observación', 'Bug', 'Correcto', 'Mejora', 'Pregunta'];
-// Adjectives agree with «notas» (correctas); the rest are nouns.
-const TYPE_WORDS: Record<ExploratoryNoteType, [string, string]> = {
-  'Observación': ['observación', 'observaciones'], Bug: ['bug', 'bugs'], Correcto: ['correcta', 'correctas'],
-  Mejora: ['mejora', 'mejoras'], Pregunta: ['pregunta', 'preguntas'],
+// The keys are plural-aware («1 correcta» / «2 correctas»); the type values themselves are stored data.
+const TYPE_KEYS: Record<ExploratoryNoteType, string> = {
+  'Observación': 'settings.jira_comment.type_observation', Bug: 'settings.jira_comment.type_bug', Correcto: 'settings.jira_comment.type_ok',
+  Mejora: 'settings.jira_comment.type_improvement', Pregunta: 'settings.jira_comment.type_question',
 };
-const one = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 /** Cuts without splitting a surrogate pair. */
@@ -51,17 +54,17 @@ export function buildExploratoryJiraComment({ testRun, functionalities, withPdf,
   ExploratoryRunPdfData & { withPdf: boolean; max?: number }): string {
   const model = buildExploratoryRunModel({ testRun, functionalities });
   const meta = [
-    testRun.tester?.trim() && `Tester: ${oneLine(testRun.tester)}`,
-    testRun.environment && String(testRun.environment).trim() && `Ambiente: ${oneLine(String(testRun.environment))}`,
-    testRun.sprint?.trim() && `Sprint: ${oneLine(testRun.sprint)}`,
-    `Estado: ${model.stateLabel}`,
+    testRun.tester?.trim() && tr('settings.jira_comment.tester', { value: oneLine(testRun.tester) }),
+    testRun.environment && String(testRun.environment).trim() && tr('settings.jira_comment.environment', { value: oneLine(String(testRun.environment)) }),
+    testRun.sprint?.trim() && tr('settings.jira_comment.sprint', { value: oneLine(testRun.sprint) }),
+    tr('settings.jira_comment.state', { value: model.stateLabel }),
   ].filter(Boolean).join(' · ');
   const types = TYPE_ORDER.map((type, index) => ({ type, index, count: model.typeCounts[type] }))
     .filter(item => item.count > 0)
     .sort((left, right) => right.count - left.count || left.index - right.index)
-    .map(item => one(item.count, TYPE_WORDS[item.type][0], TYPE_WORDS[item.type][1])).join(', ');
-  const summary = `${one(model.counts.notes, 'nota', 'notas')}${types ? `: ${types}` : ''}${model.counts.images ? ` · ${one(model.counts.images, 'imagen', 'imágenes')}` : ''}`;
-  const head = [`Exploración: ${oneLine(testRun.title || 'Exploración')}`, meta, summary].join('\n');
+    .map(item => tr(TYPE_KEYS[item.type], { count: item.count })).join(', ');
+  const summary = `${tr('settings.jira_comment.notes', { count: model.counts.notes })}${types ? `: ${types}` : ''}${model.counts.images ? ` · ${tr('settings.jira_comment.images', { count: model.counts.images })}` : ''}`;
+  const head = [tr('settings.jira_comment.title', { title: oneLine(testRun.title || tr('settings.jira_comment.default_title')) }), meta, summary].join('\n');
 
   const bugLines: string[] = [];
   for (const group of model.groups) {
@@ -72,18 +75,19 @@ export function buildExploratoryJiraComment({ testRun, functionalities, withPdf,
     }
   }
   const conclusions = hasMeaningfulEvidenceContent(model.notebook.conclusionsHtml) ? htmlToCommentText(model.notebook.conclusionsHtml) : '';
-  const tail = withPdf ? PDF_LINE : '';
+  const conclusionsHeading = tr('settings.jira_comment.conclusions_heading');
+  const tail = withPdf ? pdfLine() : '';
   const join = (blocks: string[]) => blocks.filter(Boolean).join('\n\n');
   const bugsBlock = (count: number) => !bugLines.length ? ''
-    : `Bugs:\n${[...bugLines.slice(0, count), ...(count < bugLines.length ? [`- … y ${bugLines.length - count} más`] : [])].join('\n')}`;
+    : `${tr('settings.jira_comment.bugs_heading')}\n${[...bugLines.slice(0, count), ...(count < bugLines.length ? [`- ${tr('settings.jira_comment.more_bugs', { count: bugLines.length - count })}`] : [])].join('\n')}`;
 
   if (conclusions) {
-    const overhead = join([head, bugsBlock(bugLines.length), 'Conclusiones:\n', tail]).length;
-    const full = join([head, bugsBlock(bugLines.length), `Conclusiones:\n${conclusions}`, tail]);
+    const overhead = join([head, bugsBlock(bugLines.length), `${conclusionsHeading}\n`, tail]).length;
+    const full = join([head, bugsBlock(bugLines.length), `${conclusionsHeading}\n${conclusions}`, tail]);
     if (full.length <= max) return full;
     const budget = max - overhead;
     if (budget >= 2) {
-      return join([head, bugsBlock(bugLines.length), `Conclusiones:\n${cut(conclusions, budget - 1)}…`, tail]);
+      return join([head, bugsBlock(bugLines.length), `${conclusionsHeading}\n${cut(conclusions, budget - 1)}…`, tail]);
     }
   }
   for (let count = bugLines.length; count >= 0; count -= 1) {
@@ -96,12 +100,12 @@ export function buildExploratoryJiraComment({ testRun, functionalities, withPdf,
 /** Adds or removes only the final PDF line, keeping whatever else was edited. */
 export function setPdfLine(comment: string, withPdf: boolean): string {
   const trimmed = comment.trimEnd();
-  const hasLine = trimmed === PDF_LINE || trimmed.endsWith(`\n${PDF_LINE}`);
+  const present = knownPdfLines().find(line => trimmed === line || trimmed.endsWith(`\n${line}`));
   if (withPdf) {
-    if (hasLine || !trimmed) return comment;
-    return `${trimmed}\n\n${PDF_LINE}`;
+    if (present || !trimmed) return comment;
+    return `${trimmed}\n\n${pdfLine()}`;
   }
-  return hasLine ? trimmed.slice(0, trimmed.length - PDF_LINE.length).trimEnd() : comment;
+  return present ? trimmed.slice(0, trimmed.length - present.length).trimEnd() : comment;
 }
 
 const KEY = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
@@ -114,15 +118,15 @@ export function parseIssueInput(raw: string, site?: string | null): IssueInput {
   if (KEY.test(value)) return { ok: true, key: value.toUpperCase() };
   if (/^https?:\/\//i.test(value)) {
     let url: URL;
-    try { url = new URL(value); } catch { return { ok: false, error: 'El enlace no es válido.' }; }
+    try { url = new URL(value); } catch { return { ok: false, error: tr('settings.jira_comment.invalid_link') }; }
     if (site && normalizeSite(site) !== url.origin.toLowerCase()) {
-      return { ok: false, error: `Ese enlace es de ${url.host}. Este proyecto usa ${siteHost(site)}.` };
+      return { ok: false, error: tr('settings.jira_comment.other_site', { host: url.host, site: siteHost(site) }) };
     }
     const selected = url.searchParams.get('selectedIssue')?.trim() ?? '';
     const key = KEY.test(selected) ? selected : url.pathname.match(KEY_IN_PATH)?.[1];
-    return key ? { ok: true, key: key.toUpperCase() } : { ok: false, error: 'No encontré la clave del ticket en ese enlace.' };
+    return key ? { ok: true, key: key.toUpperCase() } : { ok: false, error: tr('settings.jira_comment.no_key_in_link') };
   }
-  return { ok: false, error: value ? 'Escribe la clave del ticket, como LPAS-123, o pega su enlace.' : 'Escribe la clave del ticket.' };
+  return { ok: false, error: value ? tr('settings.jira_comment.enter_key_or_link') : tr('settings.jira_comment.enter_key') };
 }
 
 /** UUID v4 that also works without crypto.randomUUID (insecure http contexts). */

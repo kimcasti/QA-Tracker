@@ -1,4 +1,5 @@
 import { Http, toApiError } from '../config/http';
+import { tr } from '../i18n/format';
 import { refreshAiUsage } from './geminiService';
 import { parseDesignSystem, type DesignSystem } from './designSystem';
 
@@ -231,7 +232,7 @@ export async function loadSketches(projectId: string): Promise<SketchVersion[]> 
   try {
     const response = await Http.get('/api/ai/project/wireframe-sketches', { params: { projectId } });
     const versions = response.data?.data?.versions;
-    if (!Array.isArray(versions)) throw new Error('Respuesta de bocetos inválida.');
+    if (!Array.isArray(versions)) throw new Error(tr('project.services.invalid_sketches_response'));
     return versions
       .slice(0, SKETCH_LIMITS.versions)
       .map(parseSketchVersion)
@@ -257,7 +258,7 @@ export async function generateSketches(projectId: string, requestId: string, des
   try { await refreshAiUsage(); } catch { /* no fatal */ }
   const version = parseSketchVersion(data);
   if (!version) {
-    const invalid = new Error('El servidor devolvió bocetos inválidos. Recarga la lista e inténtalo de nuevo.') as Error & { hasServerResponse: boolean };
+    const invalid = new Error(tr('project.services.invalid_sketches_reload')) as Error & { hasServerResponse: boolean };
     invalid.hasServerResponse = true;
     throw invalid;
   }
@@ -280,7 +281,7 @@ export async function expandSketches(projectId: string, requestId: string, sourc
   try { await refreshAiUsage(); } catch { /* no fatal */ }
   const version = parseSketchVersion(data);
   if (!version) {
-    const invalid = new Error('El servidor devolvió bocetos inválidos. Recarga la lista e inténtalo de nuevo.') as Error & { hasServerResponse: boolean };
+    const invalid = new Error(tr('project.services.invalid_sketches_reload')) as Error & { hasServerResponse: boolean };
     invalid.hasServerResponse = true;
     throw invalid;
   }

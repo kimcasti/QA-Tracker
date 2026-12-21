@@ -10,6 +10,8 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { datePattern } from '../../i18n/format';
 import type { MeetingNote } from '../../types';
 import { qaPalette, softSurface } from '../../theme/palette';
 import {
@@ -61,9 +63,10 @@ type MeetingNotesSummaryProps = {
 
 /** Dos cifras planas con divisor vertical. La etiqueta nunca se corta ni se trunca. */
 export function MeetingNotesSummary({ notes, participants }: MeetingNotesSummaryProps) {
+  const { t } = useTranslation();
   const items = [
-    { label: 'Minutas', value: notes },
-    { label: 'Participantes', value: participants },
+    { label: t('project.about.meeting.notes_tab'), value: notes },
+    { label: t('project.about.meeting.participants'), value: participants },
   ];
 
   return (
@@ -106,36 +109,37 @@ function DetailField({
 }
 
 function MeetingNoteDetail({ note, id }: { note: MeetingNote; id: string }) {
+  const { t } = useTranslation();
   return (
     <div
       id={id}
       className="mt-3 grid gap-4 border-l-2 border-qa-accent pl-4 @lg:grid-cols-2"
     >
-      <DetailField title="Participantes:">
-        {note.participants || 'Sin participantes registrados.'}
+      <DetailField title={t('project.about.meeting.detail.participants')}>
+        {note.participants || t('project.about.meeting.no_participants_recorded')}
       </DetailField>
-      <DetailField title="Fecha y hora:">
-        {formatMeetingNoteDate(note.date)} {note.time ? `a las ${note.time}` : ''}
+      <DetailField title={t('project.about.meeting.detail.date_time')}>
+        {formatMeetingNoteDate(note.date)} {note.time ? t('project.about.meeting.at_time', { time: note.time }) : ''}
       </DetailField>
-      <DetailField title="Notas:" wide>
+      <DetailField title={t('project.about.meeting.detail.notes')} wide>
         {hasMeaningfulEvidenceContent(note.notes) ? (
           <div
             className="qa-rich-text-content whitespace-normal"
             dangerouslySetInnerHTML={{ __html: normalizeEvidenceHtml(note.notes) }}
           />
         ) : (
-          'Sin notas registradas.'
+          t('project.about.meeting.no_notes')
         )}
       </DetailField>
       {note.aiSummary ? (
-        <DetailField title="Resumen IA:" wide>
+        <DetailField title={t('project.about.meeting.detail.ai_summary')} wide>
           {note.aiSummary}
         </DetailField>
       ) : null}
-      {note.aiDecisions ? <DetailField title="Decisiones:">{note.aiDecisions}</DetailField> : null}
-      {note.aiActions ? <DetailField title="Acciones:">{note.aiActions}</DetailField> : null}
+      {note.aiDecisions ? <DetailField title={t('project.about.meeting.detail.decisions')}>{note.aiDecisions}</DetailField> : null}
+      {note.aiActions ? <DetailField title={t('project.about.meeting.detail.actions')}>{note.aiActions}</DetailField> : null}
       {note.aiNextSteps ? (
-        <DetailField title="Próximos pasos:" wide>
+        <DetailField title={t('project.about.meeting.detail.next_steps')} wide>
           {note.aiNextSteps}
         </DetailField>
       ) : null}
@@ -174,6 +178,7 @@ export function MeetingNotesList({
   onEdit,
   renderDeleteAction,
 }: MeetingNotesListProps) {
+  const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const hasFilters = Boolean(searchTerm.trim() || filterDate);
@@ -198,10 +203,10 @@ export function MeetingNotesList({
   return (
     <div className="@container flex flex-col">
       <div className="min-w-0">
-        <p className="m-0 text-qa-secondary">Seguimiento de conversaciones y acuerdos</p>
+        <p className="m-0 text-qa-secondary">{t('project.about.meeting.subtitle')}</p>
         {latestDate ? (
           <p className="m-0 mt-1 text-sm text-qa-secondary">
-            Última minuta: {dayjs(latestDate).format('DD MMM YYYY')}
+            {t('project.about.meeting.latest', { date: dayjs(latestDate).format(datePattern('medium')) })}
           </p>
         ) : null}
       </div>
@@ -217,7 +222,7 @@ export function MeetingNotesList({
           value={searchTerm}
           onChange={event => onSearchTermChange(event.target.value)}
           prefix={<SearchOutlined className="text-qa-muted" />}
-          placeholder="Buscar por título o palabras dentro de la nota"
+          placeholder={t('project.about.meeting.search_placeholder')}
           className="!h-11 min-w-0 basis-full rounded-xl @[640px]:flex-1 @[640px]:basis-0"
         />
         <DatePicker
@@ -225,20 +230,20 @@ export function MeetingNotesList({
           size="large"
           value={filterDate ? dayjs(filterDate) : null}
           onChange={value => onFilterDateChange(value ? value.format('YYYY-MM-DD') : null)}
-          format="DD/MM/YYYY"
-          placeholder="Filtrar por fecha"
+          format={datePattern('short')}
+          placeholder={t('project.about.meeting.filter_date')}
           className="!h-11 min-w-0 flex-1 rounded-xl @[640px]:w-[200px] @[640px]:flex-none"
         />
         <Button size="large" onClick={onClearFilters} className="!h-11 shrink-0 rounded-xl px-4 font-semibold">
-          Limpiar
+          {t('project.about.meeting.clear')}
         </Button>
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3 text-sm text-qa-secondary">
         <span>
-          {notes.length} resultado{notes.length === 1 ? '' : 's'}
+          {t('project.about.meeting.results', { count: notes.length })}
         </span>
-        {hasFilters ? <span>Filtros aplicados</span> : null}
+        {hasFilters ? <span>{t('project.about.meeting.filters_applied')}</span> : null}
       </div>
 
       {notes.length > 0 ? (
@@ -258,7 +263,7 @@ export function MeetingNotesList({
                           backgroundColor: softSurface(qaPalette.primary),
                         }}
                       >
-                        General
+                        {t('project.about.meeting.general')}
                       </span>
                       <span className="inline-flex items-center gap-1 text-xs text-qa-secondary">
                         <TeamOutlined aria-hidden="true" />
@@ -270,7 +275,7 @@ export function MeetingNotesList({
                         <Button
                           type="text"
                           icon={<EditOutlined />}
-                          aria-label="Editar minuta"
+                          aria-label={t('project.about.meeting.edit')}
                           onClick={() => onEdit(note)}
                           className="!h-11 !w-11 shrink-0 rounded-xl !p-0 text-qa-secondary"
                         />
@@ -286,7 +291,7 @@ export function MeetingNotesList({
                   <p className="m-0 mt-1 flex items-center gap-2 text-sm text-qa-secondary">
                     <ClockCircleOutlined aria-hidden="true" />
                     <span>
-                      {formatMeetingNoteDate(note.date)} · {note.time || 'Sin hora'}
+                      {formatMeetingNoteDate(note.date)} · {note.time || t('project.about.meeting.no_time')}
                     </span>
                   </p>
 
@@ -296,7 +301,7 @@ export function MeetingNotesList({
                     classNames={{ root: 'max-w-[min(360px,90vw)]' }}
                     title={
                       <div className="whitespace-pre-wrap text-sm leading-6">
-                        {stripHtmlToText(note.notes) || 'Sin notas registradas.'}
+                        {stripHtmlToText(note.notes) || t('project.about.meeting.no_notes')}
                       </div>
                     }
                   >
@@ -312,12 +317,12 @@ export function MeetingNotesList({
                     type="text"
                     aria-expanded={expanded}
                     aria-controls={detailId}
-                    aria-label={expanded ? 'Ocultar detalle de la minuta' : 'Ver detalle de la minuta'}
+                    aria-label={expanded ? t('project.about.meeting.hide_detail_aria') : t('project.about.meeting.show_detail_aria')}
                     icon={expanded ? <MinusOutlined /> : <PlusOutlined />}
                     onClick={() => toggleExpanded(note.id)}
                     className="!-ml-3 mt-1 !h-11 rounded-xl px-3 font-semibold text-qa-primary"
                   >
-                    {expanded ? 'Ocultar detalle' : 'Ver detalle'}
+                    {expanded ? t('project.about.meeting.hide_detail') : t('project.about.meeting.show_detail')}
                   </Button>
 
                   {expanded ? <MeetingNoteDetail note={note} id={detailId} /> : null}
@@ -333,7 +338,7 @@ export function MeetingNotesList({
               pageSize={MEETING_NOTES_PAGE_SIZE}
               total={notes.length}
               showSizeChanger={false}
-              showTotal={total => `${total} minuta${total === 1 ? '' : 's'}`}
+              showTotal={total => t('project.about.meeting.notes_count', { count: total })}
               onChange={setPage}
             />
           </div>
@@ -344,8 +349,8 @@ export function MeetingNotesList({
           className="mt-6"
           description={
             hasFilters
-              ? 'No encontramos minutas con esos filtros.'
-              : 'No hay minutas registradas todavía.'
+              ? t('project.about.meeting.empty_filtered')
+              : t('project.about.meeting.empty')
           }
         />
       )}

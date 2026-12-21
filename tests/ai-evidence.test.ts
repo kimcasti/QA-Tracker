@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import './support/useLocale';
 import { aiEvidenceParagraph, appendEvidenceInterpretation } from '../src/utils/aiEvidence';
 
 test('formats screen names and routes while keeping model HTML as literal text', () => {

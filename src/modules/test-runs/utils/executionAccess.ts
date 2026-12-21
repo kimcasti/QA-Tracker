@@ -1,7 +1,9 @@
+import { tr } from '../../../i18n/format';
+
 export type ExecutionReadOnlyBadge =
-  | { label: 'UAT PÚBLICA ACTIVA'; color: 'processing' }
-  | { label: 'FINALIZADA'; color: 'success' }
-  | { label: 'SOLO LECTURA'; color: 'default' };
+  | { label: string; color: 'processing' }
+  | { label: string; color: 'success' }
+  | { label: string; color: 'default' };
 
 /**
  * Etiqueta de una ejecución que se abre en solo lectura. Dice la razón real:
@@ -15,17 +17,15 @@ export function getExecutionReadOnlyBadge(input: {
   hasActivePublicUatSession: boolean;
 }): ExecutionReadOnlyBadge | null {
   if (!input.isReadOnly) return null;
-  if (input.hasActivePublicUatSession) return { label: 'UAT PÚBLICA ACTIVA', color: 'processing' };
-  if (input.isFinal) return { label: 'FINALIZADA', color: 'success' };
-  return { label: 'SOLO LECTURA', color: 'default' };
+  if (input.hasActivePublicUatSession) return { label: tr('execution.access.badgePublicUat'), color: 'processing' };
+  if (input.isFinal) return { label: tr('execution.access.badgeFinal'), color: 'success' };
+  return { label: tr('execution.access.badgeReadOnly'), color: 'default' };
 }
 
-export const EXECUTIONS_EMPTY_CAN_PLAN =
-  'Todavía no hay ejecuciones. Crea la primera con «Nueva planificación».';
-export const EXECUTIONS_EMPTY_READ_ONLY =
-  'Todavía no hay ejecuciones. Cuando el equipo de QA cree una, la verás aquí.';
+export const executionsEmptyCanPlan = () => tr('execution.access.emptyCanPlan');
+export const executionsEmptyReadOnly = () => tr('execution.access.emptyReadOnly');
 
 /** Texto del estado vacío del historial: solo invita a crear a quien puede hacerlo. */
 export function getExecutionsEmptyDescription(canRunTests: boolean): string {
-  return canRunTests ? EXECUTIONS_EMPTY_CAN_PLAN : EXECUTIONS_EMPTY_READ_ONLY;
+  return canRunTests ? executionsEmptyCanPlan() : executionsEmptyReadOnly();
 }

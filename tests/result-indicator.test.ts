@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './support/spanishI18n';
 import { TestResult } from '../src/types';
 import { getResultIndicator } from '../src/utils/resultIndicator';
 import { getCycleStatusPresentation } from '../src/utils/cycleStatus';

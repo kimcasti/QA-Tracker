@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './support/spanishI18n';
 import { summarizeCompletion } from '../src/components/bugito/completionSummary';
 
 const base = { kind: 'ciclo' as const, total: 0, passed: 0, failed: 0, blocked: 0 };

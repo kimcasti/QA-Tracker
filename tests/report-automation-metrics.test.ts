@@ -4,6 +4,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as types from '../src/types';
+import i18n from './support/spanishI18n';
+import * as labels from '../src/i18n/labels';
+import * as format from '../src/i18n/format';
 const run = { id: 'run-7', status: types.ExecutionStatus.FINAL, testType: types.TestType.REGRESSION, sprint: '7', results: [{ id: 'result-1', testCaseId: 'case-document', result: types.TestResult.PASSED }] } as types.TestRun;
 const history = { id: 'history-1', testRunId: run.id, tool: types.AutomationTool.PLAYWRIGHT, importedAt: '2026-10-20T10:00:00Z', matchedCases: [{ testCaseId: 'case-document', status: types.AutomationResultStatus.PASSED }] };
 
@@ -35,12 +38,12 @@ test('las omitidas y desconocidas no se convierten en fallos ni en un 0% inventa
 async function reportsCalculations(extra: Record<string, unknown> = {}) {
   const source = readFileSync(new URL('../src/components/Reports.tsx', import.meta.url), 'utf8');
   const file = ts.createSourceFile('Reports.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const names = new Set(['getPercent', 'getTestRunAutomationMetrics', 'getAutomationPortfolioMetrics', 'ProjectStatusReport', 'getProjectRiskTone', 'normalizeSprintKey', 'getTestRunSummary', 'average', 'isExecutionSourceType', 'getTestRunTypeLabel']);
+  const names = new Set(['getPercent', 'getTestRunAutomationMetrics', 'getAutomationPortfolioMetrics', 'ProjectStatusReport', 'getProjectRiskTone', 'normalizeSprintKey', 'getTestRunSummary', 'average', 'isExecutionSourceType', 'getTestRunTypeLabel', 'toneOf']);
   const declarations = file.statements.filter(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(d => names.has(d.name.getText(file))));
   const helperUrl = new URL('../src/utils/reportAutomationMetrics.ts', import.meta.url);
   const helpers = existsSync(helperUrl) ? await import(helperUrl.href) : {};
   const code = declarations.map(node => node.getText(file)).join('\n') + '\n;globalThis.calculations = { getTestRunAutomationMetrics, getAutomationPortfolioMetrics, ProjectStatusReport };';
-  const context = vm.createContext({ ...types, ...helpers, useReportAutomationJobs: () => ({ data: [] }), ...extra });
+  const context = vm.createContext({ ...types, ...labels, ...format, useTranslation: () => ({ t: i18n.t.bind(i18n), i18n }), ...helpers, useReportAutomationJobs: () => ({ data: [] }), ...extra });
   vm.runInContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText, context);
   return context.calculations;
 }

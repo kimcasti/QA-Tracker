@@ -1,4 +1,5 @@
 import { Card, Progress, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { buildProjectUpgradeWhatsAppUrl } from '../../projects/utils/projectUpgrade';
 import { useGrowthPricing } from '../hooks/useGrowthPricing';
 import { qaPalette, softBorder, softSurface } from '../../../theme/palette';
@@ -38,6 +39,7 @@ export function ExportUsageCard({
   onUpgradeClick,
   onViewPlansClick,
 }: ExportUsageCardProps) {
+  const { t } = useTranslation();
   const { usd: upgradePriceMonthlyUsd } = useGrowthPricing();
   const used = Math.max(0, exportUsage?.usedThisMonth ?? 0);
   const limit = exportUsage?.limit ?? null;
@@ -68,12 +70,12 @@ export function ExportUsageCard({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <Text className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              Exportaciones
+              {t('admin.plans.export.eyebrow')}
             </Text>
             <Title level={4} className="!mb-0 !mt-1 !text-slate-900">
               {isUnlimited
-                ? 'Exportaciones amplias disponibles'
-                : `Has usado ${used} / ${limit ?? 0} exportaciones este mes`}
+                ? t('admin.plans.export.unlimitedTitle')
+                : t('admin.plans.export.usedOf', { used, limit: limit ?? 0 })}
             </Title>
           </div>
           <Tag
@@ -87,10 +89,10 @@ export function ExportUsageCard({
             {isUnlimited
               ? 'Enterprise'
               : hasReachedLimit
-                ? 'Limite alcanzado'
+                ? t('admin.plans.usage.reached')
                 : isNearLimit
-                  ? 'Cerca del limite'
-                  : 'Disponible'}
+                  ? t('admin.plans.usage.nearLimit')
+                  : t('admin.plans.usage.available')}
           </Tag>
         </div>
 
@@ -111,10 +113,10 @@ export function ExportUsageCard({
                   </Title>
                   <Text className="text-sm text-slate-500">
                     {remaining === 1
-                      ? 'Te queda 1 exportacion disponible.'
+                      ? t('admin.plans.export.oneLeft')
                       : typeof remaining === 'number'
-                        ? `Te quedan ${remaining} exportaciones disponibles.`
-                        : 'Cupo mensual de exportaciones del plan actual.'}
+                        ? t('admin.plans.export.manyLeft', { count: remaining })
+                        : t('admin.plans.export.monthlyQuota')}
                   </Text>
                 </div>
                 <Text
@@ -142,8 +144,7 @@ export function ExportUsageCard({
             }}
           >
             <Text className="text-sm leading-6 text-slate-600">
-              Tu organizacion cuenta con una capacidad amplia de exportaciones para operar sin
-              interrupciones visibles durante el mes.
+              {t('admin.plans.export.unlimitedBody')}
             </Text>
           </div>
         )}
@@ -157,7 +158,7 @@ export function ExportUsageCard({
               onClick={onUpgradeClick}
               className="rounded-full bg-[#123F68] px-4 py-2 text-center text-sm font-semibold text-white no-underline transition hover:bg-[#0F3558]"
             >
-              Actualizar a Growth
+              {t('admin.plans.upgradeToGrowth')}
             </a>
             {onViewPlansClick ? (
               <button
@@ -165,7 +166,7 @@ export function ExportUsageCard({
                 onClick={onViewPlansClick}
                 className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                Ver planes
+                {t('admin.plans.viewPlans')}
               </button>
             ) : null}
           </div>
@@ -173,7 +174,7 @@ export function ExportUsageCard({
 
         {contractedPlan !== effectivePlan ? (
           <Text className="text-xs font-medium text-slate-500">
-            Tu plan contratado es {contractedPlan}, pero actualmente se aplica {effectivePlan}.
+            {t('admin.plans.contractedVsApplied', { contracted: contractedPlan, effective: effectivePlan })}
           </Text>
         ) : null}
       </div>

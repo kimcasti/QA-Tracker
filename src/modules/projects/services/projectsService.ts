@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
 import { parseDesignSystem, type DesignSystem } from '../../../services/designSystem';
@@ -204,7 +205,7 @@ export async function saveProjectContext(documentId: string, fields: ProjectCont
 async function changeArchiveState(projectId: string, action: 'archive' | 'unarchive') {
   const documentId = await findProjectDocumentId(projectId);
   if (!documentId) {
-    throw new Error('No se encontró el proyecto.');
+    throw new Error(tr('apiErrors.service.projectNotFound'));
   }
 
   try {

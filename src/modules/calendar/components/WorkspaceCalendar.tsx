@@ -1,8 +1,10 @@
 import { Alert, Button, Segmented, Select, Skeleton, Switch, Typography } from 'antd';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
+import { tr } from '../../../i18n/format';
 import { BugitoEmpty } from '../../../components/bugito/BugitoEmpty';
 import { useParticipantDirectoryMembers } from '../../participant-directory/hooks/useParticipantDirectoryMembers';
 import { useTestPlans } from '../../test-plans/hooks/useTestPlans';
@@ -12,7 +14,7 @@ import type { WorkspaceCalendarViewProps } from '../types';
 import { buildCalendarEntries } from '../utils/calendarEntries';
 import type { DateRange } from '../utils/calendarViews';
 import {
-  CONFLICT_HELP_TEXT,
+  conflictHelpText,
   computeEventConflicts,
   countEntriesWithConflicts,
 } from '../utils/conflicts';
@@ -41,17 +43,14 @@ import { ReadOnlyNote } from './ReadOnlyNote';
 
 const { Title, Text } = Typography;
 
-const TAB_OPTIONS = [
-  { label: 'Calendario del equipo', value: 'equipo' },
-  { label: 'Mi calendario', value: 'mio' },
-];
 
 // En Ant Design 6 la caja del Select es el propio elemento raíz y su altura sale de esta variable CSS.
 const TALL_SELECT_STYLE = { '--ant-select-height': '44px' } as CSSProperties;
 
 function CalendarSkeleton() {
+  const { t } = useTranslation();
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Cargando el calendario">
+    <div className="space-y-4" aria-busy="true" aria-label={t('workspace.calendar.loading')}>
       <Skeleton active title paragraph={{ rows: 1 }} />
       <Skeleton.Button active block className="!h-11" />
       <Skeleton active paragraph={{ rows: 10 }} />
@@ -60,6 +59,7 @@ function CalendarSkeleton() {
 }
 
 function CalendarError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation();
   return (
     <Alert
       type="error"
@@ -67,7 +67,7 @@ function CalendarError({ message, onRetry }: { message: string; onRetry: () => v
       title={message}
       action={
         <Button className="!h-11" onClick={onRetry}>
-          Reintentar
+          {t('workspace.calendar.retry')}
         </Button>
       }
     />
@@ -77,30 +77,35 @@ function CalendarError({ message, onRetry }: { message: string; onRetry: () => v
 function emptyTextsFor(tab: CalendarTab, filtered: boolean, onlyConflicts: boolean) {
   if (onlyConflicts) {
     return {
-      day: 'No hay cruces de horario este día con los filtros actuales.',
-      week: 'No hay cruces de horario esta semana con los filtros actuales.',
-      month: 'No hay cruces de horario este mes con los filtros actuales.',
+      day: tr('workspace.calendar.conflicts_none_day'),
+      week: tr('workspace.calendar.conflicts_none_week'),
+      month: tr('workspace.calendar.conflicts_none_month'),
     };
   }
   if (filtered) {
     return {
-      day: 'Ningún evento de este día coincide con los filtros.',
-      week: 'Ningún evento de esta semana coincide con los filtros.',
-      month: 'Ningún evento de este mes coincide con los filtros.',
+      day: tr('workspace.calendar.filtered_none_day'),
+      week: tr('workspace.calendar.filtered_none_week'),
+      month: tr('workspace.calendar.filtered_none_month'),
     };
   }
   if (tab === 'mio') {
     return {
-      day: 'No tienes eventos asignados este día. Puedes mirar el calendario del equipo.',
-      week: 'No tienes eventos asignados esta semana. Puedes mirar el calendario del equipo.',
-      month: 'No tienes eventos asignados este mes. Puedes mirar el calendario del equipo.',
+      day: tr('workspace.calendar.mine_none_day'),
+      week: tr('workspace.calendar.mine_none_week'),
+      month: tr('workspace.calendar.mine_none_month'),
     };
   }
-  return { day: 'Sin eventos este día.', week: 'Sin eventos esta semana.', month: 'Sin eventos este mes.' };
+  return { day: tr('workspace.calendar.empty_day'), week: tr('workspace.calendar.empty_week'), month: tr('workspace.calendar.empty_month') };
 }
 
 /** Calendario de todos los proyectos de la organización activa. */
 export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceCalendarViewProps) {
+  const { t } = useTranslation();
+  const tabOptions = [
+    { label: t('workspace.calendar.tab_team'), value: 'equipo' },
+    { label: t('workspace.calendar.tab_mine'), value: 'mio' },
+  ];
   const workspaceQuery = useWorkspace();
   const workspace = workspaceQuery.data;
   const membership = workspace?.memberships?.[0];
@@ -175,7 +180,7 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
   if (workspaceQuery.isError || !workspace) {
     return (
       <CalendarError
-        message="No se pudo cargar el calendario del workspace."
+        message={t('workspace.calendar.load_failed')}
         onRetry={() => void workspaceQuery.refetch()}
       />
     );
@@ -184,14 +189,14 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
     return (
       <BugitoEmpty
         pose="explorando"
-        description="Esta organización aún no tiene proyectos. Cuando crees uno, sus eventos aparecerán aquí."
+        description={t('workspace.calendar.no_projects')}
       />
     );
   }
   if (plansQuery.isError && !plansQuery.data) {
     return (
       <CalendarError
-        message="No se pudieron cargar los eventos del calendario."
+        message={t('workspace.calendar.events_load_failed')}
         onRetry={() => void plansQuery.refetch()}
       />
     );
@@ -211,7 +216,7 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
         <Segmented
           size="large"
           value={tab}
-          options={TAB_OPTIONS}
+          options={tabOptions}
           onChange={handleTabChange}
           className="w-full max-w-full max-sm:!text-sm sm:w-auto sm:self-start max-sm:[&_.ant-segmented-item]:flex-auto max-sm:[&_.ant-segmented-item-label]:!px-2 [&_.ant-segmented-item-label]:!flex [&_.ant-segmented-item-label]:!min-h-11 [&_.ant-segmented-item-label]:items-center [&_.ant-segmented-item-label]:justify-center [&_.ant-segmented-item-label]:whitespace-nowrap"
         />
@@ -222,8 +227,8 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
             showSearch
             optionFilterProp="label"
             maxTagCount="responsive"
-            placeholder="Todos los proyectos"
-            aria-label="Filtrar por proyecto"
+            placeholder={t('workspace.calendar.all_projects')}
+            aria-label={t('workspace.calendar.filter_project')}
             className="w-full"
             style={TALL_SELECT_STYLE}
             value={filters.projectKeys}
@@ -232,7 +237,7 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
               <span className="flex min-w-0 items-center gap-2">
                 <ProjectDot marker={option.data.project.marker} />
                 <span className="min-w-0 truncate">{option.data.project.name}</span>
-                {option.data.project.archived && <span className="shrink-0 text-xs text-qa-secondary">Archivado</span>}
+                {option.data.project.archived && <span className="shrink-0 text-xs text-qa-secondary">{t('workspace.calendar.archived')}</span>}
               </span>
             )}
             onChange={projectKeys => setFilters(previous => ({ ...previous, projectKeys }))}
@@ -244,8 +249,8 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
               showSearch
               optionFilterProp="label"
               maxTagCount="responsive"
-              placeholder="Todas las personas"
-              aria-label="Filtrar por persona"
+              placeholder={t('workspace.calendar.all_people')}
+              aria-label={t('workspace.calendar.filter_person')}
               className="w-full"
               style={TALL_SELECT_STYLE}
               value={filters.personValues}
@@ -257,16 +262,16 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
             {hasArchivedProjects && (
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-qa-text">
                 <Switch checked={filters.includeArchived} onChange={handleArchivedToggle} />
-                Incluir archivados
+                {t('workspace.calendar.include_archived')}
               </label>
             )}
             {(conflictCount > 0 || onlyConflicts) && (
               <div className="flex min-w-0 flex-col">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-qa-text">
                   <Switch checked={onlyConflicts} onChange={setOnlyConflicts} />
-                  Solo cruces ({conflictCount})
+                  {t('workspace.calendar.only_conflicts', { count: conflictCount })}
                 </label>
-                <span className="text-xs text-qa-secondary">{CONFLICT_HELP_TEXT}</span>
+                <span className="text-xs text-qa-secondary">{conflictHelpText()}</span>
               </div>
             )}
             {(filtersActive || onlyConflicts) && (
@@ -277,7 +282,7 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
                   setOnlyConflicts(false);
                 }}
               >
-                Limpiar filtros
+                {t('workspace.calendar.clear_filters')}
               </Button>
             )}
           </div>
@@ -300,11 +305,11 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
       onSave={savePlan}
       onDelete={deletePlan}
       onVisibleYearChange={handleVisibleYearChange}
-      agendaTitle={tab === 'mio' ? 'Mi agenda' : 'Agenda del equipo'}
+      agendaTitle={tab === 'mio' ? t('workspace.calendar.my_agenda') : t('workspace.calendar.team_agenda')}
       agendaSubtitle={
         tab === 'mio'
-          ? 'Eventos en los que eres responsable o participante, de todos tus proyectos.'
-          : 'Todos los eventos de los proyectos de la organización a los que tienes acceso.'
+          ? t('workspace.calendar.my_agenda_sub')
+          : t('workspace.calendar.team_agenda_sub')
       }
       emptyTexts={emptyTextsFor(tab, filtersActive, onlyConflicts)}
       conflicts={conflicts}
@@ -313,11 +318,10 @@ export function WorkspaceCalendar({ canCreateEvents, canEditEvents }: WorkspaceC
       intro={
         <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="!m-0 !font-bold !text-qa-text">
-            Calendario
+            {t('workspace.calendar.title')}
           </Title>
           <Text type="secondary" className="!text-qa-secondary">
-            Eventos de todos los proyectos{organizationName ? ` de ${organizationName}` : ''} en una
-            sola agenda.
+            {organizationName ? t('workspace.calendar.intro_org', { org: organizationName }) : t('workspace.calendar.intro')}
           </Text>
           <ReadOnlyNote canCreateEvents={canCreateEvents} canEditEvents={canEditEvents} />
         </div>

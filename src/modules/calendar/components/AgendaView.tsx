@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useMemo, useState } from 'react';
 import type { Dayjs } from 'dayjs';
 import type { CalendarEntry, CalendarScope } from '../types';
@@ -25,6 +26,7 @@ export function AgendaView({
   emptyText: string;
   onOpenEvent: (entry: CalendarEntry) => void;
 }) {
+  const { t } = useTranslation();
   const [showPast, setShowPast] = useState(false);
   const { past, upcoming, pastCount } = useMemo(
     () => splitPastGroups(groupEntriesByDay(entries), today, selectedDate.format('YYYY-MM')),
@@ -40,8 +42,8 @@ export function AgendaView({
       {pastCount > 0 && (
         <Button className="!h-11 w-full sm:w-auto sm:self-start" onClick={() => setShowPast(value => !value)}>
           {showPast
-            ? 'Ocultar eventos anteriores'
-            : `Ver ${pastCount} ${pastCount === 1 ? 'evento anterior' : 'eventos anteriores'}`}
+            ? t('workspace.calendar.agenda.hide_past')
+            : t('workspace.calendar.agenda.show_past', { count: pastCount })}
         </Button>
       )}
       {showPast && <DayGroupList groups={past} scope={scope} today={today} conflicts={conflicts} onOpenEvent={onOpenEvent} />}

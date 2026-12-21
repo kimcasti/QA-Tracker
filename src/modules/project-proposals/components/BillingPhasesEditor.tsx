@@ -1,4 +1,5 @@
 import { Button, Form, Input, InputNumber, Select, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ProjectServiceBillingPhase } from '../../../types';
 import { BILLING_MODE_OPTIONS, summarizeServiceBillingPhases } from '../utils/billingPhases';
@@ -19,16 +20,17 @@ type Props = {
  * campo `serviceBillingPhases`; al enviar, pásalas por `normalizeProjectServiceBillingPhases`.
  */
 export function BillingPhasesEditor({ currency, disabled = false }: Props) {
+  const { t } = useTranslation();
   const code = normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY;
   const format = (value: number) => formatAmountWithCurrencyCode(value, code);
 
   return (
     <section aria-labelledby="proposal-billing-phases-label" className="mb-2">
       <span id="proposal-billing-phases-label" className="text-sm font-medium text-qa-text">
-        Fases de servicios y facturación
+        {t('project.proposals.phases.title')}
       </span>
       <p className="mb-3 mt-1 text-sm text-qa-secondary">
-        Opcional. Los importes se expresan en la moneda de la propuesta ({code}).
+        {t('project.proposals.phases.hint', { code })}
       </p>
 
       <Form.List name={BILLING_PHASES_FIELD}>
@@ -41,22 +43,22 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
               >
                 <div className="grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
                   <Form.Item name={[phaseField.name, 'phaseName']} className="!mb-0 min-w-0">
-                    <Input placeholder="Nombre de la fase" aria-label="Nombre de la fase" />
+                    <Input placeholder={t('project.proposals.phases.phase_name')} aria-label={t('project.proposals.phases.phase_name')} />
                   </Form.Item>
                   {!disabled ? (
                     <Button
                       type="text"
                       icon={<DeleteOutlined />}
                       onClick={() => removePhase(phaseField.name)}
-                      aria-label="Quitar fase"
+                      aria-label={t('project.proposals.phases.remove_phase')}
                     />
                   ) : null}
                 </div>
                 <Form.Item name={[phaseField.name, 'description']} className="!mb-0 !mt-2">
                   <Input.TextArea
                     autoSize={{ minRows: 1, maxRows: 3 }}
-                    placeholder="Descripción de la fase (opcional)"
-                    aria-label="Descripción de la fase"
+                    placeholder={t('project.proposals.phases.phase_description_optional')}
+                    aria-label={t('project.proposals.phases.phase_description')}
                   />
                 </Form.Item>
 
@@ -70,21 +72,21 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                         >
                           <div className="grid min-w-0 grid-cols-1 items-start gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_auto]">
                             <Form.Item name={[serviceField.name, 'serviceName']} className="!mb-0 min-w-0">
-                              <Input placeholder="Servicio" aria-label="Nombre del servicio" />
+                              <Input placeholder={t('project.proposals.phases.service')} aria-label={t('project.proposals.phases.service_name')} />
                             </Form.Item>
                             <Form.Item
                               name={[serviceField.name, 'billingMode']}
                               className="!mb-0 min-w-0"
                               initialValue="monthly"
                             >
-                              <Select options={BILLING_MODE_OPTIONS} aria-label="Modo de cobro" />
+                              <Select options={BILLING_MODE_OPTIONS} aria-label={t('project.proposals.phases.billing_mode')} />
                             </Form.Item>
                             {!disabled ? (
                               <Button
                                 type="text"
                                 icon={<DeleteOutlined />}
                                 onClick={() => removeService(serviceField.name)}
-                                aria-label="Quitar servicio"
+                                aria-label={t('project.proposals.phases.remove_service')}
                               />
                             ) : null}
                           </div>
@@ -93,8 +95,8 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                               mode="tags"
                               open={false}
                               tokenSeparators={[',']}
-                              placeholder="Procesos relacionados (escribe y pulsa Enter)"
-                              aria-label="Procesos relacionados"
+                              placeholder={t('project.proposals.phases.related_processes_hint')}
+                              aria-label={t('project.proposals.phases.related_processes')}
                             />
                           </Form.Item>
                           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -104,8 +106,8 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                                 min={0}
                                 controls={false}
                                 prefix={code}
-                                placeholder="Costo mensual"
-                                aria-label="Costo mensual"
+                                placeholder={t('project.proposals.phases.monthly_cost')}
+                                aria-label={t('project.proposals.phases.monthly_cost')}
                               />
                             </Form.Item>
                             <Form.Item name={[serviceField.name, 'totalCost']} className="!mb-0">
@@ -114,23 +116,23 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                                 min={0}
                                 controls={false}
                                 prefix={code}
-                                placeholder="Costo total"
-                                aria-label="Costo total"
+                                placeholder={t('project.proposals.phases.total_cost')}
+                                aria-label={t('project.proposals.phases.total_cost')}
                               />
                             </Form.Item>
                           </div>
                           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                             <Form.Item name={[serviceField.name, 'supportReport', 'title']} className="!mb-0">
-                              <Input placeholder="Informe de respaldo: título" aria-label="Título del informe" />
+                              <Input placeholder={t('project.proposals.phases.report_title_placeholder')} aria-label={t('project.proposals.phases.report_title')} />
                             </Form.Item>
                             <Form.Item name={[serviceField.name, 'supportReport', 'summary']} className="!mb-0">
-                              <Input placeholder="Resumen del informe" aria-label="Resumen del informe" />
+                              <Input placeholder={t('project.proposals.phases.report_summary')} aria-label={t('project.proposals.phases.report_summary')} />
                             </Form.Item>
                             <Form.Item
                               name={[serviceField.name, 'supportReport', 'referenceUrl']}
                               className="!mb-0"
                             >
-                              <Input placeholder="URL de referencia" aria-label="URL del informe" />
+                              <Input placeholder={t('project.proposals.phases.report_url_placeholder')} aria-label={t('project.proposals.phases.report_url')} />
                             </Form.Item>
                           </div>
                         </div>
@@ -144,7 +146,7 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                           }
                           className="self-start !px-0"
                         >
-                          Añadir servicio
+                          {t('project.proposals.phases.add_service')}
                         </Button>
                       ) : null}
                     </div>
@@ -159,7 +161,7 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
                 onClick={() => addPhase({ phaseName: '', description: '', services: [] })}
                 className="self-start"
               >
-                Añadir fase
+                {t('project.proposals.phases.add_phase')}
               </Button>
             ) : null}
           </div>
@@ -174,9 +176,12 @@ export function BillingPhasesEditor({ currency, disabled = false }: Props) {
           if (summary.phaseCount === 0) return null;
           return (
             <Text type="secondary" className="mt-3 block text-sm">
-              {summary.phaseCount} {summary.phaseCount === 1 ? 'fase' : 'fases'} · {summary.serviceCount}{' '}
-              {summary.serviceCount === 1 ? 'servicio' : 'servicios'} · Mensual{' '}
-              {format(summary.monthlyCost)} · Total {format(summary.totalCost)}
+              {t('project.proposals.phases.summary', {
+                phases: t('project.proposals.phases.phases_count', { count: summary.phaseCount }),
+                services: t('project.proposals.phases.services_count', { count: summary.serviceCount }),
+                monthly: format(summary.monthlyCost),
+                total: format(summary.totalCost),
+              })}
             </Text>
           );
         }}

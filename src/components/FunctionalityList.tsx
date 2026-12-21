@@ -79,6 +79,8 @@ import {
   labelRisk,
   labelTestStatus,
 } from '../i18n/labels';
+import { tr } from '../i18n/format';
+import i18n from '../i18n/i18n';
 import { calculateRiskLevel } from '../modules/functionalities/utils/riskMatrix';
 import {
   moveFunctionalityToTarget,
@@ -92,13 +94,17 @@ import {
 } from '../utils/selectionScope';
 import {
   collectImportedValueSubstitutions,
+  IMPORT_IMPACT_KEYS,
+  IMPORT_PRIORITY_KEYS,
+  IMPORT_PROBABILITY_KEYS,
+  IMPORT_STATUS_KEYS,
   normalizeImportedImpactLevel,
   normalizeImportedPriority,
   normalizeImportedProbabilityLevel,
   normalizeImportedStatus,
   summarizeImportedValueSubstitutions,
 } from '../utils/functionalityImportValues';
-import type { FormInstance, InputRef } from 'antd';
+import type { FormInstance } from 'antd';
 import type { ColumnsType, FilterValue } from 'antd/es/table/interface';
 
 const TestCaseManagement = React.lazy(() => import('./TestCaseManagement'));
@@ -157,7 +163,7 @@ type FunctionalityColumnsConfig = {
   orderedVisibleFunctionalities: Functionality[];
   onView: (record: Functionality) => void;
   onViewCases: (record: Functionality) => void;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
   onDelete: (id: string) => void;
   onMove: (id: string, direction: 'up' | 'down') => void;
 };
@@ -274,7 +280,7 @@ function validateOptionalUrl(_: unknown, value?: string) {
       throw new Error('Invalid protocol');
     }
   } catch {
-    return Promise.reject(new Error('Ingresa una URL válida de Jira.'));
+    return Promise.reject(new Error(tr('planning.fn.jiraUrlInvalid')));
   }
 
   return Promise.resolve();
@@ -303,13 +309,14 @@ function SummaryMetricCard({ label, value, valueClassName, lgSpan = 5 }: Summary
 }
 
 function FieldLabelWithHelp({ label, help }: { label: string; help: string }) {
+  const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2 font-semibold text-slate-600">
       {label}
       <Tooltip title={help} trigger={['hover', 'focus', 'click']}>
         <button
           type="button"
-          aria-label={`Ayuda sobre ${label.toLowerCase()}`}
+          aria-label={t('planning.fn.helpAbout', { label: label.toLowerCase() })}
           className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 transition-colors hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
         >
           <InfoCircleOutlined className="text-xs" />
@@ -320,12 +327,10 @@ function FieldLabelWithHelp({ label, help }: { label: string; help: string }) {
 }
 
 /** Texto de un desplegable sin opciones: dice dónde crearlas (o a quién pedirlas). */
-function emptyCatalogHint(plural: string, section: string, canAccessSettings: boolean) {
+function emptyCatalogHint(kind: 'modules' | 'sprints', canAccessSettings: boolean) {
   return (
     <div className="px-2 py-1 text-sm text-qa-secondary">
-      {canAccessSettings
-        ? `Aún no hay ${plural}. Créalos en Más > Configuración > ${section}.`
-        : `Aún no hay ${plural}. Pídele a un Owner o QA Lead que los cree en Configuración.`}
+      {tr(`planning.fn.emptyCatalog.${kind}.${canAccessSettings ? 'settings' : 'request'}`)}
     </div>
   );
 }
@@ -357,23 +362,23 @@ function FunctionalityEditorForm({
         <Col xs={24} md={10}>
           <Form.Item
             name="id"
-            label={<span className="font-semibold text-slate-600">ID de Funcionalidad</span>}
-            rules={[{ required: true, message: 'Ingresa el ID de la funcionalidad.' }]}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.id')}</span>}
+            rules={[{ required: true, message: t('planning.fn.form.idRequired') }]}
           >
-            <Input placeholder="Ej: AUTH-01" disabled className="h-10 rounded-lg" />
+            <Input placeholder={t('planning.fn.form.idPlaceholder')} disabled className="h-10 rounded-lg" />
           </Form.Item>
         </Col>
         <Col xs={24} md={14}>
           <Form.Item
             name="module"
-            label={<span className="font-semibold text-slate-600">Módulo</span>}
-            rules={[{ required: true, message: 'Selecciona el módulo.' }]}
+            label={<span className="font-semibold text-slate-600">{t('functionality.module')}</span>}
+            rules={[{ required: true, message: t('planning.fn.form.moduleRequired') }]}
           >
             <Select
-              placeholder="Selecciona un módulo"
+              placeholder={t('functionality.module_placeholder')}
               className="h-10 rounded-lg"
               options={moduleOptions}
-              notFoundContent={emptyCatalogHint('módulos', 'Módulos', canAccessSettings)}
+              notFoundContent={emptyCatalogHint('modules', canAccessSettings)}
             />
           </Form.Item>
         </Col>
@@ -381,30 +386,30 @@ function FunctionalityEditorForm({
 
       <Form.Item
         name="name"
-        label={<span className="font-semibold text-slate-600">Nombre de la Funcionalidad</span>}
-        rules={[{ required: true, message: 'Ingresa el nombre de la funcionalidad.' }]}
+        label={<span className="font-semibold text-slate-600">{t('planning.fn.form.name')}</span>}
+        rules={[{ required: true, message: t('planning.fn.form.nameRequired') }]}
       >
-        <Input placeholder="Ej: Inicio de sesión con Google" className="h-10 rounded-lg" />
+        <Input placeholder={t('planning.fn.form.namePlaceholder')} className="h-10 rounded-lg" />
       </Form.Item>
 
       <Form.Item
         name="jiraTaskUrl"
-        label={<span className="font-semibold text-slate-600">Link de tarea Jira</span>}
+        label={<span className="font-semibold text-slate-600">{t('planning.fn.jiraLink')}</span>}
         rules={[{ validator: validateOptionalUrl }]}
       >
         <Input
-          placeholder="Opcional: https://tuempresa.atlassian.net/browse/PROJ-123"
+          placeholder={t('planning.fn.jiraLinkPlaceholder')}
           className="h-10 rounded-lg"
         />
       </Form.Item>
 
       <Form.Item
         name="roles"
-        label={<span className="font-semibold text-slate-600">Roles Autorizados</span>}
+        label={<span className="font-semibold text-slate-600">{t('functionality.authorized_roles')}</span>}
       >
         <Select
           mode="multiple"
-          placeholder="Selecciona roles"
+          placeholder={t('functionality.roles_placeholder')}
           className="executive-select"
           options={roleOptions}
         />
@@ -412,23 +417,23 @@ function FunctionalityEditorForm({
 
       {showQaClassification && (
         <Form.Item
-          label={<span className="font-semibold text-slate-600">Clasificación QA</span>}
-          extra="Define si esta funcionalidad es crítica para el negocio y en qué ciclos de prueba debe aparecer: regresión, smoke o ambos."
+          label={<span className="font-semibold text-slate-600">{t('planning.fn.form.qaClassification')}</span>}
+          extra={t('planning.fn.form.qaClassificationHelp')}
         >
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <Space size={16} wrap>
             <Form.Item name="isCore" valuePropName="checked" noStyle>
               <Checkbox>
                 <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <span>Es Core ⭐</span>
+                  <span>{t('planning.fn.form.isCore')}</span>
                   <Tooltip
                     title={
                       <div className="space-y-2">
-                        <p className="m-0">Funcionalidad crítica para el negocio.</p>
+                        <p className="m-0">{t('planning.fn.form.coreTip1')}</p>
                         <p className="m-0">
-                          Si falla, el proceso principal del sistema se ve afectado.
+                          {t('planning.fn.form.coreTip2')}
                         </p>
-                        <p className="m-0">Ejemplos: Login, Crear paciente, Crear reporte.</p>
+                        <p className="m-0">{t('planning.fn.form.coreTip3')}</p>
                       </div>
                     }
                   >
@@ -448,16 +453,15 @@ function FunctionalityEditorForm({
             <Form.Item name="isRegression" valuePropName="checked" noStyle>
               <Checkbox>
                 <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <span>Incluir en Regresión 🔄</span>
+                  <span>{t('planning.fn.form.isRegression')}</span>
                   <Tooltip
                     title={
                       <div className="space-y-2">
                         <p className="m-0">
-                          Debe probarse cuando se realizan cambios para verificar que no se afectaron
-                          funcionalidades existentes.
+                          {t('planning.fn.form.regressionTip1')}
                         </p>
                         <p className="m-0">
-                          Ejemplos: Filtros, Búsquedas, Exportaciones, Validaciones.
+                          {t('planning.fn.form.regressionTip2')}
                         </p>
                       </div>
                     }
@@ -478,16 +482,15 @@ function FunctionalityEditorForm({
             <Form.Item name="isSmoke" valuePropName="checked" noStyle>
               <Checkbox>
                 <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <span>Incluir en Smoke 🔥</span>
+                  <span>{t('planning.fn.form.isSmoke')}</span>
                   <Tooltip
                     title={
                       <div className="space-y-2">
                         <p className="m-0">
-                          Debe ejecutarse en cada despliegue para confirmar que la aplicación
-                          funciona.
+                          {t('planning.fn.form.smokeTip1')}
                         </p>
                         <p className="m-0">
-                          Pregúntese: "Si esto falla, ¿el usuario puede seguir trabajando?"
+                          {t('planning.fn.form.smokeTip2')}
                         </p>
                       </div>
                     }
@@ -516,11 +519,11 @@ function FunctionalityEditorForm({
             name="priority"
             label={
               <FieldLabelWithHelp
-                label="Prioridad"
-                help="Indica qué tan urgente es atender y probar esta funcionalidad. Una prioridad alta ayuda al equipo a enfocarse en ella primero."
+                label={t('functionality.priority')}
+                help={t('planning.fn.form.priorityHelp')}
               />
             }
-            rules={[{ required: true, message: 'Selecciona la prioridad.' }]}
+            rules={[{ required: true, message: t('planning.fn.form.priorityRequired') }]}
           >
             <Select className="h-10 rounded-lg" options={priorityOptions} />
           </Form.Item>
@@ -530,11 +533,11 @@ function FunctionalityEditorForm({
             name="impactLevel"
             label={
               <FieldLabelWithHelp
-                label="Impacto"
-                help="Indica qué tan graves serían las consecuencias si esta funcionalidad falla. Elige alto si afecta procesos clave o a muchos usuarios."
+                label={t('planning.fn.impact')}
+                help={t('planning.fn.form.impactHelp')}
               />
             }
-            rules={[{ required: true, message: 'Selecciona el impacto.' }]}
+            rules={[{ required: true, message: t('planning.fn.form.impactRequired') }]}
           >
             <Select className="h-10 rounded-lg" options={impactOptions} />
           </Form.Item>
@@ -547,18 +550,18 @@ function FunctionalityEditorForm({
             name="probabilityLevel"
             label={
               <FieldLabelWithHelp
-                label="Probabilidad"
-                help="Estima qué tan probable es que esta funcionalidad falle. Considera cambios recientes, su complejidad y errores anteriores."
+                label={t('planning.fn.probability')}
+                help={t('planning.fn.form.probabilityHelp')}
               />
             }
-            rules={[{ required: true, message: 'Selecciona la probabilidad.' }]}
+            rules={[{ required: true, message: t('planning.fn.form.probabilityRequired') }]}
           >
             <Select className="h-10 rounded-lg" options={probabilityOptions} />
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
           <Form.Item
-            label={<span className="font-semibold text-slate-600">Riesgo calculado</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.calculatedRisk')}</span>}
             dependencies={['impactLevel', 'probabilityLevel']}
           >
             {({ getFieldValue }) => (
@@ -583,25 +586,25 @@ function FunctionalityEditorForm({
         <Col xs={24} md={12}>
           <Form.Item
             name="sprint"
-            label={<span className="font-semibold text-slate-600">Sprint</span>}
-            rules={[{ required: true, message: 'Selecciona el sprint.' }]}
+            label={<span className="font-semibold text-slate-600">{t('functionality.sprint')}</span>}
+            rules={[{ required: true, message: t('planning.fn.form.sprintRequired') }]}
           >
             <Select
-              placeholder="Selecciona un sprint"
+              placeholder={t('functionality.sprint_placeholder')}
               className="h-10 rounded-lg"
               options={sprintOptions}
-              notFoundContent={emptyCatalogHint('sprints', 'Sprints', canAccessSettings)}
+              notFoundContent={emptyCatalogHint('sprints', canAccessSettings)}
             />
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
           <Form.Item
             name="deliveryUnitId"
-            label={<span className="font-semibold text-slate-600">Unidad de Entrega</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.deliveryUnit')}</span>}
           >
             <Select
               allowClear
-              placeholder="Selecciona una unidad configurada"
+              placeholder={t('planning.fn.form.deliveryUnitPlaceholder')}
               className="h-10 rounded-lg"
               options={deliveryUnitOptions}
             />
@@ -613,8 +616,8 @@ function FunctionalityEditorForm({
         <Col xs={24} md={12}>
           <Form.Item
             name="status"
-            label={<span className="font-semibold text-slate-600">Estado Actual</span>}
-            rules={[{ required: true, message: 'Selecciona el estado actual.' }]}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.currentStatus')}</span>}
+            rules={[{ required: true, message: t('planning.fn.form.statusRequired') }]}
           >
             <Select className="h-10 rounded-lg" options={statusOptions} />
           </Form.Item>
@@ -622,8 +625,8 @@ function FunctionalityEditorForm({
         <Col xs={24} md={12}>
           <Form.Item
             name="deliveryDate"
-            label={<span className="font-semibold text-slate-600">Fecha de Entrega</span>}
-            rules={[{ required: true, message: 'Ingresa la fecha de entrega.' }]}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.deliveryDate')}</span>}
+            rules={[{ required: true, message: t('planning.fn.form.deliveryDateRequired') }]}
           >
             <Input type="date" className="h-10 rounded-lg" />
           </Form.Item>
@@ -644,7 +647,7 @@ function FunctionalityTableTitle({
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-3">
           <span className="text-slate-800 font-bold">
-            {planningMode ? 'Planificación QA' : 'Listado de Funcionalidades'}
+            {planningMode ? t('planning.fn.planningTitle') : t('planning.fn.listTitle')}
           </span>
           {selectedCount > 0 && (
             <Tag
@@ -652,7 +655,7 @@ function FunctionalityTableTitle({
               className="rounded-full px-3 m-0 border-none bg-blue-50 text-blue-600 font-bold"
             >
               {formatSelectionSummary(
-                `${selectedCount} seleccionadas`,
+                t('planning.fn.selectedCount', { count: selectedCount }),
                 selectedOutsideFilterCount,
                 t('functionalities.selection.outsideFilter', { count: selectedOutsideFilterCount }),
               )}
@@ -661,8 +664,8 @@ function FunctionalityTableTitle({
         </div>
         <span className="text-xs text-slate-400">
           {planningMode
-            ? 'Clasifica cobertura, riesgo y prioridad de forma masiva usando la tabla y sus filtros.'
-            : 'Usa los filtros nativos en los encabezados de la tabla.'}
+            ? t('planning.fn.tableHelpPlanning')
+            : t('planning.fn.tableHelpDefault')}
         </span>
       </div>
     </div>
@@ -697,7 +700,7 @@ function FunctionalityTableToolbar({
           onClick={onTogglePlanningMode}
           className="rounded-lg h-9 px-4"
         >
-          {planningMode ? 'Salir de planificación QA' : 'Planificación QA'}
+          {planningMode ? t('planning.fn.exitPlanning') : t('planning.fn.planningTitle')}
         </Button>
       ) : null}
       {planningMode ? (
@@ -706,19 +709,19 @@ function FunctionalityTableToolbar({
           onChange={value => onPresetChange(value)}
           className="w-full sm:w-[220px]"
           options={[
-            { label: 'Todas', value: 'all' },
-            { label: 'Sin cobertura', value: 'withoutCoverage' },
-            { label: 'Candidatas a Smoke', value: 'smokeCandidates' },
-            { label: 'Candidatas a Regresión', value: 'regressionCandidates' },
-            { label: 'Alto riesgo', value: 'highRisk' },
-            { label: 'Alta prioridad', value: 'highPriority' },
+            { label: t('planning.cov.preset.all'), value: 'all' },
+            { label: t('planning.cov.noCoverage'), value: 'withoutCoverage' },
+            { label: t('planning.cov.preset.smokeLong'), value: 'smokeCandidates' },
+            { label: t('planning.cov.preset.regressionLong'), value: 'regressionCandidates' },
+            { label: t('planning.cov.preset.highRisk'), value: 'highRisk' },
+            { label: t('planning.cov.preset.highPriority'), value: 'highPriority' },
           ]}
         />
       ) : null}
       <Input.Search
         allowClear
         placeholder={
-          planningMode ? 'Buscar por ID, funcionalidad o módulo' : 'Buscar por funcionalidad'
+          planningMode ? t('planning.fn.searchPlanning') : t('planning.fn.searchDefault')
         }
         value={functionalitySearch}
         onChange={event => onSearchChange(event.target.value)}
@@ -729,13 +732,13 @@ function FunctionalityTableToolbar({
         disabled={!hasActiveFilters && !functionalitySearch.trim()}
         className="rounded-lg h-9 px-4 text-slate-500"
       >
-        Limpiar filtros
+        {t('planning.fn.clearFilters')}
       </Button>
       {!isViewer && isReorderAvailable ? (
         <Tooltip
           title={
             isReorderBlocked
-              ? 'Limpia los demás filtros para ordenar el módulo completo'
+              ? t('planning.fn.clearFiltersToReorder')
               : undefined
           }
         >
@@ -746,7 +749,7 @@ function FunctionalityTableToolbar({
               onClick={onOpenReorder}
               className="rounded-lg h-9 px-4"
             >
-              Ordenar funcionalidades
+              {t('planning.fn.reorderButton')}
             </Button>
           </span>
         </Tooltip>
@@ -756,7 +759,7 @@ function FunctionalityTableToolbar({
           onClick={onOpenBulkEdit}
           className="rounded-lg h-9 px-4 border-blue-200 text-blue-600 hover:bg-blue-50 flex items-center gap-2"
         >
-          <EditOutlined /> Edición Masiva
+          <EditOutlined /> {t('planning.fn.bulkEditButton')}
         </Button>
       )}
       {!isViewer && selectedCount > 0 && (
@@ -801,15 +804,16 @@ function QaPlanningFilterBar({
   onPresetChange,
   onTableFilterChange,
 }: QaPlanningFilterBarProps) {
+  const { t } = useTranslation();
   if (!planningMode) return null;
 
   const presetButtons: Array<{ value: QaPlanningPreset; label: string }> = [
-    { value: 'all', label: 'Todas' },
-    { value: 'withoutCoverage', label: 'Sin cobertura' },
-    { value: 'smokeCandidates', label: 'Candidatas Smoke' },
-    { value: 'regressionCandidates', label: 'Candidatas Regresión' },
-    { value: 'highRisk', label: 'Alto riesgo' },
-    { value: 'highPriority', label: 'Alta prioridad' },
+    { value: 'all', label: t('planning.cov.preset.all') },
+    { value: 'withoutCoverage', label: t('planning.cov.noCoverage') },
+    { value: 'smokeCandidates', label: t('planning.cov.preset.smokeShort') },
+    { value: 'regressionCandidates', label: t('planning.cov.preset.regressionShort') },
+    { value: 'highRisk', label: t('planning.cov.preset.highRisk') },
+    { value: 'highPriority', label: t('planning.cov.preset.highPriority') },
   ];
 
   return (
@@ -831,36 +835,36 @@ function QaPlanningFilterBar({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Select
             allowClear
-            placeholder="Filtrar por módulo"
+            placeholder={t('planning.fn.filterModule')}
             value={tableFilters.module?.[0] as string | undefined}
             onChange={value => onTableFilterChange('module', value ? [value] : null)}
             options={moduleOptions}
           />
           <Select
             allowClear
-            placeholder="Filtrar por cobertura"
+            placeholder={t('planning.fn.filterCoverage')}
             value={tableFilters.qaCoverage?.[0] as string | undefined}
             onChange={value => onTableFilterChange('qaCoverage', value ? [value] : null)}
             options={[
               { label: 'Core', value: 'core' },
-              { label: 'Sin cobertura', value: 'without-coverage' },
-              { label: 'Regresión', value: 'regression' },
+              { label: t('planning.cov.noCoverage'), value: 'without-coverage' },
+              { label: t('planning.cov.regression'), value: 'regression' },
               { label: 'Smoke', value: 'smoke' },
-              { label: 'Con automatizacion', value: 'with-automation' },
-              { label: 'Sin automatizacion', value: 'without-automation' },
-              { label: 'Cambio reciente', value: 'recent-change' },
+              { label: t('planning.cov.withAutomation'), value: 'with-automation' },
+              { label: t('planning.cov.withoutAutomation'), value: 'without-automation' },
+              { label: t('planning.cov.recentChange'), value: 'recent-change' },
             ]}
           />
           <Select
             allowClear
-            placeholder="Filtrar por riesgo"
+            placeholder={t('planning.fn.filterRisk')}
             value={tableFilters.riskLevel?.[0] as string | undefined}
             onChange={value => onTableFilterChange('riskLevel', value ? [value] : null)}
             options={riskOptions}
           />
           <Select
             allowClear
-            placeholder="Filtrar por prioridad"
+            placeholder={t('planning.fn.filterPriority')}
             value={tableFilters.priority?.[0] as string | undefined}
             onChange={value => onTableFilterChange('priority', value ? [value] : null)}
             options={priorityOptions}
@@ -882,12 +886,13 @@ function QaPlanningBulkActions({
   onClearCoverage,
   onOpenBulkEdit,
 }: QaPlanningBulkActionsProps) {
+  const { t } = useTranslation();
   if (selectedCount === 0) {
     return (
       <Card className="rounded-2xl border-dashed border-slate-200 bg-slate-50 shadow-sm">
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Selecciona funcionalidades para aplicar acciones masivas rápidas."
+          description={t('planning.fn.bulkQuickEmpty')}
         />
       </Card>
     );
@@ -899,35 +904,35 @@ function QaPlanningBulkActions({
         <div>
           <div className="text-sm font-semibold text-slate-800">
             {formatSelectionSummary(
-              `${selectedCount} funcionalidades seleccionadas`,
+              t('planning.fn.selectedFunctionalities', { count: selectedCount }),
               selectedOutsideFilterCount,
             )}
           </div>
           <div className="text-sm text-slate-500">
-            Aplica clasificación inmediata sin abrir el modal completo.
+            {t('planning.fn.bulkQuickHelp')}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button className="rounded-full" onClick={onMarkRecentChange}>
-            Marcar cambio reciente
+            {t('planning.fn.markRecentChange')}
           </Button>
           <Button className="rounded-full" onClick={onMarkSmoke}>
-            Marcar Smoke
+            {t('planning.fn.markSmoke')}
           </Button>
           <Button className="rounded-full" onClick={onMarkRegression}>
-            Marcar Regresión
+            {t('planning.fn.markRegression')}
           </Button>
           <Button className="rounded-full" danger onClick={onSetHighImpact}>
-            Impacto Alto
+            {t('planning.fn.highImpact')}
           </Button>
           <Button className="rounded-full" type="primary" onClick={onSetHighPriority}>
-            Prioridad Alta
+            {t('planning.fn.highPriority')}
           </Button>
           <Button className="rounded-full" onClick={onClearCoverage}>
-            Limpiar cobertura
+            {t('planning.fn.clearCoverage')}
           </Button>
           <Button className="rounded-full" onClick={onOpenBulkEdit}>
-            Más opciones
+            {t('planning.fn.moreOptions')}
           </Button>
         </div>
       </div>
@@ -985,10 +990,9 @@ function formatRecentChangeBadge(value?: string) {
     (todayAtMidnight.getTime() - parsed.getTime()) / (1000 * 60 * 60 * 24),
   );
 
-  if (diffInDays <= 0) return 'Actualizado hoy';
-  if (diffInDays === 1) return 'Actualizado hace 1 día';
+  if (diffInDays <= 0) return tr('planning.cov.updatedToday');
 
-  return `Actualizado hace ${diffInDays} días`;
+  return tr('planning.cov.updatedDays', { count: diffInDays });
 }
 
 function getFunctionalityMetrics(functionalities: Functionality[]) {
@@ -1093,7 +1097,7 @@ function getCoverageTags(record: Functionality) {
       ? {
           key: 'regression',
           className: 'bg-purple-50 text-purple-700',
-          label: 'Regresión',
+          label: tr('planning.cov.regression'),
         }
       : null,
     record.isSmoke
@@ -1103,14 +1107,14 @@ function getCoverageTags(record: Functionality) {
       ? {
           key: 'recent-change',
           className: 'bg-sky-50 text-sky-700',
-          label: 'Cambio reciente',
+          label: tr('planning.cov.recentChange'),
         }
       : null,
     needsCoverageAttention
       ? {
           key: 'coverage-gap',
           className: 'bg-red-50 text-red-700',
-          label: 'Sin cobertura crítica',
+          label: tr('planning.cov.noCriticalCoverage'),
         }
       : null,
   ].filter(Boolean) as Array<{ key: string; className: string; label: string }>;
@@ -1166,7 +1170,7 @@ function resolveImportedSprint(
   }
 
   return {
-    reviewReason: `Sprint "${candidate}" no existe en la configuración del proyecto.`,
+    reviewReason: tr('planning.fn.import.sprintMissing', { sprint: candidate }),
   };
 }
 
@@ -1180,6 +1184,7 @@ function isJiraImportedRow(item: ImportedFunctionalityRow) {
       'Summary',
       'Tipo de Incidencia',
       'Issue Type',
+      'Issue type',
     ]),
   );
 }
@@ -1191,6 +1196,7 @@ function resolveImportedJiraTaskUrl(item: ImportedFunctionalityRow) {
       'Jira',
       'Jira URL',
       'Link de tarea Jira',
+      'Jira task link',
       'Issue URL',
       'Issue Url',
       'URL',
@@ -1239,47 +1245,49 @@ function mapImportedRowsToFunctionalities(
       module:
         String(
           getImportedFieldValue(item, ['module', 'Module', 'Módulo', 'Modulo']) ?? '',
-        ).trim() || (isJiraRow ? 'Importado desde Jira' : 'Importado'),
+        ).trim() || (isJiraRow ? tr('planning.fn.import.moduleFromJira') : tr('planning.fn.import.moduleDefault')),
       name:
         String(
           getImportedFieldValue(item, [
             'name',
             'Name',
             'Funcionalidad',
+            'Functionality',
             'Nombre de la Funcionalidad',
+            'Functionality name',
             'Resumen',
             'Summary',
           ]) ?? '',
-        ).trim() || 'Sin nombre',
+        ).trim() || tr('planning.fn.import.noName'),
       jiraIssueKey,
       jiraTaskUrl: resolveImportedJiraTaskUrl(item),
       jiraIssueType: String(
-        getImportedFieldValue(item, ['Tipo de Incidencia', 'Issue Type']) ?? '',
+        getImportedFieldValue(item, ['Tipo de Incidencia', 'Issue Type', 'Issue type']) ?? '',
       ).trim(),
       roles: roles.length > 0 ? roles : ['Todos'],
       testTypes: [TestType.FUNCTIONAL],
-      isCore: parseBooleanLike(item.isCore ?? item['Core'] ?? item['Es Core']),
-      isRegression: parseBooleanLike(item.isRegression ?? item['Regresión'] ?? item['Regresion']),
+      isCore: parseBooleanLike(item.isCore ?? item['Core'] ?? item['Es Core'] ?? item['Is Core']),
+      isRegression: parseBooleanLike(item.isRegression ?? item['Regresión'] ?? item['Regresion'] ?? item['Regression']),
       isSmoke: parseBooleanLike(item.isSmoke ?? item['Smoke']),
       lastFunctionalChangeAt: String(
-        item.lastFunctionalChangeAt ?? item['Último Cambio Funcional'] ?? '',
+        item.lastFunctionalChangeAt ?? item['Último Cambio Funcional'] ?? item['Last functional change'] ?? '',
       ),
       deliveryDate:
         String(
-          getImportedFieldValue(item, ['deliveryDate', 'Fecha Entrega', 'Fecha de Entrega']) ?? '',
+          getImportedFieldValue(item, ['deliveryDate', 'Fecha Entrega', 'Fecha de Entrega', 'Delivery date', 'Delivery Date']) ?? '',
         ).trim() || new Date().toISOString().split('T')[0],
-      status: normalizeImportedStatus(getImportedFieldValue(item, ['status', 'Estado'])),
-      priority: normalizeImportedPriority(getImportedFieldValue(item, ['priority', 'Prioridad'])),
+      status: normalizeImportedStatus(getImportedFieldValue(item, IMPORT_STATUS_KEYS)),
+      priority: normalizeImportedPriority(getImportedFieldValue(item, IMPORT_PRIORITY_KEYS)),
       impactLevel: normalizeImportedImpactLevel(
-        getImportedFieldValue(item, ['impactLevel', 'Impacto']),
+        getImportedFieldValue(item, IMPORT_IMPACT_KEYS),
       ),
       probabilityLevel: normalizeImportedProbabilityLevel(
-        getImportedFieldValue(item, ['probabilityLevel', 'Probabilidad']),
+        getImportedFieldValue(item, IMPORT_PROBABILITY_KEYS),
       ),
       riskLevel: calculateRiskLevel(
-        normalizeImportedImpactLevel(getImportedFieldValue(item, ['impactLevel', 'Impacto'])),
+        normalizeImportedImpactLevel(getImportedFieldValue(item, IMPORT_IMPACT_KEYS)),
         normalizeImportedProbabilityLevel(
-          getImportedFieldValue(item, ['probabilityLevel', 'Probabilidad']),
+          getImportedFieldValue(item, IMPORT_PROBABILITY_KEYS),
         ),
       ),
       sprint: importedSprint.sprint,
@@ -1326,24 +1334,24 @@ function resolveImportedFunctionalityIds(
 
 function buildFunctionalityExportData(functionalities: Functionality[]) {
   return functionalities.map(item => ({
-    ID: item.id || '',
-    Módulo: item.module || '',
-    Funcionalidad: item.name || '',
-    'Jira Key': item.jiraIssueKey || '',
-    Jira: item.jiraTaskUrl || '',
-    'Jira Tipo': item.jiraIssueType || '',
-    Roles: Array.isArray(item.roles) ? item.roles.join(', ') : '',
-    Core: item.isCore ? 'Sí' : 'No',
-    Regresión: item.isRegression ? 'Sí' : 'No',
-    Smoke: item.isSmoke ? 'Sí' : 'No',
-    'Último Cambio Funcional': item.lastFunctionalChangeAt || '',
-    'Fecha Entrega': item.deliveryDate || '',
+    [tr('planning.fn.export.col.id')]: item.id || '',
+    [tr('planning.fn.export.col.module')]: item.module || '',
+    [tr('planning.fn.export.col.functionality')]: item.name || '',
+    [tr('planning.fn.export.col.jiraKey')]: item.jiraIssueKey || '',
+    [tr('planning.fn.export.col.jira')]: item.jiraTaskUrl || '',
+    [tr('planning.fn.export.col.jiraType')]: item.jiraIssueType || '',
+    [tr('planning.fn.export.col.roles')]: Array.isArray(item.roles) ? item.roles.join(', ') : '',
+    Core: item.isCore ? tr('planning.common.yes') : tr('planning.common.no'),
+    [tr('planning.fn.export.col.regression')]: item.isRegression ? tr('planning.common.yes') : tr('planning.common.no'),
+    Smoke: item.isSmoke ? tr('planning.common.yes') : tr('planning.common.no'),
+    [tr('planning.fn.export.col.lastChange')]: item.lastFunctionalChangeAt || '',
+    [tr('planning.fn.export.col.deliveryDate')]: item.deliveryDate || '',
     Sprint: item.sprint || '',
-    Prioridad: item.priority || '',
-    Impacto: item.impactLevel || '',
-    Probabilidad: item.probabilityLevel || '',
-    'Nivel de Riesgo': item.riskLevel || '',
-    Estado: item.status || '',
+    [tr('planning.fn.export.col.priority')]: item.priority ? labelPriority(item.priority, i18n.t) : '',
+    [tr('planning.fn.export.col.impact')]: item.impactLevel ? labelImpact(item.impactLevel) : '',
+    [tr('planning.fn.export.col.probability')]: item.probabilityLevel ? labelProbability(item.probabilityLevel) : '',
+    [tr('planning.fn.export.col.risk')]: item.riskLevel ? labelRisk(item.riskLevel, i18n.t) : '',
+    [tr('planning.fn.export.col.status')]: item.status ? labelTestStatus(item.status, i18n.t) : '',
   }));
 }
 
@@ -1364,7 +1372,7 @@ function createFunctionalityColumns({
     {
       title: (
         <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-          Módulo
+          {t('functionality.module')}
         </span>
       ),
       dataIndex: 'module',
@@ -1381,7 +1389,7 @@ function createFunctionalityColumns({
     {
       title: (
         <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-          Funcionalidad
+          {t('planning.fn.col.functionality')}
         </span>
       ),
       dataIndex: 'name',
@@ -1401,7 +1409,7 @@ function createFunctionalityColumns({
               </Tooltip>
             </div>
             {recentChangeLabel ? (
-              <Tooltip title={`Último cambio funcional: ${record.lastFunctionalChangeAt}`}>
+              <Tooltip title={t('planning.fn.lastChangeTooltip', { date: record.lastFunctionalChangeAt })}>
                 <span className="inline-flex w-fit rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">
                   🕒 {recentChangeLabel}
                 </span>
@@ -1414,7 +1422,7 @@ function createFunctionalityColumns({
     {
       title: (
         <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase whitespace-nowrap">
-          ESTADO DESARR.
+          {t('planning.fn.col.devStatus')}
         </span>
       ),
       dataIndex: 'status',
@@ -1431,7 +1439,7 @@ function createFunctionalityColumns({
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full ${config.bg} ${config.text} text-[11px] font-bold`}
           >
             <span className={`w-2 h-2 rounded-full ${config.dot}`} />
-            {status}
+            {labelTestStatus(status, t)}
           </div>
         );
       },
@@ -1439,14 +1447,14 @@ function createFunctionalityColumns({
     {
       title: (
         <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-          ACCIONES
+          {t('planning.fn.col.actions')}
         </span>
       ),
       key: 'actions',
       width: isViewer ? 112 : 208,
       render: (_: unknown, record: Functionality) => (
         <Space size={6} wrap>
-          <Tooltip title="Ver detalle">
+          <Tooltip title={t('planning.fn.viewDetail')}>
             <Button
               icon={<EyeOutlined />}
               onClick={() => onView(record)}
@@ -1465,7 +1473,7 @@ function createFunctionalityColumns({
           </Tooltip>
           {!isViewer ? (
             <>
-              <Tooltip title="Mover arriba">
+              <Tooltip title={t('planning.cases.col.moveUp')}>
                 <Button
                   icon={<ArrowUpOutlined />}
                   onClick={() => onMove(record.id, 'up')}
@@ -1479,7 +1487,7 @@ function createFunctionalityColumns({
                   className="rounded-full"
                 />
               </Tooltip>
-              <Tooltip title="Mover abajo">
+              <Tooltip title={t('planning.cases.col.moveDown')}>
                 <Button
                   icon={<ArrowDownOutlined />}
                   onClick={() => onMove(record.id, 'down')}
@@ -1605,14 +1613,14 @@ export default function FunctionalityList({
   const nativeQaCoverageFilters = React.useMemo(
     () => [
       { text: 'Core', value: 'core' },
-      { text: 'Sin cobertura', value: 'without-coverage' },
-      { text: 'Regresión', value: 'regression' },
+      { text: t('planning.cov.noCoverage'), value: 'without-coverage' },
+      { text: t('planning.cov.regression'), value: 'regression' },
       { text: 'Smoke', value: 'smoke' },
-      { text: 'Con automatizacion', value: 'with-automation' },
-      { text: 'Sin automatizacion', value: 'without-automation' },
-      { text: 'Cambio reciente', value: 'recent-change' },
+      { text: t('planning.cov.withAutomation'), value: 'with-automation' },
+      { text: t('planning.cov.withoutAutomation'), value: 'without-automation' },
+      { text: t('planning.cov.recentChange'), value: 'recent-change' },
     ],
-    [],
+    [t],
   );
 
   const hasActiveNativeTableFilters = React.useMemo(
@@ -1870,7 +1878,7 @@ export default function FunctionalityList({
         label: labelImpact(impact),
         value: impact,
       })),
-    [],
+    [t],
   );
   const probabilityOptions = React.useMemo(
     () =>
@@ -1878,7 +1886,7 @@ export default function FunctionalityList({
         label: labelProbability(probability),
         value: probability,
       })),
-    [],
+    [t],
   );
   const statusOptions = React.useMemo(
     () =>
@@ -1892,35 +1900,6 @@ export default function FunctionalityList({
     () => sprintsData.map(item => item.name).filter(Boolean),
     [sprintsData],
   );
-
-  // Dynamic Roles State
-  const [items, setItems] = useState([
-    'Administrador',
-    'Usuario',
-    'Todos',
-    'Manejador de Seguimiento',
-    'Coordinador de Citas',
-  ]);
-  const [name, setName] = useState('');
-  const inputRef = useRef<InputRef>(null);
-
-  const onNameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setName(event.target.value);
-  };
-
-  const addItem = (e: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
-    e.preventDefault();
-    if (name && !items.includes(name)) {
-      setItems([...items, name]);
-      // Auto-select the new item
-      const currentRoles = form.getFieldValue('roles') || [];
-      form.setFieldsValue({ roles: [...currentRoles, name] });
-      setName('');
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 0);
-    }
-  };
 
   React.useEffect(() => {
     if (!isModalOpen || editingFunc || !projectId || !selectedModule) {
@@ -1993,12 +1972,12 @@ export default function FunctionalityList({
     setIsReordering(true);
     try {
       await reorder(reorderItems);
-      message.success('Orden de funcionalidades actualizado');
+      message.success(t('planning.fn.msg.orderUpdated'));
     } catch (error) {
       message.error(
         error instanceof Error
           ? toApiError(error).message
-          : 'No pudimos actualizar el orden de las funcionalidades.',
+          : t('planning.fn.msg.orderError'),
       );
     } finally {
       setIsReordering(false);
@@ -2080,12 +2059,12 @@ export default function FunctionalityList({
       }
       setIsReorderModalOpen(false);
       setDraggedFunctionalityId(null);
-      message.success('Orden de funcionalidades actualizado');
+      message.success(t('planning.fn.msg.orderUpdated'));
     } catch (error) {
       message.error(
         error instanceof Error
           ? toApiError(error).message
-          : 'No pudimos actualizar el orden de las funcionalidades.',
+          : t('planning.fn.msg.orderError'),
       );
     } finally {
       setIsReordering(false);
@@ -2119,8 +2098,8 @@ export default function FunctionalityList({
       await save(payload);
       message.success(
         editingFunc
-          ? 'Funcionalidad actualizada correctamente.'
-          : 'Funcionalidad creada correctamente.',
+          ? t('planning.fn.msg.updated')
+          : t('planning.fn.msg.created'),
       );
       setIsModalOpen(false);
       form.resetFields();
@@ -2136,13 +2115,11 @@ export default function FunctionalityList({
       if (duplicateCodeError) {
         const moduleName = form.getFieldValue('module');
         const nextId = await syncNextFunctionalityId(moduleName);
-        message.warning(
-          `Ese ID ya estaba ocupado. Actualicé el consecutivo al siguiente disponible: ${nextId}.`,
-        );
+        message.warning(t('planning.fn.msg.idTaken', { id: nextId }));
         return;
       }
 
-      message.error(apiError.message || 'No se pudo guardar la funcionalidad.');
+      message.error(apiError.message || t('planning.fn.msg.saveError'));
     }
   };
 
@@ -2195,14 +2172,14 @@ export default function FunctionalityList({
       message.success(successMessage);
     } catch (error) {
       console.error('Quick bulk update failed:', error);
-      message.error('No se pudo aplicar la actualización masiva.');
+      message.error(t('planning.fn.msg.bulkError'));
     }
   };
 
   const handleBulkMarkRecentChange = async () => {
     await applyQuickBulkUpdate(
       { lastFunctionalChangeAt: new Date().toISOString().split('T')[0] },
-      'Cambio reciente aplicado a la selección.',
+      t('planning.fn.msg.recentApplied'),
     );
   };
 
@@ -2280,7 +2257,7 @@ export default function FunctionalityList({
       message.open({
         key: 'functionality-import',
         type: 'loading',
-        content: `Importando ${file.name}...`,
+        content: t('planning.fn.import.importing', { name: file.name }),
         duration: 0,
       });
 
@@ -2320,7 +2297,7 @@ export default function FunctionalityList({
 
         if (importedData.length === 0) {
           message.destroy('functionality-import');
-          message.warning('No se encontraron datos válidos en el archivo.');
+          message.warning(t('planning.fn.import.noValidData'));
           return;
         }
 
@@ -2333,16 +2310,14 @@ export default function FunctionalityList({
           const substitutionSummary = summarizeImportedValueSubstitutions(valueSubstitutions);
           const confirmed = await new Promise<boolean>(resolve => {
             Modal.confirm({
-              title: 'Hay valores que no se reconocen',
+              title: t('planning.fn.import.unknownTitle'),
               width: 640,
-              okText: 'Importar igualmente',
-              cancelText: 'Cancelar',
+              okText: t('planning.fn.import.importAnyway'),
+              cancelText: t('planning.cases.cancel'),
               content: (
                 <div className="space-y-3 pt-2">
                   <p className="m-0 text-slate-600">
-                    {substitutionSummary.total === 1
-                      ? 'Un valor no coincide con ninguno de la aplicación y se sustituirá por el valor por defecto.'
-                      : `${substitutionSummary.total} valores no coinciden con ninguno de la aplicación y se sustituirán por el valor por defecto.`}
+                    {t('planning.fn.import.unknownBody', { count: substitutionSummary.total })}
                   </p>
                   <ul className="m-0 max-h-72 list-disc space-y-1 overflow-y-auto pl-5 text-sm">
                     {substitutionSummary.lines.map(line => (
@@ -2351,7 +2326,7 @@ export default function FunctionalityList({
                   </ul>
                   {substitutionSummary.hidden > 0 ? (
                     <p className="m-0 text-sm text-slate-600">
-                      {`y ${substitutionSummary.hidden} más (total: ${substitutionSummary.total}).`}
+                      {t('planning.fn.import.unknownMore', { hidden: substitutionSummary.hidden, total: substitutionSummary.total })}
                     </p>
                   ) : null}
                 </div>
@@ -2364,7 +2339,7 @@ export default function FunctionalityList({
           message.open({
             key: 'functionality-import',
             type: 'loading',
-            content: `Importando ${file.name}...`,
+            content: t('planning.fn.import.importing', { name: file.name }),
             duration: 0,
           });
         }
@@ -2373,7 +2348,7 @@ export default function FunctionalityList({
           list: async () => {
             const result = await refetchSprints();
             if (result.error) throw result.error;
-            if (!result.data) throw new Error('No se pudieron consultar los sprints del proyecto.');
+            if (!result.data) throw new Error(t('planning.fn.import.sprintsFailed'));
             return result.data;
           },
           save: saveImportedSprint,
@@ -2404,8 +2379,8 @@ export default function FunctionalityList({
           type: 'success',
           content:
             skippedCount > 0
-              ? `Se importaron ${count} funcionalidades. ${skippedCount} se omitieron por ID existente.`
-              : `Se importaron ${count} funcionalidades correctamente.`,
+              ? t('planning.fn.import.doneSkipped', { count, skipped: skippedCount })
+              : t('planning.fn.import.done', { count }),
           duration: 4,
         });
 
@@ -2417,20 +2392,22 @@ export default function FunctionalityList({
           Modal.info({
             title:
               preparedImport.jiraRowsDetected > 0
-                ? 'Resumen de importación Jira'
-                : 'Resumen de importación',
+                ? t('planning.fn.import.summaryJira')
+                : t('planning.fn.import.summary'),
             width: 720,
             content: (
               <div className="space-y-3 pt-2">
                 <p className="m-0 text-slate-600">
-                  {count} funcionalidades importadas.{' '}
-                  {sprintSync.createdSprintNames.length > 0
-                    ? `${sprintSync.createdSprintNames.length} sprints creados automáticamente, con fechas pendientes de configurar. `
-                    : ''}
-                  {skippedCount > 0 ? `${skippedCount} omitidas por ID existente. ` : ''}
-                  {preparedImport.reviewRows.length > 0
-                    ? `${preparedImport.reviewRows.length} requieren revisión manual.`
-                    : 'No se detectaron observaciones de revisión.'}
+                  {[
+                    t('planning.fn.import.summaryImported', { count }),
+                    sprintSync.createdSprintNames.length > 0
+                      ? t('planning.fn.import.summarySprints', { count: sprintSync.createdSprintNames.length })
+                      : '',
+                    skippedCount > 0 ? t('planning.fn.import.summarySkipped', { count: skippedCount }) : '',
+                    preparedImport.reviewRows.length > 0
+                      ? t('planning.fn.import.summaryReview', { count: preparedImport.reviewRows.length })
+                      : t('planning.fn.import.summaryNoReview'),
+                  ].filter(Boolean).join(' ')}
                 </p>
                 {preparedImport.reviewRows.length > 0 ? (
                   <div className="max-h-72 overflow-y-auto rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -2451,7 +2428,7 @@ export default function FunctionalityList({
       } catch (err) {
         console.error('Import error:', err);
         message.destroy('functionality-import');
-        message.error(toApiError(err).message || 'Error al procesar el archivo. Verifica el formato.');
+        message.error(toApiError(err).message || t('planning.fn.import.fileError'));
       } finally {
         setIsImporting(false);
       }
@@ -2469,12 +2446,12 @@ export default function FunctionalityList({
   const handleExport = async () => {
     try {
       if (!projectId) {
-        message.warning('No se encontro el proyecto activo para exportar.');
+        message.warning(t('planning.fn.export.noProject'));
         return;
       }
 
       if (!filteredFunctionalities || filteredFunctionalities.length === 0) {
-        message.warning('No hay datos para exportar.');
+        message.warning(t('planning.fn.export.noData'));
         return;
       }
 
@@ -2486,9 +2463,12 @@ export default function FunctionalityList({
           const XLSX = await import('xlsx');
           const worksheet = XLSX.utils.json_to_sheet(exportData);
           const workbook = XLSX.utils.book_new();
-          XLSX.utils.book_append_sheet(workbook, worksheet, 'Funcionalidades');
+          XLSX.utils.book_append_sheet(workbook, worksheet, t('planning.fn.export.sheet'));
 
-          const fileName = `Funcionalidades_${filter || 'Todas'}_${new Date().toISOString().split('T')[0]}.xlsx`;
+          const fileName = t('planning.fn.export.fileName', {
+            scope: filter || t('planning.fn.export.scopeAll'),
+            date: new Date().toISOString().split('T')[0],
+          });
 
           try {
             XLSX.writeFile(workbook, fileName);
@@ -2503,10 +2483,10 @@ export default function FunctionalityList({
         },
       });
 
-      message.success('Archivo Excel generado correctamente.');
+      message.success(t('planning.fn.export.done'));
     } catch (err) {
       console.error('Export error details:', err);
-      message.error('Error al exportar a Excel. Revisa la consola para mas detalles.');
+      message.error(t('planning.fn.export.error'));
     }
   };
 
@@ -2531,10 +2511,10 @@ export default function FunctionalityList({
   // Solo se avisa cuando ya cargaron y de verdad falta algo (no durante la carga).
   const missingSetup = [
     modulesLoaded && modulesData.length === 0
-      ? { plural: 'módulos', section: 'modules', action: 'Crear módulos' }
+      ? { plural: t('planning.fn.missing.plural.modules'), section: 'modules', action: t('planning.fn.missing.action.modules') }
       : null,
     sprintsLoaded && sprintsData.length === 0
-      ? { plural: 'sprints', section: 'sprints', action: 'Crear sprints' }
+      ? { plural: t('planning.fn.missing.plural.sprints'), section: 'sprints', action: t('planning.fn.missing.action.sprints') }
       : null,
   ].filter((item): item is { plural: string; section: string; action: string } => item !== null);
 
@@ -2544,23 +2524,23 @@ export default function FunctionalityList({
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <Title level={2} className="m-0 font-bold text-slate-800">
-            {isQaPlanningMode ? 'Planificación QA' : 'Gestión de Funcionalidades'}
+            {isQaPlanningMode ? t('planning.fn.planningTitle') : t('planning.fn.pageTitle')}
           </Title>
           <Text type="secondary" className="text-slate-500">
             {isQaPlanningMode
-              ? 'Clasifica cobertura, riesgo y prioridad para organizar el alcance de smoke y regresión.'
-              : 'Administra el inventario de funcionalidades y su estado de desarrollo.'}
+              ? t('planning.fn.pageSubtitlePlanning')
+              : t('planning.fn.pageSubtitle')}
           </Text>
         </div>
         <Space size={[8, 8]} wrap>
           {canExport ? (
             <Button icon={<UploadOutlined />} onClick={handleExport} className="rounded-lg h-10">
-              Exportar
+              {t('planning.fn.export.button')}
             </Button>
           ) : null}
           {!isViewer ? (
             <>
-              <GuideLauncher guide={functionalitiesGuide} text="¿Cómo crear una funcionalidad?" autoOpen className="!h-10 rounded-lg" />
+              <GuideLauncher guide={functionalitiesGuide} text={t('planning.fn.howToCreate')} autoOpen className="!h-10 rounded-lg" />
               <Upload
                 beforeUpload={handleImport}
                 showUploadList={false}
@@ -2573,7 +2553,7 @@ export default function FunctionalityList({
                   loading={isImporting}
                   disabled={isImporting}
                 >
-                  {isImporting ? 'Importando...' : 'Importar'}
+                  {isImporting ? t('planning.fn.import.importingShort') : t('planning.fn.import.button')}
                 </Button>
               </Upload>
               <Button
@@ -2588,7 +2568,7 @@ export default function FunctionalityList({
                 }}
                 className="rounded-lg h-10 px-6"
               >
-                Nueva Funcionalidad
+                {t('planning.fn.newFunctionality')}
               </Button>
             </>
           ) : null}
@@ -2603,11 +2583,11 @@ export default function FunctionalityList({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-slate-800">
-                {`Antes de registrar funcionalidades, falta crear ${missingSetup.map(item => item.plural).join(' y ')} en el proyecto.`}
+                {t('planning.fn.missing.title', { items: missingSetup.map(item => item.plural).join(t('planning.fn.missing.and')) })}
               </div>
               <div className="mt-1 text-sm text-slate-500">
-                Cada funcionalidad necesita un módulo y un sprint: QA Tracker los usa para clasificarla y seguirla en ejecución, smoke y regresión.
-                {canAccessSettings ? '' : ' Pídele a un Owner o QA Lead que los cree en Configuración.'}
+                {t('planning.fn.missing.body')}
+                {canAccessSettings ? '' : ` ${t('planning.fn.missing.request')}`}
               </div>
               {canAccessSettings && projectId ? (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -2634,15 +2614,14 @@ export default function FunctionalityList({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="text-sm font-semibold text-slate-800">
-                Vista enfocada en planificación y cobertura QA
+                {t('planning.fn.focusTitle')}
               </div>
               <div className="mt-1 text-sm text-slate-500">
-                Selecciona funcionalidades, aplica filtros rápidos y usa la edición masiva para
-                dejar listas las candidatas a smoke, regresión, riesgo y prioridad.
+                {t('planning.fn.focusBody')}
               </div>
             </div>
             <Tag className="m-0 rounded-full border-0 bg-white px-3 py-1 text-amber-700">
-              {filteredFunctionalities.length} visibles
+              {t('planning.fn.visibleCount', { count: filteredFunctionalities.length })}
             </Tag>
           </div>
         </Card>
@@ -2664,13 +2643,13 @@ export default function FunctionalityList({
         {isQaPlanningMode ? (
           <>
             <SummaryMetricCard
-              label="Total visibles"
+              label={t('planning.fn.metric.totalVisible')}
               value={qaPlanningMetrics.total}
               valueClassName="text-slate-800"
               lgSpan={4}
             />
             <SummaryMetricCard
-              label="Sin cobertura"
+              label={t('planning.cov.noCoverage')}
               value={qaPlanningMetrics.withoutCoverage}
               valueClassName="text-slate-700"
             />
@@ -2680,17 +2659,17 @@ export default function FunctionalityList({
               valueClassName="text-orange-600"
             />
             <SummaryMetricCard
-              label="Regresión"
+              label={t('planning.cov.regression')}
               value={qaPlanningMetrics.regression}
               valueClassName="text-violet-600"
             />
             <SummaryMetricCard
-              label="Alto riesgo"
+              label={t('planning.cov.preset.highRisk')}
               value={qaPlanningMetrics.highRisk}
               valueClassName="text-red-600"
             />
             <SummaryMetricCard
-              label="Alta prioridad"
+              label={t('planning.cov.preset.highPriority')}
               value={qaPlanningMetrics.highPriority}
               valueClassName="text-amber-600"
             />
@@ -2698,18 +2677,18 @@ export default function FunctionalityList({
         ) : (
           <>
             <SummaryMetricCard
-              label="Total"
+              label={t('planning.fn.metric.total')}
               value={totalFuncs}
               valueClassName="text-slate-800"
               lgSpan={4}
             />
             <SummaryMetricCard
-              label="Completadas"
+              label={t('planning.fn.metric.completed')}
               value={completedFuncs}
               valueClassName="text-emerald-600"
             />
             <SummaryMetricCard
-              label="En Desarrollo"
+              label={t('planning.fn.metric.inDevelopment')}
               value={inProgressFuncs}
               valueClassName="text-blue-600"
             />
@@ -2729,21 +2708,21 @@ export default function FunctionalityList({
           selectedOutsideFilterCount={selectedOutsideFilterCount}
           onMarkRecentChange={() => void handleBulkMarkRecentChange()}
           onMarkSmoke={() =>
-            applyQuickBulkUpdate({ isSmoke: true }, 'Funcionalidades marcadas para Smoke.')
+            applyQuickBulkUpdate({ isSmoke: true }, t('planning.fn.msg.markedSmoke'))
           }
           onMarkRegression={() =>
-            applyQuickBulkUpdate({ isRegression: true }, 'Funcionalidades marcadas para Regresión.')
+            applyQuickBulkUpdate({ isRegression: true }, t('planning.fn.msg.markedRegression'))
           }
           onSetHighImpact={() =>
-            applyQuickBulkUpdate({ impactLevel: ImpactLevel.HIGH }, 'Impacto alto aplicado.')
+            applyQuickBulkUpdate({ impactLevel: ImpactLevel.HIGH }, t('planning.fn.msg.highImpactApplied'))
           }
           onSetHighPriority={() =>
-            applyQuickBulkUpdate({ priority: Priority.HIGH }, 'Prioridad alta aplicada.')
+            applyQuickBulkUpdate({ priority: Priority.HIGH }, t('planning.fn.msg.highPriorityApplied'))
           }
           onClearCoverage={() =>
             applyQuickBulkUpdate(
               { isSmoke: false, isRegression: false, isCore: false },
-              'Cobertura QA limpiada para la selección.',
+              t('planning.fn.msg.coverageCleared'),
             )
           }
           onOpenBulkEdit={() => setIsBulkModalOpen(true)}
@@ -2851,7 +2830,7 @@ export default function FunctionalityList({
       </Modal>
 
       <Modal
-        title={`Ordenar funcionalidades${selectedModuleForReorder ? ` - ${selectedModuleForReorder}` : ''}`}
+        title={`${t('planning.fn.reorder.title')}${selectedModuleForReorder ? ` - ${selectedModuleForReorder}` : ''}`}
         open={isReorderModalOpen}
         onCancel={() => {
           if (!isReordering) {
@@ -2869,7 +2848,7 @@ export default function FunctionalityList({
             disabled={isReordering}
             onClick={() => setIsReorderModalOpen(false)}
           >
-            Cancelar
+            {t('common.cancel')}
           </Button>,
           <Button
             key="save"
@@ -2877,17 +2856,17 @@ export default function FunctionalityList({
             loading={isReordering}
             onClick={() => void handleSaveFunctionalityOrder()}
           >
-            Guardar orden
+            {t('planning.cases.reorder.save')}
           </Button>,
         ]}
       >
         <Text type="secondary" className="mb-4 block text-sm">
-          Arrastra las funcionalidades para definir la secuencia del módulo. El orden se aplicará al guardar.
+          {t('planning.fn.reorder.help')}
         </Text>
         <List
           className="max-h-[55vh] overflow-y-auto rounded-xl border border-slate-200"
           dataSource={reorderDraft}
-          locale={{ emptyText: 'No hay funcionalidades para ordenar.' }}
+          locale={{ emptyText: t('planning.fn.reorder.empty') }}
           renderItem={(functionality, index) => {
             const isDragging = draggedFunctionalityId === functionality.id;
 
@@ -2919,7 +2898,7 @@ export default function FunctionalityList({
                   <MenuOutlined className="shrink-0 text-slate-400" />
                   <div className="min-w-0">
                     <Text strong className="block truncate text-slate-800">
-                      {functionality.name || 'Funcionalidad'}
+                      {functionality.name || t('planning.fn.reorder.fallbackName')}
                     </Text>
                     <Text type="secondary" className="block truncate text-xs">
                       {functionality.id}
@@ -2935,7 +2914,7 @@ export default function FunctionalityList({
       <Modal
         title={
           <span className="text-lg font-bold text-slate-800">
-            {editingFunc ? 'Editar Funcionalidad' : 'Nueva Funcionalidad'}
+            {editingFunc ? t('planning.fn.editTitle') : t('planning.fn.newFunctionality')}
           </span>
         }
         open={isModalOpen}
@@ -2943,8 +2922,8 @@ export default function FunctionalityList({
         onCancel={() => setIsModalOpen(false)}
         width={650}
         centered
-        okText="Guardar"
-        cancelText="Cancelar"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         className="executive-modal"
         okButtonProps={{ disabled: isViewer }}
       >
@@ -2969,12 +2948,12 @@ export default function FunctionalityList({
         title={
           <div className="flex items-start justify-between gap-3 pr-8">
             <span className="min-w-0 text-base font-bold text-slate-800 sm:text-lg">
-              Detalle de Funcionalidad
+              {t('planning.fn.detail.title')}
             </span>
             {!isViewer && detailFunctionality ? (
-              <Button className="shrink-0" type="primary" aria-label="Editar funcionalidad" icon={<EditOutlined aria-hidden="true" />} onClick={handleEditFromDetail}>
-                <span className="hidden sm:inline">Editar funcionalidad</span>
-                <span className="sm:hidden">Editar</span>
+              <Button className="shrink-0" type="primary" aria-label={t('planning.fn.detail.editAria')} icon={<EditOutlined aria-hidden="true" />} onClick={handleEditFromDetail}>
+                <span className="hidden sm:inline">{t('planning.fn.detail.editAria')}</span>
+                <span className="sm:hidden">{t('common.edit')}</span>
               </Button>
             ) : null}
           </div>
@@ -2985,7 +2964,7 @@ export default function FunctionalityList({
         width={760}
         footer={
           <div className="flex justify-end gap-3">
-            <Button onClick={() => setIsDetailModalOpen(false)}>Cerrar</Button>
+            <Button onClick={() => setIsDetailModalOpen(false)}>{t('planning.bulkPaste.close')}</Button>
           </div>
         }
       >
@@ -2998,21 +2977,21 @@ export default function FunctionalityList({
                     <AppstoreOutlined className="text-lg" />
                   </div>
                   <div className="text-sm text-slate-500">
-                    Datos base y contexto general de la funcionalidad.
+                    {t('planning.fn.detail.identificationHelp')}
                   </div>
                 </div>
                 <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                  Identificación
+                  {t('planning.fn.detail.identification')}
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <FunctionalityDetailValue label="ID" value={detailFunctionality.id} />
-                  <FunctionalityDetailValue label="Módulo" value={detailFunctionality.module} />
+                  <FunctionalityDetailValue label={t('functionality.module')} value={detailFunctionality.module} />
                   <FunctionalityDetailValue
-                    label="Funcionalidad"
+                    label={t('planning.fn.col.functionality')}
                     value={detailFunctionality.name}
                   />
                   <FunctionalityDetailValue
-                    label="Roles autorizados"
+                    label={t('planning.fn.detail.authorizedRoles')}
                     value={
                       detailFunctionality.roles.length > 0
                         ? detailFunctionality.roles.join(', ')
@@ -3028,7 +3007,7 @@ export default function FunctionalityList({
                     <LinkOutlined className="text-lg" />
                   </div>
                   <div className="text-sm text-slate-500">
-                    Vinculaci&oacute;n externa con la tarea o incidencia de origen.
+                    {t('planning.fn.detail.jiraHelp')}
                   </div>
                 </div>
                 <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
@@ -3040,13 +3019,13 @@ export default function FunctionalityList({
                     value={detailFunctionality.jiraIssueKey}
                   />
                   <FunctionalityDetailValue
-                    label="Tipo de incidencia Jira"
+                    label={t('planning.fn.detail.jiraIssueType')}
                     value={detailFunctionality.jiraIssueType}
                   />
                 </div>
                 <div className="mt-3">
                   <FunctionalityDetailValue
-                    label="Link de tarea Jira"
+                    label={t('planning.fn.jiraLink')}
                     value={
                       detailFunctionality.jiraTaskUrl ? (
                         <a
@@ -3069,23 +3048,23 @@ export default function FunctionalityList({
                     <DeploymentUnitOutlined className="text-lg" />
                   </div>
                   <div className="text-sm text-slate-500">
-                    Datos operativos para planificaci&oacute;n y seguimiento de releases.
+                    {t('planning.fn.detail.deliveryHelp')}
                   </div>
                 </div>
                 <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                  Entrega
+                  {t('planning.fn.detail.delivery')}
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <FunctionalityDetailValue
-                    label="Fecha de entrega"
+                    label={t('planning.fn.detail.deliveryDate')}
                     value={detailFunctionality.deliveryDate}
                   />
                   <FunctionalityDetailValue
-                    label="Último cambio funcional"
+                    label={t('planning.fn.detail.lastChange')}
                     value={detailFunctionality.lastFunctionalChangeAt}
                   />
                   <FunctionalityDetailValue
-                    label="Unidad de entrega"
+                    label={t('planning.fn.detail.deliveryUnit')}
                     value={detailFunctionality.deliveryUnitName}
                   />
                 </div>
@@ -3098,7 +3077,7 @@ export default function FunctionalityList({
       <Modal
         title={
           <span className="text-lg font-bold text-slate-800">
-            Edición Masiva ({selectedRowKeys.length} items)
+            {t('planning.fn.bulk.title', { count: selectedRowKeys.length })}
           </span>
         }
         open={isBulkModalOpen}
@@ -3106,23 +3085,22 @@ export default function FunctionalityList({
         onCancel={() => setIsBulkModalOpen(false)}
         width={500}
         centered
-        okText="Actualizar Todo"
-        cancelText="Cancelar"
+        okText={t('planning.fn.bulk.ok')}
+        cancelText={t('common.cancel')}
         className="executive-modal"
         okButtonProps={{ disabled: isViewer }}
       >
         <Typography.Paragraph type="secondary" className="mb-4">
-          Selecciona solo los campos que deseas actualizar para todas las funcionalidades
-          seleccionadas.
+          {t('planning.fn.bulk.help')}
         </Typography.Paragraph>
         <Form form={bulkForm} layout="vertical">
           <Form.Item
             name="roles"
-            label={<span className="font-semibold text-slate-600">Roles Autorizados</span>}
+            label={<span className="font-semibold text-slate-600">{t('functionality.authorized_roles')}</span>}
           >
             <Select
               mode="multiple"
-              placeholder="Cambiar roles para todos..."
+              placeholder={t('planning.fn.bulk.rolesPlaceholder')}
               className="executive-select"
               options={rolesData.map(item => ({ label: item.name, value: item.name }))}
             />
@@ -3130,10 +3108,10 @@ export default function FunctionalityList({
 
           <Form.Item
             name="module"
-            label={<span className="font-semibold text-slate-600">Módulo</span>}
+            label={<span className="font-semibold text-slate-600">{t('functionality.module')}</span>}
           >
             <Select
-              placeholder="Cambiar módulo para todos..."
+              placeholder={t('planning.fn.bulk.modulePlaceholder')}
               className="h-10 rounded-lg"
               options={moduleOptions}
             />
@@ -3141,36 +3119,36 @@ export default function FunctionalityList({
 
           <Form.Item
             name="sprint"
-            label={<span className="font-semibold text-slate-600">Sprint</span>}
+            label={<span className="font-semibold text-slate-600">{t('functionality.sprint')}</span>}
           >
             <Select
               allowClear
-              placeholder="Cambiar sprint para todos..."
+              placeholder={t('planning.fn.bulk.sprintPlaceholder')}
               className="h-10 rounded-lg"
               options={sprintOptions}
             />
           </Form.Item>
 
-          <Form.Item label={<span className="font-semibold text-slate-600">Cobertura QA</span>}>
+          <Form.Item label={<span className="font-semibold text-slate-600">{t('planning.fn.bulk.qaCoverage')}</span>}>
             <Space orientation="vertical" size={10}>
               <Form.Item name="isCore" valuePropName="checked" noStyle>
-                <Checkbox>Marcar como Core</Checkbox>
+                <Checkbox>{t('planning.fn.bulk.markCore')}</Checkbox>
               </Form.Item>
               <Form.Item name="isRegression" valuePropName="checked" noStyle>
-                <Checkbox>Marcar para Regresión</Checkbox>
+                <Checkbox>{t('planning.fn.bulk.markRegression')}</Checkbox>
               </Form.Item>
               <Form.Item name="isSmoke" valuePropName="checked" noStyle>
-                <Checkbox>Marcar para Smoke</Checkbox>
+                <Checkbox>{t('planning.fn.bulk.markSmoke')}</Checkbox>
               </Form.Item>
             </Space>
           </Form.Item>
 
           <Form.Item
             name="priority"
-            label={<span className="font-semibold text-slate-600">Prioridad</span>}
+            label={<span className="font-semibold text-slate-600">{t('functionality.priority')}</span>}
           >
             <Select
-              placeholder="Cambiar prioridad para todos..."
+              placeholder={t('planning.fn.bulk.priorityPlaceholder')}
               className="h-10 rounded-lg"
               options={priorityOptions}
             />
@@ -3178,10 +3156,10 @@ export default function FunctionalityList({
 
           <Form.Item
             name="impactLevel"
-            label={<span className="font-semibold text-slate-600">Impacto</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.impact')}</span>}
           >
             <Select
-              placeholder="Cambiar impacto para todos..."
+              placeholder={t('planning.fn.bulk.impactPlaceholder')}
               className="h-10 rounded-lg"
               options={impactOptions}
             />
@@ -3189,10 +3167,10 @@ export default function FunctionalityList({
 
           <Form.Item
             name="probabilityLevel"
-            label={<span className="font-semibold text-slate-600">Probabilidad</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.probability')}</span>}
           >
             <Select
-              placeholder="Cambiar probabilidad para todos..."
+              placeholder={t('planning.fn.bulk.probabilityPlaceholder')}
               className="h-10 rounded-lg"
               options={probabilityOptions}
             />
@@ -3200,10 +3178,10 @@ export default function FunctionalityList({
 
           <Form.Item
             name="status"
-            label={<span className="font-semibold text-slate-600">Estado Actual</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.currentStatus')}</span>}
           >
             <Select
-              placeholder="Cambiar estado para todos..."
+              placeholder={t('planning.fn.bulk.statusPlaceholder')}
               className="h-10 rounded-lg"
               options={FUNCTIONALITY_DEVELOPMENT_STATUSES.map(v => ({
                 label: labelTestStatus(v, t),
@@ -3214,14 +3192,14 @@ export default function FunctionalityList({
 
           <Form.Item
             name="deliveryUnitId"
-            label={<span className="font-semibold text-slate-600">Unidad de Entrega</span>}
+            label={<span className="font-semibold text-slate-600">{t('planning.fn.form.deliveryUnit')}</span>}
           >
             <Select
               allowClear
-              placeholder="Sin cambios"
+              placeholder={t('planning.fn.bulk.noChange')}
               className="h-10 rounded-lg"
               options={[
-                { label: 'Quitar unidad de entrega', value: BULK_CLEAR_DELIVERY_UNIT },
+                { label: t('planning.fn.bulk.removeDeliveryUnit'), value: BULK_CLEAR_DELIVERY_UNIT },
                 ...deliveryUnitsData.map(item => ({
                   label: item.periodLabel ? `${item.name} - ${item.periodLabel}` : item.name,
                   value: item.documentId || item.id,
@@ -3231,7 +3209,7 @@ export default function FunctionalityList({
           </Form.Item>
 
           <Form.Item name="markRecentChange" valuePropName="checked">
-            <Checkbox>Marcar cambio reciente con fecha de hoy</Checkbox>
+            <Checkbox>{t('planning.fn.bulk.markRecentToday')}</Checkbox>
           </Form.Item>
         </Form>
       </Modal>

@@ -1,4 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  labelAutomationResultStatus,
+  labelAutomationTool,
+  labelTestStatus,
+  labelTestType,
+} from '../i18n/labels';
 import {
   Button,
   Card,
@@ -27,6 +34,7 @@ import {
 } from '@ant-design/icons';
 import { PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
 import dayjs, { type Dayjs } from 'dayjs';
+import { datePattern } from '../i18n/format';
 import { useBugs } from '../modules/bugs/hooks/useBugs';
 import { useFunctionalities } from '../modules/functionalities/hooks/useFunctionalities';
 import { normalizeDateOnly } from '../modules/functionalities/services/functionalitiesService';
@@ -127,8 +135,9 @@ function AutomationPieLegend({
   data: Array<{ name: string; value: number }>;
   colors: string[];
 }) {
+  const { t } = useTranslation();
   return (
-    <ul className="m-0 w-full min-w-0 list-none space-y-2 p-0" aria-label="Porcentajes del grafico">
+    <ul className="m-0 w-full min-w-0 list-none space-y-2 p-0" aria-label={t('reports.dashboard.chartPercentages')}>
       {data.map((entry, index) => (
         <li key={entry.name} className="flex items-start gap-2 text-sm leading-5">
           <span
@@ -274,6 +283,8 @@ function mapExecutionResultToAutomationResult(
 }
 
 export default function Dashboard({ projectId }: { projectId?: string }) {
+  const { t } = useTranslation();
+  const dateFormat = datePattern('short');
   const [deliveryDateRange, setDeliveryDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(
     null,
   );
@@ -336,7 +347,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? toApiError(error).message : 'No pudimos iniciar la solicitud de upgrade.',
+        error instanceof Error ? toApiError(error).message : t('reports.common.upgradeRequestError'),
       );
     }
   };
@@ -470,11 +481,11 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
     functionalityAutomationCoverage.total > 0
       ? [
           {
-            name: 'Con al menos 1 caso automatizado',
+            name: t('reports.dashboard.withAutomatedCase'),
             value: functionalityAutomationCoverage.coverage,
           },
           {
-            name: 'Sin cobertura automatizada',
+            name: t('reports.dashboard.noAutomatedCoverage'),
             value: Math.max(100 - functionalityAutomationCoverage.coverage, 0),
           },
         ].filter(item => item.value > 0)
@@ -524,13 +535,13 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
     passedTestCasesCount + failedTestCasesCount + blockedTestCasesCount;
   const executionOutcomeChartData = [
     {
-      name: 'Aprobados',
+      name: t('reports.common.passedPl'),
       value: passedTestCasesCount,
       color: qaPalette.functionalityStatus.completed,
     },
-    { name: 'Fallidos', value: failedTestCasesCount, color: qaPalette.functionalityStatus.failed },
+    { name: t('reports.common.failedPl'), value: failedTestCasesCount, color: qaPalette.functionalityStatus.failed },
     {
-      name: 'Bloqueados',
+      name: t('reports.common.blockedPl'),
       value: blockedTestCasesCount,
       color: qaPalette.functionalityStatus.inProgress,
     },
@@ -603,25 +614,25 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         : 0;
 
   const regressionPieData = [
-    { name: 'Aprobados', value: regressionPassed, color: CHART_COLORS.passed },
-    { name: 'Fallidos', value: regressionFailed, color: CHART_COLORS.failed },
-    { name: 'Restante', value: regressionRemaining, color: CHART_COLORS.remaining },
+    { name: t('reports.common.passedPl'), value: regressionPassed, color: CHART_COLORS.passed },
+    { name: t('reports.common.failedPl'), value: regressionFailed, color: CHART_COLORS.failed },
+    { name: t('reports.dashboard.remaining'), value: regressionRemaining, color: CHART_COLORS.remaining },
   ];
 
   const smokePieData = [
-    { name: 'Exitosos', value: smokePassed, color: CHART_COLORS.smoke },
-    { name: 'Bloqueantes', value: smokeFailed, color: CHART_COLORS.failed },
-    { name: 'Pendientes', value: smokeRemaining, color: CHART_COLORS.remaining },
+    { name: t('reports.dashboard.smokeSuccessful'), value: smokePassed, color: CHART_COLORS.smoke },
+    { name: t('reports.dashboard.smokeBlocking'), value: smokeFailed, color: CHART_COLORS.failed },
+    { name: t('reports.dashboard.smokePending'), value: smokeRemaining, color: CHART_COLORS.remaining },
   ];
 
   const executionMixData = [
     {
-      name: 'Ejecutados',
+      name: t('reports.dashboard.executed'),
       value: executedTestCasesCount,
       color: qaPalette.primary,
     },
     {
-      name: 'No ejecutados',
+      name: t('reports.common.notExecutedPl'),
       value: notExecutedTestCasesCount,
       color: qaPalette.border,
     },
@@ -639,7 +650,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
 
   const appliedTestTypesData = Object.values(TestType)
     .map(testType => ({
-      name: testType,
+      name: labelTestType(testType, t),
       value: testTypeUsageCounts[testType] || 0,
       color: TEST_TYPE_COLORS[testType],
     }))
@@ -729,7 +740,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           if (!parsedDeliveryDate) return null;
 
           const sprint = item.sprint ? sprintByName.get(item.sprint) : undefined;
-          const deliveryLabel = parsedDeliveryDate.format('DD/MM/YYYY');
+          const deliveryLabel = parsedDeliveryDate.format(dateFormat);
           const period =
             sprint && dayjs(sprint.startDate).isValid() && dayjs(sprint.endDate).isValid()
               ? `${deliveryLabel} · ${sprint.name}`
@@ -785,7 +796,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
     {
       title: (
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Fecha / Periodo
+          {t('reports.dashboard.colDatePeriod')}
         </span>
       ),
       dataIndex: 'period',
@@ -794,7 +805,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
     {
       title: (
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Funcionalidad
+          {t('reports.dashboard.colFunctionality')}
         </span>
       ),
       dataIndex: 'name',
@@ -803,21 +814,21 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
     {
       title: (
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Estado
+          {t('reports.dashboard.colStatus')}
         </span>
       ),
       dataIndex: 'status',
       key: 'status',
       render: (status: TestStatus) => (
         <Tag className="rounded-full px-3" style={softTagStyle(functionalityStatusColors[status])}>
-          {status}
+          {labelTestStatus(status, t)}
         </Tag>
       ),
     },
     {
       title: (
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Calidad
+          {t('reports.dashboard.colQuality')}
         </span>
       ),
       key: 'quality',
@@ -831,7 +842,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             <HistoryOutlined style={{ color: qaPalette.border }} />
           )}
           <span className="font-medium">
-            {record.quality !== null ? `${record.quality}%` : 'Sin datos'}
+            {record.quality !== null ? `${record.quality}%` : t('reports.common.noData')}
           </span>
         </div>
       ),
@@ -840,20 +851,20 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
 
   const exportTableData = async () => {
     if (!tableData.length) {
-      message.info('No hay funcionalidades filtradas para exportar.');
+      message.info(t('reports.dashboard.exportNone'));
       return;
     }
 
     if (!projectId) {
-      message.warning('No se encontro el proyecto activo para exportar.');
+      message.warning(t('reports.dashboard.exportNoProject'));
       return;
     }
 
     const exportRows = tableData.map(item => ({
-      'Fecha / Periodo': item.period,
-      Funcionalidad: item.name,
-      Estado: item.status,
-      Calidad: item.quality !== null ? `${item.quality}%` : 'Sin datos',
+      [t('reports.dashboard.colDatePeriod')]: item.period,
+      [t('reports.dashboard.colFunctionality')]: item.name,
+      [t('reports.dashboard.colStatus')]: labelTestStatus(item.status, t),
+      [t('reports.dashboard.colQuality')]: item.quality !== null ? `${item.quality}%` : t('reports.common.noData'),
     }));
 
     try {
@@ -865,9 +876,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           const [startDate, endDate] = deliveryDateRange || [];
           const rangeLabel =
             startDate || endDate
-              ? `${startDate?.format('YYYYMMDD') || 'Inicio'}_${endDate?.format('YYYYMMDD') || 'Hoy'}`
-              : 'Todas';
-          const fileName = `Funcionalidades_FechaEntrega_${rangeLabel}_${dayjs().format('YYYYMMDD')}`;
+              ? `${startDate?.format('YYYYMMDD') || t('reports.dashboard.fileStart')}_${endDate?.format('YYYYMMDD') || t('reports.dashboard.fileToday')}`
+              : t('reports.dashboard.fileAll');
+          const fileName = `${t('reports.dashboard.fileName')}_${rangeLabel}_${dayjs().format('YYYYMMDD')}`;
           const csv = XLSX.utils.sheet_to_csv(worksheet);
           const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
           const link = document.createElement('a');
@@ -882,10 +893,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         },
       });
 
-      message.success('Lista exportada en CSV.');
+      message.success(t('reports.dashboard.exportSuccess'));
     } catch (error) {
       console.error('Dashboard export error:', error);
-      message.error('No fue posible exportar la lista filtrada.');
+      message.error(t('reports.dashboard.exportError'));
     }
   };
 
@@ -904,7 +915,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           Dashboard
         </Title>
         <Text type="secondary">
-          Monitoreo del estado funcional, cobertura de pruebas y ciclos del proyecto.
+          {t('reports.dashboard.subtitle')}
         </Text>
       </div>
 
@@ -912,29 +923,28 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
             <SafetyCertificateOutlined style={{ color: qaPalette.functionalityStatus.completed }} />
-            <span>Salud de casos de prueba</span>
+            <span>{t('reports.dashboard.healthTitle')}</span>
           </div>
           <Text type="secondary">
-            Métricas calculadas a partir de casos, últimas ejecuciones registradas y bugs activos
-            del proyecto.
+            {t('reports.dashboard.healthSubtitle')}
           </Text>
         </div>
 
         <Row gutter={[20, 20]}>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Casos con ejecución"
+              title={t('reports.dashboard.casesWithExecution')}
               value={`${executionCoveragePercent}%`}
-              hint={`${executedTestCasesCount} de ${testCases.length} con resultado final registrado`}
+              hint={t('reports.dashboard.casesWithExecutionHint', { executed: executedTestCasesCount, total: testCases.length })}
               accent={qaPalette.primary}
               icon={<FileSearchOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
             />
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Funcionalidades con casos"
+              title={t('reports.dashboard.functionalitiesWithCases')}
               value={`${testCaseCoverage.toFixed(1)}%`}
-              hint={`${funcsWithTestCases} de ${totalFunctionalities} funcionalidades con al menos 1 caso`}
+              hint={t('reports.dashboard.functionalitiesWithCasesHint', { withCases: funcsWithTestCases, total: totalFunctionalities })}
               accent={qaPalette.functionalityStatus.completed}
               icon={
                 <FileSearchOutlined
@@ -946,9 +956,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Bugs activos"
+              title={t('reports.dashboard.activeBugs')}
               value={totalBugs}
-              hint={`${criticalBugs} críticos`}
+              hint={t('reports.dashboard.criticalBugs', { count: criticalBugs })}
               accent={qaPalette.functionalityStatus.failed}
               icon={
                 <BugOutlined
@@ -960,9 +970,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Automatización"
+              title={t('reports.dashboard.automation')}
               value={`${automationCoverage}%`}
-              hint={`${automatedTests} de ${testCases.length} casos automatizados`}
+              hint={t('reports.dashboard.automatedCasesHint', { automated: automatedTests, total: testCases.length })}
               accent={qaPalette.functionalityStatus.postMvp}
               icon={
                 <ThunderboltOutlined
@@ -981,7 +991,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         title={
           <div className="flex items-center gap-2 text-slate-800">
             <ThunderboltOutlined style={{ color: qaPalette.functionalityStatus.postMvp }} />
-            <span>Radar de automatización</span>
+            <span>{t('reports.dashboard.radarTitle')}</span>
           </div>
         }
       >
@@ -989,48 +999,48 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Automatizadas
+                {t('reports.dashboard.radarAutomated')}
               </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">{automatedTests}</div>
-              <div className="text-xs text-qa-secondary">{automationCoverage}% del total</div>
+              <div className="text-xs text-qa-secondary">{t('reports.dashboard.percentOfTotal', { percent: automationCoverage })}</div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Candidatas
+                {t('reports.dashboard.radarCandidates')}
               </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">
                 {automationCandidatesCount}
               </div>
-              <div className="text-xs text-qa-secondary">Backlog sugerido de automatización</div>
+              <div className="text-xs text-qa-secondary">{t('reports.dashboard.radarCandidatesHint')}</div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Obsoletas
+                {t('reports.dashboard.radarObsolete')}
               </div>
               <div className="mt-2 text-2xl font-bold text-slate-800">{obsoleteAutomationCount}</div>
               <div className="text-xs text-qa-secondary">
-                Casos con automatización obsoleta
+                {t('reports.dashboard.radarObsoleteHint')}
               </div>
             </div>
           </Col>
           <Col xs={24} md={12} lg={6}>
             <div className="rounded-2xl border border-slate-200 p-4">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                Último resultado real
+                {t('reports.dashboard.radarLastResult')}
               </div>
               <div className="mt-2">
                 <Tag color={getAutomationTagColor(latestAutomationResult)}>
-                  {latestAutomationResult || 'Sin datos'}
+                  {latestAutomationResult ? labelAutomationResultStatus(latestAutomationResult, t) : t('reports.common.noData')}
                 </Tag>
               </div>
               <div className="text-xs text-qa-secondary">
                 {latestAutomationRunAt
-                  ? `Actualizado ${dayjs(latestAutomationRunAt).format('DD/MM/YYYY')}`
-                  : 'Último estado reportado desde los casos'}
+                  ? t('reports.dashboard.updatedOn', { date: dayjs(latestAutomationRunAt).format(dateFormat) })
+                  : t('reports.dashboard.lastStatusFromCases')}
               </div>
             </div>
           </Col>
@@ -1054,11 +1064,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               description={
                 <div className="space-y-2 text-center">
                   <div className="text-base font-semibold text-slate-800">
-                    Aún no hay automatización registrada en este proyecto
+                    {t('reports.dashboard.noAutomationTitle')}
                   </div>
                   <div className="mx-auto max-w-xl text-sm text-slate-600">
-                    Cuando un caso de prueba tenga estado de automatización, herramienta o último
-                    resultado reportado, este radar mostrará cobertura, éxito y salud general.
+                    {t('reports.dashboard.noAutomationBody')}
                   </div>
                 </div>
               }
@@ -1070,7 +1079,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             <Col xs={24} lg={12}>
               <div className="h-full rounded-2xl border border-qa-border p-4">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                  Funcionalidades con automatización
+                  {t('reports.dashboard.functionalitiesWithAutomation')}
                 </div>
                 <div className="mt-3">
                   {hasFunctionalityAutomationCoverage ? (
@@ -1098,14 +1107,14 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                           <RechartsTooltip
                             formatter={(value, _name, item: any) => [
                               `${value}%`,
-                              item?.payload?.name || 'Cobertura funcional',
+                              item?.payload?.name || t('reports.dashboard.functionalCoverage'),
                             ]}
                           />
                         </PieChart>
                         <AutomationPieLegend data={functionalityAutomationCoveragePieData} colors={automationPieColors} />
                       </div>
                       <div className="mt-3 text-center text-sm text-qa-secondary">
-                        {functionalityAutomationCoverage.automated} de {functionalityAutomationCoverage.total} funcionalidades con al menos 1 caso automatizado
+                        {t('reports.dashboard.functionalitiesAutomatedSummary', { automated: functionalityAutomationCoverage.automated, total: functionalityAutomationCoverage.total })}
                       </div>
                     </>
                   ) : (
@@ -1113,8 +1122,8 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                       image={Empty.PRESENTED_IMAGE_SIMPLE}
                       description={
                         functionalityAutomationCoverage.total > 0
-                          ? 'Las funcionalidades existen, pero ninguna tiene casos automatizados todavia.'
-                          : 'Sin funcionalidades registradas.'
+                          ? t('reports.dashboard.noAutomatedYet')
+                          : t('reports.dashboard.noFunctionalities')
                       }
                     />
                   )}
@@ -1123,22 +1132,22 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
             </Col>
             <Col xs={24} lg={12}>
               <div className="h-full rounded-2xl border border-qa-border p-4">
-                <h3 className="m-0 text-base font-semibold text-qa-text">Aprobación automática por herramienta</h3>
-                <p className="mt-2 text-xs text-qa-secondary">Todo el proyecto · Estado actual · Metadatos de casos</p>
-                <p className="text-sm text-qa-secondary">Último resultado automático por caso. Aprobados / (aprobados + fallidos); omite saltados y desconocidos. No representa ejecuciones finalizadas ni un sprint.</p>
+                <h3 className="m-0 text-base font-semibold text-qa-text">{t('reports.dashboard.toolApprovalTitle')}</h3>
+                <p className="mt-2 text-xs text-qa-secondary">{t('reports.dashboard.toolApprovalScope')}</p>
+                <p className="text-sm text-qa-secondary">{t('reports.dashboard.toolApprovalHint')}</p>
                 <div className="mt-3 space-y-4">
                   {automationSuccessByTool.length > 0 ? automationSuccessByTool.map(item => (
                     <div key={item.tool} className="min-w-0">
                       <div className="flex flex-wrap justify-between gap-2 text-sm">
-                        <span className="break-words font-medium text-qa-text">{item.tool}</span>
-                        <span className="tabular-nums text-qa-secondary">{item.passed} de {item.total} · {item.successRate === null ? 'Sin resultados' : `${item.successRate}%`}</span>
+                        <span className="break-words font-medium text-qa-text">{labelAutomationTool(item.tool, t)}</span>
+                        <span className="tabular-nums text-qa-secondary">{t('reports.moduleCoverage.ratio', { automated: item.passed, total: item.total })} · {item.successRate === null ? t('reports.dashboard.noResults') : `${item.successRate}%`}</span>
                       </div>
                       {item.successRate !== null ? (
-                        <Progress percent={item.successRate} aria-label={`Aprobación automática de ${item.tool}`} showInfo={false} size="small" />
+                        <Progress percent={item.successRate} aria-label={t('reports.dashboard.toolApprovalOf', { tool: labelAutomationTool(item.tool, t) })} showInfo={false} size="small" />
                       ) : null}
                     </div>
                   )) : (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Sin resultados automáticos por herramienta." />
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('reports.dashboard.noToolResults')} />
                   )}
                 </div>
               </div>
@@ -1148,7 +1157,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           <AutomationModuleCoverage
             functionalities={functionalities}
             testCases={testCases}
-            scopeLabel="Todo el proyecto · Estado actual"
+            scopeLabel={t('reports.dashboard.wholeProjectCurrent')}
           />
         </div>
       </Card>
@@ -1157,23 +1166,22 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
             <HistoryOutlined style={{ color: qaPalette.primary }} />
-            <span>Lectura funcional</span>
+            <span>{t('reports.dashboard.functionalReadingTitle')}</span>
           </div>
           <Text type="secondary">
-            Métricas calculadas por alcance funcional usando la mejor fuente disponible entre
-            ejecuciones oficiales e historial legacy.
+            {t('reports.dashboard.functionalReadingSubtitle')}
           </Text>
         </div>
 
         <Row gutter={[20, 20]}>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Estabilidad regresión funcional"
+              title={t('reports.dashboard.regressionStability')}
               value={`${regressionStability.toFixed(1)}%`}
               hint={
                 regressionStabilitySource === 'execution'
-                  ? 'Tasa de éxito sobre casos ejecutados en ejecuciones oficiales'
-                  : 'Tasa de éxito sobre casos ejecutados en ciclos legacy'
+                  ? t('reports.dashboard.stabilityHintExecution')
+                  : t('reports.dashboard.stabilityHintLegacy')
               }
               accent={qaPalette.primary}
               icon={<HistoryOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
@@ -1181,18 +1189,18 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Alcance regresión"
+              title={t('reports.dashboard.regressionScope')}
               value={regressionFunctionalities}
-              hint="Funcionalidades marcadas para regresión"
+              hint={t('reports.dashboard.regressionScopeHint')}
               accent={qaPalette.primary}
               icon={<HistoryOutlined className="text-lg" style={{ color: qaPalette.primary }} />}
             />
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Alcance smoke"
+              title={t('reports.dashboard.smokeScope')}
               value={smokeFunctionalities}
-              hint="Funcionalidades marcadas para smoke"
+              hint={t('reports.dashboard.smokeScopeHint')}
               accent={qaPalette.functionalityStatus.inProgress}
               icon={
                 <ThunderboltOutlined
@@ -1204,9 +1212,9 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={12} lg={6}>
             <KpiCard
-              title="Core del sistema"
+              title={t('reports.dashboard.systemCore')}
               value={coreFunctionalities}
-              hint="Funcionalidades críticas del producto"
+              hint={t('reports.dashboard.systemCoreHint')}
               accent={qaPalette.functionalityStatus.completed}
               icon={
                 <SafetyCertificateOutlined
@@ -1222,13 +1230,13 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-lg font-bold text-slate-800">
           <BarChartOutlined style={{ color: qaPalette.primary }} />
-          <span>Inventario funcional</span>
+          <span>{t('reports.dashboard.inventoryTitle')}</span>
         </div>
 
         <Row gutter={[20, 20]}>
           <Col xs={24} sm={12} lg={6}>
             <MetricCard
-              title="Backlog"
+              title={t('reports.dashboard.backlog')}
               value={backlogFuncs}
               percent={totalFunctionalities > 0 ? (backlogFuncs / totalFunctionalities) * 100 : 0}
               accent={qaPalette.functionalityStatus.backlog}
@@ -1237,7 +1245,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={24} sm={12} lg={6}>
             <MetricCard
-              title="En desarrollo"
+              title={t('reports.dashboard.inDevelopment')}
               value={inProgressFuncs}
               percent={
                 totalFunctionalities > 0 ? (inProgressFuncs / totalFunctionalities) * 100 : 0
@@ -1253,7 +1261,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           </Col>
           <Col xs={24} sm={12} lg={6}>
             <MetricCard
-              title="Completadas"
+              title={t('reports.dashboard.completed')}
               value={completedFuncs}
               percent={totalFunctionalities > 0 ? (completedFuncs / totalFunctionalities) * 100 : 0}
               accent={qaPalette.functionalityStatus.completed}
@@ -1287,7 +1295,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           <Card variant="borderless" className="h-full rounded-2xl qa-surface-card">
             <div className="mb-6 flex items-center gap-2 font-semibold text-slate-800">
               <HistoryOutlined style={{ color: qaPalette.primary }} />
-              <span>Regresión funcional</span>
+              <span>{t('reports.dashboard.functionalRegression')}</span>
               <Tag
                 color={
                   regressionSource === 'execution'
@@ -1299,10 +1307,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 className="ml-2 rounded-full px-3 py-1"
               >
                 {regressionSource === 'execution'
-                  ? 'Test Execution'
+                  ? t('reports.dashboard.sourceExecution')
                   : regressionSource === 'legacy'
-                    ? 'Histórico legacy'
-                    : 'Sin datos'}
+                    ? t('reports.dashboard.sourceLegacy')
+                    : t('reports.common.noData')}
               </Tag>
             </div>
             <div className="flex flex-col items-center justify-between gap-6 py-4 sm:flex-row">
@@ -1315,10 +1323,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               <div className="space-y-3">
                 <div className="text-xs text-qa-secondary">
                   {regressionSource === 'execution'
-                    ? latestFinalRegressionRun?.title || 'Ejecución oficial más reciente'
+                    ? latestFinalRegressionRun?.title || t('reports.dashboard.latestOfficialRun')
                     : regressionSource === 'legacy'
-                      ? latestFinalRegressionCycle?.cycleId || 'Sin ciclos finalizados'
-                      : 'Aún no hay ejecuciones ni histórico legacy'}
+                      ? latestFinalRegressionCycle?.cycleId || t('reports.dashboard.noFinishedCycles')
+                      : t('reports.dashboard.noRunsNoLegacy')}
                 </div>
                 {regressionPieData.map(item => (
                   <div key={item.name} className="flex items-center gap-3">
@@ -1337,7 +1345,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
           <Card variant="borderless" className="h-full rounded-2xl qa-surface-card">
             <div className="mb-6 flex items-center gap-2 font-semibold text-slate-800">
               <ThunderboltOutlined style={{ color: qaPalette.functionalityStatus.inProgress }} />
-              <span>Smoke funcional</span>
+              <span>{t('reports.dashboard.functionalSmoke')}</span>
               <Tag
                 color={
                   smokeSource === 'execution'
@@ -1349,10 +1357,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 className="ml-2 rounded-full px-3 py-1"
               >
                 {smokeSource === 'execution'
-                  ? 'Test Execution'
+                  ? t('reports.dashboard.sourceExecution')
                   : smokeSource === 'legacy'
-                    ? 'Histórico legacy'
-                    : 'Sin datos'}
+                    ? t('reports.dashboard.sourceLegacy')
+                    : t('reports.common.noData')}
               </Tag>
             </div>
             <div className="flex flex-col items-center justify-between gap-6 py-4 sm:flex-row">
@@ -1365,10 +1373,10 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               <div className="space-y-3">
                 <div className="text-xs text-qa-secondary">
                   {smokeSource === 'execution'
-                    ? latestFinalSmokeRun?.title || 'Ejecución oficial más reciente'
+                    ? latestFinalSmokeRun?.title || t('reports.dashboard.latestOfficialRun')
                     : smokeSource === 'legacy'
-                      ? latestFinalSmokeCycle?.cycleId || 'Sin ciclos finalizados'
-                      : 'Aún no hay ejecuciones ni histórico legacy'}
+                      ? latestFinalSmokeCycle?.cycleId || t('reports.dashboard.noFinishedCycles')
+                      : t('reports.dashboard.noRunsNoLegacy')}
                 </div>
                 {smokePieData.map(item => (
                   <div key={item.name} className="flex items-center gap-3">
@@ -1387,12 +1395,12 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       <Row gutter={[24, 24]}>
         <Col xs={24} md={8}>
           <Card variant="borderless" className="h-full rounded-2xl qa-surface-card text-center">
-            <div className="mb-4 font-semibold text-slate-800">Casos con ejecución final</div>
+            <div className="mb-4 font-semibold text-slate-800">{t('reports.dashboard.casesWithFinalExecution')}</div>
             <div className="relative flex h-48 items-center justify-center">
               <FixedPie data={executionMixData} innerRadius={50} outerRadius={70} />
               <div className="absolute inset-0 flex items-center justify-center flex-col">
                 <span className="text-2xl font-bold">{executionCoveragePercent}%</span>
-                <span className="text-[11px] font-semibold uppercase text-qa-secondary">Cobertura</span>
+                <span className="text-[11px] font-semibold uppercase text-qa-secondary">{t('reports.dashboard.coverage')}</span>
               </div>
             </div>
           </Card>
@@ -1400,7 +1408,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
 
         <Col xs={24} md={8}>
           <Card variant="borderless" className="h-full rounded-2xl qa-surface-card text-center">
-            <div className="mb-4 font-semibold text-slate-800">Resultados finales por caso</div>
+            <div className="mb-4 font-semibold text-slate-800">{t('reports.dashboard.finalResultsPerCase')}</div>
             {executionOutcomeTotal > 0 ? (
               <div className="space-y-4">
                 <div className="relative flex h-48 items-center justify-center">
@@ -1408,7 +1416,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                   <div className="absolute inset-0 flex items-center justify-center flex-col">
                     <span className="text-2xl font-bold text-slate-800">{executionOutcomeTotal}</span>
                     <span className="text-[11px] font-semibold uppercase text-qa-secondary">
-                      Con resultado
+                      {t('reports.dashboard.withResult')}
                     </span>
                   </div>
                 </div>
@@ -1421,11 +1429,11 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         style={{ backgroundColor: qaPalette.functionalityStatus.completed }}
                       />
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Aprobados
+                        {t('reports.common.passedPl')}
                       </span>
                     </div>
                     <div className="text-xl font-bold text-slate-800">{passedTestCasesCount}</div>
-                    <div className="text-xs text-slate-500">{passedPercent}% del total</div>
+                    <div className="text-xs text-slate-500">{t('reports.dashboard.percentOfTotal', { percent: passedPercent })}</div>
                   </div>
 
                   <div className="rounded-xl border border-slate-100 px-4 py-3">
@@ -1435,11 +1443,11 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         style={{ backgroundColor: qaPalette.functionalityStatus.failed }}
                       />
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Fallidos
+                        {t('reports.common.failedPl')}
                       </span>
                     </div>
                     <div className="text-xl font-bold text-slate-800">{failedTestCasesCount}</div>
-                    <div className="text-xs text-slate-500">{failedPercent}% del total</div>
+                    <div className="text-xs text-slate-500">{t('reports.dashboard.percentOfTotal', { percent: failedPercent })}</div>
                   </div>
 
                   <div className="rounded-xl border border-slate-100 px-4 py-3">
@@ -1449,17 +1457,17 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                         style={{ backgroundColor: qaPalette.functionalityStatus.inProgress }}
                       />
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-qa-secondary">
-                        Bloqueados
+                        {t('reports.common.blockedPl')}
                       </span>
                     </div>
                     <div className="text-xl font-bold text-slate-800">{blockedTestCasesCount}</div>
-                    <div className="text-xs text-slate-500">{blockedPercent}% del total</div>
+                    <div className="text-xs text-slate-500">{t('reports.dashboard.percentOfTotal', { percent: blockedPercent })}</div>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="flex h-48 items-center justify-center text-sm text-qa-secondary">
-                No hay resultados ejecutados
+                {t('reports.dashboard.noExecutedResults')}
               </div>
             )}
           </Card>
@@ -1467,7 +1475,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
 
         <Col xs={24} md={8}>
           <Card variant="borderless" className="h-full rounded-2xl qa-surface-card text-center">
-            <div className="mb-4 font-semibold text-slate-800">Tipos de ejecución registrados</div>
+            <div className="mb-4 font-semibold text-slate-800">{t('reports.dashboard.runTypesTitle')}</div>
             {appliedTestTypesData.length > 0 ? (
               <div className="space-y-4">
                 <div className="relative flex h-48 items-center justify-center">
@@ -1475,7 +1483,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                   <div className="absolute inset-0 flex items-center justify-center flex-col">
                     <span className="text-2xl font-bold">{totalAppliedTestTypes}</span>
                     <span className="text-[11px] font-semibold uppercase text-qa-secondary">
-                      Ejecuciones
+                      {t('reports.dashboard.runs')}
                     </span>
                   </div>
                 </div>
@@ -1509,7 +1517,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
               </div>
             ) : (
               <div className="flex h-48 items-center justify-center text-sm text-qa-secondary">
-                No hay tipos de ejecución registrados
+                {t('reports.dashboard.noRunTypes')}
               </div>
             )}
           </Card>
@@ -1519,14 +1527,14 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={16}>
           <Card
-            title="Funcionalidades por fecha de entrega"
+            title={t('reports.dashboard.byDeliveryDate')}
             extra={
               <div className="flex flex-wrap items-center gap-2">
                 <DatePicker.RangePicker
                   value={deliveryDateRange}
                   allowClear
-                  format="DD/MM/YYYY"
-                  placeholder={['Desde', 'Hasta']}
+                  format={dateFormat}
+                  placeholder={[t('reports.dashboard.from'), t('reports.dashboard.to')]}
                   onChange={dates =>
                     setDeliveryDateRange((dates as [Dayjs | null, Dayjs | null]) || null)
                   }
@@ -1537,7 +1545,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                     disabled={!tableData.length}
                     onClick={exportTableData}
                   >
-                    Exportar lista
+                    {t('reports.dashboard.exportList')}
                   </Button>
                 ) : null}
               </div>
@@ -1557,7 +1565,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
 
         <Col xs={24} lg={8}>
           <Card
-            title={<span className="font-bold text-slate-800">Funcionalidades por módulos</span>}
+            title={<span className="font-bold text-slate-800">{t('reports.dashboard.byModule')}</span>}
             variant="borderless"
             className="h-full rounded-2xl qa-surface-card"
           >
@@ -1583,7 +1591,7 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                             <div className="min-w-0">
                               <div className="font-bold text-slate-800">{item.name}</div>
                               <div className="text-xs" style={{ color: accent }}>
-                                {item.completedCount} de {item.totalCount} completas
+                                {t('reports.dashboard.completedOf', { completed: item.completedCount, total: item.totalCount })}
                               </div>
                             </div>
                           </div>
@@ -1608,19 +1616,19 @@ export default function Dashboard({ projectId }: { projectId?: string }) {
                 </div>
               ) : (
                 <div className="py-10 text-center italic text-qa-secondary">
-                  No hay datos de módulos
+                  {t('reports.dashboard.noModuleData')}
                 </div>
               )}
 
               <div className="mt-6 border-t border-slate-100 pt-4">
                 <div className="mb-2 flex justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <span>Avance global</span>
+                  <span>{t('reports.dashboard.globalProgress')}</span>
                   <span className="text-slate-800">
                     {totalCompletedByModules}/{totalFunctionalities}
                   </span>
                 </div>
                 <div className="mb-3 text-sm font-medium text-slate-700">
-                  {globalModuleProgress}% de funcionalidades completadas
+                  {t('reports.dashboard.globalProgressHint', { percent: globalModuleProgress })}
                 </div>
                 <Progress
                   percent={globalModuleProgress}

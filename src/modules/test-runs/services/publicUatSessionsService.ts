@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { effectivePublicUatSessionStatus } from '../utils/publicUatSessionLifecycle';
 import { Http, PublicHttp } from '../../../config/http';
 import type { PublicUatSessionSummary, TestRun, TestRunResult } from '../../../types';
@@ -186,7 +187,7 @@ async function verifyPublicUatLifecycleWrite(
       (expiresAt && Date.parse(current.expiresAt || '') !== Date.parse(expiresAt)) ||
       (reopened && (current.status !== 'active' || current.completionLocked || current.completedAt ||
         (current.expiresAt && Date.parse(current.expiresAt) <= Date.now())))) {
-    throw new Error('No pudimos verificar el cambio de la sesión. Actualiza su estado antes de reintentar.');
+    throw new Error(tr('apiErrors.service.sessionChangeUnverified'));
   }
   return current;
 }

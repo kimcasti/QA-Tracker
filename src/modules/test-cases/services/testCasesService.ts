@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n/format';
 import { isAxiosError } from 'axios';
 import {
   AutomationResultStatus,
@@ -37,7 +38,7 @@ export async function markManualCasesAsCandidates(projectId: string, functionali
     .filter(item => selected.has(item.id));
   return saveBatch(cases, async item => {
     const id = item.documentId || item.id;
-    if (!id) throw new Error('Caso sin identificador persistido.');
+    if (!id) throw new Error(tr('apiErrors.service.caseMissingId'));
     // The update endpoint expects the complete case, not a partial status payload.
     return saveTestCase({ ...item, automationStatus: AutomationStatus.CANDIDATE, isAutomated: false }, functionalityDocumentId, assertWriteActive);
   });
@@ -264,12 +265,12 @@ export async function saveTestCase(testCase: TestCase, functionalityDocumentId?:
     if (!functionality || functionality.documentId !== functionalityDocumentId ||
         !('project' in functionality) || functionality.project?.documentId !== context.documentId ||
         !('code' in functionality) || functionality.code !== testCase.functionalityId) {
-      throw new Error('La funcionalidad no pertenece al scope del proyecto seleccionado.');
+      throw new Error(tr('apiErrors.service.functionalityOutOfScope'));
     }
     if (documentId && (!original || original.documentId !== documentId ||
         original.project?.documentId !== context.documentId ||
         original.functionality?.documentId !== functionalityDocumentId)) {
-      throw new Error('El caso persistido no pertenece al scope de proyecto y funcionalidad seleccionado.');
+      throw new Error(tr('apiErrors.service.caseOutOfScope'));
     }
   }
 
@@ -312,7 +313,7 @@ export async function saveTestCase(testCase: TestCase, functionalityDocumentId?:
   } catch (error) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
     if (functionalityDocumentId && (!status || status === 409 || status === 408 || status >= 500)) {
-      throw new Error('Resultado incierto al guardar el caso. Recarga para reconciliar antes de continuar.', { cause: error });
+      throw new Error(tr('apiErrors.service.caseSaveUncertain'), { cause: error });
     }
     throw error;
   }
@@ -331,7 +332,7 @@ export async function saveTestCase(testCase: TestCase, functionalityDocumentId?:
     return mapTestCase(persisted);
   } catch (error) {
     // Even a 403 here follows a write: never classify it as a known rejection.
-    throw new Error('No se pudo verificar el caso guardado; resultado incierto. Recarga para reconciliar.', { cause: error });
+    throw new Error(tr('apiErrors.service.caseVerifyUncertain'), { cause: error });
   }
 }
 

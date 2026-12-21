@@ -1,5 +1,6 @@
 import { Button, Card, Space, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import type { Functionality } from '../../../types';
 import type { StoryMapRoleNode } from '../types';
 import { EpicColumn } from './EpicColumn';
@@ -23,6 +24,7 @@ export function RoleColumn({
   onAssignFunctionality: (storyId: string, functionalityId: string) => void;
   onUnassignFunctionality: (functionalityId: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Card
       className="w-[380px] min-w-[380px] rounded-2xl border-slate-100 shadow-sm"
@@ -34,13 +36,13 @@ export function RoleColumn({
           onClick={() => onCreateEpic(role.id)}
           className="rounded-lg"
         >
-          Nuevo Epic
+          {t('storymap.new_epic')}
         </Button>
       }
     >
       <div className="space-y-4">
         {role.epics.length === 0 ? (
-          <Text type="secondary" className="text-xs">Sin epics</Text>
+          <Text type="secondary" className="text-xs">{t('planning.storymap.noEpics')}</Text>
         ) : (
           role.epics.map(epic => (
             <EpicColumn
