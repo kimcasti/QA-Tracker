@@ -5,9 +5,12 @@
 'use strict';
 
 var KIND = 'qa-tracker/figma-wireframes';
-var VERSION = 1;
+var VERSION = 2;
 var PRIMARY_FONT = { family: 'Patrick Hand', style: 'Regular' };
 var FALLBACK_FONT = { family: 'Inter', style: 'Regular' };
+var SANS_BOLD_FONTS = [{ family: 'Inter', style: 'Semi Bold' }, { family: 'Inter', style: 'Bold' }];
+var FONT_KINDS = ['hand', 'sans'];
+var WEIGHTS = ['regular', 'bold'];
 var SCREEN_GAP = 120;
 var LIMITS = {
   bytes: 12 * 1024 * 1024, screens: 60, nodes: 30000, depth: 12, children: 500,
@@ -16,7 +19,7 @@ var LIMITS = {
 
 var FRAME_KEYS = ['type', 'name', 'direction', 'width', 'height', 'gap', 'crossGap', 'wrap', 'padding', 'align', 'justify',
   'minWidth', 'maxWidth', 'minHeight', 'fill', 'stroke', 'radius', 'children'];
-var TEXT_KEYS = ['type', 'name', 'text', 'size', 'color', 'width', 'align'];
+var TEXT_KEYS = ['type', 'name', 'text', 'size', 'color', 'width', 'align', 'weight'];
 var SVG_KEYS = ['type', 'name', 'svg', 'width', 'height'];
 var STROKE_KEYS = ['color', 'width', 'sides', 'dash'];
 var SIDES = ['top', 'right', 'bottom', 'left'];
@@ -140,6 +143,7 @@ function validateText(node, parent, where) {
   checkColor(node.color, where, 'color');
   checkEnum(node.width, ['fill', 'hug'], where, 'width');
   if (has(node, 'align')) checkEnum(node.align, ['left', 'center'], where, 'align');
+  if (has(node, 'weight')) checkEnum(node.weight, WEIGHTS, where, 'weight');
   checkFillInvariant(node, parent, where);
 }
 
@@ -191,7 +195,8 @@ function parsePayload(text) {
   if (!isObject(data) || data.kind !== KIND) throw userError('Este JSON no es un boceto de QA Tracker. Copia con «Copiar con Auto Layout».');
   if (typeof data.version !== 'number' || data.version !== Math.floor(data.version) || data.version < 1) throw userError('La versión del boceto no es válida.');
   if (data.version > VERSION) throw userError('Este boceto es de una versión más nueva (' + data.version + ') que la de este plugin (' + VERSION + '). Actualiza el plugin «QA Tracker · Bocetos».');
-  checkKeys(data, ['kind', 'version', 'project', 'screens'], 'Boceto');
+  checkKeys(data, ['kind', 'version', 'project', 'font', 'screens'], 'Boceto');
+  if (has(data, 'font')) checkEnum(data.font, FONT_KINDS, 'Boceto', 'font');
   if (typeof data.project !== 'string' || data.project.length > LIMITS.project) throw userError('El nombre del proyecto no es válido.');
   if (!Array.isArray(data.screens) || !data.screens.length) throw userError('El boceto no tiene pantallas.');
   if (data.screens.length > LIMITS.screens) throw userError('El boceto tiene demasiadas pantallas (máximo ' + LIMITS.screens + ').');
@@ -267,7 +272,7 @@ function buildNode(spec, parent, state) {
     node = figma.createText();
     state.created.push(node);
     node.name = spec.name;
-    node.fontName = state.font;
+    node.fontName = state.sans && spec.weight === 'bold' && state.bold ? state.bold : state.font;
     node.characters = spec.text;
     node.fontSize = spec.size;
     node.fills = solid(spec.color);
@@ -322,24 +327,41 @@ function pageOrigin() {
   return any ? { x: maxRight + SCREEN_GAP, y: minTop } : { x: 0, y: 0 };
 }
 
-async function loadFont() {
+async function loadFont(kind) {
+  if (kind === 'sans') return loadSansFonts();
   try {
     await figma.loadFontAsync(PRIMARY_FONT);
-    return { font: PRIMARY_FONT, fallback: false };
+    return { font: PRIMARY_FONT, bold: null, sans: false, warnings: [] };
   } catch (e) { /* se prueba con Inter */ }
   try {
     await figma.loadFontAsync(FALLBACK_FONT);
-    return { font: FALLBACK_FONT, fallback: true };
+    return { font: FALLBACK_FONT, bold: null, sans: false, warnings: ['La fuente Patrick Hand no está disponible; se usó Inter.'] };
   } catch (e) {
     throw userError('No se pudo cargar ninguna fuente (ni Patrick Hand ni Inter). Revisa las fuentes disponibles en Figma.');
   }
 }
 
+// Estilo «librería»: Inter Regular y, para el texto en negrita, Inter Semi Bold (o Bold); sin ninguna de las dos, Regular y un aviso.
+async function loadSansFonts() {
+  try {
+    await figma.loadFontAsync(FALLBACK_FONT);
+  } catch (e) {
+    throw userError('No se pudo cargar la fuente Inter. Revisa las fuentes disponibles en Figma.');
+  }
+  for (var i = 0; i < SANS_BOLD_FONTS.length; i += 1) {
+    try {
+      await figma.loadFontAsync(SANS_BOLD_FONTS[i]);
+      return { font: FALLBACK_FONT, bold: SANS_BOLD_FONTS[i], sans: true, warnings: [] };
+    } catch (e) { /* se prueba con la siguiente */ }
+  }
+  return { font: FALLBACK_FONT, bold: null, sans: true, warnings: ['La fuente Inter Semi Bold no está disponible; la negrita se muestra con Inter Regular.'] };
+}
+
 async function createScreens(text) {
   var payload = parsePayload(text);
-  var loaded = await loadFont();
+  var loaded = await loadFont(payload.font || 'hand');
   var origin = pageOrigin();
-  var state = { created: [], font: loaded.font };
+  var state = { created: [], font: loaded.font, bold: loaded.bold, sans: loaded.sans };
   var screens = [];
   try {
     var x = origin.x;
@@ -357,8 +379,7 @@ async function createScreens(text) {
     if (e && e.expected) throw e;
     throw new Error('Figma no pudo crear las pantallas (' + (e && e.message ? String(e.message).slice(0, 200) : 'error desconocido') + '). No se ha dejado nada a medias.');
   }
-  var warnings = loaded.fallback ? ['La fuente Patrick Hand no está disponible; se usó Inter.'] : [];
-  return { count: screens.length, warnings: warnings };
+  return { count: screens.length, warnings: loaded.warnings };
 }
 
 // ---------- Mensajes con la interfaz ----------

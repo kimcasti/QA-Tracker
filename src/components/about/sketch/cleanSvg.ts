@@ -4,7 +4,7 @@
 import type { SketchBlock, SketchScreen } from '../../../services/sketchWireframeService';
 import { blockComponent, blockVariants } from './components';
 import {
-  BLOCK_GAP, FRAME_W, isWide, MIN_FRAME_H, MODAL_TOP, NARROW_W, OVERLAY_HEAD_H, OVERLAY_PAD, overlayPanel, SIDEBAR_W, SKETCH_CLEAN as C, TITLE_H, TOPBAR_H,
+  BLOCK_GAP, FRAME_W, isWide, MIN_FRAME_H, MODAL_TOP, NARROW_W, OVERLAY_HEAD_H, OVERLAY_PAD, overlayPanel, SIDEBAR_W, skinFor, type Skin, SKETCH_CLEAN as C, TITLE_H, TOPBAR_H,
   type Drawing, type SketchDrawOptions, type SvgNode,
 } from './sketchLayout';
 
@@ -21,16 +21,6 @@ const CHIP_SIZE = 13;
 const CHIP_H = 22;
 const CHIP_LINE_H = 28;
 const CHIP_PAD = 8;
-
-type Library = NonNullable<SketchDrawOptions['library']>;
-type Skin = { r: number; upper: boolean; outlined: boolean; searchLeft: boolean; plainHead: boolean };
-
-const SKINS: Record<Library, Skin> = {
-  antd: { r: 6, upper: false, outlined: false, searchLeft: false, plainHead: false },
-  mui: { r: 4, upper: true, outlined: true, searchLeft: true, plainHead: false },
-  chakra: { r: 6, upper: false, outlined: false, searchLeft: true, plainHead: true },
-  custom: { r: 6, upper: false, outlined: false, searchLeft: true, plainHead: false },
-};
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -433,7 +423,7 @@ function drawBlock(ctx: Ctx, block: SketchBlock, x: number, y: number, w: number
 // ---------- Pantalla ----------
 
 export function drawCleanScreen(screen: SketchScreen, index: number, options: SketchDrawOptions = {}): Drawing {
-  const ctx: Ctx = { skin: SKINS[options.library ?? 'custom'] ?? SKINS.custom };
+  const ctx: Ctx = { skin: skinFor(options.library) };
   const { skin } = ctx;
   const annotate = options.annotations !== false;
   const componentOf = (block: SketchBlock) => (annotate ? blockComponent(block) : undefined);

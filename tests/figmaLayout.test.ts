@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { SKETCH_CLEAN, SKINS } from '../src/components/about/sketch/sketchLayout';
 import { buildFigmaPayload, type FigmaFrame, type FigmaNode } from '../src/components/about/sketch/figmaLayout';
-import { buildBoardSvg, serializeSvg } from '../src/components/about/sketch/sketchSvg';
+import { buildBoardSvg, serializeSvg, SKETCH_INK, type SketchDrawOptions } from '../src/components/about/sketch/sketchSvg';
 import type { SketchBlock, SketchFieldKind, SketchScreen } from '../src/services/sketchWireframeService';
 import { EXAMPLE_PROJECT, exampleScreens } from './figmaSamples';
 
@@ -396,14 +397,140 @@ test('menú: el componente (tamaño 13) es el primer hijo de la barra lateral', 
 
 const SVG_HASH = 'c17f57405218c2e7f371a49c01f4e9914636877058e7f58b968efadf82339912';
 
-test('el estilo y la librería del dibujo no cambian el payload de Figma, y las anotaciones se siguen respetando', () => {
-  const screens = exampleScreens;
+test('sin estilo y con «a mano alzada» el payload es idéntico, versión 1 y sin font ni weight', () => {
+  const screens = [screen({ nav }), ...exampleScreens];
   const base = JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT));
-  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'library', library: 'mui' })), base);
   assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'sketch', library: 'antd', annotations: true })), base);
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'sketch', library: 'mui' })), base);
+  const payload = buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'sketch' });
+  assert.equal(payload.version, 1);
+  assert.equal('font' in payload, false);
+  assert.equal(base.includes('"weight"'), false);
+  assert.equal(base.includes('"font"'), false);
   const off = JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { annotations: false }));
-  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { annotations: false, style: 'library', library: 'chakra' })), off);
-  assert.equal(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'library' }).version, 1);
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { annotations: false, style: 'sketch', library: 'chakra' })), off);
+});
+
+// ---------- estilo «librería» ----------
+
+const CLEAN_COLORS = new Set(Object.values(SKETCH_CLEAN).map(c => c.toUpperCase()));
+const libraryScreens = (): SketchScreen[] => [
+  withComponents(screen({ nav })),
+  withComponents(screen({ title: 'Sin menú', blocks: oneOfEach.slice(0, 6) })),
+  withComponents({ id: 's3', title: 'Casos', nav, blocks: [
+    { type: 'breadcrumb', items: ['Inicio', 'Casos'] }, { type: 'steps', items: ['A', 'B', 'C'], active: 1 }, { type: 'stats', items: ['Total', 'Fallos'] },
+    { type: 'table', columns: ['A', 'B'], rows: 2, pagination: true }, { type: 'buttons', items: [{ label: 'Guardar', primary: true }] },
+  ] }),
+  { id: 's4', title: 'Nuevo', overlay: { kind: 'modal', component: 'Modal' }, blocks: [{ type: 'field', label: 'Nombre', kind: 'text' }, { type: 'buttons', items: [{ label: 'Aceptar', primary: true }] }] },
+  { id: 's5', title: 'Detalle', overlay: { kind: 'drawer', component: 'Drawer' }, blocks: [{ type: 'heading', text: 'Datos' }, { type: 'text', lines: 3 }] },
+  ...exampleScreens,
+];
+const libraryPayload = (options: SketchDrawOptions = {}) => buildFigmaPayload(libraryScreens(), 'P', { style: 'library', library: 'antd', ...options });
+
+test('librería: versión 2, font sans y ningún color fuera de la paleta limpia (ni en los SVG)', () => {
+  const payload = libraryPayload();
+  assert.equal(payload.version, 2);
+  assert.equal(payload.font, 'sans');
+  const colors: string[] = [];
+  const names: string[] = [];
+  payload.screens.forEach(root => walk(root, node => {
+    names.push(node.name);
+    if (node.type === 'text') colors.push(node.color);
+    if (node.type === 'frame') { if (node.fill) colors.push(node.fill); if (node.stroke) colors.push(node.stroke.color); }
+    if (node.type === 'svg') colors.push(...[...node.svg.matchAll(/(?:stroke|fill)="(#[0-9A-Fa-f]{6})"/g)].map(m => m[1]));
+  }));
+  assert.ok(colors.length > 100);
+  const outside = colors.filter(c => !CLEAN_COLORS.has(c.toUpperCase()));
+  assert.deepEqual([...new Set(outside)], []);
+  assert.equal(JSON.stringify(payload).includes(SKETCH_INK.highlight), false, 'sin amarillo');
+  // Sin garabatos: ningún SVG ondulado ni capa «Texto de ejemplo» hecha de trazo.
+  payload.screens.forEach(root => walk(root, node => {
+    if (node.type === 'svg') assert.equal(/ Q[\d.]+ /.test(node.svg), false, `garabato: ${node.name}`);
+  }));
+  assert.equal(names.includes('Subrayado'), false);
+  assert.equal(names.includes('Aspa'), false);
+  payload.screens.forEach(root => check(root, null, ''));
+});
+
+test('librería: el botón principal lleva primaryFill, texto primaryText en negrita y los textos importantes también', () => {
+  const [s] = buildFigmaPayload([screen({ blocks: [{ type: 'buttons', items: [{ label: 'Guardar', primary: true }, { label: 'Cancelar' }] }] })], 'P', { style: 'library', library: 'antd' }).screens;
+  const [primary] = frameOf(s, 'Botón: Guardar');
+  const [secondary] = frameOf(s, 'Botón: Cancelar');
+  assert.equal(primary.fill, SKETCH_CLEAN.primaryFill);
+  assert.deepEqual(primary.children[0], { type: 'text', name: 'Etiqueta', text: 'Guardar', size: 15, color: SKETCH_CLEAN.primaryText, width: 'hug', align: 'center', weight: 'bold' });
+  assert.equal(secondary.fill, SKETCH_CLEAN.paper);
+  assert.equal(secondary.stroke?.color, SKETCH_CLEAN.border);
+  assert.equal(secondary.stroke?.width, 1.5);
+  assert.equal((secondary.children[0] as Extract<FigmaNode, { type: 'text' }>).weight, undefined);
+  const [t] = buildFigmaPayload([screen({ title: 'Mi pantalla', blocks: [{ type: 'heading', text: 'Título' }, { type: 'table', columns: ['Nombre'], rows: 1 }] })], 'P', { style: 'library' }).screens;
+  const bold = (name: string) => find(t, name).length > 0 && find(t, name).every(node => node.type === 'text' && node.weight === 'bold');
+  assert.ok(bold('Título de la pantalla') && bold('Texto del título') && bold('Título de columna'));
+  assert.equal(textsOf(t).includes('MI PANTALLA'), false, 'el título no va en mayúsculas');
+});
+
+test('librería: la piel de cada librería cambia radios, mayúsculas, cabecera de tabla, búsqueda y campo', () => {
+  const blocks: SketchBlock[] = [
+    { type: 'buttons', items: [{ label: 'Guardar', primary: true }] }, { type: 'tabs', items: ['Uno', 'Dos'], active: 0 },
+    { type: 'table', columns: ['Nombre'], rows: 1 }, { type: 'search', placeholder: 'Buscar' }, { type: 'field', label: 'Correo', kind: 'text' },
+  ];
+  const build = (library: 'antd' | 'mui' | 'chakra' | 'custom') => buildFigmaPayload([screen({ blocks })], 'P', { style: 'library', library, annotations: false }).screens[0];
+  const antd = build('antd'); const mui = build('mui'); const chakra = build('chakra'); const custom = build('custom');
+  const btn = (root: FigmaFrame) => frameOf(root, 'Botón: Guardar')[0];
+  assert.equal((btn(antd).children[0] as Extract<FigmaNode, { type: 'text' }>).text, 'Guardar');
+  assert.equal((btn(mui).children[0] as Extract<FigmaNode, { type: 'text' }>).text, 'GUARDAR');
+  assert.deepEqual([antd, mui, chakra, custom].map(r => btn(r).radius), [SKINS.antd.r, SKINS.mui.r, SKINS.chakra.r, SKINS.custom.r]);
+  assert.notEqual(btn(antd).radius, btn(mui).radius);
+  const tab = (root: FigmaFrame) => (frameOf(root, 'Pestaña: Uno')[0].children[0] as Extract<FigmaNode, { type: 'text' }>).text;
+  assert.deepEqual([tab(antd), tab(mui)], ['Uno', 'UNO']);
+  const header = (root: FigmaFrame) => frameOf(root, 'Cabecera')[0];
+  assert.equal(header(antd).fill, SKETCH_CLEAN.fill);
+  assert.equal(header(chakra).fill, undefined);
+  assert.equal(header(chakra).children[0].type === 'frame' && (header(chakra).children[0] as FigmaFrame).children[0].type === 'text' && ((header(chakra).children[0] as FigmaFrame).children[0] as Extract<FigmaNode, { type: 'text' }>).text, 'NOMBRE');
+  // antd: la lupa va en un botón adosado a la derecha; el resto, a la izquierda.
+  assert.equal(frameOf(antd, 'Botón de búsqueda').length, 1);
+  assert.equal(frameOf(mui, 'Botón de búsqueda').length, 0);
+  assert.equal(frameOf(custom, 'Búsqueda')[0].children[0].type, 'svg');
+  // MUI: etiqueta pequeña (12) junto a la caja; antd: 15.
+  const caption = (root: FigmaFrame) => (frameOf(root, 'Campo: Correo')[0].children[0] as Extract<FigmaNode, { type: 'text' }>).size;
+  assert.deepEqual([caption(antd), caption(mui)], [15, 12]);
+  // Sin librería indicada se usa la piel neutra.
+  const none = buildFigmaPayload([screen({ blocks })], 'P', { style: 'library', annotations: false }).screens[0];
+  assert.equal(JSON.stringify(none), JSON.stringify(custom));
+});
+
+test('librería: la pastilla del componente usa chipBg/chipText y annotations: false la quita', () => {
+  const withTags = libraryPayload();
+  const chips: FigmaFrame[] = [];
+  withTags.screens.forEach(root => walk(root, node => { if (node.type === 'frame' && node.name === 'Componente') chips.push(node); }));
+  assert.ok(chips.length > 10);
+  for (const chip of chips) {
+    assert.equal(chip.fill, SKETCH_CLEAN.chipBg);
+    const [label] = chip.children as Extract<FigmaNode, { type: 'text' }>[];
+    assert.equal(label.color, SKETCH_CLEAN.chipText);
+    assert.equal(label.text.startsWith('['), false);
+  }
+  const without = libraryPayload({ annotations: false });
+  let any = false;
+  without.screens.forEach(root => walk(root, node => { if (node.name === 'Componente') any = true; }));
+  assert.equal(any, false);
+  assert.equal(without.version, 2);
+  assert.equal(without.font, 'sans');
+  assert.equal(JSON.stringify(without), JSON.stringify(buildFigmaPayload(libraryScreens().map(withoutComponents), 'P', { style: 'library', library: 'antd' })));
+});
+
+test('librería: una pantalla con migas, pasos, cifras, tabla paginada y overlay pasa las invariantes', () => {
+  for (const library of ['antd', 'mui', 'chakra', 'custom'] as const) {
+    const payload = libraryPayload({ library });
+    payload.screens.forEach(root => check(root, null, library));
+    const dialog = payload.screens[3];
+    assert.equal(frameOf(dialog, 'Diálogo').length, 1);
+    assert.equal(frameOf(dialog, 'Cuerpo')[0].fill, SKETCH_CLEAN.dim);
+    assert.equal(frameOf(payload.screens[4], 'Panel lateral').length, 1);
+    const page = payload.screens[2];
+    for (const name of ['Migas de pan', 'Pasos', 'Cifras', 'Paginación']) assert.equal(find(page, name).length, 1, name);
+    const bold = (name: string) => find(page, name).some(node => node.type === 'text' && node.weight === 'bold');
+    assert.ok(bold('Texto del paso'));
+  }
 });
 
 test('los nombres de capa nuevos (migas, pasos, cifras, paginación y overlay) salen del idioma activo', async () => {

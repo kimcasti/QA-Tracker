@@ -66,3 +66,20 @@ export const OVERLAY_PAD = 28;
 export function overlayPanel(kind: 'modal' | 'drawer'): { x: number; w: number } {
   return kind === 'modal' ? { x: (FRAME_W - MODAL_W) / 2, w: MODAL_W } : { x: FRAME_W - DRAWER_W, w: DRAWER_W };
 }
+
+// ---------- Pieles del estilo de la librería ----------
+
+export type Library = NonNullable<SketchDrawOptions['library']>;
+
+/** Diferencias pequeñas pero visibles entre librerías; las usan el dibujo SVG y el Auto Layout de Figma. */
+export type Skin = { r: number; upper: boolean; outlined: boolean; searchLeft: boolean; plainHead: boolean };
+
+export const SKINS: Record<Library, Skin> = {
+  antd: { r: 6, upper: false, outlined: false, searchLeft: false, plainHead: false },
+  mui: { r: 4, upper: true, outlined: true, searchLeft: true, plainHead: false },
+  chakra: { r: 6, upper: false, outlined: false, searchLeft: true, plainHead: true },
+  custom: { r: 6, upper: false, outlined: false, searchLeft: true, plainHead: false },
+};
+
+/** Sin librería indicada (o una desconocida) se usa la piel neutra `custom`. */
+export const skinFor = (library?: Library): Skin => SKINS[library ?? 'custom'] ?? SKINS.custom;

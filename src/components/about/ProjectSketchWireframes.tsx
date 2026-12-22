@@ -117,6 +117,7 @@ function useVersionActions(screens: SketchScreen[], projectName: string, drawOpt
                 <a className={linkClass} href="/guias/instalar-plugin-figma.pdf" download><FilePdfOutlined aria-hidden />{t('project.about.sketch.install_guide')}</a>
                 <a className={linkClass} href="/guias/qa-tracker-bocetos-plugin.zip" download><FileZipOutlined aria-hidden />{t('project.about.sketch.download_plugin')}</a>
               </span>
+              <span className="mt-1 block">{t('project.about.sketch.help_update_plugin')}</span>
             </li>
           </ul>
         </div>,

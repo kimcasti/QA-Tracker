@@ -137,10 +137,11 @@ const dimension = (svg, name) => { const m = new RegExp(`\\s${name}="([0-9.]+)"`
 
 /**
  * @param {{ existing?: Array<{x:number,y:number,width:number,height:number}>, fonts?: string[], failOn?: (node: unknown, created: number) => boolean }} [options]
- *   `fonts`: fuentes disponibles como «Familia|Estilo». Por defecto Patrick Hand e Inter.
+ *   `fonts`: fuentes disponibles como «Familia|Estilo». Por defecto Patrick Hand e Inter (Regular, Semi Bold y Bold).
+ *   Cada texto guarda su `fontName` (`dumpNode` lo expone) y solo acepta una fuente ya cargada.
  *   `failOn(nodo, nodosCreados)`: si devuelve true, `createFrame`/`createText`/`createNodeFromSvg` lanza.
  */
-export function createFigmaDouble({ existing = [], fonts = ['Patrick Hand|Regular', 'Inter|Regular'], failOn = undefined } = {}) {
+export function createFigmaDouble({ existing = [], fonts = ['Patrick Hand|Regular', 'Inter|Regular', 'Inter|Semi Bold', 'Inter|Bold'], failOn = undefined } = {}) {
   const env = { nodes: [], loadedFonts: new Set() };
   const messages = [];
   const calls = { notify: [], zoom: [], closed: 0, loadFont: [], shownUI: [] };

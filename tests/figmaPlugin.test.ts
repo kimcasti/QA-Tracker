@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFigmaDouble, loadPlugin } from '../scripts/figma-plugin-double.mjs';
+import { EXAMPLE_PROJECT, exampleScreens } from './figmaSamples';
 import { buildFigmaPayload, type FigmaFrame, type FigmaNode, type FigmaPayload } from '../src/components/about/sketch/figmaLayout';
 
 const read = (name: string) => readFileSync(new URL(`../figma-plugin/${name}`, import.meta.url), 'utf8');
@@ -29,13 +30,13 @@ const sizingOf = (value: unknown) => (value === 'fill' ? 'FILL' : value === 'hug
 const rgb = (hex: string) => ({ r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 });
 
 /** Compara un nodo creado con su especificación: modos finales, tamaños fijos y propiedades. */
-function verify(spec: FigmaNode, node: any, path: string, font = 'Patrick Hand') {
+function verify(spec: FigmaNode, node: any, path: string, font = 'Patrick Hand', boldStyle?: string) {
   assert.equal(node.name, spec.name, path);
   assert.equal(node.removed, false, path);
   if (spec.type === 'text') {
     assert.equal(node.type, 'TEXT');
     assert.equal(node.characters, spec.text);
-    assert.deepEqual(plain(node.fontName), { family: font, style: 'Regular' });
+    assert.deepEqual(plain(node.fontName), { family: font, style: spec.weight === 'bold' && boldStyle ? boldStyle : 'Regular' });
     assert.equal(node.fontSize, spec.size);
     assert.deepEqual(plain(node.fills), [{ type: 'SOLID', color: rgb(spec.color) }]);
     assert.equal(node.layoutSizingHorizontal, sizingOf(spec.width), `${path} ancho`);
@@ -74,7 +75,7 @@ function verify(spec: FigmaNode, node: any, path: string, font = 'Patrick Hand')
     assert.deepEqual(plain(node.dashPattern), spec.stroke.dash ?? []);
   } else assert.deepEqual(plain(node.strokes), []);
   assert.equal(node.children.length, spec.children.length, `${path} hijos`);
-  spec.children.forEach((child, i) => verify(child, node.children[i], `${path}/${child.name}`, font));
+  spec.children.forEach((child, i) => verify(child, node.children[i], `${path}/${child.name}`, font, boldStyle));
 }
 
 const countNodes = (spec: FigmaNode): number => 1 + (spec.type === 'frame' ? spec.children.reduce((sum, c) => sum + countNodes(c), 0) : 0);
@@ -120,7 +121,9 @@ const badCases: Array<[string, () => string | object, RegExp]> = [
   ['un SVG con prólogo XML', () => '<?xml version="1.0"?><svg/>', /Copiar con Auto Layout/],
   ['JSON de otra cosa', () => ({ kind: 'otra-cosa', version: 1 }), /no es un boceto de QA Tracker/],
   ['un array', () => [], /no es un boceto de QA Tracker/],
-  ['versión futura', () => ({ ...payloadWith(screenWith([])), version: 2 }), /Actualiza el plugin/],
+  ['versión futura', () => ({ ...payloadWith(screenWith([])), version: 3 }), /Actualiza el plugin/],
+  ['fuente desconocida', () => ({ ...payloadWith(screenWith([])), version: 2, font: 'otra' }), /«font» debe ser uno de: hand, sans/],
+  ['peso desconocido', () => payloadWith(screenWith([label({ weight: 'otra' })])), /«weight» debe ser uno de: regular, bold/],
   ['versión inválida', () => ({ ...payloadWith(screenWith([])), version: 0 }), /versión/],
   ['sin pantallas', () => payloadWith(), /no tiene pantallas/],
   ['demasiadas pantallas', () => payloadWith(...Array.from({ length: 61 }, () => screenWith([]))), /demasiadas pantallas/],
@@ -351,4 +354,81 @@ test('el peor caso con paginación en todas las tablas (20 pantallas × 14 tabla
   const { double, result } = await run(text);
   assert.deepEqual(result, { type: 'result', ok: true, count: 20, warnings: [] });
   assert.equal(double.created().length, nodes);
+});
+
+// ---------- estilo «librería» (versión 2, font sans) ----------
+
+const libraryPayload = () => buildFigmaPayload([
+  ...exampleScreens,
+  { id: 'b1', title: 'Casos', nav: { items: ['Inicio', 'Casos'], active: 1, component: 'Layout.Sider + Menu' }, blocks: [
+    { type: 'breadcrumb', items: ['Inicio', 'Casos'] }, { type: 'steps', items: ['A', 'B'], active: 1 }, { type: 'stats', items: ['Total'] },
+    { type: 'table', columns: ['A', 'B'], rows: 2, pagination: true, component: 'Table' }, { type: 'buttons', items: [{ label: 'Guardar', primary: true }], component: 'Button' },
+  ] },
+  { id: 'b2', title: 'Nuevo', overlay: { kind: 'modal', component: 'Modal' }, blocks: [{ type: 'field', label: 'Nombre', kind: 'text' }] },
+], EXAMPLE_PROJECT, { style: 'library', library: 'antd' });
+
+test('un boceto en estilo librería se crea con Inter, la negrita con Inter Semi Bold y sin avisos', async () => {
+  const payload = libraryPayload();
+  assert.equal(payload.version, 2);
+  const { double, result } = await run(payload);
+  assert.deepEqual(result, { type: 'result', ok: true, count: payload.screens.length, warnings: [] });
+  payload.screens.forEach((spec, i) => verify(spec, double.page.children[i], spec.name, 'Inter', 'Semi Bold'));
+  assert.deepEqual(double.calls.loadFont, ['Inter|Regular', 'Inter|Semi Bold']);
+  const styles = new Set(double.created().filter((n: { type: string }) => n.type === 'TEXT').map((n: { fontName: { style: string } }) => n.fontName.style));
+  assert.deepEqual([...styles].sort(), ['Regular', 'Semi Bold']);
+  assert.equal(double.created().length, payload.screens.reduce((sum, s) => sum + countNodes(s), 0));
+});
+
+test('sin Semi Bold usa Bold; sin ninguna negrita crea con Regular y avisa; sin Inter no crea nada', async () => {
+  const payload = libraryPayload();
+  const bold = await run(payload, { fonts: ['Inter|Regular', 'Inter|Bold'] });
+  assert.deepEqual(bold.result.warnings, []);
+  payload.screens.forEach((spec, i) => verify(spec, bold.double.page.children[i], spec.name, 'Inter', 'Bold'));
+  assert.deepEqual(bold.double.calls.loadFont, ['Inter|Regular', 'Inter|Semi Bold', 'Inter|Bold']);
+
+  const regular = await run(payload, { fonts: ['Inter|Regular'] });
+  assert.equal(regular.result.ok, true);
+  assert.equal(regular.result.warnings.length, 1);
+  assert.match(regular.result.warnings[0], /Semi Bold.*Regular/);
+  payload.screens.forEach((spec, i) => verify(spec, regular.double.page.children[i], spec.name, 'Inter'));
+
+  const none = await run(payload, { fonts: ['Patrick Hand|Regular'] });
+  assert.equal(none.result.ok, false);
+  assert.match(none.result.error, /fuente Inter/);
+  assert.equal(none.double.env.nodes.length, 0);
+});
+
+test('un boceto de versión 1 sigue usando Patrick Hand e ignora weight', async () => {
+  const { double, result } = await run(example);
+  assert.equal(result.ok, true);
+  assert.deepEqual(double.calls.loadFont, ['Patrick Hand|Regular']);
+  const withWeight = await run(payloadWith(screenWith([label({ weight: 'bold' })])));
+  assert.deepEqual(withWeight.result, { type: 'result', ok: true, count: 1, warnings: [] });
+  assert.deepEqual(plain(withWeight.double.page.children[0].children[0].fontName), { family: 'Patrick Hand', style: 'Regular' });
+  // `font: 'hand'` explícito equivale al valor por defecto, también en la versión 2.
+  const explicit = await run({ ...payloadWith(screenWith([label({ weight: 'bold' })])), version: 2, font: 'hand' });
+  assert.deepEqual(plain(explicit.double.page.children[0].children[0].fontName), { family: 'Patrick Hand', style: 'Regular' });
+  assert.deepEqual(explicit.double.calls.loadFont, ['Patrick Hand|Regular']);
+});
+
+test('font y weight inválidos se rechazan antes de crear nada', async () => {
+  for (const input of [
+    { ...payloadWith(screenWith([label()])), version: 2, font: 'otra' },
+    payloadWith(screenWith([label({ weight: 'otra' })])),
+    { ...payloadWith(screenWith([label({ weight: 'bold' })])), version: 2, font: 'sans', extra: 1 },
+  ]) {
+    const { double, result } = await run(input);
+    assert.equal(result.ok, false);
+    assert.equal(double.env.nodes.length, 0);
+    assert.equal(double.calls.loadFont.length, 0);
+  }
+  const future = await run({ ...payloadWith(screenWith([label()])), version: 3 });
+  assert.match(future.result.error, /Actualiza el plugin/);
+});
+
+test('si falla a mitad con la fuente sans, se elimina lo creado', async () => {
+  const { double, result } = await run(libraryPayload(), { failOn: (_node: unknown, created: number) => created === 40 });
+  assert.equal(result.ok, false);
+  assert.equal(double.created().length, 0);
+  assert.equal(double.page.children.length, 0);
 });

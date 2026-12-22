@@ -12,6 +12,14 @@ reajustan solos), en lugar de las cajas de trazo fijo que da el SVG. Es un plugi
 
 Aparece como **QA Tracker · Bocetos** en *Plugins → Development*.
 
+## Actualizar el plugin
+
+Si QA Tracker o el plugin avisan de que hay una versión nueva (por ejemplo, el estilo «Librería» necesita la versión 2):
+
+1. Descarga el ZIP de nuevo desde «Bocetos de pantallas» (o copia la carpeta `figma-plugin/` actualizada).
+2. Sustituye los archivos de la carpeta donde lo tenías: Figma usa esa misma carpeta y no hace falta importar nada más.
+3. Si lo extrajiste en otra carpeta, importa de nuevo su `manifest.json` (*Plugins → Development → Import new plugin from manifest…*).
+
 ## Usar
 
 1. En QA Tracker, en «Bocetos de pantallas», pulsa **Copiar con Auto Layout**.
@@ -27,13 +35,13 @@ Para probarlo sin QA Tracker, pega el contenido de `ejemplo-bocetos.json` (tres 
 - Cada pantalla es un marco con título, subtítulo y una «Ventana» (barra del navegador, barra lateral si la hay y contenido).
 - Todo es Auto Layout: campos, botones, tabla, lista, tarjetas, pestañas, búsqueda, avisos y notas. Los textos se
   ajustan solos y los botones crecen con su etiqueta. Las capas tienen nombres legibles («Campo: Correo», «Botón: Guardar», «Tabla»).
-- Fuente: **Patrick Hand** si está disponible; si no, **Inter**, y el plugin te lo avisa.
+- Fuente: a mano alzada, **Patrick Hand** si está disponible; si no, **Inter**, y el plugin te lo avisa. Con el estilo «Librería» usa **Inter** (Regular y Semi Bold para la negrita; si falta Semi Bold prueba Bold, y si no hay ninguna lo avisa).
 - Los iconos son vectores pequeños; las líneas onduladas que simulan texto y datos tienen ancho fijo.
 
 ## Solución de problemas
 
 - **«Eso es un SVG…»**: copiaste con «Copiar para Figma». Usa **Copiar con Auto Layout**. El SVG se pega directamente en el lienzo, no en el plugin.
-- **«versión más nueva»**: QA Tracker genera un formato más reciente que el del plugin. Vuelve a importar el plugin desde la carpeta actualizada.
+- **«versión más nueva»**: QA Tracker genera un formato más reciente que el del plugin. Actualiza el plugin (ver «Actualizar el plugin»).
 - **«no es un JSON válido»**: la copia se cortó. Vuelve a copiar y pega de nuevo.
 - **«No se pudo copiar al portapapeles» en QA Tracker**: permite el acceso al portapapeles en el navegador y repite.
 - **Un error al crear**: el plugin elimina lo que hubiera creado a medias y sigue abierto; vuelve a intentarlo.
