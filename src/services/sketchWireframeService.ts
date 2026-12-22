@@ -7,25 +7,35 @@ export type { DesignSystem } from './designSystem';
 
 export type SketchFieldKind = 'text' | 'textarea' | 'select' | 'date' | 'checkbox' | 'radio' | 'file';
 
+// `component` (opcional) nombra el componente de la librería de diseño que implementa el bloque
+// («Table», «Form.Item + DatePicker»). Solo llega, y solo se conserva, en versiones con librería.
 export type SketchBlock =
   | { type: 'heading'; text: string }
   | { type: 'text'; lines: number }
-  | { type: 'field'; label: string; kind: SketchFieldKind; required?: boolean }
-  | { type: 'buttons'; items: Array<{ label: string; primary?: boolean }> }
-  | { type: 'table'; columns: string[]; rows: number }
-  | { type: 'list'; items: string[] }
-  | { type: 'cards'; items: string[] }
-  | { type: 'tabs'; items: string[]; active: number }
-  | { type: 'search'; placeholder?: string }
-  | { type: 'alert'; text: string }
+  | { type: 'field'; label: string; kind: SketchFieldKind; required?: boolean; component?: string }
+  | { type: 'buttons'; items: Array<{ label: string; primary?: boolean }>; component?: string }
+  | { type: 'table'; columns: string[]; rows: number; /** Solo `true`: fila de paginación bajo la tabla. */ pagination?: true; component?: string }
+  | { type: 'list'; items: string[]; component?: string }
+  | { type: 'cards'; items: string[]; component?: string }
+  | { type: 'tabs'; items: string[]; active: number; component?: string }
+  | { type: 'search'; placeholder?: string; component?: string }
+  | { type: 'alert'; text: string; component?: string }
+  | { type: 'breadcrumb'; items: string[]; component?: string }
+  | { type: 'steps'; items: string[]; active: number; component?: string }
+  | { type: 'stats'; items: string[]; component?: string }
   | { type: 'note'; text: string };
+
+/** Pantalla que es un diálogo o un panel lateral sobre un fondo atenuado. */
+export type SketchOverlay = { kind: 'modal' | 'drawer'; component?: string };
 
 export type SketchScreen = {
   id: string;
   title: string;
   module?: string;
   purpose?: string;
-  nav?: { items: string[]; active: number };
+  nav?: { items: string[]; active: number; component?: string };
+  /** Una pantalla con overlay no usa `nav`. */
+  overlay?: SketchOverlay;
   blocks: SketchBlock[];
 };
 
@@ -70,9 +80,16 @@ export const SKETCH_LIMITS = {
   card: 32,
   tabs: 5,
   tab: 24,
+  breadcrumbItems: 5,
+  breadcrumbItem: 32,
+  steps: 6,
+  step: 24,
+  stats: 4,
+  stat: 32,
   placeholder: 40,
   alert: 120,
   note: 160,
+  component: 40,
   versions: 10,
 } as const;
 
@@ -98,7 +115,27 @@ function stringList(value: unknown, minItems: number, maxItems: number, maxLen: 
   return items.length >= minItems ? items : null;
 }
 
-function parseBlock(value: unknown): SketchBlock | null {
+const COMPONENT_NAME = /^[A-Za-z][A-Za-z0-9.-]{0,29}$/;
+const COMPONENT_BLOCKS: ReadonlyArray<SketchBlock['type']> = ['field', 'buttons', 'table', 'list', 'cards', 'tabs', 'search', 'alert', 'breadcrumb', 'steps', 'stats'];
+
+/** De 1 a 3 nombres unidos por « + », máximo 40 caracteres. Aquí solo se valida el formato; la lista de nombres por librería la aplica el servidor. */
+function parseComponent(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const names = value.split('+').map(name => name.trim()).filter(Boolean);
+  if (names.length < 1 || names.length > 3 || !names.every(name => COMPONENT_NAME.test(name))) return undefined;
+  const joined = names.join(' + ');
+  return joined.length > SKETCH_LIMITS.component ? undefined : joined;
+}
+
+/** Un `component` inválido, o en un bloque sin librería, se descarta sin perder el bloque. */
+function parseBlock(value: unknown, withLibrary: boolean): SketchBlock | null {
+  const block = parseBlockContent(value);
+  if (!block || !withLibrary || !isRecord(value) || !COMPONENT_BLOCKS.includes(block.type)) return block;
+  const component = parseComponent(value.component);
+  return component ? ({ ...block, component } as SketchBlock) : block;
+}
+
+function parseBlockContent(value: unknown): SketchBlock | null {
   if (!isRecord(value)) return null;
   const L = SKETCH_LIMITS;
   switch (value.type) {
@@ -125,7 +162,7 @@ function parseBlock(value: unknown): SketchBlock | null {
     }
     case 'table': {
       const columns = stringList(value.columns, 2, L.tableColumns, L.tableColumn);
-      return columns ? { type: 'table', columns, rows: int(value.rows, 1, L.tableRows, 3) } : null;
+      return columns ? { type: 'table', columns, rows: int(value.rows, 1, L.tableRows, 3), ...(value.pagination === true ? { pagination: true as const } : {}) } : null;
     }
     case 'list': {
       const items = stringList(value.items, 1, L.listItems, L.listItem);
@@ -138,6 +175,18 @@ function parseBlock(value: unknown): SketchBlock | null {
     case 'tabs': {
       const items = stringList(value.items, 2, L.tabs, L.tab);
       return items ? { type: 'tabs', items, active: int(value.active, 0, items.length - 1, 0) } : null;
+    }
+    case 'breadcrumb': {
+      const items = stringList(value.items, 2, L.breadcrumbItems, L.breadcrumbItem);
+      return items ? { type: 'breadcrumb', items } : null;
+    }
+    case 'steps': {
+      const items = stringList(value.items, 2, L.steps, L.step);
+      return items ? { type: 'steps', items, active: int(value.active, 0, items.length - 1, 0) } : null;
+    }
+    case 'stats': {
+      const items = stringList(value.items, 1, L.stats, L.stat);
+      return items ? { type: 'stats', items } : null;
     }
     case 'search': {
       const placeholder = clean(value.placeholder, L.placeholder);
@@ -156,20 +205,31 @@ function parseBlock(value: unknown): SketchBlock | null {
   }
 }
 
-function parseScreen(value: unknown, position: number): SketchScreen | null {
+function parseScreen(value: unknown, position: number, withLibrary: boolean): SketchScreen | null {
   if (!isRecord(value) || !Array.isArray(value.blocks)) return null;
   const L = SKETCH_LIMITS;
-  const blocks = value.blocks.map(parseBlock).filter((block): block is SketchBlock => Boolean(block)).slice(0, L.blocks);
+  let seenBreadcrumb = false;
+  const blocks = value.blocks.map(block => parseBlock(block, withLibrary)).filter((block): block is SketchBlock => Boolean(block))
+    // Como mucho una miga de pan por pantalla: se conserva la primera.
+    .filter(block => { if (block.type !== 'breadcrumb') return true; const keep = !seenBreadcrumb; seenBreadcrumb = true; return keep; })
+    .slice(0, L.blocks);
   if (!blocks.length) return null;
   const id = clean(value.id, 16).replace(/[^A-Za-z0-9_-]/g, '') || `s${position + 1}`;
   const module = clean(value.module, L.module);
   const purpose = clean(value.purpose, L.purpose);
+  let overlay: SketchOverlay | undefined;
+  if (isRecord(value.overlay) && (value.overlay.kind === 'modal' || value.overlay.kind === 'drawer')) {
+    const component = withLibrary ? parseComponent(value.overlay.component) : undefined;
+    overlay = { kind: value.overlay.kind, ...(component ? { component } : {}) };
+  }
   let nav: SketchScreen['nav'];
-  if (isRecord(value.nav)) {
+  // Una pantalla con overlay no usa menú lateral: se descarta.
+  if (!overlay && isRecord(value.nav)) {
     const items = stringList(value.nav.items, 1, L.navItems, L.navItem);
     if (items) {
       const raw = typeof value.nav.active === 'number' && Number.isFinite(value.nav.active) ? Math.trunc(value.nav.active) : -1;
-      nav = { items, active: raw >= 0 && raw < items.length ? raw : -1 };
+      const component = withLibrary ? parseComponent(value.nav.component) : undefined;
+      nav = { items, active: raw >= 0 && raw < items.length ? raw : -1, ...(component ? { component } : {}) };
     }
   }
   return {
@@ -178,6 +238,7 @@ function parseScreen(value: unknown, position: number): SketchScreen | null {
     ...(module ? { module } : {}),
     ...(purpose ? { purpose } : {}),
     ...(nav ? { nav } : {}),
+    ...(overlay ? { overlay } : {}),
     blocks,
   };
 }
@@ -192,11 +253,12 @@ export function parseSketchVersion(value: unknown): SketchVersion | null {
   if (!id) return null;
   const createdAt = typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt)) ? value.createdAt : '';
   if (!createdAt) return null;
+  const designSystem = parseDesignSystem(value.designSystem);
   const rawScreens = Array.isArray(value.spec.screens) ? value.spec.screens : [];
   const used = new Set<string>();
   const screens: SketchScreen[] = [];
   for (const raw of rawScreens.slice(0, SKETCH_LIMITS.screens)) {
-    const screen = parseScreen(raw, screens.length);
+    const screen = parseScreen(raw, screens.length, Boolean(designSystem));
     if (!screen) continue;
     // Los id de grupo del SVG deben ser únicos: si se repite, se renumera.
     let unique = screen.id;
@@ -208,7 +270,6 @@ export function parseSketchVersion(value: unknown): SketchVersion | null {
   const pending = Array.isArray(value.spec.pending)
     ? value.spec.pending.map(item => clean(item, SKETCH_LIMITS.pendingText)).filter(Boolean).slice(0, SKETCH_LIMITS.pending)
     : [];
-  const designSystem = parseDesignSystem(value.designSystem);
   const expansion = parseExpansion(value.spec.expansion, screens.length);
   return {
     id,

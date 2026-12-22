@@ -202,3 +202,130 @@ test('expandSketches distingue fallo sin respuesta, error 400/404 con mensaje y 
   service.Http.defaults.adapter = async (config: any) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { data: { id: 'x', spec: {} } } });
   await assert.rejects(service.expandSketches('p1', 'r1', 'v0', 'Reportes', null), (error: unknown) => service.hadServerResponse(error) === true);
 });
+
+// ---------- component (librería de diseño) ----------
+
+const withLibrary = { library: 'antd', version: '6.6.5', customLibrary: null };
+const libraryVersion = (screens: unknown[], designSystem: unknown = withLibrary) => ({ ...version({ screens }), designSystem });
+
+test('component: se conserva en los 8 tipos de bloque y en nav cuando la versión trae librería', () => {
+  const blocks = [
+    { type: 'field', label: 'Fecha', kind: 'date', component: 'Form.Item + DatePicker' },
+    { type: 'buttons', items: [{ label: 'Guardar' }], component: 'Button' },
+    { type: 'table', columns: ['A', 'B'], rows: 2, component: 'Table' },
+    { type: 'list', items: ['Uno'], component: 'List' },
+    { type: 'cards', items: ['Uno'], component: 'Card' },
+    { type: 'tabs', items: ['Uno', 'Dos'], active: 0, component: 'Tabs' },
+    { type: 'search', component: 'Input.Search' },
+    { type: 'alert', text: 'Ojo', component: 'Alert' },
+  ];
+  const parsed = service.parseSketchVersion(libraryVersion([screen({ nav: { items: ['Inicio'], active: 0, component: ' Layout.Sider + Menu ' }, blocks })]));
+  const s = parsed.spec.screens[0];
+  assert.deepEqual(s.blocks.map((b: any) => b.component), ['Form.Item + DatePicker', 'Button', 'Table', 'List', 'Card', 'Tabs', 'Input.Search', 'Alert']);
+  assert.equal(s.nav.component, 'Layout.Sider + Menu');
+});
+
+test('component: sin librería (o con librería corrupta) se descarta, también en nav, sin perder bloques', () => {
+  const blocks = [{ type: 'table', columns: ['A', 'B'], rows: 2, component: 'Table' }];
+  const nav = { items: ['Inicio'], active: 0, component: 'Menu' };
+  for (const designSystem of [undefined, null, { library: 'none' }, { library: 'bootstrap' }, 'antd']) {
+    const parsed = service.parseSketchVersion({ ...version({ screens: [screen({ nav, blocks })] }), designSystem });
+    const s = parsed.spec.screens[0];
+    assert.equal(s.blocks.length, 1, JSON.stringify(designSystem));
+    assert.equal('component' in s.blocks[0], false, JSON.stringify(designSystem));
+    assert.equal('component' in s.nav, false, JSON.stringify(designSystem));
+  }
+});
+
+test('component: un formato inválido se descarta pero el bloque se conserva', () => {
+  const bad: unknown[] = [5, null, {}, [], '', '   ', '+', 'A + B + C + D', '1Table', 'Ta ble', 'Table!', '<b>', 'A'.repeat(31), 'Table\nX', 'Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'];
+  for (const component of bad) {
+    const parsed = service.parseSketchVersion(libraryVersion([screen({ nav: { items: ['Inicio'], active: 0, component }, blocks: [{ type: 'table', columns: ['A', 'B'], rows: 2, component }] })]));
+    const s = parsed.spec.screens[0];
+    assert.deepEqual(s.blocks[0], { type: 'table', columns: ['A', 'B'], rows: 2 }, JSON.stringify(component));
+    assert.equal('component' in s.nav, false, JSON.stringify(component));
+  }
+  assert.equal(service.SKETCH_LIMITS.component, 40);
+});
+
+test('component: nunca llega a heading, text ni note', () => {
+  const parsed = service.parseSketchVersion(libraryVersion([screen({ blocks: [
+    { type: 'heading', text: 'H', component: 'Typography.Title' }, { type: 'text', lines: 2, component: 'Typography.Text' }, { type: 'note', text: 'N', component: 'Alert' },
+  ] })]));
+  assert.deepEqual(parsed.spec.screens[0].blocks, [{ type: 'heading', text: 'H' }, { type: 'text', lines: 2 }, { type: 'note', text: 'N' }]);
+});
+
+test('component: se normaliza el espaciado y se descartan los huecos', () => {
+  const parsed = service.parseSketchVersion(libraryVersion([screen({ blocks: [{ type: 'search', component: '  Input.Search+  Button ++ ' }] })]));
+  assert.equal(parsed.spec.screens[0].blocks[0].component, 'Input.Search + Button');
+});
+
+test('component: admite guiones (v-data-table, mat-table) pero no al inicio ni otros símbolos', () => {
+  const parse = (component: unknown) => service.parseSketchVersion(libraryVersion([screen({ blocks: [{ type: 'table', columns: ['A', 'B'], rows: 1, component }] })])).spec.screens[0].blocks[0];
+  assert.equal(parse('v-data-table').component, 'v-data-table');
+  assert.equal(parse('mat-form-field + mat-select').component, 'mat-form-field + mat-select');
+  for (const bad of ['-tabla', '<script>', 'v data-table', 'mat table', '"Table"', "it's", 'a-'.repeat(16)]) assert.equal('component' in parse(bad), false, bad);
+});
+
+// ---------- fase 2: migas, pasos, cifras, paginación y overlay ----------
+
+const withLib = { library: 'antd', version: null, customLibrary: null };
+const parseBlocks = (blocks: unknown[], designSystem?: unknown, extra: Record<string, unknown> = {}) =>
+  service.parseSketchVersion({ ...version({ screens: [screen({ blocks, ...extra })] }), ...(designSystem ? { designSystem } : {}) })?.spec.screens[0];
+
+test('parseSketchVersion: breadcrumb, steps y stats válidos con sus límites', () => {
+  const long = 'x'.repeat(60);
+  const [crumb, steps, stats] = parseBlocks([
+    { type: 'breadcrumb', items: ['Inicio', long, 'C', 'D', 'E', 'F'] },
+    { type: 'steps', items: ['A', 'B', long, 'D', 'E', 'F', 'G'], active: 99 },
+    { type: 'stats', items: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', long] },
+  ]).blocks;
+  assert.deepEqual(crumb, { type: 'breadcrumb', items: ['Inicio', 'x'.repeat(32), 'C', 'D', 'E'] });
+  assert.equal(steps.items.length, 6);
+  assert.equal(steps.items[2].length, 24);
+  assert.equal(steps.active, 5);
+  assert.deepEqual(stats, { type: 'stats', items: ['Uno', 'Dos', 'Tres', 'Cuatro'] });
+  assert.equal(parseBlocks([{ type: 'steps', items: ['A', 'B'], active: -3 }]).blocks[0].active, 0);
+  assert.equal(parseBlocks([{ type: 'steps', items: ['A', 'B'], active: 'x' }]).blocks[0].active, 0);
+});
+
+test('parseSketchVersion: los bloques nuevos inválidos se descartan y solo se conserva la primera miga de pan', () => {
+  const blocks = parseBlocks([
+    block, { type: 'breadcrumb', items: ['Solo uno'] }, { type: 'steps', items: ['A'], active: 0 }, { type: 'stats', items: [] }, { type: 'stats', items: 'x' },
+    { type: 'breadcrumb', items: ['A', 'B'] }, { type: 'breadcrumb', items: ['C', 'D'] },
+  ]).blocks;
+  assert.deepEqual(blocks.map((b: { type: string }) => b.type), ['heading', 'breadcrumb']);
+  assert.deepEqual(blocks[1].items, ['A', 'B']);
+});
+
+test('parseSketchVersion: table.pagination solo con exactamente true', () => {
+  const table = (extra: Record<string, unknown>) => parseBlocks([{ type: 'table', columns: ['A', 'B'], rows: 2, ...extra }]).blocks[0];
+  assert.equal(table({ pagination: true }).pagination, true);
+  for (const value of [false, 'true', 1, null, {}]) assert.equal('pagination' in table({ pagination: value }), false, String(value));
+  assert.equal('pagination' in table({}), false);
+});
+
+test('parseSketchVersion: overlay válido, inválido y sin menú lateral', () => {
+  const nav = { items: ['Inicio'], active: 0 };
+  assert.deepEqual(parseBlocks([block], withLib, { overlay: { kind: 'modal', component: 'Modal', evil: 1 }, nav }).overlay, { kind: 'modal', component: 'Modal' });
+  const drawer = parseBlocks([block], withLib, { overlay: { kind: 'drawer' }, nav });
+  assert.deepEqual(drawer.overlay, { kind: 'drawer' });
+  assert.equal('nav' in drawer, false);
+  for (const overlay of [{ kind: 'popup' }, { kind: 1 }, {}, 'modal', null, []]) {
+    const parsed = parseBlocks([block], withLib, { overlay, nav });
+    assert.equal('overlay' in parsed, false, JSON.stringify(overlay));
+    assert.deepEqual(parsed.nav, { items: ['Inicio'], active: 0 });
+  }
+});
+
+test('parseSketchVersion: el component de los bloques nuevos y del overlay solo vive con librería y formato válido', () => {
+  const blocks = [{ type: 'breadcrumb', items: ['A', 'B'], component: 'Breadcrumb' }, { type: 'steps', items: ['A', 'B'], active: 0, component: 'Steps' }, { type: 'stats', items: ['A'], component: 'Statistic + <x>' }];
+  const withComponents = parseBlocks(blocks, withLib, { overlay: { kind: 'modal', component: 'Modal' } });
+  assert.deepEqual(withComponents.blocks.map((b: { component?: string }) => b.component), ['Breadcrumb', 'Steps', undefined]);
+  assert.equal(withComponents.overlay.component, 'Modal');
+  const bad = parseBlocks([], withLib, { blocks: [block], overlay: { kind: 'modal', component: 'No válido!' } });
+  assert.deepEqual(bad.overlay, { kind: 'modal' });
+  const without = parseBlocks(blocks, undefined, { overlay: { kind: 'drawer', component: 'Drawer' } });
+  assert.equal(without.blocks.some((b: { component?: string }) => 'component' in b), false);
+  assert.deepEqual(without.overlay, { kind: 'drawer' });
+});

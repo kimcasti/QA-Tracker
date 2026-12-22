@@ -12,6 +12,8 @@ export interface VersionSummaryInput {
   libraryLabel?: string | null;
   /** Solo si la versión nace de una ampliación: títulos de las pantallas añadidas (las marcadas «Nueva»). */
   addedTitles?: string[];
+  /** Nombres únicos de los componentes de la librería usados en la versión; solo se mencionan si hay `libraryLabel`. */
+  components?: string[];
   /** Zona horaria; por defecto la del navegador. */
   timeZone?: string;
 }
@@ -43,6 +45,16 @@ export function joinScreenNames(titles: string[]): string {
   return `${names.slice(0, -1).join(', ')} ${tr('project.about.sketch.and')} ${names[names.length - 1]}`;
 }
 
+export const SUMMARY_COMPONENTS_MAX = 12;
+
+/** «Componentes: A, B y C.»; con más de 12, los 12 primeros y «… y N más.». Vacío sin componentes. */
+function componentsPhrase(components: string[]): string {
+  const names = components.map(name => name.trim()).filter(Boolean);
+  if (!names.length) return '';
+  if (names.length <= SUMMARY_COMPONENTS_MAX) return tr('project.about.sketch.components_phrase', { names: joinScreenNames(names) });
+  return tr('project.about.sketch.components_more', { names: names.slice(0, SUMMARY_COMPONENTS_MAX).join(', '), count: names.length - SUMMARY_COMPONENTS_MAX });
+}
+
 export function formatCreated(iso: string, timeZone?: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
@@ -63,7 +75,11 @@ export function buildVersionSummary(input: VersionSummaryInput): VersionSummary 
   const created = formatCreated(input.createdAt, input.timeZone);
   const tail: string[] = [];
   if (created) tail.push(tr(addedCount > 0 ? 'project.about.sketch.created' : 'project.about.sketch.generated', { when: created }));
-  if (input.libraryLabel) tail.push(tr('project.about.sketch.uses_library', { name: input.libraryLabel }));
+  if (input.libraryLabel) {
+    tail.push(tr('project.about.sketch.uses_library', { name: input.libraryLabel }));
+    const phrase = componentsPhrase(input.components ?? []);
+    if (phrase) tail.push(phrase);
+  }
   const addedNames = joinScreenNames(input.addedTitles ?? []);
   return {
     lead: tr('project.about.sketch.summary_lead'),

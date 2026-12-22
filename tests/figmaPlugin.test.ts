@@ -1,3 +1,4 @@
+import './support/spanishI18n';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -267,6 +268,85 @@ test('el peor caso de la API (20 pantallas × 14 tablas máximas, textos máximo
   console.log(`peor caso: ${nodes} nodos, ${(text.length / 1048576).toFixed(2)} MB`);
   // Con 20 pantallas el peor caso ocupa ~89 % del límite de 30000 nodos del plugin: cabe, pero sin el margen 1.5 de las 12 pantallas.
   assert.ok(nodes < 30000 / 1.1, `margen de nodos: ${nodes}`);
+  assert.ok(text.length < 12 * 1024 * 1024 / 1.5, `margen de tamaño: ${text.length}`);
+  const { double, result } = await run(text);
+  assert.deepEqual(result, { type: 'result', ok: true, count: 20, warnings: [] });
+  assert.equal(double.created().length, nodes);
+});
+
+test('un boceto anotado con componentes (menú, formulario de dos columnas, tabla, pestañas y botones) pasa el validador real y se crea entero', async () => {
+  const screen = {
+    id: 's1', title: 'Casos', module: 'Pruebas', purpose: 'Revisar', nav: { items: ['Inicio', 'Casos'], active: 1, component: 'Layout.Sider + Menu' },
+    blocks: [
+      { type: 'tabs' as const, items: ['Datos', 'Historial'], active: 0, component: 'Tabs' },
+      { type: 'field' as const, label: 'Nombre', kind: 'text' as const, required: true, component: 'Form.Item + Input' },
+      { type: 'field' as const, label: 'Fecha', kind: 'date' as const, component: 'Form.Item + DatePicker' },
+      { type: 'field' as const, label: 'Activo', kind: 'checkbox' as const, component: 'Checkbox' },
+      { type: 'field' as const, label: 'Opción', kind: 'radio' as const, component: 'Radio' },
+      { type: 'table' as const, columns: ['A', 'B', 'C'], rows: 3, component: 'Table' },
+      { type: 'cards' as const, items: ['Uno', 'Dos'], component: 'Card' },
+      { type: 'buttons' as const, items: [{ label: 'Guardar', primary: true }, { label: 'Cancelar' }], component: 'Button' },
+    ],
+  };
+  for (const annotations of [true, false]) {
+    const payload = buildFigmaPayload([screen], 'Proyecto', { annotations });
+    const nodes = payload.screens.reduce((sum, s) => sum + countNodes(s), 0);
+    const { double, result } = await run(JSON.stringify(payload));
+    assert.deepEqual(result, { type: 'result', ok: true, count: 1, warnings: [] }, `annotations ${annotations}`);
+    assert.equal(double.created().length, nodes);
+    assert.equal(JSON.stringify(payload).includes('[Table]'), annotations);
+  }
+});
+
+test('un boceto con migas, pasos, cifras, paginación y overlay (diálogo y panel lateral) pasa el validador real y se crea entero', async () => {
+  const blocks = [
+    { type: 'breadcrumb' as const, items: ['Inicio', 'Casos', 'Detalle'], component: 'Breadcrumb' },
+    { type: 'steps' as const, items: ['Datos', 'Revisión', 'Listo'], active: 1, component: 'Steps' },
+    { type: 'stats' as const, items: ['Casos', 'Fallos', 'Cobertura', 'Ciclos'], component: 'Statistic' },
+    { type: 'field' as const, label: 'Nombre', kind: 'text' as const, component: 'Input' },
+    { type: 'field' as const, label: 'Fecha', kind: 'date' as const },
+    { type: 'table' as const, columns: ['A', 'B', 'C'], rows: 3, pagination: true as const, component: 'Table' },
+    { type: 'buttons' as const, items: [{ label: 'Guardar', primary: true }, { label: 'Cancelar' }], component: 'Button' },
+  ];
+  const screens = [
+    { id: 's1', title: 'Casos', nav: { items: ['Inicio'], active: 0 }, blocks },
+    { id: 's2', title: 'Nuevo caso', nav: { items: ['Inicio'], active: 0 }, overlay: { kind: 'modal' as const, component: 'Modal' }, blocks },
+    { id: 's3', title: 'Detalle del caso', overlay: { kind: 'drawer' as const, component: 'Drawer' }, blocks },
+  ];
+  for (const annotations of [true, false]) {
+    const payload = buildFigmaPayload(screens, 'Proyecto', { annotations });
+    const nodes = payload.screens.reduce((sum, s) => sum + countNodes(s), 0);
+    const { double, result } = await run(JSON.stringify(payload));
+    assert.deepEqual(result, { type: 'result', ok: true, count: 3, warnings: [] }, `annotations ${annotations}`);
+    assert.equal(double.created().length, nodes);
+    const json = JSON.stringify(payload);
+    assert.equal(json.includes('[Modal]'), annotations);
+    assert.equal(json.includes('[Statistic]'), annotations);
+    assert.equal(json.includes('Paginación'), true);
+    assert.equal(json.includes('#E6E6E6'), true);
+    // El overlay sustituye al menú lateral y el diálogo y el panel lateral se distinguen.
+    assert.equal(JSON.stringify(payload.screens[1]).includes('Barra lateral'), false);
+    assert.equal(JSON.stringify(payload.screens[1]).includes('"Diálogo"'), true);
+    assert.equal(JSON.stringify(payload.screens[2]).includes('Panel lateral'), true);
+    assert.equal(json.includes('"version":1'), true);
+  }
+  // Una versión sin nada de esto genera el mismo payload que antes.
+  const plain = [{ id: 's1', title: 'Casos', nav: { items: ['Inicio'], active: 0 }, blocks: blocks.filter(b => b.type === 'field' || b.type === 'buttons').map(b => ({ ...b, component: undefined })) }];
+  assert.equal(JSON.stringify(buildFigmaPayload(plain as never, 'P')).includes('Paginación'), false);
+});
+
+test('el peor caso con paginación en todas las tablas (20 pantallas × 14 tablas) sigue por debajo del límite de 30000 nodos del plugin', async () => {
+  const words = (n: number) => 'palabra larga '.repeat(20).slice(0, n).trim();
+  const table = { type: 'table' as const, columns: Array.from({ length: 6 }, () => words(24)), rows: 6, pagination: true as const };
+  const screens = Array.from({ length: 20 }, (_, i) => ({
+    id: `s${i}`, title: words(60), module: words(60), purpose: words(200), nav: { items: Array.from({ length: 10 }, () => words(32)), active: 0 },
+    blocks: Array.from({ length: 14 }, () => table),
+  }));
+  const payload = buildFigmaPayload(screens, words(120));
+  const text = JSON.stringify(payload);
+  const nodes = payload.screens.reduce((sum, s) => sum + countNodes(s), 0);
+  console.log(`peor caso con paginación: ${nodes} nodos, ${(text.length / 1048576).toFixed(2)} MB`);
+  assert.ok(nodes < 30000, `límite de nodos: ${nodes}`);
   assert.ok(text.length < 12 * 1024 * 1024 / 1.5, `margen de tamaño: ${text.length}`);
   const { double, result } = await run(text);
   assert.deepEqual(result, { type: 'result', ok: true, count: 20, warnings: [] });

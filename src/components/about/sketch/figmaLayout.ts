@@ -3,7 +3,9 @@
 // en Figma se ajustan solos. El plugin (`figma-plugin/`) valida este mismo contrato antes de crear nada.
 import { tr } from '../../../i18n/format';
 import type { SketchBlock, SketchScreen } from '../../../services/sketchWireframeService';
-import { BLOCK_GAP, FRAME_W, isWide, MIN_FRAME_H, NARROW_W, SIDEBAR_W, SKETCH_INK, STROKE, TOPBAR_H } from './sketchSvg';
+import { BLOCK_GAP, FRAME_W, isWide, MIN_FRAME_H, NARROW_W, SIDEBAR_W, SKETCH_INK, STROKE, TOPBAR_H, type SketchDrawOptions } from './sketchSvg';
+import { blockComponent, componentTag } from './components';
+import { OVERLAY_HEAD_H, OVERLAY_PAD, overlayPanel } from './sketchLayout';
 
 export type FigmaSize = number | 'fill' | 'hug';
 export type FigmaSide = 'top' | 'right' | 'bottom' | 'left';
@@ -20,7 +22,7 @@ export type FigmaIcon = { type: 'svg'; name: string; svg: string; width: number;
 export type FigmaNode = FigmaFrame | FigmaText | FigmaIcon;
 export type FigmaPayload = { kind: 'qa-tracker/figma-wireframes'; version: 1; project: string; screens: FigmaFrame[] };
 
-const { ink: INK, highlight: YELLOW, note: NOTE, paper: PAPER } = SKETCH_INK;
+const { ink: INK, highlight: YELLOW, note: NOTE, paper: PAPER, dim: DIM } = SKETCH_INK;
 const WINDOW_RADIUS = 14;
 const BODY_MIN_H = MIN_FRAME_H - TOPBAR_H;
 const FIELD_GAP = 22;
@@ -77,14 +79,23 @@ const cross = (width: number, height: number) => icon(n('cross'), width, height,
 
 type Field = Extract<SketchBlock, { type: 'field' }>;
 
-function fieldNode(block: Field, maxWidth?: number): FigmaFrame {
+// Anotación del componente de la librería (mismo texto, tamaño y color que en el SVG).
+const TAG_SIZE = 14;
+const NAV_TAG_SIZE = 13;
+const tagText = (component: string, size = TAG_SIZE, width: 'fill' | 'hug' = 'hug') => text(n('component'), componentTag(component), size, NOTE, width);
+
+function fieldNode(block: Field, maxWidth?: number, component?: string): FigmaFrame {
   const name = n('field', { label: block.label });
   const caption = `${block.label}${block.required ? ' *' : ''}`;
   const limit = maxWidth ? { maxWidth: round1(maxWidth) } : {};
   if (block.kind === 'checkbox' || block.kind === 'radio') {
     const mark = frame(block.kind === 'checkbox' ? n('checkbox') : n('option'), 'row', 22, 22, { stroke: line(), ...(block.kind === 'radio' ? { radius: 11 } : {}) });
-    return frame(name, 'row', 'fill', 'hug', { gap: 14, align: 'center', ...limit }, [mark, text(n('label'), caption, 17)]);
+    return frame(name, 'row', 'fill', 'hug', { gap: 14, align: 'center', ...limit }, [mark, text(n('label'), caption, 17), ...(component ? [tagText(component)] : [])]);
   }
+  // Con anotación, la etiqueta pasa a ser una fila [etiqueta (fill), componente (hug)].
+  const heading: FigmaNode = component
+    ? frame(n('label_component'), 'row', 'fill', 'hug', { gap: 12, align: 'center' }, [text(n('label'), caption, 17), tagText(component)])
+    : text(n('label'), caption, 17);
   // Texto, desplegable y fecha: relleno vertical 10 para que las tres cajas midan 44 (el icono de fecha mide 20). Área y archivo conservan 16.
   const base = { padding: [16, 16, 16, 16] as [number, number, number, number], stroke: line(), align: 'center' as const };
   const compact = { ...base, padding: [10, 16, 10, 16] as [number, number, number, number] };
@@ -99,7 +110,7 @@ function fieldNode(block: Field, maxWidth?: number): FigmaFrame {
   } else {
     box = frame(n('text_box'), 'row', 'fill', 'hug', { ...compact, minHeight: 44 }, [scribble(n('sample_text'), 140)]);
   }
-  return frame(name, 'column', 'fill', 'hug', { gap: 6, ...limit }, [text(n('label'), caption, 17), box]);
+  return frame(name, 'column', 'fill', 'hug', { gap: 6, ...limit }, [heading, box]);
 }
 
 function headingNode(textValue: string, contentW: number): FigmaFrame {
@@ -139,7 +150,48 @@ function tableNode(block: Extract<SketchBlock, { type: 'table' }>, contentW: num
     });
     rows.push(frame(n('row', { number: r + 1 }), 'row', 'fill', 'hug', r < block.rows - 1 ? { stroke: line(1.4, ['bottom']) } : {}, cells));
   }
-  return frame(n('table'), 'column', 'fill', 'hug', { stroke: line() }, rows);
+  const table = frame(n('table'), 'column', 'fill', 'hug', { stroke: line() }, rows);
+  // La paginación solo sale con `pagination: true` del contrato (igual que a mano alzada).
+  if (block.pagination !== true) return table;
+  // Pocos nodos a propósito: con 20 pantallas × 14 tablas, cada nodo de más cuenta contra el límite de 30000 del plugin.
+  const current = frame(n('page_first'), 'row', 28, 28, { align: 'center', justify: 'center', stroke: line(1.8) }, [text(n('page_number'), '1', 16, INK, 'hug', 'center')]);
+  const pager = frame(n('pagination'), 'row', 'fill', 'hug', { gap: 8, justify: 'end', align: 'center' },
+    [text(n('previous'), '‹', 16, NOTE, 'hug'), current, text(n('next_pages'), '2    3    ›', 16, NOTE, 'hug')]);
+  return frame(n('table_pagination'), 'column', 'fill', 'hug', { gap: 12 }, [table, pager]);
+}
+
+function breadcrumbNode(items: string[]): FigmaFrame {
+  const parts: FigmaNode[] = [];
+  items.forEach((item, i) => {
+    const last = i === items.length - 1;
+    parts.push(text(n('crumb', { label: item }), item, 16, last ? INK : NOTE, 'hug'));
+    if (!last) parts.push(text(n('separator'), '/', 16, NOTE, 'hug'));
+  });
+  return frame(n('breadcrumb'), 'row', 'fill', 'hug', { wrap: true, gap: 12, crossGap: 6, align: 'center' }, parts);
+}
+
+function stepsNode(items: string[], active: number): FigmaFrame {
+  const parts: FigmaNode[] = [];
+  items.forEach((item, i) => {
+    const on = i === active;
+    const circle = frame(n('circle'), 'row', 28, 28, { align: 'center', justify: 'center', radius: 14, stroke: line(1.8), ...(on ? { fill: YELLOW } : {}) },
+      [text(n('step_number'), String(i + 1), 15, INK, 'hug', 'center')]);
+    parts.push(frame(n('step', { label: item }), 'column', 'hug', 'hug', { gap: 6, align: 'center' }, [circle, text(n('step_text'), item, 15, INK, 'hug', 'center')]));
+    // La línea que une los pasos: un marco que ocupa el hueco y lleva el trazo en su borde inferior, a la altura del centro del círculo.
+    if (i < items.length - 1) parts.push(frame(n('step_link'), 'row', 'fill', 14, { stroke: line(1.8, ['bottom']) }));
+  });
+  return frame(n('steps'), 'row', 'fill', 'hug', { gap: 8, align: 'start' }, parts);
+}
+
+function statsNode(items: string[], contentW: number): FigmaFrame {
+  const gap = 20;
+  const perRow = Math.max(1, Math.min(items.length, Math.floor((contentW + gap) / (160 + gap))));
+  const cardW = Math.floor(((contentW - gap * (perRow - 1)) / perRow) * 10) / 10;
+  const cards = items.map(item => frame(n('stat', { label: item }), 'column', cardW, 'hug', { padding: [14, 14, 18, 14], gap: 12, stroke: line() }, [
+    text(n('stat_label'), item, 15, NOTE),
+    scribble(n('stat_sample'), Math.min(cardW * 0.5, 120), 28, INK, 5),
+  ]));
+  return frame(n('stats'), 'row', 'fill', 'hug', { wrap: true, gap, crossGap: gap }, cards);
 }
 
 function listNode(items: string[]): FigmaFrame {
@@ -182,11 +234,11 @@ function noteNode(content: string): FigmaFrame {
   return frame(n('note'), 'row', 'fill', 'hug', { padding: [4, 0, 4, 0], gap: 12, align: 'start' }, [noteArrow(), text(n('note_text'), content, 16, NOTE)]);
 }
 
-function blockNode(block: SketchBlock, contentW: number): FigmaFrame {
+function blockNode(block: SketchBlock, contentW: number, component?: string): FigmaFrame {
   switch (block.type) {
     case 'heading': return headingNode(block.text, contentW);
     case 'text': return textNode(block.lines, contentW);
-    case 'field': return fieldNode(block);
+    case 'field': return fieldNode(block, undefined, component);
     case 'buttons': return buttonsNode(block.items);
     case 'table': return tableNode(block, contentW);
     case 'list': return listNode(block.items);
@@ -195,12 +247,16 @@ function blockNode(block: SketchBlock, contentW: number): FigmaFrame {
     case 'search': return searchNode(block.placeholder);
     case 'alert': return alertNode(block.text);
     case 'note': return noteNode(block.text);
+    case 'breadcrumb': return breadcrumbNode(block.items);
+    case 'steps': return stepsNode(block.items, block.active);
+    case 'stats': return statsNode(block.items, contentW);
   }
 }
 
 // ---------- Pantalla ----------
 
-function contentNodes(blocks: SketchBlock[], contentW: number): FigmaNode[] {
+function contentNodes(blocks: SketchBlock[], contentW: number, annotate: boolean): FigmaNode[] {
+  const componentOf = (block: SketchBlock) => (annotate ? blockComponent(block) : undefined);
   const twoColumns = contentW >= 600;
   const colW = (contentW - COLUMN_GAP) / 2;
   const out: FigmaNode[] = [];
@@ -213,31 +269,57 @@ function contentNodes(blocks: SketchBlock[], contentW: number): FigmaNode[] {
       const next = blocks[i + 1];
       const pair = next && next.type === 'field' && !isWide(next) ? next : null;
       out.push(pair
-        ? frame(n('field_row'), 'row', 'fill', 'hug', { gap: COLUMN_GAP, align: 'start' }, [fieldNode(block), fieldNode(pair)])
-        : fieldNode(block, colW));
+        ? frame(n('field_row'), 'row', 'fill', 'hug', { gap: COLUMN_GAP, align: 'start' }, [fieldNode(block, undefined, componentOf(block)), fieldNode(pair, undefined, componentOf(pair))])
+        : fieldNode(block, colW, componentOf(block)));
       i += pair ? 2 : 1;
       continue;
     }
-    const node = blockNode(block, contentW);
+    const component = componentOf(block);
+    const node = blockNode(block, contentW, component);
     // El hueco tras un campo es de 22 y tras el resto de 28: la columna usa 22 y el resto añade los 6 de diferencia.
-    out.push(block.type === 'field' || last ? node : frame(n('block', { name: node.name }), 'column', 'fill', 'hug', { padding: [0, 0, BLOCK_GAP - FIELD_GAP, 0] }, [node]));
+    const spacing = BLOCK_GAP - FIELD_GAP;
+    if (block.type === 'field') out.push(node);
+    else if (component) {
+      // Un solo marco hace de envoltorio del hueco y de la anotación (componente encima, hueco 4), sin añadir un nivel más.
+      out.push(frame(`${node.name} · ${component}`, 'column', 'fill', 'hug', { gap: 4, ...(last ? {} : { padding: [0, 0, spacing, 0] as [number, number, number, number] }) }, [tagText(component, TAG_SIZE, 'fill'), node]));
+    } else out.push(last ? node : frame(n('block', { name: node.name }), 'column', 'fill', 'hug', { padding: [0, 0, spacing, 0] }, [node]));
     i += 1;
   }
   return out;
 }
 
-function sidebarNode(nav: NonNullable<SketchScreen['nav']>): FigmaFrame {
+function sidebarNode(nav: NonNullable<SketchScreen['nav']>, component?: string): FigmaFrame {
   const items = nav.items.map((item, k) => frame(n('menu', { label: item }), 'row', 'fill', 'hug', {
     minHeight: 42, padding: [0, 16, 0, 16], align: 'center', ...(k === nav.active ? { fill: YELLOW, stroke: line() } : {}),
   }, [text(n('label'), item, 18)]));
-  return frame(n('sidebar'), 'column', SIDEBAR_W, 'hug', { padding: [28, 16, 28, 16], gap: 12 }, items);
+  return frame(n('sidebar'), 'column', SIDEBAR_W, 'hug', { padding: [28, 16, 28, 16], gap: 12 }, component ? [tagText(component, NAV_TAG_SIZE, 'fill'), ...items] : items);
 }
 
-function screenNode(screen: SketchScreen): FigmaFrame {
+/** Pantalla con diálogo o panel lateral: un cuerpo atenuado que contiene el marco del panel. */
+function overlayBody(screen: SketchScreen, overlay: NonNullable<SketchScreen['overlay']>, annotate: boolean): FigmaFrame {
+  const { w } = overlayPanel(overlay.kind);
+  const modal = overlay.kind === 'modal';
+  const close = icon(n('icon_close'), 14, 14, '<path d="M1 1L13 13M13 1L1 13"/>');
+  const component = annotate ? overlay.component : undefined;
+  const head = frame(n('panel_header'), 'row', 'fill', OVERLAY_HEAD_H, { padding: [0, OVERLAY_PAD, 0, OVERLAY_PAD], gap: 16, align: 'center', stroke: line(1.4, ['bottom']) },
+    [text(n('panel_title'), screen.title, 20), ...(component ? [tagText(component)] : []), close]);
+  const content = frame(n('content'), 'column', 'fill', 'hug', { padding: [OVERLAY_PAD, OVERLAY_PAD, OVERLAY_PAD, OVERLAY_PAD], gap: FIELD_GAP }, contentNodes(screen.blocks, w - OVERLAY_PAD * 2, annotate));
+  const panel = frame(modal ? n('dialog') : n('side_panel'), 'column', w, 'hug', {
+    fill: PAPER, stroke: line(), radius: 12, ...(modal ? {} : { minHeight: BODY_MIN_H }),
+  }, [head, content]);
+  // Diálogo: centrado y a 56 px de la barra (y 56 de margen abajo). Panel lateral: al final de la fila y a toda la altura.
+  return frame(n('body'), 'row', 'fill', 'hug', modal
+    ? { minHeight: BODY_MIN_H, padding: [56, 0, 56, 0], fill: DIM, justify: 'center', align: 'start' }
+    : { minHeight: BODY_MIN_H, fill: DIM, justify: 'end', align: 'start' }, [panel]);
+}
+
+function screenNode(screen: SketchScreen, options: SketchDrawOptions): FigmaFrame {
+  const annotate = options.annotations !== false;
+  if (screen.overlay) return pageFrame(screen, overlayBody(screen, screen.overlay, annotate));
   const narrow = !screen.nav && screen.blocks.length <= 7;
   const left = (screen.nav ? SIDEBAR_W : 0) + 40;
   const contentW = narrow ? NARROW_W : FRAME_W - left - 40;
-  const children = contentNodes(screen.blocks, contentW);
+  const children = contentNodes(screen.blocks, contentW, annotate);
 
   // La barra lateral llega al fondo sin hijos `fill` en altura: el cuerpo y el contenido son `hug` con alto mínimo,
   // y el filete que separa el menú es el borde izquierdo del contenido, que siempre mide lo mismo que el cuerpo.
@@ -249,9 +331,13 @@ function screenNode(screen: SketchScreen): FigmaFrame {
     const content = frame(n('content'), 'column', 'fill', 'hug', {
       minHeight: BODY_MIN_H, padding: [36, 40, 48, 40], gap: FIELD_GAP, ...(screen.nav ? { stroke: line(STROKE, ['left']) } : {}),
     }, children);
-    body = frame(n('body'), 'row', 'fill', 'hug', { minHeight: BODY_MIN_H, align: 'start' }, screen.nav ? [sidebarNode(screen.nav), content] : [content]);
+    body = frame(n('body'), 'row', 'fill', 'hug', { minHeight: BODY_MIN_H, align: 'start' }, screen.nav ? [sidebarNode(screen.nav, annotate ? screen.nav.component : undefined), content] : [content]);
   }
 
+  return pageFrame(screen, body);
+}
+
+function pageFrame(screen: SketchScreen, body: FigmaFrame): FigmaFrame {
   const bar = frame(n('browser_bar'), 'row', 'fill', TOPBAR_H, { padding: [0, 40, 0, 23], gap: 37, align: 'center', stroke: line(STROKE, ['bottom']) }, [
     frame(n('controls'), 'row', 'hug', 'hug', { gap: 14, align: 'center' },
       [n('control_close'), n('control_minimize'), n('control_maximize')].map(name => frame(name, 'row', 14, 14, { radius: 7, stroke: line(1.8) }))),
@@ -267,6 +353,6 @@ function screenNode(screen: SketchScreen): FigmaFrame {
   ]);
 }
 
-export function buildFigmaPayload(screens: SketchScreen[], projectName: string): FigmaPayload {
-  return { kind: 'qa-tracker/figma-wireframes', version: 1, project: projectName.replace(/\s+/g, ' ').trim().slice(0, 120), screens: screens.map(screenNode) };
+export function buildFigmaPayload(screens: SketchScreen[], projectName: string, options: SketchDrawOptions = {}): FigmaPayload {
+  return { kind: 'qa-tracker/figma-wireframes', version: 1, project: projectName.replace(/\s+/g, ' ').trim().slice(0, 120), screens: screens.map(screen => screenNode(screen, options)) };
 }

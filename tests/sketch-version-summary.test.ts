@@ -77,3 +77,40 @@ test('ayuda de bocetos: desplegada por defecto, recuerda el plegado y tolera fal
     if (original) Object.defineProperty(globalThis, 'localStorage', original); else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 });
+
+test('resumen: con librería añade «Componentes: A, B y C.» tras «Usa la librería…»', () => {
+  const text = summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'Ant Design 6.6.5', components: ['Table', 'Button', 'Form.Item'] }));
+  assert.equal(text, 'Esta versión tiene 1 pantalla: A. Se generó el 18/12/2026 a las 13:15. Usa la librería Ant Design 6.6.5. Componentes: Table, Button y Form.Item.');
+  assert.ok(summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'MUI', components: ['Table'] })).endsWith('Usa la librería MUI. Componentes: Table.'));
+});
+
+test('resumen: con más de 12 componentes muestra 12 y «y N más»', () => {
+  const components = Array.from({ length: 17 }, (_, i) => `C${i + 1}`);
+  const text = summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'Ant Design', components }));
+  assert.ok(text.endsWith('Componentes: C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 y 5 más.'), text);
+  assert.equal(text.includes('C13'), false);
+  // Con exactamente 12 se listan todos, sin «más».
+  const twelve = summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'Ant Design', components: components.slice(0, 12) }));
+  assert.ok(twelve.endsWith('C11 y C12.'), twelve);
+});
+
+test('resumen: sin componentes (o sin librería) queda como siempre', () => {
+  const plain = summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'Ant Design' }));
+  assert.equal(plain, 'Esta versión tiene 1 pantalla: A. Se generó el 18/12/2026 a las 13:15. Usa la librería Ant Design.');
+  assert.equal(summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], libraryLabel: 'Ant Design', components: [] })), plain);
+  assert.equal(summaryText(buildVersionSummary({ ...base, screenTitles: ['A'], components: ['Table'] })), 'Esta versión tiene 1 pantalla: A. Se generó el 18/12/2026 a las 13:15.');
+});
+
+test('la frase de componentes sale del idioma activo', async () => {
+  const { setTestLanguage } = await import('./support/useLocale');
+  const input = { ...base, screenTitles: ['A'], libraryLabel: 'Ant Design', components: ['Table', 'Form'] };
+  try {
+    assert.ok(summaryText(buildVersionSummary(input)).includes('Componentes: Table y Form.'));
+    setTestLanguage('en');
+    assert.ok(summaryText(buildVersionSummary(input)).includes('Components: Table and Form.'));
+    const many = summaryText(buildVersionSummary({ ...input, components: Array.from({ length: 14 }, (_, i) => `C${i}`) }));
+    assert.ok(many.includes('and 2 more.'));
+  } finally {
+    setTestLanguage('es');
+  }
+});

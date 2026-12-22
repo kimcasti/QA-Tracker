@@ -1,7 +1,7 @@
 import '@fontsource/patrick-hand/400.css';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Collapse, Empty, Input, Modal, Popconfirm, Skeleton, Tag, Typography } from 'antd';
-import { CopyOutlined, DownloadOutlined, FilePdfOutlined, FileZipOutlined, LayoutOutlined, PlusOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Collapse, Dropdown, Empty, Input, Modal, Popconfirm, Segmented, Skeleton, Switch, Tag, Typography, type MenuProps } from 'antd';
+import { CopyOutlined, DownloadOutlined, DownOutlined, ExportOutlined, FilePdfOutlined, FileZipOutlined, LayoutOutlined, PlusOutlined, ReloadOutlined, RobotOutlined } from '@ant-design/icons';
 import { saveAs } from 'file-saver';
 import { Trans, useTranslation } from 'react-i18next';
 import { localeFor, tr } from '../../i18n/format';
@@ -17,7 +17,9 @@ import { readSketchHelpOpen, writeSketchHelpOpen } from './sketch/helpStorage';
 import { buildVersionSummary, clip, SUMMARY_REQUEST_MAX } from './sketch/versionSummary';
 import { SectionToggleButton } from './SectionToggleButton';
 import { buildFigmaPayload } from './sketch/figmaLayout';
-import { buildBoardSvg, buildScreenSvg, serializeSvg, type SvgNode } from './sketch/sketchSvg';
+import { hasComponents, screenComponents, versionComponents } from './sketch/components';
+import { buildBoardSvg, buildScreenSvg, serializeSvg, type SketchDrawOptions, type SvgNode } from './sketch/sketchSvg';
+import { DEFAULT_SKETCH_VIEW, versionDrawOptions, type SketchStyleChoice, type SketchView } from './sketch/drawOptions';
 
 type Props = {
   projectId: string; projectName: string; hasBrief: boolean; canGenerate: boolean;
@@ -55,73 +57,100 @@ function expandRequestError(text: string): string {
 
 const formatDate = (iso: string) => new Date(iso).toLocaleString(localeFor('es'));
 
-// Descargar todo / Copiar para Figma (SVG) / Copiar con Auto Layout (JSON para el plugin local de Figma).
+// Menú «Exportar»: Descargar todo (SVG) / Copiar para Figma (SVG) / Copiar con Auto Layout (JSON para el plugin local de Figma).
 // Solo hay un aviso a la vez: el de la última copia sustituye al de la anterior.
-function useVersionActions(screens: SketchScreen[], projectName: string, tour?: string) {
+// `drawOptions` (anotaciones y estilo del dibujo) gobierna todas las salidas: descarga y copias a Figma.
+type ExportKey = 'download' | 'svg' | 'layout';
+
+const exportItem = (key: ExportKey, icon: React.ReactNode, title: string, description: string): NonNullable<MenuProps['items']>[number] => ({
+  key, icon,
+  // Cada opción mide al menos 44 px y puede partir el texto en varias líneas en pantallas estrechas.
+  style: { minHeight: 44, height: 'auto', lineHeight: 1.35, paddingBlock: 8, whiteSpace: 'normal' },
+  label: <span className="block">
+    <span className="block font-medium text-qa-text">{title}</span>
+    <span className="block text-sm text-qa-secondary">{description}</span>
+  </span>,
+});
+
+function useVersionActions(screens: SketchScreen[], projectName: string, drawOptions: SketchDrawOptions, tour?: string) {
   const { t } = useTranslation();
   const [copy, setCopy] = useState<{ kind: 'svg' | 'layout'; ok: boolean } | null>(null);
-  const noteId = useId();
   const [helpOpen, setHelpOpen] = useState(readSketchHelpOpen);
-  const downloadAll = () => downloadSvg(buildBoardSvg(screens), t('project.about.sketch.file_all', { name: slugify(projectName, tr('project.about.sketch.file_project_fallback')) }));
+  const downloadAll = () => downloadSvg(buildBoardSvg(screens, drawOptions), t('project.about.sketch.file_all', { name: slugify(projectName, tr('project.about.sketch.file_project_fallback')) }));
   const copyAs = async (kind: 'svg' | 'layout') => {
     setCopy(null);
-    const text = kind === 'svg' ? serializeSvg(buildBoardSvg(screens)) : JSON.stringify(buildFigmaPayload(screens, projectName));
+    const text = kind === 'svg' ? serializeSvg(buildBoardSvg(screens, drawOptions)) : JSON.stringify(buildFigmaPayload(screens, projectName, drawOptions));
     const ok = await copySvgText(text);
     setCopy({ kind, ok });
   };
-  const buttons = <div className="flex flex-wrap items-center gap-3" {...(tour ? { 'data-tour': tour } : {})}>
-    <Button className="!min-h-11" icon={<DownloadOutlined />} onClick={downloadAll}>{t('project.about.sketch.download_all')}</Button>
-    <Button className="!min-h-11" icon={<CopyOutlined />} onClick={() => void copyAs('svg')}>{t('project.about.sketch.copy_figma')}</Button>
-    <Button className="!min-h-11" icon={<LayoutOutlined />} aria-describedby={noteId} onClick={() => void copyAs('layout')}>{t('project.about.sketch.copy_layout')}</Button>
-  </div>;
-  // La nota va en `feedback`, que cada sitio pinta una sola vez justo debajo de la fila de botones.
+  const onExport: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'download') downloadAll();
+    else if (key === 'svg' || key === 'layout') void copyAs(key);
+  };
+  const exportItems: MenuProps['items'] = [
+    exportItem('download', <DownloadOutlined />, t('project.about.sketch.download_all'), t('project.about.sketch.export_download_desc')),
+    exportItem('svg', <CopyOutlined />, t('project.about.sketch.copy_figma'), t('project.about.sketch.export_copy_desc')),
+    exportItem('layout', <LayoutOutlined />, t('project.about.sketch.copy_layout'), t('project.about.sketch.export_layout_desc')),
+  ];
+  const exportButton = <Dropdown trigger={['click']} menu={{ items: exportItems, onClick: onExport, style: { maxWidth: 'min(380px, calc(100vw - 32px))' } }}>
+    <Button className="!min-h-11" icon={<ExportOutlined />} {...(tour ? { 'data-tour': tour } : {})}>{t('project.about.sketch.export')} <DownOutlined aria-hidden /></Button>
+  </Dropdown>;
+  // El aviso de la última copia va en `feedback`, que cada sitio pinta una sola vez justo debajo de la fila de acciones.
   const linkClass = 'inline-flex min-h-11 items-center gap-1.5 rounded text-qa-primary underline underline-offset-2 hover:text-qa-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-primary';
   const feedback = <>
-    {tour
-      ? <>
-        {/* Siempre en el DOM (aunque la ayuda esté plegada) para que aria-describedby del botón no se quede sin destino. */}
-        <span id={noteId} className="sr-only">{t('project.about.sketch.layout_requires_plugin')}</span>
-        <Collapse size="small" className="!mb-3" styles={{ header: { minHeight: 44, alignItems: 'center' } }} activeKey={helpOpen ? ['help'] : []}
-          onChange={keys => { const next = keys.length > 0; setHelpOpen(next); writeSketchHelpOpen(next); }}
-          items={[{
-            key: 'help',
-            label: <span className="font-medium">{t('project.about.sketch.help_title')}</span>,
-            children: <div className="text-sm text-qa-secondary">
-              <p className="m-0">{t('project.about.sketch.help_intro')}</p>
-              <p className="m-0 mt-3 font-semibold text-qa-text">{t('project.about.sketch.help_to_figma')}</p>
-              <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-5">
-                <li><Trans i18nKey="project.about.sketch.help_download" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
-                <li><Trans i18nKey="project.about.sketch.help_copy" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
-                <li><Trans i18nKey="project.about.sketch.help_layout" components={{ strong: <strong className="font-medium text-qa-text" /> }} />
-                  <span className="flex flex-wrap items-center gap-x-4">
-                    <a className={linkClass} href="/guias/instalar-plugin-figma.pdf" download><FilePdfOutlined aria-hidden />{t('project.about.sketch.install_guide')}</a>
-                    <a className={linkClass} href="/guias/qa-tracker-bocetos-plugin.zip" download><FileZipOutlined aria-hidden />{t('project.about.sketch.download_plugin')}</a>
-                  </span>
-                </li>
-              </ul>
-            </div>,
-          }]} />
-      </>
-      : <Typography.Paragraph id={noteId} className="text-qa-secondary !mb-3 text-sm">{t('project.about.sketch.layout_requires_plugin')}</Typography.Paragraph>}
+    {tour && <Collapse size="small" className="!mb-3" styles={{ header: { minHeight: 44, alignItems: 'center' } }} activeKey={helpOpen ? ['help'] : []}
+      onChange={keys => { const next = keys.length > 0; setHelpOpen(next); writeSketchHelpOpen(next); }}
+      items={[{
+        key: 'help',
+        label: <span className="font-medium">{t('project.about.sketch.help_title')}</span>,
+        children: <div className="text-sm text-qa-secondary">
+          <p className="m-0">{t('project.about.sketch.help_intro')}</p>
+          <p className="m-0 mt-3 font-semibold text-qa-text">{t('project.about.sketch.help_view_title')}</p>
+          <p className="m-0 mt-1">{t('project.about.sketch.help_view')}</p>
+          <p className="m-0 mt-3 font-semibold text-qa-text">{t('project.about.sketch.help_to_figma')}</p>
+          <p className="m-0 mt-1">{t('project.about.sketch.help_export_menu')}</p>
+          <ul className="m-0 mt-1 flex list-disc flex-col gap-1 pl-5">
+            <li><Trans i18nKey="project.about.sketch.help_download" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
+            <li><Trans i18nKey="project.about.sketch.help_copy" components={{ strong: <strong className="font-medium text-qa-text" /> }} /></li>
+            <li><Trans i18nKey="project.about.sketch.help_layout" components={{ strong: <strong className="font-medium text-qa-text" /> }} />
+              <span className="flex flex-wrap items-center gap-x-4">
+                <a className={linkClass} href="/guias/instalar-plugin-figma.pdf" download><FilePdfOutlined aria-hidden />{t('project.about.sketch.install_guide')}</a>
+                <a className={linkClass} href="/guias/qa-tracker-bocetos-plugin.zip" download><FileZipOutlined aria-hidden />{t('project.about.sketch.download_plugin')}</a>
+              </span>
+            </li>
+          </ul>
+        </div>,
+      }]} />}
     {copy?.ok && copy.kind === 'svg' && <Typography.Paragraph role="status" className="text-qa-secondary">{t('project.about.sketch.copied_svg')}</Typography.Paragraph>}
     {copy?.ok && copy.kind === 'layout' && <Typography.Paragraph role="status" className="text-qa-secondary">{t('project.about.sketch.copied_layout')}</Typography.Paragraph>}
     {copy && !copy.ok && copy.kind === 'svg' && <Alert className="mb-3" type="warning" showIcon title={t('project.about.sketch.copy_failed_svg')} />}
     {copy && !copy.ok && copy.kind === 'layout' && <Alert className="mb-3" type="warning" showIcon title={t('project.about.sketch.copy_failed_layout')} />}
   </>;
-  return { buttons, feedback };
+  return { exportButton, feedback };
 }
 
-function VersionGallery({ version, projectName, onOpen, showActions = false, onDelete }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean; onDelete?: (version: SketchVersion) => Promise<void> }) {
+/** Línea de texto seleccionable bajo el boceto con los componentes de esa pantalla. */
+function ScreenComponents({ screen }: { screen: SketchScreen }) {
+  const { t } = useTranslation();
+  const names = screenComponents(screen);
+  if (!names.length) return null;
+  return <p className="text-qa-secondary m-0 mt-2 text-sm [overflow-wrap:anywhere]">{t('project.about.sketch.components_line', { names: names.join(', ') })}</p>;
+}
+
+function VersionGallery({ version, projectName, onOpen, showActions = false, onDelete, view }: { version: SketchVersion; projectName: string; onOpen: (node: SvgNode, title: string) => void; showActions?: boolean; onDelete?: (version: SketchVersion) => Promise<void>; view: SketchView }) {
   const { t } = useTranslation();
   const { screens, expansion } = version.spec;
   const firstNew = expansion ? screens.length - expansion.addedScreens : screens.length;
-  const nodes = useMemo(() => screens.map((screen: SketchScreen, index) => buildScreenSvg(screen, index)), [screens]);
-  const actions = useVersionActions(screens, projectName);
+  const drawOptions = useMemo(() => versionDrawOptions(version, view), [version, view]);
+  const nodes = useMemo(() => screens.map((screen: SketchScreen, index) => buildScreenSvg(screen, index, drawOptions)), [screens, drawOptions]);
+  const actions = useVersionActions(screens, projectName, drawOptions);
+  const versionNames = useMemo(() => versionComponents(screens), [screens]);
   const summary = useMemo(() => buildVersionSummary({
     screenTitles: screens.map(screen => screen.title), createdAt: version.createdAt,
     libraryLabel: version.designSystem ? designSystemLabel(version.designSystem) : undefined,
     addedTitles: expansion ? screens.slice(firstNew).map(screen => screen.title) : undefined,
-  }), [screens, version.createdAt, version.designSystem, expansion, firstNew]);
+    components: versionNames,
+  }), [screens, version.createdAt, version.designSystem, expansion, firstNew, versionNames]);
   return <div>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -132,7 +161,7 @@ function VersionGallery({ version, projectName, onOpen, showActions = false, onD
         {version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]">{designSystemLabel(version.designSystem)}</Tag>}
       </div>
       {(showActions || onDelete) && <div className="flex flex-wrap items-center gap-3">
-        {showActions && actions.buttons}
+        {showActions && actions.exportButton}
         {onDelete && <ConfirmDeleteButton variant="text" label={t('project.about.wireframes.delete_version')}
           title={t('project.about.wireframes.delete_version_confirm')}
           content={<>
@@ -146,13 +175,14 @@ function VersionGallery({ version, projectName, onOpen, showActions = false, onD
     {showActions && actions.feedback}
     <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 xl:grid-cols-2">
       {screens.map((screen: SketchScreen, index) => <li key={screen.id} className="min-w-0">
-        <Card className="qa-wireframe-design-card" size="small" title={<span className="whitespace-normal break-words">{screen.title}{index >= firstNew && <Tag color="blue" className="!ml-2">{t('project.about.sketch.new_tag')}</Tag>}</span>}
+        <Card className="qa-wireframe-design-card" size="small" title={<span className="whitespace-normal break-words">{screen.title}{index >= firstNew && <Tag color="blue" className="!ml-2">{t('project.about.sketch.new_tag')}</Tag>}{screen.overlay && <Tag className="!ml-2">{screen.overlay.kind === 'modal' ? t('project.about.sketch.tag_dialog') : t('project.about.sketch.tag_side_panel')}</Tag>}</span>}
           extra={<Button className="!min-h-11" size="small" icon={<DownloadOutlined />}
             onClick={() => downloadSvg(nodes[index], t('project.about.sketch.file_screen', { number: String(index + 1).padStart(2, '0'), name: slugify(screen.title, tr('project.about.sketch.file_screen_fallback')) }))}>{t('project.about.sketch.download_svg')}</Button>}>
           <button type="button" aria-label={t('project.about.sketch.enlarge', { title: screen.title })} onClick={() => onOpen(nodes[index], screen.title)}
             className="block w-full cursor-zoom-in rounded border border-qa-border bg-white p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-primary">
             <SketchSvgView node={nodes[index]} label={t('project.about.sketch.screen_sketch', { title: screen.title })} />
           </button>
+          {view.showComponents && <ScreenComponents screen={screen} />}
         </Card>
       </li>)}
     </ol>
@@ -174,6 +204,13 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
   const [error, setError] = useState('');
   const [needsRetry, setNeedsRetry] = useState(false);
   const [preview, setPreview] = useState<{ node: SvgNode; title: string } | null>(null);
+  // Una sola vista para toda la sección (barra «Vista»): gobierna el dibujo y las exportaciones de todas las versiones.
+  const [showComponents, setShowComponents] = useState(DEFAULT_SKETCH_VIEW.showComponents);
+  const [sketchStyle, setSketchStyle] = useState<SketchStyleChoice>(DEFAULT_SKETCH_VIEW.sketchStyle);
+  const view = useMemo<SketchView>(() => ({ showComponents, sketchStyle }), [showComponents, sketchStyle]);
+  const viewId = useId();
+  const styleLabelId = useId();
+  const switchId = useId();
   const alive = useRef(true);
   const gate = useRef(false);
   // Se conserva tras un fallo SIN respuesta del servidor: el reintento repite el mismo requestId.
@@ -290,7 +327,11 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
   const older = versions?.slice(1) ?? [];
   const noBrief = !hasBrief && !latest;
   const disabled = loading || busy || noBrief;
-  const latestActions = useVersionActions(latest?.spec.screens ?? [], projectName, 'sketch-export');
+  const latestDrawOptions = latest ? versionDrawOptions(latest, view) : { annotations: showComponents };
+  const latestActions = useVersionActions(latest?.spec.screens ?? [], projectName, latestDrawOptions, 'sketch-export');
+  // La barra «Vista» solo pinta lo que aplica a alguna versión cargada.
+  const showStyleChoice = Boolean(versions?.some(version => version.designSystem));
+  const showComponentsChoice = Boolean(versions?.some(version => hasComponents(version.spec.screens)));
   const atMaxScreens = (latest?.spec.screens.length ?? 0) >= MAX_SCREENS;
   const expandBlocked = disabled || atMaxScreens;
   const expandValidation = expandTouched ? expandRequestError(expandText) : '';
@@ -312,7 +353,7 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
         {canGenerate && (latest ? <Popconfirm title={t('project.about.sketch.confirm_new_version')} okText={t('project.about.sketch.regenerate_ok')} cancelText={t('common.cancel')} onConfirm={() => void generate()} disabled={disabled}>{generateButton}</Popconfirm> : generateButton)}
         {canGenerate && noBrief && <span className="text-sm text-qa-secondary">{briefHint ?? t('project.about.wireframes.brief_needed')}</span>}
         {canGenerate && latest && <Button className="!min-h-11" data-tour="sketch-expand" icon={<PlusOutlined />} disabled={expandBlocked} onClick={() => openExpand()}>{t('project.about.sketch.add_screens')}</Button>}
-        {latest && latestActions.buttons}
+        {latest && latestActions.exportButton}
       </div>}
     </div>
     <div id={bodyId} hidden={!open} className="mt-3">
@@ -326,6 +367,25 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
         <Button className="!min-h-11" size="small" icon={<RobotOutlined />} loading={busy} disabled={disabled}>{t('project.about.sketch.regenerate')}</Button>
       </Popconfirm>} />}
 
+    {(showStyleChoice || showComponentsChoice) && <div role="group" aria-labelledby={viewId} data-testid="sketch-view-bar"
+      className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded border border-qa-border bg-qa-bg px-3 py-1">
+      <span id={viewId} className="text-sm font-semibold text-qa-text">{t('project.about.sketch.view')}</span>
+      {showStyleChoice && <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto">
+        <span id={styleLabelId} className="text-sm text-qa-text">{t('project.about.sketch.view_style')}</span>
+        <div className="max-w-full">
+          <Segmented aria-labelledby={styleLabelId} value={sketchStyle} onChange={value => setSketchStyle(value as SketchStyleChoice)}
+            options={[
+              { value: 'library', label: <span className="inline-flex min-h-11 items-center justify-center whitespace-nowrap px-1">{t('project.about.sketch.style_library')}</span> },
+              { value: 'sketch', label: <span className="inline-flex min-h-11 items-center justify-center whitespace-nowrap px-1">{t('project.about.sketch.style_sketch')}</span> },
+            ]} />
+        </div>
+      </div>}
+      {showComponentsChoice && <label htmlFor={switchId} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-qa-text">
+        <Switch id={switchId} checked={showComponents} onChange={setShowComponents} />
+        {t('project.about.sketch.show_components')}
+      </label>}
+    </div>}
+
     {busy && !expanding && <AiGeneratingBugito mode="sketch-generate" size={120} className="mb-3" />}
     {error && <Alert className="mb-3" type="warning" showIcon title={error}
       action={needsRetry && <Button className="!min-h-11" size="small" disabled={busy} onClick={() => void generate()}>{t('project.about.retry')}</Button>} />}
@@ -335,14 +395,14 @@ function ProjectSketchWireframesContent({ projectId, projectName, hasBrief, canG
     {!versions ? (loading ? <Skeleton active title={false} paragraph={{ rows: 2 }} /> : null)
       : !latest ? (busy ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('project.about.sketch.empty')} />)
       : <>
-        <VersionGallery key={latest.id} version={latest} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />
+        <VersionGallery key={latest.id} version={latest} projectName={projectName} view={view} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />
         {older.length > 0 && <Collapse className="mt-4" items={[{
           key: 'history',
           label: t('project.about.sketch.previous_versions', { count: older.length }),
           children: <Collapse accordion items={older.map(version => ({
             key: version.id,
             label: version.designSystem ? `${formatDate(version.createdAt)} · ${designSystemLabel(version.designSystem)}` : formatDate(version.createdAt),
-            children: <VersionGallery showActions version={version} projectName={projectName} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />,
+            children: <VersionGallery showActions version={version} projectName={projectName} view={view} onDelete={deleteVersion} onOpen={(node, title) => setPreview({ node, title })} />,
           }))} />,
         }]} />}
       </>}

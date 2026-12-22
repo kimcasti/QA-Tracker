@@ -132,3 +132,15 @@ test('lo visible se traduce al pintar y lo guardado no cambia', async () => {
     setTestLanguage('es');
   }
 });
+
+test('una versión guardada con punto final se normaliza: «6.6.5.» = «6.6.5»', () => {
+  const dotted = parseDesignSystem({ library: 'antd', version: '6.6.5.' });
+  assert.deepEqual(dotted, { library: 'antd', version: '6.6.5', customLibrary: null });
+  assert.equal(designSystemLabel(dotted), 'Ant Design 6.6.5');
+  assert.equal(designSystemLabel(parseDesignSystem({ library: 'antd', version: '5.x. ' })), 'Ant Design 5.x');
+  assert.equal(sameDesignSystem({ library: 'antd', version: '6.6.5.', customLibrary: null }, { library: 'antd', version: '6.6.5', customLibrary: null }), true);
+  assert.deepEqual(designSystemFromDraft({ library: 'antd', version: ' 6.6.5.. ', customLibrary: '' }), { library: 'antd', version: '6.6.5', customLibrary: null });
+  // Si solo quedan puntos y espacios, no hay versión.
+  assert.deepEqual(designSystemFromDraft({ library: 'mui', version: ' .. ', customLibrary: '' }), { library: 'mui', version: null, customLibrary: null });
+  assert.deepEqual(validateDesignSystemDraft({ library: 'antd', version: '6.6.5.', customLibrary: '' }), {});
+});

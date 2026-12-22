@@ -315,4 +315,120 @@ test('figma-plugin/ejemplo-bocetos.json coincide con lo que genera el exportador
   assert.equal(exampleScreens.length, 3);
 });
 
+// ---------- anotaciones de componentes ----------
+
+const COMPONENT_TYPES = new Set(['field', 'buttons', 'table', 'list', 'cards', 'tabs', 'search', 'alert']);
+const withComponents = (s: SketchScreen): SketchScreen => ({
+  ...s,
+  ...(s.nav ? { nav: { ...s.nav, component: 'Layout.Sider + Menu' } } : {}),
+  blocks: s.blocks.map(b => (COMPONENT_TYPES.has(b.type) ? { ...b, component: `Comp${b.type}` } as SketchBlock : b)),
+});
+const withoutComponents = (s: SketchScreen): SketchScreen => JSON.parse(JSON.stringify(s, (key, value) => (key === 'component' ? undefined : value)));
+
+test('con annotations: false, o sin component, el payload es el de siempre', () => {
+  const screens = [screen({ nav }), screen({ title: 'Otra' })];
+  const reference = JSON.stringify(buildFigmaPayload(screens.map(withoutComponents), 'P'));
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, 'P')), reference);
+  assert.equal(JSON.stringify(buildFigmaPayload(screens.map(withComponents), 'P', { annotations: false })), reference);
+  assert.equal(JSON.stringify(buildFigmaPayload(screens.map(withoutComponents), 'P', { annotations: true })), reference);
+  assert.equal(JSON.stringify(buildFigmaPayload(exampleScreens, EXAMPLE_PROJECT, { annotations: true })), JSON.stringify(buildFigmaPayload(exampleScreens, EXAMPLE_PROJECT)));
+});
+
+test('con anotaciones: textos [Componente] de tamaño 14 y color de nota, y las invariantes se mantienen', () => {
+  for (const withNav of [true, false]) {
+    for (const blocks of [oneOfEach, ...oneOfEach.map(b => [b])]) {
+      const [s] = buildFigmaPayload([withComponents(screen({ nav: withNav ? nav : undefined, blocks }))], 'P', { annotations: true }).screens;
+      check(s, null, '');
+    }
+  }
+  const [s] = buildFigmaPayload([withComponents(screen({ nav }))], 'P').screens;
+  const tags = find(s, 'Componente').filter((n): n is Extract<FigmaNode, { type: 'text' }> => n.type === 'text');
+  assert.ok(tags.length >= 10);
+  assert.ok(tags.every(t => /^\[[A-Za-z. +]+\]$/.test(t.text) && t.color === '#5B5B5B' && t.size === (t.text === '[Layout.Sider + Menu]' ? 13 : 14)));
+  assert.ok(textsOf(s).includes('[Comptable]'));
+});
+
+test('campo con caja: la etiqueta pasa a una fila [etiqueta fill, componente hug]', () => {
+  const [s] = buildFigmaPayload([screen({ nav, blocks: [{ type: 'field', label: 'Correo', kind: 'text', component: 'Form.Item + Input' }] })], 'P').screens;
+  const [field] = frameOf(s, 'Campo: Correo');
+  assert.equal(field.children.length, 2);
+  const [head] = field.children as FigmaFrame[];
+  assert.deepEqual([head.type, head.name, head.direction, head.width, head.height, head.align], ['frame', 'Etiqueta y componente', 'row', 'fill', 'hug', 'center']);
+  const [label, tag] = head.children as Array<Extract<FigmaNode, { type: 'text' }>>;
+  assert.deepEqual([label.text, label.width, tag.text, tag.width, tag.name, tag.size, tag.color], ['Correo', 'fill', '[Form.Item + Input]', 'hug', 'Componente', 14, '#5B5B5B']);
+  // Sin anotaciones la etiqueta sigue siendo un texto suelto.
+  const [plain] = frameOf(buildFigmaPayload([screen({ nav, blocks: [{ type: 'field', label: 'Correo', kind: 'text', component: 'X' }] })], 'P', { annotations: false }).screens[0], 'Campo: Correo');
+  assert.equal(plain.children[0].type, 'text');
+});
+
+test('casilla y radio: el componente se añade al final de la fila', () => {
+  for (const kind of ['checkbox', 'radio'] as const) {
+    const [s] = buildFigmaPayload([screen({ nav, blocks: [{ type: 'field', label: 'Acepto', kind, component: 'Checkbox' }] })], 'P').screens;
+    const [row] = frameOf(s, 'Campo: Acepto');
+    assert.deepEqual(row.children.map(c => c.name), [kind === 'checkbox' ? 'Casilla' : 'Opción', 'Etiqueta', 'Componente'], kind);
+    const tag = row.children[2];
+    assert.ok(tag.type === 'text' && tag.text === '[Checkbox]' && tag.width === 'hug');
+  }
+});
+
+test('resto de bloques: un solo marco columna con el componente encima y el bloque debajo, sin niveles de más', () => {
+  const [s] = buildFigmaPayload([screen({ nav, blocks: [
+    { type: 'table', columns: ['A', 'B'], rows: 1, component: 'Table' }, { type: 'heading', text: 'T' }, { type: 'buttons', items: [{ label: 'Ok' }], component: 'Button' },
+  ] })], 'P').screens;
+  const [content] = frameOf(s, 'Contenido');
+  const [table, heading, buttons] = content.children as FigmaFrame[];
+  assert.equal(table.name, 'Tabla · Table');
+  assert.deepEqual([table.direction, table.width, table.height, table.gap, table.padding], ['column', 'fill', 'hug', 4, [0, 0, 6, 0]]);
+  assert.deepEqual(table.children.map(c => c.name), ['Componente', 'Tabla']);
+  assert.equal(heading.name, 'Bloque · Título'); // sin componente conserva su envoltorio de siempre
+  // El último bloque no lleva el relleno del hueco.
+  assert.equal(buttons.name, 'Botones · Button');
+  assert.equal(buttons.padding, undefined);
+});
+
+test('menú: el componente (tamaño 13) es el primer hijo de la barra lateral', () => {
+  const [s] = buildFigmaPayload([screen({ nav: { ...nav, component: 'Layout.Sider + Menu' }, blocks: [{ type: 'heading', text: 'T' }] })], 'P').screens;
+  const [sidebar] = frameOf(s, 'Barra lateral');
+  const [first, second] = sidebar.children;
+  assert.ok(first.type === 'text' && first.text === '[Layout.Sider + Menu]' && first.size === 13 && first.color === '#5B5B5B' && first.name === 'Componente');
+  assert.equal(second.name, 'Menú: Inicio');
+});
+
 const SVG_HASH = 'c17f57405218c2e7f371a49c01f4e9914636877058e7f58b968efadf82339912';
+
+test('el estilo y la librería del dibujo no cambian el payload de Figma, y las anotaciones se siguen respetando', () => {
+  const screens = exampleScreens;
+  const base = JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT));
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'library', library: 'mui' })), base);
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'sketch', library: 'antd', annotations: true })), base);
+  const off = JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { annotations: false }));
+  assert.equal(JSON.stringify(buildFigmaPayload(screens, EXAMPLE_PROJECT, { annotations: false, style: 'library', library: 'chakra' })), off);
+  assert.equal(buildFigmaPayload(screens, EXAMPLE_PROJECT, { style: 'library' }).version, 1);
+});
+
+test('los nombres de capa nuevos (migas, pasos, cifras, paginación y overlay) salen del idioma activo', async () => {
+  const { setTestLanguage } = await import('./support/useLocale');
+  const screens: SketchScreen[] = [{
+    id: 's1', title: 'Casos', overlay: { kind: 'drawer', component: 'Drawer' },
+    blocks: [
+      { type: 'breadcrumb', items: ['Inicio', 'Casos'] }, { type: 'steps', items: ['A', 'B'], active: 0 }, { type: 'stats', items: ['Total'] },
+      { type: 'table', columns: ['A', 'B'], rows: 1, pagination: true },
+    ],
+  }];
+  const names = (language: 'es' | 'en') => {
+    setTestLanguage(language);
+    const out: string[] = [];
+    const walk = (node: FigmaNode) => { out.push(node.name); if (node.type === 'frame') node.children.forEach(walk); };
+    buildFigmaPayload(screens, 'P').screens.forEach(walk);
+    return out;
+  };
+  try {
+    const es = names('es');
+    for (const name of ['Panel lateral', 'Migas de pan', 'Pasos', 'Cifras', 'Tabla con paginación', 'Paginación', 'Cabecera del panel']) assert.ok(es.includes(name), `es: ${name}`);
+    const en = names('en');
+    for (const name of ['Side panel', 'Breadcrumb', 'Steps', 'Figures', 'Table with pagination', 'Pagination', 'Panel header']) assert.ok(en.includes(name), `en: ${name}`);
+    assert.equal(en.some(name => name.startsWith('project.about.figma.')), false, 'ninguna clave sin traducir');
+  } finally {
+    setTestLanguage('es');
+  }
+});

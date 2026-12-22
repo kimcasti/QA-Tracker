@@ -44,6 +44,9 @@ const CUSTOM_PATTERN = /^[\p{L}\p{N}@][\p{L}\p{N} ._+&@/()'-]*$/u;
 
 export const EMPTY_DESIGN_SYSTEM_DRAFT: DesignSystemDraft = { library: DEFAULT_DESIGN_SYSTEM_LIBRARY, version: '', customLibrary: '' };
 
+/** Sin espacios ni puntos finales: «6.6.5.» y «6.6.5» son la misma versión. Vacía = sin versión. */
+const normalizeVersion = (version: string) => version.trim().replace(/[.\s]+$/, '');
+
 const findOption = (value: unknown) => DESIGN_SYSTEM_OPTIONS.find(option => option.value === value);
 
 /** De la configuración guardada (o su ausencia) al borrador del formulario. */
@@ -60,7 +63,7 @@ export function changeDraftLibrary(draft: DesignSystemDraft, library: DesignSyst
 export function validateDesignSystemDraft(draft: DesignSystemDraft): DesignSystemErrors {
   const errors: DesignSystemErrors = {};
   if (draft.library === 'none') return errors;
-  const version = draft.version.trim();
+  const version = normalizeVersion(draft.version);
   if (version) {
     if (version.length > DESIGN_SYSTEM_LIMITS.version) errors.version = tr('project.design_system.version_max', { max: DESIGN_SYSTEM_LIMITS.version });
     else if (!VERSION_PATTERN.test(version)) errors.version = tr('project.design_system.version_pattern');
@@ -80,7 +83,7 @@ export const hasDesignSystemErrors = (errors: DesignSystemErrors) => Boolean(err
 export function designSystemFromDraft(draft: DesignSystemDraft): DesignSystem | null {
   if (draft.library === 'none' || !findOption(draft.library)) return null;
   if (hasDesignSystemErrors(validateDesignSystemDraft(draft))) return null;
-  const version = draft.version.trim() || null;
+  const version = normalizeVersion(draft.version) || null;
   if (draft.library === 'custom') return { library: 'custom', version, customLibrary: draft.customLibrary.trim() };
   return { library: draft.library, version, customLibrary: null };
 }
