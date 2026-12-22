@@ -198,6 +198,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   let destroyed = false;
   let mediaBusy = false; // captura o grabación en curso (no pueden ir a la vez)
   let recordingEnabled = false;
+  let uatEnabled = false;
   const gate = createVisibilityGate();
   const configAbort = new AbortController();
   let stopRecording: (() => void) | null = null;
@@ -515,6 +516,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       capturedFields: capturedFields(),
       captureSupported,
       recordingEnabled,
+      uatEnabled,
     });
   }
 
@@ -762,6 +764,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       return;
     }
     recordingEnabled = decision.recordingEnabled;
+    uatEnabled = decision.uatEnabled;
     root.hidden = false; // aparece sin tomar el foco
     applyWidth();
     if (decision.openNow) open();

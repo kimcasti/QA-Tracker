@@ -34,10 +34,13 @@ export interface ObservationSourceDto {
   ingestKey: string | null;
   createdAt: string | null;
   recordingEnabled?: boolean;
+  uatEnabled?: boolean;
 }
 
+/** Cambio parcial: solo viaja el campo que cambia. */
 export interface ObservationSourceUpdateBody {
-  recordingEnabled: boolean;
+  recordingEnabled?: boolean;
+  uatEnabled?: boolean;
 }
 
 export interface ObservationStatusUpdateBody {

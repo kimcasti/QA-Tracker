@@ -270,6 +270,10 @@
   "observations.source.recording_switch": "Allow screen recording (10 seconds)",
   "observations.source.recording_hint": "People using the application will be able to attach a 10-second clip without sound. The recording cannot be edited or blurred: turn it on only if the screens do not show sensitive data.",
   "observations.source.recording_error": "The change could not be saved. Try again.",
+  "observations.source.uat_title": "UAT sessions in the widget",
+  "observations.source.uat_switch": "Allow opening UAT sessions from the widget",
+  "observations.source.uat_hint": "Invited people will be able to paste the link to their UAT session into the widget and record results without leaving the application. The link is generated as usual, from the UAT run.",
+  "observations.source.uat_error": "The UAT sessions option could not be changed.",
   "observations.source.generated": "Key generated.",
   "observations.source.close": "Close",
 

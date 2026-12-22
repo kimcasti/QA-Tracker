@@ -56,11 +56,12 @@ export function mapObservationDetail(dto: ObservationDetailDto): ObservationDeta
   };
 }
 
-/** Tolera un servidor antiguo: sin `recordingEnabled` o sin datos, la grabación está desactivada. */
+/** Tolera un servidor antiguo: sin `recordingEnabled` / `uatEnabled` o sin datos, ambas opciones están desactivadas. */
 export function mapObservationSource(dto?: Partial<ObservationSourceDto> | null): ObservationSource {
   return {
     ingestKey: dto?.ingestKey ?? null,
     createdAt: dto?.createdAt ?? null,
     recordingEnabled: dto?.recordingEnabled === true,
+    uatEnabled: dto?.uatEnabled === true,
   };
 }

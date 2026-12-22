@@ -38,6 +38,7 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
   const { data: source, isLoading, isError, refetch, rotate, isRotating, update, isUpdating } = useObservationSource(projectDocumentId, open);
   const [rotateError, setRotateError] = useState<string | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
+  const [uatError, setUatError] = useState<string | null>(null);
   const [guideLoading, setGuideLoading] = useState(false);
   const key = source?.ingestKey || null;
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -70,6 +71,15 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
       await update({ recordingEnabled });
     } catch (error) {
       setRecordingError(toApiError(error).message || t('observations.source.recording_error'));
+    }
+  };
+
+  const changeUat = async (uatEnabled: boolean) => {
+    setUatError(null);
+    try {
+      await update({ uatEnabled });
+    } catch (error) {
+      setUatError(toApiError(error).message || t('observations.source.uat_error'));
     }
   };
 
@@ -193,6 +203,24 @@ export default function ObservationSourceModal({ open, projectDocumentId, projec
               {t('observations.source.recording_hint')}
             </Typography.Text>
             {recordingError ? <Alert className="mt-2" type="error" showIcon title={recordingError} /> : null}
+          </div>
+          <div className="mt-4">
+            <Typography.Text strong>{t('observations.source.uat_title')}</Typography.Text>
+            <div className="mt-1 flex items-center gap-3">
+              <Switch
+                checked={source.uatEnabled}
+                loading={isUpdating}
+                disabled={isUpdating}
+                onChange={changeUat}
+                aria-label={t('observations.source.uat_switch')}
+                aria-describedby="obs-uat-hint"
+              />
+              <span>{t('observations.source.uat_switch')}</span>
+            </div>
+            <Typography.Text id="obs-uat-hint" type="secondary" className="mt-1 block">
+              {t('observations.source.uat_hint')}
+            </Typography.Text>
+            {uatError ? <Alert className="mt-2" type="error" showIcon title={uatError} /> : null}
           </div>
           <div className="mt-4 flex items-center justify-between gap-3">
             <div>

@@ -84,7 +84,7 @@ export async function submitObservation(
 }
 
 export type WidgetConfigOutcome =
-  | { status: 'ok'; recordingEnabled: boolean }
+  | { status: 'ok'; recordingEnabled: boolean; uatEnabled: boolean }
   | { status: 'rejected'; reason: 'key' | 'origin' }
   | { status: 'unknown' };
 
@@ -98,7 +98,8 @@ export function classifyConfigResponse(status: number, body: unknown): WidgetCon
   if (status !== 200) return { status: 'unknown' };
   const data = (body as { data?: unknown } | null | undefined)?.data;
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'unknown' };
-  return { status: 'ok', recordingEnabled: (data as { recordingEnabled?: unknown }).recordingEnabled === true };
+  const flags = data as { recordingEnabled?: unknown; uatEnabled?: unknown };
+  return { status: 'ok', recordingEnabled: flags.recordingEnabled === true, uatEnabled: flags.uatEnabled === true };
 }
 
 /**

@@ -90,6 +90,8 @@ export type InitMessage = Envelope<'init'> & {
   captureSupported: boolean;
   /** Cambio aditivo: ausente (loader antiguo) = false. Grabación soportada por el navegador Y activada en el proyecto. */
   recordingEnabled?: boolean;
+  /** Cambio aditivo: ausente (loader antiguo) = false. Sesiones UAT permitidas en el proyecto. */
+  uatEnabled?: boolean;
 };
 /** `reporter` (decisión propia): permite que la app informe del usuario después del `init` (p. ej. tras el login). */
 export type ContextMessage = Envelope<'context'> & { context: ObservationContext; reporter?: ObservationReporter | null };
@@ -135,7 +137,8 @@ export function isHostToIframeMessage(value: unknown): value is HostToIframeMess
   if (value.type === 'init') {
     return typeof value.lang === 'string' && Array.isArray(value.shortcuts) && isRecord(value.context)
       && Array.isArray(value.capturedFields) && typeof value.captureSupported === 'boolean'
-      && (value.recordingEnabled === undefined || typeof value.recordingEnabled === 'boolean');
+      && (value.recordingEnabled === undefined || typeof value.recordingEnabled === 'boolean')
+      && (value.uatEnabled === undefined || typeof value.uatEnabled === 'boolean');
   }
   if (value.type === 'context') return isRecord(value.context);
   if (value.type === 'capture-result') return typeof value.dataUrl === 'string' || typeof value.error === 'string';

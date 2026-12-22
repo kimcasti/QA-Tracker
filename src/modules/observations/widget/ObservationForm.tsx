@@ -1,6 +1,6 @@
 import { CheckCircleOutlined, CloseOutlined, ExclamationCircleFilled, ExclamationCircleOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Segmented, Tooltip, type FormProps } from 'antd';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent } from '../../../utils/evidenceRichText';
 import { OBSERVATION_LIMITS, type ObservationResult } from '../types/contract';
@@ -26,7 +26,13 @@ function focusById(id: string) {
   document.getElementById(id)?.focus();
 }
 
-export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
+interface ObservationFormProps {
+  bridge: HostBridge;
+  /** Contenido opcional bajo la fila «Cerrar / Enviar», dentro del pie fijo. */
+  footerExtra?: ReactNode;
+}
+
+export default function ObservationForm({ bridge, footerExtra }: ObservationFormProps) {
   const { init, context } = bridge;
   const lang = init?.lang === 'en' ? 'en' : 'es';
   const t = widgetMessages(lang);
@@ -531,6 +537,7 @@ export default function ObservationForm({ bridge }: { bridge: HostBridge }) {
                 {submitting ? t.sending : isOk ? t.sendOk : t.send}
               </Button>
             </div>
+            {footerExtra}
           </footer>
         </Form>
     </div>

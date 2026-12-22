@@ -12,7 +12,7 @@ export type ObservationStatus = (typeof OBSERVATION_STATUSES)[number];
 /** Ruta de ingesta en la API de QA Tracker (POST, Authorization: Bearer <clave qao_…>). */
 export const OBSERVATION_INGEST_PATH = '/api/observation-widget/submit';
 
-/** Configuración pública del widget (GET, Authorization: Bearer <clave qao_…>): `{ data: { recordingEnabled } }`. */
+/** Configuración pública del widget (GET, Authorization: Bearer <clave qao_…>): `{ data: { recordingEnabled, uatEnabled } }`. */
 export const OBSERVATION_CONFIG_PATH = '/api/observation-widget/config';
 
 /** Límites que también valida el servidor. */

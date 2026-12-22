@@ -200,7 +200,7 @@ test('fetchWidgetConfig envía Bearer, credentials omit y GET a la ruta de confi
       seen = { url, init };
       return new Response(JSON.stringify({ data: { recordingEnabled: true } }), { status: 200 });
     }) as unknown as typeof fetch;
-    assert.deepEqual(await fetchWidgetConfig({ apiUrl, key: 'qao_k' }, fetchImpl), { status: 'ok', recordingEnabled: true });
+    assert.deepEqual(await fetchWidgetConfig({ apiUrl, key: 'qao_k' }, fetchImpl), { status: 'ok', recordingEnabled: true, uatEnabled: false });
     assert.equal(seen!.url, 'https://api.example.com/api/observation-widget/config');
     assert.equal((seen!.init.headers as Record<string, string>).Authorization, 'Bearer qao_k');
     assert.equal(seen!.init.credentials, 'omit');
@@ -209,10 +209,10 @@ test('fetchWidgetConfig envía Bearer, credentials omit y GET a la ruta de confi
 });
 
 test('fetchWidgetConfig clasifica 200 true/false, 401, 403 y el resto como desconocido', async () => {
-  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: true } })), { status: 'ok', recordingEnabled: true });
-  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: false } })), { status: 'ok', recordingEnabled: false });
-  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: {} })), { status: 'ok', recordingEnabled: false });
-  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: 'true' } })), { status: 'ok', recordingEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: true } })), { status: 'ok', recordingEnabled: true, uatEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: false } })), { status: 'ok', recordingEnabled: false, uatEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: {} })), { status: 'ok', recordingEnabled: false, uatEnabled: false });
+  assert.deepEqual(await fetchWidgetConfig(cfg, respond(200, { data: { recordingEnabled: 'true' } })), { status: 'ok', recordingEnabled: false, uatEnabled: false });
   assert.deepEqual(await fetchWidgetConfig(cfg, respond(401, { error: {} })), { status: 'rejected', reason: 'key' });
   assert.deepEqual(await fetchWidgetConfig(cfg, respond(403, { error: {} })), { status: 'rejected', reason: 'origin' });
   for (const status of [404, 429, 500, 502]) {
@@ -252,7 +252,7 @@ test('fetchWidgetConfig se cancela con la señal externa (destroy)', async () =>
 });
 
 test('classifyConfigResponse es pura: solo 200 con data es ok', () => {
-  assert.deepEqual(classifyConfigResponse(200, { data: { recordingEnabled: true } }), { status: 'ok', recordingEnabled: true });
+  assert.deepEqual(classifyConfigResponse(200, { data: { recordingEnabled: true } }), { status: 'ok', recordingEnabled: true, uatEnabled: false });
   assert.deepEqual(classifyConfigResponse(201, { data: {} }), { status: 'unknown' });
   assert.deepEqual(classifyConfigResponse(401, undefined), { status: 'rejected', reason: 'key' });
   assert.deepEqual(classifyConfigResponse(403, undefined), { status: 'rejected', reason: 'origin' });
@@ -260,15 +260,15 @@ test('classifyConfigResponse es pura: solo 200 con data es ok', () => {
 
 // ---- Compuerta de visibilidad ----
 test('compuerta: ok muestra el botón y recordingEnabled exige también soporte del navegador', () => {
-  const ok = { status: 'ok', recordingEnabled: true } as const;
-  assert.deepEqual(createVisibilityGate().resolve(ok, true), { visible: true, recordingEnabled: true, openNow: false });
+  const ok = { status: 'ok', recordingEnabled: true, uatEnabled: false } as const;
+  assert.deepEqual(createVisibilityGate().resolve(ok, true), { visible: true, recordingEnabled: true, uatEnabled: false, openNow: false });
   assert.equal(createVisibilityGate().resolve(ok, false).recordingEnabled, false);
-  assert.equal(createVisibilityGate().resolve({ status: 'ok', recordingEnabled: false }, true).recordingEnabled, false);
+  assert.equal(createVisibilityGate().resolve({ status: 'ok', recordingEnabled: false, uatEnabled: false }, true).recordingEnabled, false);
 });
 
 test('compuerta: desconocido muestra el botón con grabación desactivada', () => {
   const gate = createVisibilityGate();
-  assert.deepEqual(gate.resolve({ status: 'unknown' }, true), { visible: true, recordingEnabled: false, openNow: false });
+  assert.deepEqual(gate.resolve({ status: 'unknown' }, true), { visible: true, recordingEnabled: false, uatEnabled: false, openNow: false });
   assert.equal(gate.state, 'visible');
 });
 
@@ -277,14 +277,14 @@ test('compuerta: rechazado oculta el widget y open no hace nada', () => {
     const gate = createVisibilityGate();
     assert.equal(gate.state, 'pending');
     assert.equal(gate.requestOpen(), 'deferred');
-    assert.deepEqual(gate.resolve({ status: 'rejected', reason }, true), { visible: false, recordingEnabled: false, openNow: false });
+    assert.deepEqual(gate.resolve({ status: 'rejected', reason }, true), { visible: false, recordingEnabled: false, uatEnabled: false, openNow: false });
     assert.equal(gate.state, 'rejected');
     assert.equal(gate.requestOpen(), 'ignored');
   }
 });
 
 test('compuerta: open() durante la espera se aplaza y se abre al resolver (ok o desconocido)', () => {
-  for (const outcome of [{ status: 'ok', recordingEnabled: false }, { status: 'unknown' }] as const) {
+  for (const outcome of [{ status: 'ok', recordingEnabled: false, uatEnabled: false }, { status: 'unknown' }] as const) {
     const gate = createVisibilityGate();
     assert.equal(gate.requestOpen(), 'deferred');
     assert.equal(gate.requestOpen(), 'deferred');
@@ -298,7 +298,7 @@ test('compuerta: open() durante la espera se aplaza y se abre al resolver (ok o 
 test('compuerta: una segunda resolución no cambia el estado', () => {
   const gate = createVisibilityGate();
   gate.resolve({ status: 'rejected', reason: 'key' }, true);
-  assert.equal(gate.resolve({ status: 'ok', recordingEnabled: true }, true).visible, false);
+  assert.equal(gate.resolve({ status: 'ok', recordingEnabled: true, uatEnabled: false }, true).visible, false);
   assert.equal(gate.state, 'rejected');
 });
 
@@ -337,12 +337,14 @@ test('mapObservationSource: recordingEnabled, con valores ausentes → false/nul
     ingestKey: 'qao_x',
     createdAt: 'c',
     recordingEnabled: true,
+    uatEnabled: false,
   });
   assert.deepEqual(mapObservationSource({ ingestKey: 'qao_x', createdAt: 'c' }), {
     ingestKey: 'qao_x',
     createdAt: 'c',
     recordingEnabled: false,
+    uatEnabled: false,
   });
-  assert.deepEqual(mapObservationSource(undefined), { ingestKey: null, createdAt: null, recordingEnabled: false });
-  assert.deepEqual(mapObservationSource(null), { ingestKey: null, createdAt: null, recordingEnabled: false });
+  assert.deepEqual(mapObservationSource(undefined), { ingestKey: null, createdAt: null, recordingEnabled: false, uatEnabled: false });
+  assert.deepEqual(mapObservationSource(null), { ingestKey: null, createdAt: null, recordingEnabled: false, uatEnabled: false });
 });

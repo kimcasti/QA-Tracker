@@ -270,6 +270,10 @@
   "observations.source.recording_switch": "Permitir grabación de pantalla (10 segundos)",
   "observations.source.recording_hint": "Quien use la aplicación podrá adjuntar un clip de 10 segundos sin sonido. La grabación no se puede editar ni desenfocar: actívalo solo si las pantallas no muestran datos sensibles.",
   "observations.source.recording_error": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+  "observations.source.uat_title": "Sesiones UAT en el widget",
+  "observations.source.uat_switch": "Permitir abrir sesiones UAT desde el widget",
+  "observations.source.uat_hint": "Las personas invitadas podrán pegar en el widget el enlace de su sesión UAT y registrar los resultados sin salir de la aplicación. El enlace se genera como siempre, desde la ejecución UAT.",
+  "observations.source.uat_error": "No se pudo cambiar la opción de sesiones UAT.",
   "observations.source.generated": "Clave generada.",
   "observations.source.close": "Cerrar",
 

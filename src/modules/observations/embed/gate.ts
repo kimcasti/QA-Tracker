@@ -11,6 +11,8 @@ export interface GateDecision {
   visible: boolean;
   /** Valor final de `recordingEnabled` (ya cruzado con el soporte del navegador). */
   recordingEnabled: boolean;
+  /** Sesiones UAT en el widget: true solo si la configuración fue `ok` y lo trae a true. */
+  uatEnabled: boolean;
   /** Alguien pidió abrir mientras se esperaba: abrir ahora. */
   openNow: boolean;
 }
@@ -38,11 +40,11 @@ export function createVisibilityGate(): VisibilityGate {
       return 'deferred';
     },
     resolve(outcome, recordingSupported) {
-      if (state !== 'pending') return { visible: state === 'visible', recordingEnabled: false, openNow: false };
+      if (state !== 'pending') return { visible: state === 'visible', recordingEnabled: false, uatEnabled: false, openNow: false };
       if (outcome.status === 'rejected') {
         state = 'rejected';
         openWanted = false;
-        return { visible: false, recordingEnabled: false, openNow: false };
+        return { visible: false, recordingEnabled: false, uatEnabled: false, openNow: false };
       }
       state = 'visible';
       const openNow = openWanted;
@@ -50,6 +52,7 @@ export function createVisibilityGate(): VisibilityGate {
       return {
         visible: true,
         recordingEnabled: outcome.status === 'ok' && outcome.recordingEnabled && recordingSupported,
+        uatEnabled: outcome.status === 'ok' && outcome.uatEnabled,
         openNow,
       };
     },

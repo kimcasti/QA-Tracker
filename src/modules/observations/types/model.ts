@@ -44,10 +44,13 @@ export interface ObservationSource {
   createdAt: string | null;
   /** Grabación de pantalla (10 s) activada para el proyecto. Servidor antiguo: false. */
   recordingEnabled: boolean;
+  /** Sesiones UAT públicas permitidas desde el widget. Servidor antiguo: false. */
+  uatEnabled: boolean;
 }
 
 export interface ObservationSourceChange {
-  recordingEnabled: boolean;
+  recordingEnabled?: boolean;
+  uatEnabled?: boolean;
 }
 
 export interface ObservationListQuery {

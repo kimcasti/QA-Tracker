@@ -81,7 +81,10 @@ export async function updateObservationSource(
   projectDocumentId: string,
   change: ObservationSourceChange,
 ): Promise<ObservationSource> {
-  const body: ObservationSourceUpdateBody = { recordingEnabled: change.recordingEnabled };
+  // Parcial: solo se envía el campo presente.
+  const body: ObservationSourceUpdateBody = {};
+  if (typeof change.recordingEnabled === 'boolean') body.recordingEnabled = change.recordingEnabled;
+  if (typeof change.uatEnabled === 'boolean') body.uatEnabled = change.uatEnabled;
   const response = await Http.put<StrapiEntityResponse<ObservationSourceDto>>(
     `/api/projects/${encodeURIComponent(projectDocumentId)}/observation-source`,
     { data: body },

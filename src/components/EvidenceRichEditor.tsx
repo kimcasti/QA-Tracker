@@ -66,7 +66,23 @@ type EvidenceRichEditorProps = {
    * se comporta igual que siempre. Se lee al crear el editor; no cambia en caliente.
    */
   enableImageEditing?: boolean;
+  /**
+   * Pide insertar una imagen (data URL) en el cursor, con el mismo criterio que al adjuntar un archivo
+   * (Cloudinary si está configurado; si no, data URL). Se procesa una vez por `id`; `onHandled` avisa al terminar,
+   * con éxito o no, para que quien lo pidió limpie la solicitud. Opcional: sin él el editor no cambia.
+   */
+  imageRequest?: { id: number; dataUrl: string; onHandled?: () => void } | null;
 };
+
+function dataUrlToFile(dataUrl: string): File | null {
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) return null;
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const extension = match[1] === 'image/jpeg' ? 'jpg' : match[1].slice(6);
+  return new File([bytes], `captura.${extension}`, { type: match[1] });
+}
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 const VERIFIED_EMOJI = '\u2705';
@@ -150,6 +166,7 @@ export default function EvidenceRichEditor({
   inlineAttachment,
   inlineStatus,
   enableImageEditing = false,
+  imageRequest,
 }: EvidenceRichEditorProps) {
   const { t } = useTranslation();
   const placeholder = placeholderProp ?? t('execution.evidence.placeholder');
@@ -278,6 +295,20 @@ export default function EvidenceRichEditor({
       }
     })();
   };
+
+  const handledImageRequest = useRef(0);
+  useEffect(() => {
+    if (!imageRequest || !editor || imageRequest.id === handledImageRequest.current) return;
+    handledImageRequest.current = imageRequest.id;
+    const file = disabled ? null : dataUrlToFile(imageRequest.dataUrl);
+    void (async () => {
+      try {
+        if (file) await insertImagesIntoEditor(editor, [file]);
+      } finally {
+        imageRequest.onHandled?.();
+      }
+    })();
+  }, [imageRequest, editor, disabled]);
 
   const checklistActive = useEditorState({
     editor,
