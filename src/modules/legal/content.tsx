@@ -186,6 +186,22 @@ export const legalDocuments: LegalDocument[] = [
           'Puedes solicitar acceso, corrección o eliminación de tus datos mediante el contacto de privacidad. Las solicitudes relacionadas con información compartida de una organización requieren coordinar su alcance y verificar la autorización correspondiente. Desconectar una integración no equivale a eliminar toda la información de tu cuenta.',
         ],
       },
+      {
+        title: 'Extensión QA Tracker Assistant',
+        body: [
+          'QA Tracker Assistant es una extensión opcional para Chrome y Edge que permite registrar pruebas desde un panel lateral del navegador. Trata los resultados, comentarios, notas y capturas de pantalla que decides guardar, el enlace de pruebas UAT que pegas y, si conectas el panel con tu cuenta, la sesión de QA Tracker ya iniciada en tu navegador. No te pide tu contraseña ni la guarda.',
+          'La extensión solo se comunica con QA Tracker. Lo que escribes y capturas se envía cuando pulsas Guardar o Finalizar, y queda sujeto al resto de esta política. La extensión no incluye publicidad, analítica ni rastreadores.',
+          'La sesión, la prueba abierta y los borradores se conservan en tu navegador solo mientras está abierto. La preferencia de tamaño de letra se guarda en tu navegador y no se envía. Al desinstalar la extensión se elimina todo lo que guarda en tu navegador.',
+        ],
+      },
+      {
+        title: 'Capturas, dictado y permisos de la extensión',
+        body: [
+          'Las capturas de pantalla solo se toman cuando pulsas el botón de captura. Antes de añadirlas puedes revisarlas, marcarlas y tapar los datos sensibles. Evita incluir contraseñas, tokens o datos personales innecesarios.',
+          'El dictado por voz es opcional y requiere tu permiso para usar el micrófono. La extensión no graba ni guarda audio; el reconocimiento de voz lo realiza el servicio de tu navegador, que puede recibir el audio mientras dictas.',
+          'La extensión solo accede a las páginas de QA Tracker y a su API. El acceso a la API se solicita con un clic la primera vez que abres tus pruebas o conectas el panel.',
+        ],
+      },
     ],
   },
   {
