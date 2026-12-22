@@ -1407,7 +1407,10 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     canExport,
     canUseAi,
     canUseAiByRole,
+    isCollaborator,
   } = useWorkspaceAccess();
+  // En pestaña nueva para no sacar a la persona de su ejecución. «Mis integraciones» está oculta a colaboradores.
+  const extensionLink = isCollaborator ? null : <Button key="extension" type="link" size="small" className="!min-h-11" icon={<ExportOutlined aria-hidden="true" />} href="/settings/integrations?ver=extension" target="_blank" rel="noopener noreferrer">{t('execution.extension.link')}</Button>;
   const { data: functionalitiesData } = useFunctionalities(projectId);
   const { data: testRunSummariesData } = useTestRunSummaries(projectId);
   const { save: saveTestRunRaw, delete: deleteTestRun } = useTestRuns(projectId, {
@@ -4655,6 +4658,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     return <div className="space-y-4 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>{t('execution.common.back')}</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">{t('execution.detail.exploratory')}</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {labelEnvironment(activeTestRun.environment, t)}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
       <Space wrap>
+        {canRunTests && extensionLink}
         {canExport && <Button
           icon={<ExportOutlined />}
           loading={isExportingExploratoryPdf}
@@ -6229,6 +6233,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         open={Boolean(publicUatStatusModalRun)}
         onCancel={closePublicUatStatusModal}
         footer={[
+          extensionLink,
           !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && canReopenPublicUatSession(publicUatStatusInfo) ? <Button key="reopen" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'reopen' }); closePublicUatStatusModal(); }}>{t('execution.uat.reopenSession')}</Button> : null,
           !isLoadingPublicUatStatus && canManagePublicUat && publicUatStatusModalRun && publicUatStatusInfo && publicUatStatusInfo.status !== 'draft' ? <Button key="expiration" onClick={() => { setPublicUatLifecycleTarget({ id: publicUatStatusModalRun.id, title: publicUatStatusModalRun.title, mode: 'expiration' }); closePublicUatStatusModal(); }}>{t('execution.uat.changeExpiration')}</Button> : null,
           <Button key="close" onClick={closePublicUatStatusModal}>

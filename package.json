@@ -16,6 +16,7 @@
     "lint": "tsc --noEmit",
     "generate:lottie": "node scripts/generate-public-lottie.mjs",
     "build:figma-plugin-zip": "node scripts/build-figma-plugin-zip.mjs",
+    "build:extension-zip": "node extensions/qa-tracker-assistant/scripts/package-store.mjs extensions/qa-tracker-assistant/dist-store public/guias/qa-tracker-assistant.zip",
     "docs:guia-widget": "node scripts/build-integration-guide.mjs",
     "publish:playwright": "node --import tsx ./scripts/publish-playwright-results.ts",
     "test:unit": "node scripts/run-unit-tests.mjs",

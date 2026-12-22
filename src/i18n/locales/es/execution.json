@@ -854,5 +854,6 @@
   "execution.uatStatus.expiration": "Caducidad del acceso público:",
   "execution.uatStatus.lastAccess": "Último acceso:",
   "execution.uatStatus.noAccess": "Sin accesos aún",
-  "execution.uatStatus.noSession": "Esta ejecución aún no tiene una sesión pública asociada."
+  "execution.uatStatus.noSession": "Esta ejecución aún no tiene una sesión pública asociada.",
+  "execution.extension.link": "Extensión del navegador"
 }

@@ -41,6 +41,16 @@ Qué cambia respecto al build normal (`--store`, en cualquier posición junto al
 
 Los textos de la ficha, la justificación de permisos, el uso de datos y las imágenes para Chrome Web Store y Edge Add-ons están en `TIENDA.md`.
 
+## ZIP que descarga la web
+
+La web ofrece la extensión en «Mis integraciones» y en Configuración → Integraciones. El archivo que descarga es `public/guias/qa-tracker-assistant.zip` (variante de tienda, versionado en el repositorio). Desde `client`:
+
+```sh
+npm run build:extension-zip
+```
+
+Regenéralo cada vez que cambie la versión o haya cambios de la extensión que publicar. La constante `ASSISTANT_EXTENSION_VERSION` de `src/modules/assistant/extensionRelease.ts` debe coincidir con `version` de `manifest.json` (lo comprueba `tests/assistantExtensionZip.test.ts`).
+
 ## Iconos
 
 El manifiesto declara `icons` (16, 32, 48 y 128 px) y `action.default_icon` (16 y 32 px), que apuntan a `icons/icon-*.png`; `scripts/build.mjs` copia la carpeta `icons/` a `dist/`. Son el logo de la web (`client/src/assets/logo.png`) recortado al emblema (escudo con lupa), porque el logo completo con su texto y su margen es ilegible a 16 o 32 px. Para regenerarlos (por ejemplo, si cambia el logo), desde `client`:

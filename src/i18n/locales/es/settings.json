@@ -464,5 +464,18 @@
   "settings.guide_modal.step": "Paso {{current}} de {{total}}",
   "settings.guide_modal.back": "Anterior",
   "settings.guide_modal.done": "Entendido",
-  "settings.guide_modal.next": "Siguiente"
+  "settings.guide_modal.next": "Siguiente",
+  "settings.assistant.title": "Extensión QA Tracker Assistant",
+  "settings.assistant.version": "v{{version}}",
+  "settings.assistant.description": "Panel lateral para Chrome y Edge: haz las pruebas UAT que te asignaron y toma notas y capturas en pruebas exploratorias, sin salir de la página que estás probando.",
+  "settings.assistant.download": "Descargar extensión (.zip)",
+  "settings.assistant.step_unzip": "Descomprime el archivo en una carpeta que no vayas a mover ni borrar.",
+  "settings.assistant.step_developer_mode": "Abre la página de extensiones y activa «Modo de desarrollador». Copia la dirección y pégala en la barra de direcciones:",
+  "settings.assistant.copy_address": "Copiar la dirección de {{browser}}",
+  "settings.assistant.copied": "Dirección copiada",
+  "settings.assistant.step_load": "Pulsa «Cargar descomprimida» y elige la carpeta que descomprimiste.",
+  "settings.assistant.step_pin": "Fija la extensión con el icono de la pieza de rompecabezas y ábrela: aparece en el panel lateral.",
+  "settings.assistant.note_warning": "El aviso del navegador sobre extensiones en modo de desarrollador es normal con esta instalación. Deja ese modo activado.",
+  "settings.assistant.note_update": "Para actualizar, descarga el ZIP nuevo, sustituye el contenido de la carpeta y pulsa «Recargar» en la página de extensiones.",
+  "settings.assistant.note_browsers": "Funciona en Chrome y Edge de escritorio."
 }

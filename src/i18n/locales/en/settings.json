@@ -464,5 +464,18 @@
   "settings.guide_modal.step": "Step {{current}} of {{total}}",
   "settings.guide_modal.back": "Back",
   "settings.guide_modal.done": "Got it",
-  "settings.guide_modal.next": "Next"
+  "settings.guide_modal.next": "Next",
+  "settings.assistant.title": "QA Tracker Assistant extension",
+  "settings.assistant.version": "v{{version}}",
+  "settings.assistant.description": "A side panel for Chrome and Edge: run the UAT tests assigned to you and take notes and screenshots during exploratory testing, without leaving the page you are testing.",
+  "settings.assistant.download": "Download extension (.zip)",
+  "settings.assistant.step_unzip": "Unzip the file into a folder you will not move or delete.",
+  "settings.assistant.step_developer_mode": "Open the extensions page and turn on \"Developer mode\". Copy the address and paste it into the address bar:",
+  "settings.assistant.copy_address": "Copy the {{browser}} address",
+  "settings.assistant.copied": "Address copied",
+  "settings.assistant.step_load": "Click \"Load unpacked\" and choose the folder you unzipped.",
+  "settings.assistant.step_pin": "Pin the extension from the puzzle piece icon and open it: it appears in the side panel.",
+  "settings.assistant.note_warning": "The browser warning about developer mode extensions is normal for this type of installation. Keep that mode turned on.",
+  "settings.assistant.note_update": "To update, download the new ZIP, replace the contents of the folder and click \"Reload\" on the extensions page.",
+  "settings.assistant.note_browsers": "Works on desktop Chrome and Edge."
 }

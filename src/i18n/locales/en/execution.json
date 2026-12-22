@@ -854,5 +854,6 @@
   "execution.uatStatus.expiration": "Public access expiration:",
   "execution.uatStatus.lastAccess": "Last access:",
   "execution.uatStatus.noAccess": "No access yet",
-  "execution.uatStatus.noSession": "This test run does not have an associated public session yet."
+  "execution.uatStatus.noSession": "This test run does not have an associated public session yet.",
+  "execution.extension.link": "Browser extension"
 }

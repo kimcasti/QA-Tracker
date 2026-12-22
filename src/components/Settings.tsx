@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
 import { labelAutomationStatus, labelAutomationType, labelDeliveryUnitStatus, labelDeliveryUnitType, labelPriority, labelTestType } from '../i18n/labels';
 import { JiraAccountSettings } from '../modules/jira/components/JiraAccountSettings';
 import { JiraProjectSettings } from '../modules/jira/components/JiraProjectSettings';
+import { AssistantExtensionCard } from '../modules/assistant/components/AssistantExtensionCard';
 import {
   Button,
   Card,
@@ -932,7 +933,7 @@ const Settings: React.FC<SettingsProps> = ({ projectId }) => {
   );
 
   const renderTabContent = () => {
-    if (activeTab === 'integrations') return <div className="mt-6"><JiraAccountSettings />{!isViewer && <JiraProjectSettings projectKey={projectId} />}</div>;
+    if (activeTab === 'integrations') return <div className="mt-6"><JiraAccountSettings />{!isViewer && <JiraProjectSettings projectKey={projectId} />}<div className="mt-6"><AssistantExtensionCard /></div></div>;
     if (activeTab === 'sprints') {
       return (
         <div className="mt-6">
