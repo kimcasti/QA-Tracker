@@ -13,7 +13,13 @@ const assets = resolve('dist/assets');
 const cssFile = (await readdir(assets).catch(() => [])).find(name => /^index-.*\.css$/.test(name));
 assert.ok(cssFile, 'Ejecuta `npm run build` antes: falta dist/assets/index-*.css');
 const appCss = (await readFile(join(assets, cssFile), 'utf8')).replace(/@font-face\s*\{[^}]*\}/g, '');
+// i18next: `import.meta.glob` solo existe en Vite, así que aquí se cargan a mano los textos en español (como hace la app) y se activa ese idioma.
+const localesDir = resolve('src/i18n/locales/es');
+const esMessages = {};
+for (const file of (await readdir(localesDir)).filter(name => name.endsWith('.json')).sort()) Object.assign(esMessages, JSON.parse(await readFile(join(localesDir, file), 'utf8')));
 const result = await build({ stdin: { contents: `
+import i18n from './src/i18n/i18n';
+i18n.addResourceBundle('es', 'translation', __QA_ES_MESSAGES__, true, true); i18n.changeLanguage('es');
 import React from 'react'; import {createRoot} from 'react-dom/client'; import {flushSync} from 'react-dom';
 import {App,ConfigProvider} from 'antd'; import {antdTheme} from './src/theme/antdTheme';
 import {ProjectSketchWireframes} from './src/components/about/ProjectSketchWireframes';
@@ -25,7 +31,7 @@ window.mountSketch=(props={})=>wrap(<ProjectSketchWireframes key={++key} {...ske
 window.updateSketch=(props={})=>wrap(<ProjectSketchWireframes key={key} {...sketchProps(props)}/>);
 `, resolveDir: process.cwd(), loader: 'tsx' }, alias: { '@rc-component/motion': resolve('node_modules/@rc-component/motion/es/index.js') },
   loader: { '.css': 'empty', '.woff': 'empty', '.woff2': 'empty', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl' }, bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent',
-  define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: '/__qa_api', VITE_USE_SERVICE_AUTH: 'false' }) } });
+  define: { 'import.meta.env': JSON.stringify({ VITE_API_URL: '/__qa_api', VITE_USE_SERVICE_AUTH: 'false' }), __QA_ES_MESSAGES__: JSON.stringify(esMessages) } });
 const script = result.outputFiles.find(f => f.path.endsWith('.js'))?.text || result.outputFiles[0].text;
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -74,7 +80,11 @@ const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidt
 const boxHeight = locator => locator.evaluate(el => el.getBoundingClientRect().height);
 const regenerate = async () => { await region().getByRole('button', { name: /Regenerar bocetos/ }).first().click(); await page.getByRole('button', { name: 'Regenerar', exact: true }).click(); };
 const wait = n => expect.poll(() => writes.length).toBe(n);
-const downloadText = async () => { const [download] = await Promise.all([page.waitForEvent('download'), region().getByRole('button', { name: 'Descargar todo (SVG)' }).first().click()]); return readFile(await download.path(), 'utf8'); };
+// Menú «Exportar»: «Descargar todo (SVG)», «Copiar para Figma» y «Copiar con Auto Layout» viven dentro de él (el primero de la sección es el de la versión actual).
+const exportButtons = () => region().getByRole('button', { name: /Exportar/ });
+const menuItem = title => page.getByRole('menuitem').filter({ has: page.getByText(title, { exact: true }) });
+const exportAction = async title => { await exportButtons().first().click(); await menuItem(title).click(); };
+const downloadText = async () => { const [download] = await Promise.all([page.waitForEvent('download'), exportAction('Descargar todo (SVG)')]); return readFile(await download.path(), 'utf8'); };
 try {
   await page.goto('https://sketch-fixture.invalid/'); await page.addScriptTag({ content: script }); await page.addStyleTag({ content: appCss });
 
@@ -157,14 +167,19 @@ try {
   await region().getByText('Versiones anteriores (1)', { exact: false }).click();
   const older = region().locator('.ant-collapse-item').filter({ hasText: /^\s*\d/ }).last();
   await region().locator('.ant-collapse .ant-collapse .ant-collapse-header').first().click();
-  await expect(region().getByRole('button', { name: 'Copiar para Figma' })).toHaveCount(2);
-  await expect(region().getByRole('button', { name: 'Copiar con Auto Layout' })).toHaveCount(2);
-  await expect(region().getByRole('button', { name: 'Descargar todo (SVG)' })).toHaveCount(2);
+  // Una acción «Exportar» por versión visible (la actual y la antigua abierta), con las tres opciones dentro del menú.
+  await expect(exportButtons()).toHaveCount(2);
+  await exportButtons().last().click();
+  for (const title of ['Descargar todo (SVG)', 'Copiar para Figma', 'Copiar con Auto Layout']) await expect(menuItem(title)).toHaveCount(1);
+  await page.keyboard.press('Escape'); await expect(menuItem('Copiar para Figma')).toBeHidden();
   await expect(tagIn(region().locator('.ant-collapse .ant-collapse .ant-collapse-panel, .ant-collapse .ant-collapse .ant-collapse-content'), /Ant Design/)).toHaveCount(0);
   await expect(tagIn(region().locator('.ant-collapse .ant-collapse .ant-collapse-header'), /Ant Design/)).toHaveCount(0);
-  await mount({}, { versions: [sketch({ designSystem: antd })] }); const withDs = await downloadText();
+  // Desde que el estilo «Librería» es el de por defecto, una versión con librería se dibuja con ella; con «A mano alzada» el SVG es el mismo con y sin designSystem.
+  await mount({}, { versions: [sketch({ designSystem: antd })] }); const withDsLibrary = await downloadText();
+  await region().getByTestId('sketch-view-bar').getByText('A mano alzada', { exact: true }).click(); const withDs = await downloadText();
   await mount({}, { versions: [sketch()] }); const withoutDs = await downloadText();
-  assert.match(withDs, /<svg/); assert.equal(withDs, withoutDs, 'El SVG exportado no depende del designSystem');
+  assert.match(withDs, /<svg/); assert.equal(withDs, withoutDs, 'El SVG exportado a mano alzada no depende del designSystem');
+  assert.match(withDsLibrary, /<svg/); assert.notEqual(withDsLibrary, withDs, 'El estilo Librería dibuja distinto que a mano alzada');
 
   // 7b) «Copiar con Auto Layout»: copia el JSON del plugin y los avisos de una copia sustituyen a los de la otra.
   await mount({}, { versions: [sketch()] });
@@ -172,41 +187,55 @@ try {
     window.__clip = null; window.__clipFail = false;
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { if (window.__clipFail) throw new Error('denegado'); window.__clip = text; } } });
   });
-  const layoutButton = region().getByRole('button', { name: 'Copiar con Auto Layout' }), svgButton = region().getByRole('button', { name: 'Copiar para Figma' });
   const layoutOk = region().getByRole('status').filter({ hasText: 'abre el plugin «QA Tracker · Bocetos» y pega con Ctrl+V.' });
   const svgOk = region().getByRole('status').filter({ hasText: 'Abre tu archivo de Figma y pulsa Ctrl+V' });
-  // Nota del plugin: siempre visible, una sola, debajo de la fila de botones y enlazada con aria-describedby.
-  const pluginNote = region().getByText('«Copiar con Auto Layout» requiere el plugin «QA Tracker · Bocetos» en Figma de escritorio.', { exact: true });
+  // La nota del plugin ya no es un párrafo fijo con aria-describedby: es la descripción de la opción dentro del menú «Exportar».
+  // El menú se abre con la descripción visible, opciones >= 44 px y sin salirse de la pantalla ni desbordar la página.
   const noteChecks = async () => {
-    await expect(pluginNote).toHaveCount(1);
-    const noteId = await layoutButton.getAttribute('aria-describedby');
-    assert.ok(noteId, 'El botón tiene aria-describedby');
-    assert.equal(await pluginNote.getAttribute('id'), noteId, 'aria-describedby apunta a la nota');
-    assert.equal(await page.locator(`[id="${noteId}"]`).count(), 1, 'id único');
-    const [row, note] = await Promise.all([layoutButton.evaluate(el => el.parentElement.getBoundingClientRect().toJSON()), pluginNote.evaluate(el => el.getBoundingClientRect().toJSON())]);
-    assert.ok(note.top >= row.bottom - 1, 'La nota queda debajo de la fila de botones');
-    assert.equal(await noOverflow(), true, 'Nota sin desbordamiento horizontal');
+    await exportButtons().first().click();
+    const item = menuItem('Copiar con Auto Layout');
+    await expect(item).toBeVisible();
+    await expect(item).toContainText('Capas editables. Requiere el plugin «QA Tracker · Bocetos».');
+    for (const title of ['Descargar todo (SVG)', 'Copiar para Figma', 'Copiar con Auto Layout']) assert.ok(await boxHeight(menuItem(title)) >= 44, `Opción «${title}» >= 44 px`);
+    const box = await page.locator('.ant-dropdown:visible').evaluate(el => el.getBoundingClientRect().toJSON());
+    assert.ok(box.left >= 0 && box.right <= await page.evaluate(() => innerWidth), 'El menú Exportar cabe en la pantalla');
+    assert.equal(await noOverflow(), true, 'Menú Exportar sin desbordamiento horizontal');
+    return box;
   };
+  const closeMenu = async () => { await page.keyboard.press('Escape'); await expect(page.locator('.ant-dropdown:visible')).toHaveCount(0); };
   await noteChecks();
-  await page.screenshot({ path: join(scratch, 'nota-plugin-escritorio.png'), animations: 'disabled', clip: await layoutButton.evaluate(el => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 8), width: innerWidth, height: r.height + 140 }; }) });
+  await page.screenshot({ path: join(scratch, 'nota-plugin-escritorio.png'), animations: 'disabled' });
+  await closeMenu();
   await page.setViewportSize({ width: 390, height: 844 });
   await noteChecks();
-  await page.screenshot({ path: join(scratch, 'nota-plugin-movil.png'), animations: 'disabled', clip: await layoutButton.evaluate(el => { const r = el.parentElement.parentElement.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 8), width: innerWidth, height: Math.min(r.height + 140, 400) }; }) });
+  await page.screenshot({ path: join(scratch, 'nota-plugin-movil.png'), animations: 'disabled' });
+  await closeMenu();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await layoutButton.click(); await expect(layoutOk).toHaveCount(1); await expect(svgOk).toHaveCount(0);
+  await exportAction('Copiar con Auto Layout'); await expect(layoutOk).toHaveCount(1); await expect(svgOk).toHaveCount(0);
   const copied = JSON.parse(await page.evaluate(() => window.__clip));
-  assert.equal(copied.kind, 'qa-tracker/figma-wireframes'); assert.equal(copied.version, 1); assert.equal(copied.project, 'Proyecto ficticio');
+  // Sin librería el boceto siempre es a mano alzada: formato 1 y sin `font`.
+  assert.equal(copied.kind, 'qa-tracker/figma-wireframes'); assert.equal(copied.version, 1); assert.equal('font' in copied, false); assert.equal(copied.project, 'Proyecto ficticio');
   assert.deepEqual(copied.screens.map(screen => [screen.name, screen.width, screen.height]), [['Pantalla: Inicio', 1280, 'hug']]);
   assert.ok(JSON.stringify(copied).includes('Botón: Entrar'));
-  await svgButton.click(); await expect(svgOk).toHaveCount(1); await expect(layoutOk).toHaveCount(0);
+  await exportAction('Copiar para Figma'); await expect(svgOk).toHaveCount(1); await expect(layoutOk).toHaveCount(0);
   assert.match(await page.evaluate(() => window.__clip), /^<svg/, 'Copiar para Figma sigue copiando el SVG');
   await page.evaluate(() => { window.__clipFail = true; });
-  await layoutButton.click();
+  await exportAction('Copiar con Auto Layout');
   const failure = region().getByRole('alert').filter({ hasText: 'Copiar con Auto Layout' });
   await expect(failure).toHaveCount(1); await expect(svgOk).toHaveCount(0); await expect(layoutOk).toHaveCount(0);
   assert.equal(/arrastr|SVG/.test(await failure.innerText()), false, 'El aviso de fallo no sugiere arrastrar nada');
-  await svgButton.click();
+  await exportAction('Copiar para Figma');
   await expect(region().getByRole('alert').filter({ hasText: 'arrastra el archivo a Figma' })).toHaveCount(1); await expect(failure).toHaveCount(0);
+  await page.evaluate(() => { window.__clipFail = false; });
+  // Con librería: el estilo por defecto es «Librería» (formato 2, fuente sans) y «A mano alzada» vuelve al formato 1 sin `font`.
+  await mount({ designSystem: antd }, { versions: [sketch({ designSystem: antd })] });
+  await exportAction('Copiar con Auto Layout'); await expect(layoutOk).toHaveCount(1);
+  const libraryCopy = JSON.parse(await page.evaluate(() => window.__clip));
+  assert.equal(libraryCopy.version, 2); assert.equal(libraryCopy.font, 'sans'); assert.equal(libraryCopy.kind, 'qa-tracker/figma-wireframes');
+  await region().getByTestId('sketch-view-bar').getByText('A mano alzada', { exact: true }).click();
+  await exportAction('Copiar con Auto Layout'); await expect(layoutOk).toHaveCount(1);
+  const handCopy = JSON.parse(await page.evaluate(() => window.__clip));
+  assert.equal(handCopy.version, 1); assert.equal('font' in handCopy, false);
 
   // 7c) Ayuda: descripción de las tres acciones y descargas de la guía del plugin.
   await mount({}, { versions: [sketch()] });
@@ -216,7 +245,8 @@ try {
   assert.ok(await boxHeight(pdfLink) >= 44 && await boxHeight(zipLink) >= 44, 'Enlaces de descarga >= 44 px');
   await expect(region().getByText('Una pantalla por módulo del proyecto', { exact: false })).toBeVisible();
   await expect(region().getByText('Llevarlos a Figma', { exact: true })).toBeVisible();
-  await noteChecks();
+  await expect(region().getByText('Si el plugin pide actualizarse, descárgalo de nuevo aquí y sustituye la carpeta anterior.', { exact: true })).toBeVisible();
+  await noteChecks(); await closeMenu();
   await region().screenshot({ path: join(scratch, 'bocetos-ayuda.png'), animations: 'disabled' });
   // Plegar: contenido oculto, nota para lectores aún en el DOM, y el estado sobrevive a una recarga del componente.
   const helpToggle = region().getByRole('button', { name: 'Cómo usar los bocetos' });
@@ -225,7 +255,7 @@ try {
   await helpToggle.click();
   await expect(helpToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(pdfLink).toBeHidden();
-  await noteChecks();
+  await noteChecks(); await closeMenu();
   await mount({}, { versions: [sketch()] });
   await expect(region().getByRole('button', { name: 'Cómo usar los bocetos' })).toHaveAttribute('aria-expanded', 'false');
   await expect(pdfLink).toBeHidden();
@@ -234,7 +264,7 @@ try {
   await mount({}, { versions: [sketch()] });
   await expect(region().getByRole('button', { name: 'Cómo usar los bocetos' })).toHaveAttribute('aria-expanded', 'true');
   await page.setViewportSize({ width: 390, height: 844 });
-  await noteChecks(); await expect(pdfLink).toBeVisible();
+  await noteChecks(); await closeMenu(); await expect(pdfLink).toBeVisible();
   await region().screenshot({ path: join(scratch, 'bocetos-ayuda-movil.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 1280, height: 900 });
 
