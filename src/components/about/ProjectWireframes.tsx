@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Card, Empty, Image, Modal, Skeleton, Space, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { deleteWireframeVersion, generateWireframe, updateWireframe, loadWireframes, safeStitchUrl, safeWireframeImage, type WireframeGallery } from '../../services/stitchService';
+import { DesignLibraryIcon } from './DesignLibraryIcon';
 import { designSystemLabel, type DesignSystem } from '../../services/designSystem';
 import { designSystemMismatch, ProjectDesignSystemLine, versionLibraryName } from './ProjectDesignSystemLine';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
@@ -39,7 +40,7 @@ function WireframeVersionCard({ version, versionNumber, latest = false, onDelete
   const stitchUrl = safeStitchUrl(version.stitchUrl);
   const flowSummary = compactFlowSummary(version.flowSummary);
   return <Card className="qa-wireframe-design-card" size="small" title={latest ? <Space wrap><Typography.Text strong>{t('project.about.wireframes.latest_design')}</Typography.Text><Tag color="blue">{t('project.about.wireframes.version', { number: versionNumber })}</Tag></Space> : t('project.about.wireframes.version', { number: versionNumber })}>
-    <Space wrap style={{ marginBottom: 12 }}>{statusKeys[version.status] && <Tag>{t(statusKeys[version.status] as string)}</Tag>}{version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]">{designSystemLabel(version.designSystem)}</Tag>}<Typography.Text type="secondary">{formatVersionDate(version.createdAt)}</Typography.Text></Space>
+    <Space wrap style={{ marginBottom: 12 }}>{statusKeys[version.status] && <Tag>{t(statusKeys[version.status] as string)}</Tag>}{version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]"><span className="inline-flex items-center gap-1.5"><DesignLibraryIcon library={version.designSystem.library} size={14} />{designSystemLabel(version.designSystem)}</span></Tag>}<Typography.Text type="secondary">{formatVersionDate(version.createdAt)}</Typography.Text></Space>
     {version.message && <Typography.Paragraph>{version.message}</Typography.Paragraph>}
     {flowSummary && <><Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>{t('project.about.wireframes.proposed_flow')}</Typography.Text><Typography.Paragraph>{flowSummary}</Typography.Paragraph></>}
     <Typography.Paragraph type="secondary">{t('project.about.wireframes.screens_available', { count: version.screens.length })} · {t('project.about.wireframes.static_views')}</Typography.Paragraph>

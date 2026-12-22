@@ -6,6 +6,7 @@ import { saveAs } from 'file-saver';
 import { Trans, useTranslation } from 'react-i18next';
 import { localeFor, tr } from '../../i18n/format';
 import { deleteSketchVersion, expandSketches, generateSketches, hadServerResponse, loadSketches, SKETCH_LIMITS, type SketchScreen, type SketchVersion } from '../../services/sketchWireframeService';
+import { DesignLibraryIcon } from './DesignLibraryIcon';
 import { designSystemLabel, sameDesignSystem, type DesignSystem } from '../../services/designSystem';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { designSystemMismatch, ProjectDesignSystemLine, versionLibraryName } from './ProjectDesignSystemLine';
@@ -159,7 +160,7 @@ function VersionGallery({ version, projectName, onOpen, showActions = false, onD
           {summary.lead}<strong className="font-semibold text-qa-text">{summary.count}</strong>{summary.afterCount}
           {summary.added && <> {summary.addedLead} <strong className="font-semibold text-qa-text">{summary.added}</strong></>}{summary.rest}
         </Typography.Paragraph>
-        {version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]">{designSystemLabel(version.designSystem)}</Tag>}
+        {version.designSystem && <Tag className="!m-0 max-w-full !whitespace-normal [overflow-wrap:anywhere]"><span className="inline-flex items-center gap-1.5"><DesignLibraryIcon library={version.designSystem.library} size={14} />{designSystemLabel(version.designSystem)}</span></Tag>}
       </div>
       {(showActions || onDelete) && <div className="flex flex-wrap items-center gap-3">
         {showActions && actions.exportButton}

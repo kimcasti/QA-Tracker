@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { Input, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { DesignLibraryIcon } from './DesignLibraryIcon';
 import {
   DESIGN_SYSTEM_LIMITS, DESIGN_SYSTEM_OPTIONS, changeDraftLibrary,
   type DesignSystemDraft, type DesignSystemDraftLibrary, type DesignSystemErrors,
@@ -22,6 +23,14 @@ const labelClass = 'mb-1 block text-sm font-medium text-qa-text';
 const errorBorder = '!border-qa-danger';
 const errorClass = 'mt-1 block text-sm text-qa-danger';
 
+/** Icono + nombre alineados. «Sin librería» lleva un hueco del ancho del icono para que los nombres queden en columna. */
+function LibraryLabel({ library, label }: { library: DesignSystemDraftLibrary; label: string }) {
+  return <span className="flex min-w-0 items-center gap-2">
+    {library === 'none' ? <span aria-hidden className="inline-block size-4 shrink-0" /> : <DesignLibraryIcon library={library} />}
+    <span className="min-w-0 truncate">{label}</span>
+  </span>;
+}
+
 /** Campos de la librería de diseño (librería, nombre si es «Otra» y versión). Controlado: no envía nada por sí mismo. */
 export function DesignSystemFields({ value, onChange, disabled = false, errors = {}, selectId: fixedSelectId }: Props) {
   const { t } = useTranslation();
@@ -39,6 +48,8 @@ export function DesignSystemFields({ value, onChange, disabled = false, errors =
       <label htmlFor={selectId} className={labelClass}>{t('project.about.design_system.library')}</label>
       <Select<DesignSystemDraftLibrary> id={selectId} size="large" className="w-full ![--ant-select-height:44px]"
         value={value.library} disabled={disabled} options={DESIGN_SYSTEM_OPTIONS.map(({ value: option, label }) => ({ value: option, label }))}
+        optionRender={option => <LibraryLabel library={option.data.value as DesignSystemDraftLibrary} label={String(option.data.label)} />}
+        labelRender={({ value: option, label }) => <LibraryLabel library={option as DesignSystemDraftLibrary} label={String(label)} />}
         onChange={library => onChange(changeDraftLibrary(value, library))} />
     </div>
     {custom && <div className="min-w-0">

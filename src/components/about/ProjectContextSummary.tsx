@@ -15,6 +15,7 @@ import type { ApplicationType, Project } from '../../types';
 import { ICONS } from './ApplicationTypeSelect';
 import { applicationTypeLabel, isApplicationType } from './projectAiContext';
 import { designSystemLabel } from '../../services/designSystem';
+import { DesignLibraryIcon } from './DesignLibraryIcon';
 import { groupRequirements, splitRuleTitle } from './projectContextLines';
 
 export type ContextSection = 'context' | 'requirements' | 'rules' | 'designSystem';
@@ -255,8 +256,9 @@ export function ProjectContextSummary({ project, canEdit, onEdit }: Props) {
                   {t('project.about.summary.design_system')}
                 </h4>
                 {project.designSystem ? (
-                  <p aria-labelledby={designSystemId} className="m-0 break-words text-sm font-medium text-qa-text">
-                    {designSystemLabel(project.designSystem)}
+                  <p aria-labelledby={designSystemId} className="m-0 flex items-center gap-2 break-words text-sm font-medium text-qa-text">
+                    <DesignLibraryIcon library={project.designSystem.library} />
+                    <span className="min-w-0">{designSystemLabel(project.designSystem)}</span>
                   </p>
                 ) : (
                   <p aria-labelledby={designSystemId} className="m-0 text-sm text-qa-secondary">
