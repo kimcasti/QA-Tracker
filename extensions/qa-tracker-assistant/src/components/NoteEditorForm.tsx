@@ -3,10 +3,12 @@ import {CameraOutlined, PlusOutlined, SaveOutlined} from '@ant-design/icons';
 import EvidenceRichEditor from '../../../../src/components/EvidenceRichEditor';
 import type {ExploratoryNote} from '../../../../src/modules/test-runs/types/exploratory';
 import {NOTE_TONES, NOTE_TYPE_LIST, noteTypeLabel, type NoteType} from '../note-types';
-import {t} from '../strings';
+import {t, tn} from '../strings';
 import {RadioChips} from './RadioChips';
 
-export type FunctionalityOption = {id: string; label: string};
+export type FunctionalityOption = {id: string; label: string; /** Notas guardadas de la ejecución en esta funcionalidad. */ noteCount: number};
+
+const optionText = (option: FunctionalityOption) => (option.noteCount > 0 ? tn('editor.functionalityOption', option.noteCount, {label: option.label}) : option.label);
 
 type Props = {
   draft: ExploratoryNote;
@@ -38,6 +40,13 @@ export function NoteEditorForm(props: Props) {
   const typeOptions = NOTE_TYPE_LIST.map(type => ({value: type, label: noteTypeLabel(type), tone: NOTE_TONES[type]}));
   const showTitle = titleOpen || draft.type === 'Bug' || !!draft.title;
   const single = functionalities.length === 1 ? functionalities[0] : undefined;
+  const without = functionalities.filter(option => option.noteCount === 0);
+  const withNotes = functionalities.filter(option => option.noteCount > 0);
+  const renderOption = (option: FunctionalityOption) => (
+    <option key={option.id} value={option.id} title={optionText(option)}>
+      {optionText(option)}
+    </option>
+  );
 
   return (
     <section className="card" aria-labelledby="editor-title" onKeyDownCapture={props.onKeyDownCapture}>
@@ -53,7 +62,7 @@ export function NoteEditorForm(props: Props) {
       {single ? (
         <p className="field-fixed">
           <span className="field-label">{t('editor.functionality')}</span>
-          <span>{single.label}</span>
+          <span>{optionText(single)}</span>
         </p>
       ) : functionalities.length > 1 ? (
         <>
@@ -61,11 +70,12 @@ export function NoteEditorForm(props: Props) {
             {t('editor.functionality')}
           </label>
           <select id="note-functionality" className="input" value={draft.functionalityId} disabled={disabled} onChange={event => props.onFunctionality(event.target.value)}>
-            {functionalities.map(option => (
-              <option key={option.id} value={option.id} title={option.label}>
-                {option.label}
-              </option>
-            ))}
+            {without.length > 0 && (
+              <optgroup label={t('editor.functionalityWithoutNotes', {n: without.length})}>{without.map(renderOption)}</optgroup>
+            )}
+            {withNotes.length > 0 && (
+              <optgroup label={t('editor.functionalityWithNotes', {n: withNotes.length})}>{withNotes.map(renderOption)}</optgroup>
+            )}
           </select>
         </>
       ) : (

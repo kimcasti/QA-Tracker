@@ -18,7 +18,7 @@ import {captureImageTag, hasNewImages, imageIntent, readClipboardImage} from '..
 import {NOTE_TYPE_LIST, type NoteType} from '../note-types';
 import {draftKey, readDraft, removeDraft} from '../session-store';
 import {t} from '../strings';
-import {newNote, noteIsDirty} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
+import {newNote, noteIsDirty, splitByNotes} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
 import {hasMeaningfulEvidenceContent} from '../../../../src/utils/evidenceRichText';
 import type {ExploratoryNote} from '../../../../src/modules/test-runs/types/exploratory';
 
@@ -84,10 +84,11 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     },
     [names],
   );
-  const functionalities = useMemo(
-    () => (run?.selectedFunctionalities ?? []).map(id => ({id, label: functionalityLabel(id)})),
-    [run, functionalityLabel],
-  );
+  const savedNotes = run?.notebook.notes;
+  const functionalities = useMemo(() => {
+    const noteCounts = splitByNotes((run?.selectedFunctionalities ?? []).map(id => ({id})), {notes: savedNotes ?? []}).noteCounts;
+    return (run?.selectedFunctionalities ?? []).map(id => ({id, label: functionalityLabel(id), noteCount: noteCounts[id] ?? 0}));
+  }, [run?.selectedFunctionalities, savedNotes, functionalityLabel]);
 
   const backupPayload = useMemo<DraftPayload>(() => ({note: draft}), [draft]);
   const backup = useDraftBackup({

@@ -124,6 +124,10 @@ export const es = {
   'editor.editingNote': 'Editando nota guardada',
   'editor.cancelEdit': 'Cancelar edición',
   'editor.functionality': 'Funcionalidad',
+  'editor.functionalityWithoutNotes': 'Sin notas ({n})',
+  'editor.functionalityWithNotes': 'Con notas ({n})',
+  'editor.functionalityOption.one': '{label} · {n} nota',
+  'editor.functionalityOption.other': '{label} · {n} notas',
   'editor.noFunctionalities': 'Esta ejecución no tiene funcionalidades en su alcance.',
   'editor.noteType': 'Tipo de nota',
   'editor.contentLabel': 'Contenido de la nota',
@@ -318,6 +322,7 @@ export type StringKey = keyof typeof es;
 export type PluralKey =
   | 'run.notes'
   | 'run.images'
+  | 'editor.functionalityOption'
   | 'uat.close.missing'
   | 'uat.close.drafts'
   | 'uat.close.registered'

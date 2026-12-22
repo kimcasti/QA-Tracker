@@ -1772,7 +1772,7 @@ test('Exploratoria: el selector de funcionalidad muestra «código — nombre» 
       assert.equal(api.notebook().notes[0].functionalityId, 'AUTH-01', 'se guarda el código, no el nombre');
       assert.equal(api.catalogReads, 1, 'el catálogo se lee una sola vez');
       assert.equal(await page.getByLabel('Funcionalidad').inputValue(), 'AUTH-01', 'recuerda la última usada');
-      assert.equal(await page.getByLabel('Funcionalidad').locator('option:checked').innerText(), 'AUTH-01 — Recuperar contraseña');
+      assert.equal(await page.getByLabel('Funcionalidad').locator('option:checked').innerText(), 'AUTH-01 — Recuperar contraseña · 1 nota');
     },
   );
 });
@@ -1782,8 +1782,70 @@ test('Exploratoria: con una sola funcionalidad se muestra fija, sin selector', a
     explorerOptions({prepare: async (page, ctx) => void (await exploratoryApi(page, ctx))}),
     async page => {
       await connectAndOpenRun(page);
-      await page.getByText('F-1 — Inicio de sesión').waitFor({timeout: 5000});
+      await page.getByText('F-1 — Inicio de sesión', {exact: true}).waitFor({timeout: 5000});
       assert.equal(await page.getByLabel('Funcionalidad').count(), 0);
+      await writeAndSave(page, 'Primera nota');
+      await page.getByText('F-1 — Inicio de sesión · 1 nota', {exact: true}).waitFor({timeout: 5000});
+      assert.equal(await page.getByLabel('Funcionalidad').count(), 0);
+    },
+  );
+});
+
+test('Exploratoria: con una sola funcionalidad con notas guardadas, el texto fijo lleva el conteo', async () => {
+  const run = makeRun({notebook: {notes: [makeNote({id: 'n1'}), makeNote({id: 'n2'})]}});
+  await harness.open(
+    explorerOptions({prepare: async (page, ctx) => void (await exploratoryApi(page, ctx, {runs: [run]}))}),
+    async page => {
+      await connectAndOpenRun(page);
+      await page.locator('.field-fixed').getByText('F-1 — Inicio de sesión · 2 notas', {exact: true}).waitFor({timeout: 5000});
+      assert.equal(await page.getByLabel('Funcionalidad').count(), 0);
+    },
+  );
+});
+
+test('Exploratoria: el selector agrupa las funcionalidades en Sin notas y Con notas', async () => {
+  const functionalities = [
+    {code: 'AUTH-01', name: 'Recuperar contraseña', project: {documentId: 'proj1'}},
+    {code: 'AUTH-02', name: 'Inicio de sesión', project: {documentId: 'proj1'}},
+    {code: 'AUTH-03', name: 'Cierre de sesión', project: {documentId: 'proj1'}},
+  ];
+  const run = makeRun({
+    selectedFunctionalities: ['AUTH-01', 'AUTH-02', 'AUTH-03'],
+    notebook: {notes: [makeNote({id: 'n1', functionalityId: 'AUTH-02'}), makeNote({id: 'n2', functionalityId: 'AUTH-02'})]},
+  });
+  await harness.open(
+    explorerOptions({prepare: async (page, ctx) => void (await exploratoryApi(page, ctx, {runs: [run], functionalities}))}),
+    async page => {
+      await connectAndOpenRun(page);
+      const select = page.getByLabel('Funcionalidad');
+      await select.locator('optgroup').first().waitFor({state: 'attached', timeout: 5000});
+      const groups = async () =>
+        select.locator('optgroup').evaluateAll(nodes => nodes.map(node => ({label: node.label, options: [...node.querySelectorAll('option')].map(option => option.textContent)})));
+
+      assert.deepEqual(await groups(), [
+        {label: 'Sin notas (2)', options: ['AUTH-01 — Recuperar contraseña', 'AUTH-03 — Cierre de sesión']},
+        {label: 'Con notas (1)', options: ['AUTH-02 — Inicio de sesión · 2 notas']},
+      ]);
+      assert.equal(await select.locator('option[value="AUTH-02"]').getAttribute('title'), 'AUTH-02 — Inicio de sesión · 2 notas');
+      assert.equal(await select.locator('option[value="AUTH-01"]').getAttribute('title'), 'AUTH-01 — Recuperar contraseña');
+
+      await select.selectOption('AUTH-03');
+      await writeAndSave(page, 'Nota en una funcionalidad sin notas');
+      await select.locator('optgroup[label="Con notas (2)"]').waitFor({state: 'attached', timeout: 5000});
+      assert.deepEqual(await groups(), [
+        {label: 'Sin notas (1)', options: ['AUTH-01 — Recuperar contraseña']},
+        {label: 'Con notas (2)', options: ['AUTH-02 — Inicio de sesión · 2 notas', 'AUTH-03 — Cierre de sesión · 1 nota']},
+      ]);
+      assert.equal(await select.inputValue(), 'AUTH-03', 'el selector conserva el valor seleccionado');
+
+      await select.selectOption('AUTH-01');
+      await writeAndSave(page, 'Nota en la última funcionalidad sin notas');
+      await select.locator('optgroup[label^="Sin notas"]').waitFor({state: 'detached', timeout: 5000});
+      assert.deepEqual(await groups(), [
+        {label: 'Con notas (3)', options: ['AUTH-01 — Recuperar contraseña · 1 nota', 'AUTH-02 — Inicio de sesión · 2 notas', 'AUTH-03 — Cierre de sesión · 1 nota']},
+      ]);
+      assert.equal(await select.locator('optgroup[label^="Sin notas"]').count(), 0, 'sin grupo «Sin notas» cuando todas tienen notas');
+      assert.equal(await select.inputValue(), 'AUTH-01');
     },
   );
 });
