@@ -6,6 +6,7 @@ import {
   projectNotAssignedText,
   roleNotAllowedText,
   serverFailureText,
+  unexpectedApiErrorText,
   classifyAccessRestriction,
   isBlockedAccountError,
   readApiErrorCode,
@@ -151,6 +152,65 @@ test('en español, con interfaz en español, los códigos con datos muestran el 
     translateApiErrorMessage({ status: 409, code: 'SPRINT_IN_USE', message: 'No se puede eliminar el sprint: lo usa 1 bug.', details: { bugCount: 1 } }),
     'No se puede eliminar el sprint: lo usa 1 bug.',
   );
+});
+
+const OWN_TEXT_CASES: Array<[string, string, string, string]> = [
+  ['MEMBER_ALREADY_ACTIVE', 'This email already has active access in the organization.', 'Este correo ya tiene acceso activo en la organización.', 'This email already has active access in the organization.'],
+  ['INVITATION_ALREADY_PENDING', 'There is already a pending invitation for this email.', 'Ya hay una invitación pendiente para este correo.', 'There is already a pending invitation for this email.'],
+  ['LAST_ACTIVE_OWNER', 'The organization must keep at least one active owner.', 'La organización debe conservar al menos un Owner activo.', 'The organization must keep at least one active Owner.'],
+];
+
+test('MEMBER_ALREADY_ACTIVE, INVITATION_ALREADY_PENDING y LAST_ACTIVE_OWNER se muestran en el idioma de la interfaz', (t) => {
+  t.after(() => setTestLanguage('es'));
+  for (const [code, , es, en] of OWN_TEXT_CASES) {
+    setTestLanguage('es');
+    assert.equal(translateApiErrorMessage({ status: 400, code, message: es }), es, `es ${code}`);
+    setTestLanguage('en');
+    assert.equal(translateApiErrorMessage({ status: 400, code, message: es }), en, `en ${code}`);
+  }
+});
+
+test('los mensajes antiguos en inglés sin código se tratan como su código', (t) => {
+  t.after(() => setTestLanguage('es'));
+  for (const [, legacy, es, en] of OWN_TEXT_CASES) {
+    setTestLanguage('es');
+    assert.equal(translateApiErrorMessage({ status: 400, message: legacy }), es, `es ${legacy}`);
+    setTestLanguage('en');
+    assert.equal(translateApiErrorMessage({ status: 400, message: legacy }), en, `en ${legacy}`);
+  }
+});
+
+test('PUBLIC_UAT_SESSION_ACTIVE y BILLING_REQUEST_PLAN_NOT_APPLIED se muestran en el idioma de la interfaz', (t) => {
+  t.after(() => setTestLanguage('es'));
+  const cases: Array<[number, string, string, string, string]> = [
+    [
+      403,
+      'PUBLIC_UAT_SESSION_ACTIVE',
+      'This test run has an active public UAT session. Internal editing is locked until the session ends.',
+      'Esta ejecución tiene una sesión UAT pública activa. La edición interna queda bloqueada hasta que la sesión termine.',
+      'This test run has an active public UAT session. Internal editing is locked until the session ends.',
+    ],
+    [
+      400,
+      'BILLING_REQUEST_PLAN_NOT_APPLIED',
+      'The organization plan does not match the requested plan. Apply the requested plan before fulfilling the request.',
+      'El plan de la organización no coincide con el plan solicitado. Aplica el plan solicitado antes de completar la solicitud.',
+      "The organization plan doesn't match the requested plan. Apply the requested plan before fulfilling the request.",
+    ],
+  ];
+  for (const [status, code, message, es, en] of cases) {
+    setTestLanguage('es');
+    assert.equal(translateApiErrorMessage({ status, code, message }), es, `es ${code}`);
+    setTestLanguage('en');
+    assert.equal(translateApiErrorMessage({ status, code, message }), en, `en ${code}`);
+  }
+});
+
+test('unexpected está en español con la interfaz en español y en inglés con la inglesa', (t) => {
+  t.after(() => setTestLanguage('es'));
+  assert.equal(unexpectedApiErrorText(), 'Ocurrió un error inesperado. Inténtalo de nuevo.');
+  setTestLanguage('en');
+  assert.equal(unexpectedApiErrorText(), 'Something went wrong. Please try again.');
 });
 
 test('readApiErrorDetails lee los datos que acompañan al código', () => {

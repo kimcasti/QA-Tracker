@@ -10,6 +10,12 @@
  * escritos en español, se muestran tal cual). Con la interfaz en inglés cada código conocido
  * se muestra con su texto en inglés, usando los datos de `details` cuando existen; un código
  * desconocido o sin código cae en el texto de la API.
+ *
+ * Códigos con texto propio del cliente (MEMBER_ALREADY_ACTIVE, INVITATION_ALREADY_PENDING,
+ * LAST_ACTIVE_OWNER, PUBLIC_UAT_SESSION_ACTIVE, BILLING_REQUEST_PLAN_NOT_APPLIED): se muestran en el idioma de la interfaz, sea cual sea el texto de la API.
+ * Como la API y el cliente se despliegan por separado, si llega uno de sus mensajes ANTIGUOS
+ * en inglés sin código, se reconoce por su texto exacto (`LEGACY_MESSAGE_CODES`) y se trata
+ * como el código correspondiente; así el español funciona aunque la API aún no esté desplegada.
  */
 import { currentLanguage, currentLocale, formatNumber, tr } from '../../i18n/format';
 
@@ -34,6 +40,9 @@ export const API_ERROR_CODES = {
   JIRA_SEND_IN_PROGRESS: 'JIRA_SEND_IN_PROGRESS',
   JIRA_SEND_REJECTED: 'JIRA_SEND_REJECTED',
   BILLING_REQUEST_PLAN_NOT_APPLIED: 'BILLING_REQUEST_PLAN_NOT_APPLIED',
+  MEMBER_ALREADY_ACTIVE: 'MEMBER_ALREADY_ACTIVE',
+  INVITATION_ALREADY_PENDING: 'INVITATION_ALREADY_PENDING',
+  LAST_ACTIVE_OWNER: 'LAST_ACTIVE_OWNER',
 } as const;
 
 export const ACTIVE_MEMBERSHIP_REQUIRED_MESSAGE =
@@ -51,6 +60,22 @@ export const genericForbiddenText = () => tr('apiErrors.genericForbidden');
 export const projectArchivedText = () => tr('apiErrors.projectArchived');
 export const serverFailureText = () => tr('apiErrors.serverFailure');
 export const unexpectedApiErrorText = () => tr('apiErrors.unexpected');
+
+/** Códigos con texto propio del cliente, en el idioma de la interfaz. */
+const OWN_TEXT_CODE_KEYS: Record<string, string> = {
+  [API_ERROR_CODES.MEMBER_ALREADY_ACTIVE]: 'apiErrors.code.memberAlreadyActive',
+  [API_ERROR_CODES.INVITATION_ALREADY_PENDING]: 'apiErrors.code.invitationAlreadyPending',
+  [API_ERROR_CODES.LAST_ACTIVE_OWNER]: 'apiErrors.code.lastActiveOwner',
+  [API_ERROR_CODES.PUBLIC_UAT_SESSION_ACTIVE]: 'apiErrors.code.publicUatSessionActive',
+  [API_ERROR_CODES.BILLING_REQUEST_PLAN_NOT_APPLIED]: 'apiErrors.code.billingRequestPlanNotApplied',
+};
+
+/** Mensajes antiguos en inglés (sin código) de esos errores, por texto exacto. */
+const LEGACY_MESSAGE_CODES: Record<string, string> = {
+  'This email already has active access in the organization.': API_ERROR_CODES.MEMBER_ALREADY_ACTIVE,
+  'There is already a pending invitation for this email.': API_ERROR_CODES.INVITATION_ALREADY_PENDING,
+  'The organization must keep at least one active owner.': API_ERROR_CODES.LAST_ACTIVE_OWNER,
+};
 
 export type AccessRestrictionReason = 'inactive_organization' | 'inactive_membership';
 
@@ -187,16 +212,12 @@ function englishTextForCode(code: string, details?: Record<string, unknown>): st
       const list = sprintUsageList(details);
       return list ? tr('apiErrors.code.sprintInUse', { list }) : undefined;
     }
-    case API_ERROR_CODES.PUBLIC_UAT_SESSION_ACTIVE:
-      return tr('apiErrors.code.publicUatSessionActive');
     case API_ERROR_CODES.OBSERVATIONS_CLOSED:
       return tr('apiErrors.code.observationsClosed');
     case API_ERROR_CODES.JIRA_SEND_IN_PROGRESS:
       return tr('apiErrors.code.jiraSendInProgress');
     case API_ERROR_CODES.JIRA_SEND_UNCERTAIN:
       return tr('apiErrors.code.jiraSendUncertain');
-    case API_ERROR_CODES.BILLING_REQUEST_PLAN_NOT_APPLIED:
-      return tr('apiErrors.code.billingRequestPlanNotApplied');
     default:
       // JIRA_SEND_REJECTED lleva el motivo de Jira dentro del texto: se muestra el de la API.
       return undefined;
@@ -241,8 +262,12 @@ export function isBlockedAccountError({ status, message }: ApiErrorInfo): boolea
 }
 
 /** Texto para mostrar. Lo que no se reconoce se devuelve igual que llegó. */
-export function translateApiErrorMessage({ status, code, message, details }: ApiErrorInfo): string {
+export function translateApiErrorMessage({ status, code: rawCode, message, details }: ApiErrorInfo): string {
   const text = message ?? '';
+  const code = rawCode ?? LEGACY_MESSAGE_CODES[text.trim()];
+
+  const ownTextKey = code ? OWN_TEXT_CODE_KEYS[code] : undefined;
+  if (ownTextKey) return tr(ownTextKey);
 
   if (code === API_ERROR_CODES.ROLE_NOT_ALLOWED) return roleNotAllowedText();
   if (code === API_ERROR_CODES.PROJECT_NOT_ASSIGNED) return projectNotAssignedText();

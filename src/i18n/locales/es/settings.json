@@ -108,7 +108,7 @@
   "settings.guides.roles.label": "Guía de la sección Roles",
   "settings.guides.roles.que-son.title": "Roles del sistema que pruebas",
   "settings.guides.roles.que-son.body": "Aquí registras los tipos de persona que usan el sistema que estás probando: por ejemplo Cliente, Cliente invitado o Administrador de tienda.",
-  "settings.guides.roles.que-son.item_1": "No son los roles de acceso a QA Tracker (Owner, QA Lead, QA Engineer, Manager y Viewer). Esos se administran en la organización.",
+  "settings.guides.roles.que-son.item_1": "No son los roles de acceso a QA Tracker (Owner, QA Lead, QA Engineer, Manager, Developer, Designer y Viewer). Esos se administran en la organización.",
   "settings.guides.roles.crear.title": "Crea uno con «Nuevo Rol»",
   "settings.guides.roles.crear.body": "Escribe el Nombre del Rol (obligatorio) y, si quieres, una Descripción de lo que hace esa persona en el sistema. Pulsa «Guardar».",
   "settings.guides.roles.uso.title": "Dónde se usan",
