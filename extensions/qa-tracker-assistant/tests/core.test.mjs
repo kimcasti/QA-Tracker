@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
@@ -676,4 +677,16 @@ test('completeUat rejects a second concurrent call for the same link',async()=>{
   await new Promise(resolve=>setTimeout(resolve,20));
   await assert.rejects(api.completeUat(uatUrl));
   release();await first;assert.equal(server.posts.length,1);
+});
+
+test('shared code error messages come out in Spanish even with an English browser',async()=>{
+ const out=path.join(os.homedir(),'AppData/Local/hermes/cache/scratch',`qa-assistant-i18n-${process.pid}.mjs`);
+ const contents="import './i18n-setup';export {parseExploratoryNotebook} from '../../../src/modules/test-runs/services/testRunsService';";
+ await build({stdin:{contents,resolveDir:fileURLToPath(new URL('../src',import.meta.url)),loader:'ts'},outfile:out,bundle:true,platform:'browser',format:'esm',define:{'import.meta.env':'{}','process.env.NODE_ENV':'"production"'}});
+ const original=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ Object.defineProperty(globalThis,'navigator',{value:{language:'en-US'},configurable:true});
+ try{
+  const shared=await import(pathToFileURL(out).href);
+  assert.throws(()=>shared.parseExploratoryNotebook(null),{message:'La bitácora recibida no tiene un formato válido.'});
+ }finally{Object.defineProperty(globalThis,'navigator',original);await rm(out,{force:true});}
 });

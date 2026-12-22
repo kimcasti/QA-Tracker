@@ -78,13 +78,14 @@ export async function startHarness(prefix = 'qa-panel-') {
    * options.seed      contenido inicial de `chrome.storage.session`.
    * options.tabGate   `true` = `tabs.query` espera a `fixture.releaseTab()`.
    * options.viewport  tamaño de la ventana (por defecto 390 x 844).
+   * options.locale    idioma del navegador (p. ej. 'en-US'; por defecto el de Chromium).
    * options.prepare   función que recibe (page, ctx) antes de abrir la página.
    *
    * `run(page, ctx)` hace la prueba. Al terminar se exige que no haya peticiones externas, violaciones
    * de contrato (credenciales mal enviadas, rutas no previstas), diálogos nativos ni errores de página.
    */
   async function open(options, run) {
-    const page = await browser.newPage({viewport: options.viewport ?? {width: 390, height: 844}});
+    const page = await browser.newPage({viewport: options.viewport ?? {width: 390, height: 844}, locale: options.locale});
     const ctx = {external: [], violations: [], dialogs: [], pageErrors: []};
     const port = String(server.address().port);
     page.on('dialog', async dialog => {

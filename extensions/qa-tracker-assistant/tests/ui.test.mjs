@@ -4037,6 +4037,28 @@ test('Exploratoria con dictado simulado: no cambia (barra de formato y marcadore
   );
 });
 
+test('Exploratoria: el editor muestra sus textos en español aunque el navegador esté en inglés', async () => {
+  await harness.open(
+    explorerOptions({locale: 'en-US', prepare: async (page, ctx) => {
+      await page.addInitScript(() => localStorage.setItem('qa_lang', 'en'));
+      await exploratoryApi(page, ctx);
+    }}),
+    async page => {
+      assert.equal(await page.evaluate(() => navigator.language), 'en-US');
+      await connectAndOpenRun(page);
+      for (const name of ['Negrita', 'Cursiva', 'Checklist']) assert.equal(await page.getByRole('button', {name, exact: true}).isVisible(), true, name);
+      for (const name of ['Verificado', 'Advertencia', 'Error']) assert.equal(await page.getByRole('button', {name: new RegExp(name)}).isVisible(), true, name);
+      const texts = await page.evaluate(() => [
+        document.body.innerText,
+        ...[...document.querySelectorAll('[aria-label], [title], [placeholder], [data-placeholder]')].flatMap(element =>
+          ['aria-label', 'title', 'placeholder', 'data-placeholder'].map(name => element.getAttribute(name) ?? '')),
+      ]);
+      const untranslated = /\b(execution|apiErrors|common|admin|planning|project|reports|settings|workspace|misc)\.[A-Za-z]/;
+      assert.deepEqual(texts.filter(text => untranslated.test(text)), [], 'no debe verse ninguna clave sin traducir');
+    },
+  );
+});
+
 // ---------------------------------------------------------------------------------------------
 // Página «Permitir micrófono para dictar»
 // ---------------------------------------------------------------------------------------------

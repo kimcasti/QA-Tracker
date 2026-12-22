@@ -1,3 +1,5 @@
+// Primero: registra los textos en español que usa el código compartido con la web.
+import './i18n-setup';
 import {useCallback, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ConfigProvider} from 'antd';
