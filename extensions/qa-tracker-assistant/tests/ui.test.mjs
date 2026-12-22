@@ -1453,7 +1453,7 @@ test('Exploratoria: en pausa las notas se ordenan por última edición y reanuda
   );
 });
 
-test('Exploratoria: finalizar pide confirmación, avisa de las conclusiones vacías, devuelve el foco y guarda antes la nota pendiente', async () => {
+test('Exploratoria: finalizar pide confirmación, invita a escribir conclusiones, devuelve el foco y guarda antes la nota pendiente', async () => {
   let api;
   await harness.open(
     explorerOptions({prepare: async (page, ctx) => void (api = await exploratoryApi(page, ctx))}),
@@ -1465,7 +1465,9 @@ test('Exploratoria: finalizar pide confirmación, avisa de las conclusiones vac�
       const confirm = dialog(page);
       await confirm.getByText('¿Finalizar la exploración?').waitFor();
       await confirm.getByText('Se guardará la nota en curso y la ejecución quedará en solo lectura.').waitFor();
-      await confirm.getByText('Esta exploración no tiene conclusiones. Después de finalizar no podrás añadirlas: escríbelas antes en QA Tracker.').waitFor();
+      await confirm.getByText(CONCLUSIONS_INVITE).waitFor();
+      await confirm.getByText('Se guardan al finalizar la exploración. Después ya no podrás cambiarlas.').waitFor();
+      await conclusionsOf(page).waitFor();
 
       await confirm.getByRole('button', {name: 'Cancelar', exact: true}).click();
       await confirm.waitFor({state: 'hidden'});
@@ -1477,6 +1479,7 @@ test('Exploratoria: finalizar pide confirmación, avisa de las conclusiones vac�
       await dialog(page).getByRole('button', {name: 'Finalizar exploración', exact: true}).click();
       await statusWith(page, 'Exploración finalizada. Ya solo se puede consultar.').waitFor({timeout: 5000});
       assert.deepEqual(api.puts.map(put => put.notebook.state), ['active', 'completed']);
+      assert.equal(api.puts[1].notebook.conclusionsHtml, '', 'sin escribir nada, las conclusiones no cambian');
       assert.equal(api.notebook().notes.length, 1);
       assert.equal(api.run().status, 'final');
       await page.getByText('Exploración finalizada. Solo lectura.').waitFor();
@@ -1495,8 +1498,148 @@ test('Exploratoria: si la exploración ya tiene conclusiones el diálogo de fina
       await connectAndOpenRun(page);
       await main(page).getByRole('button', {name: 'Finalizar exploración', exact: true}).click();
       await dialog(page).getByText('¿Finalizar la exploración?').waitFor();
-      assert.equal(await dialog(page).getByText(/no tiene conclusiones/).count(), 0);
+      assert.equal(await dialog(page).getByText(CONCLUSIONS_INVITE).count(), 0);
+      assert.equal(await dialog(page).getByText(/reanuda la exploración/).count(), 0);
     },
+  );
+});
+
+const CONCLUSIONS_INVITE = 'Antes de cerrar, escribe tus conclusiones: qué probaste, qué encontraste y qué queda pendiente.';
+const conclusionsOf = page => dialog(page).getByRole('textbox', {name: 'Conclusiones'});
+const finishTrigger = page => main(page).getByRole('button', {name: 'Finalizar exploración', exact: true});
+const finishAccept = page => dialog(page).getByRole('button', {name: 'Finalizar exploración', exact: true});
+const templateButton = page => dialog(page).getByRole('button', {name: 'Plantilla general', exact: true});
+const FINISHED = 'Exploración finalizada. Ya solo se puede consultar.';
+
+/** Abre una ejecución con el cuaderno indicado y entrega la API sintética a la prueba. */
+async function withRun(notebook, run, options = {}) {
+  let api;
+  await harness.open(
+    explorerOptions({...options, prepare: async (page, ctx) => void (api = await exploratoryApi(page, ctx, {runs: [makeRun({notebook})]}))}),
+    async page => {
+      await connectAndOpenRun(page);
+      await run(page, api);
+    },
+  );
+}
+
+test('Exploratoria: las conclusiones escritas al finalizar viajan en el mismo guardado que la cierra', async () => {
+  await withRun({}, async (page, api) => {
+    await finishTrigger(page).click();
+    await conclusionsOf(page).fill('Todo el acceso responde bien');
+    assert.equal(await templateButton(page).count(), 0, 'con texto no se ofrece la plantilla');
+    await finishAccept(page).click();
+    await statusWith(page, FINISHED).waitFor({timeout: 5000});
+    assert.equal(api.puts.length, 1);
+    assert.equal(api.puts[0].notebook.state, 'completed');
+    assert.equal(api.puts[0].notebook.conclusionsHtml, '<p>Todo el acceso responde bien</p>');
+    assert.equal(api.run().status, 'final');
+    await page.getByText('Exploración finalizada. Solo lectura.').waitFor();
+  });
+});
+
+test('Exploratoria: «Cancelar» conserva las conclusiones escritas y no envía nada', async () => {
+  await withRun({}, async (page, api) => {
+    await finishTrigger(page).click();
+    await conclusionsOf(page).fill('Borrador de conclusiones');
+    await dialog(page).getByRole('button', {name: 'Cancelar', exact: true}).click();
+    await dialog(page).waitFor({state: 'hidden'});
+    await finishTrigger(page).click();
+    await conclusionsOf(page).filter({hasText: 'Borrador de conclusiones'}).waitFor();
+    assert.equal(api.puts.length, 0);
+  });
+});
+
+test('Exploratoria: las conclusiones guardadas aparecen precargadas y, sin tocarlas, no se alteran', async () => {
+  const stored = '<h2>Resumen</h2><ul><li><p>Login correcto</p></li></ul>';
+  await withRun({conclusionsHtml: stored}, async (page, api) => {
+    await finishTrigger(page).click();
+    await conclusionsOf(page).filter({hasText: 'Login correcto'}).waitFor();
+    assert.equal(await templateButton(page).count(), 0);
+    await conclusionsOf(page).click();
+    await finishAccept(page).click();
+    await statusWith(page, FINISHED).waitFor({timeout: 5000});
+    assert.equal(api.puts.length, 1);
+    assert.equal(api.puts[0].notebook.conclusionsHtml, stored);
+  });
+});
+
+test('Exploratoria: «Plantilla general» rellena las conclusiones vacías y desaparece', async () => {
+  await withRun({}, async (page, api) => {
+    await finishTrigger(page).click();
+    await templateButton(page).click();
+    await conclusionsOf(page).filter({hasText: 'Objetivo y alcance'}).waitFor();
+    await templateButton(page).waitFor({state: 'detached'});
+    await finishAccept(page).click();
+    await statusWith(page, FINISHED).waitFor({timeout: 5000});
+    for (const heading of ['Objetivo y alcance', 'Resultados relevantes', 'Pendientes y limitaciones', 'Siguientes pasos']) {
+      assert.ok(api.puts[0].notebook.conclusionsHtml.includes(heading), heading);
+    }
+  });
+});
+
+test('Exploratoria: en pausa no hay editor de conclusiones y se pide reanudar', async () => {
+  await withRun({}, async (page, api) => {
+    await button(page, 'Pausar exploración').click();
+    await statusWith(page, 'Exploración en pausa. Tus notas están guardadas.').waitFor({timeout: 5000});
+    await finishTrigger(page).click();
+    await dialog(page).getByText('Para escribir las conclusiones, cancela y reanuda la exploración antes de finalizar.').waitFor();
+    assert.equal(await dialog(page).getByRole('textbox').count(), 0);
+    assert.equal(await templateButton(page).count(), 0);
+    await finishAccept(page).click();
+    await statusWith(page, FINISHED).waitFor({timeout: 5000});
+    assert.equal(api.puts.at(-1).notebook.conclusionsHtml, '');
+  });
+});
+
+test('Exploratoria: no se pueden añadir imágenes a las conclusiones', async () => {
+  await withRun({}, async (page, api) => {
+    await finishTrigger(page).click();
+    await conclusionsOf(page).fill('Sin imágenes');
+    assert.equal(await pasteRaster(conclusionsOf(page)), true);
+    await dialog(page).getByText('Aquí no se pueden añadir imágenes. Cancela y añádela en una nota antes de finalizar.').waitFor();
+    assert.equal(await conclusionsOf(page).locator('img').count(), 0);
+    assert.equal(api.puts.length, 0);
+  });
+});
+
+test('Exploratoria: unas conclusiones demasiado largas se avisan en el diálogo sin guardar nada', async () => {
+  await withRun({}, async (page, api) => {
+    await editorOf(page).fill('Nota pendiente');
+    await finishTrigger(page).click();
+    await conclusionsOf(page).fill('a'.repeat(100001));
+    await finishAccept(page).click();
+    await dialog(page).getByText('Las conclusiones son demasiado largas. Acórtalas para finalizar.').waitFor();
+    assert.equal(api.puts.length, 0);
+  });
+});
+
+test('Exploratoria: el diálogo de finalizar cabe en 360 px y se desplaza si falta alto', async () => {
+  await withRun(
+    {},
+    async page => {
+      await finishTrigger(page).click();
+      await templateButton(page).click();
+      await conclusionsOf(page).filter({hasText: 'Siguientes pasos'}).waitFor();
+      await conclusionsOf(page).press('Control+End');
+      await page.keyboard.type(' ' + 'x'.repeat(200));
+      await page.waitForTimeout(400);
+      if (process.env.QA_SHOT) await page.screenshot({path: process.env.QA_SHOT});
+      assert.equal(await noHorizontalScroll(page), true);
+      const fits = await page.locator('.dialog-scroll').evaluate(body => {
+        const modal = body.closest('[role="dialog"]').getBoundingClientRect();
+        return {
+          horizontal: body.scrollWidth <= body.clientWidth && modal.left >= 0 && modal.right <= window.innerWidth,
+          vertical: body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY === 'auto',
+        };
+      });
+      assert.deepEqual(fits, {horizontal: true, vertical: true});
+      for (const locator of [finishAccept(page), dialog(page).getByRole('button', {name: 'Cancelar', exact: true})]) {
+        const box = await locator.boundingBox();
+        assert.ok(box.y >= 0 && box.y + box.height <= 600, 'las acciones quedan a la vista');
+      }
+    },
+    {viewport: {width: 360, height: 600}},
   );
 });
 
@@ -4207,5 +4350,23 @@ test('Página de permiso: si no hay micrófono lo dice con claridad', async () =
     await page.getByRole('button', {name: 'Permitir micrófono', exact: true}).click();
     await page.getByRole('alert').getByText('No encontramos un micrófono.', {exact: false}).waitFor({timeout: 5000});
     await page.getByRole('button', {name: 'Reintentar', exact: true}).waitFor();
+  });
+});
+
+test('Exploratoria: si las conclusiones cambian en la web mientras hay un borrador, el diálogo lo avisa antes de reemplazarlas', async () => {
+  await withRun({}, async (page, api) => {
+    await finishTrigger(page).click();
+    await conclusionsOf(page).fill('Mi borrador');
+    await dialog(page).getByRole('button', {name: 'Cancelar', exact: true}).click();
+    await dialog(page).waitFor({state: 'hidden'});
+    Object.assign(api.notebook(), {conclusionsHtml: '<p>Escritas en la web</p>', revision: api.notebook().revision + 1});
+    api.behavior.conflict = true;
+    await finishTrigger(page).click();
+    await finishAccept(page).click();
+    await button(page, 'Actualizar').click();
+    await button(page, 'Actualizar').waitFor({state: 'detached', timeout: 5000});
+    await finishTrigger(page).click();
+    await dialog(page).getByText('Las conclusiones cambiaron en QA Tracker. Al finalizar se reemplazan por las que ves aquí.').waitFor();
+    await conclusionsOf(page).filter({hasText: 'Mi borrador'}).waitFor();
   });
 });

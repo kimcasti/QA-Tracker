@@ -8,9 +8,10 @@ import {NoteEditorForm} from '../components/NoteEditorForm';
 import {NoteList} from '../components/NoteList';
 import {Notice, type NoticeData} from '../components/Notice';
 import {Spinner} from '../components/Spinner';
+import EvidenceRichEditor from '../../../../src/components/EvidenceRichEditor';
 import {captureScreenshot} from '../capture';
 import {sanitizeEvidence} from '../browser';
-import {AssistantError, sameNoteContent, type Api, type Profile, type Run} from '../core';
+import {AssistantError, MAX_CONCLUSIONS_LENGTH, sameNoteContent, type Api, type Profile, type Run} from '../core';
 import {explainError, isSessionExpired, type ErrorScope} from '../errors';
 import {plannedEnvironment, runPhase, runPhaseLabel} from '../format';
 import {deriveSaveStatus, useDraftBackup, useNotice, useSaveState} from '../hooks';
@@ -18,7 +19,7 @@ import {captureImageTag, hasNewImages, imageIntent, readClipboardImage} from '..
 import {NOTE_TYPE_LIST, type NoteType} from '../note-types';
 import {draftKey, readDraft, removeDraft} from '../session-store';
 import {t} from '../strings';
-import {newNote, noteIsDirty, splitByNotes} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
+import {generalTemplate, newNote, noteIsDirty, splitByNotes} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
 import {hasMeaningfulEvidenceContent} from '../../../../src/utils/evidenceRichText';
 import type {ExploratoryNote} from '../../../../src/modules/test-runs/types/exploratory';
 
@@ -31,12 +32,24 @@ type Props = {
 };
 
 type DraftPayload = {note: ExploratoryNote};
+/** Conclusiones escritas en el diálogo de finalizar; `base` son las guardadas cuando se empezó a escribir. */
+type ConclusionsDraft = {base: string; html: string};
 
 // La última funcionalidad usada por ejecución, mientras el panel siga abierto.
 const lastFunctionality = new Map<string, string>();
 
 const freshNote = (functionalityId: string): ExploratoryNote => newNote(functionalityId, crypto.randomUUID(), new Date().toISOString());
 const withCleanHtml = (note: ExploratoryNote): ExploratoryNote => ({...note, contentHtml: sanitizeEvidence(note.contentHtml)});
+// TipTap puede añadir párrafos vacíos al final sin que la persona cambie nada.
+const trimConclusions = (html: string) => (hasMeaningfulEvidenceContent(html) ? html.replace(/(<p><\/p>)+$/, '') : '');
+
+/** Las conclusiones que hay que enviar al finalizar, o `undefined` si no cambiaron respecto a las guardadas. */
+function changedConclusions(draft: ConclusionsDraft | null, saved: string): string | undefined {
+  if (!draft) return undefined;
+  const next = trimConclusions(draft.html);
+  return next === trimConclusions(saved) || next === trimConclusions(sanitizeEvidence(saved)) ? undefined : next;
+}
+
 const isClosed = (run: Run) => ['final', 'completed'].includes(run.status) || run.notebook.state === 'completed';
 
 function parseDraftNote(payload: unknown): ExploratoryNote | undefined {
@@ -61,6 +74,9 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
   const [editorVersion, setEditorVersion] = useState(0);
   const [titleOpen, setTitleOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [conclusionsDraft, setConclusionsDraft] = useState<ConclusionsDraft | null>(null);
+  const [conclusionsVersion, setConclusionsVersion] = useState(0);
+  const [conclusionsWarning, setConclusionsWarning] = useState('');
   const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
   const {notice, show, clear} = useNotice();
   const saveState = useSaveState();
@@ -133,6 +149,7 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     setRun(null);
     setLoadError('');
     setNames({});
+    setConclusionsDraft(null);
     (async () => {
       try {
         const current = await api.loadRun(runId);
@@ -311,7 +328,13 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
         await backup.discard();
         saveState.saved();
       }
-      const verified = await api.transitionRun(current.documentId, target, current.notebook.revision);
+      const conclusions =
+        target === 'completed' && current.notebook.state === 'active' ? changedConclusions(conclusionsDraft, current.notebook.conclusionsHtml) : undefined;
+      const verified =
+        conclusions === undefined
+          ? await api.transitionRun(current.documentId, target, current.notebook.revision)
+          : await api.transitionRun(current.documentId, target, current.notebook.revision, conclusions);
+      if (target === 'completed') setConclusionsDraft(null);
       setRun(verified);
       show({type: 'success', text: t(target === 'paused' ? 'session.paused' : target === 'active' ? 'session.resumed' : 'session.finished')});
     } catch (error) {
@@ -319,6 +342,33 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     } finally {
       setBusy(false);
     }
+  }
+
+  const savedConclusions = run?.notebook.conclusionsHtml ?? '';
+  const cleanSavedConclusions = useMemo(() => sanitizeEvidence(savedConclusions), [savedConclusions]);
+  const conclusions = conclusionsDraft?.html ?? cleanSavedConclusions;
+
+  function changeConclusions(value: string) {
+    const clean = sanitizeEvidence(value);
+    if (hasNewImages(conclusions, clean)) {
+      setConclusionsWarning(t('finish.conclusionsNoImages'));
+      setConclusionsVersion(version => version + 1);
+      return;
+    }
+    setConclusionsWarning('');
+    setConclusionsDraft(current => ({base: current?.base ?? savedConclusions, html: clean}));
+  }
+
+  function blockConclusionImages(event: React.ClipboardEvent<HTMLElement> | React.DragEvent<HTMLElement>) {
+    if (imageIntent(event).kind === 'none') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setConclusionsWarning(t('finish.conclusionsNoImages'));
+  }
+
+  function openFinish() {
+    setConclusionsWarning('');
+    setFinishOpen(true);
   }
 
   async function takeCapture() {
@@ -453,7 +503,7 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
                       {t('session.pause')}
                     </button>
                   )}
-                  <button type="button" className="btn btn-secondary" disabled={sessionLocked} onClick={() => setFinishOpen(true)}>
+                  <button type="button" className="btn btn-secondary" disabled={sessionLocked} onClick={openFinish}>
                     <CheckCircleOutlined aria-hidden="true" />
                     {t('session.finish')}
                   </button>
@@ -468,18 +518,57 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
       <ConfirmDialog
         open={finishOpen}
         title={t('finish.title')}
+        wide={!readonly}
         onCancel={() => setFinishOpen(false)}
         actions={[
           {key: 'cancel', label: t('common.cancel')},
           {key: 'finish', label: t('session.finish'), variant: 'primary'},
         ]}
         onAction={action => {
+          // Se avisa antes de cerrar: así no se guarda la nota pendiente para luego fallar al finalizar.
+          if (action === 'finish' && !readonly && (changedConclusions(conclusionsDraft, savedConclusions)?.length ?? 0) > MAX_CONCLUSIONS_LENGTH) {
+            setConclusionsWarning(t('finish.conclusionsTooLong'));
+            return;
+          }
           setFinishOpen(false);
           if (action === 'finish') void transition('completed');
         }}
       >
         <p>{t('finish.body')}</p>
-        {run && !hasMeaningfulEvidenceContent(run.notebook.conclusionsHtml) && <p className="field-hint">{t('finish.noConclusions')}</p>}
+        {run && !readonly && (
+          <>
+            <p className="field-label">{t('finish.conclusionsLabel')}</p>
+            {!hasMeaningfulEvidenceContent(conclusions) && <p className="field-hint">{t('finish.conclusionsInvite')}</p>}
+            {conclusionsDraft && conclusionsDraft.base !== savedConclusions && <p className="field-hint">{t('finish.conclusionsChanged')}</p>}
+            <div className="editor-wrap editor-wrap-explorer" onPasteCapture={blockConclusionImages} onDropCapture={blockConclusionImages}>
+              <EvidenceRichEditor
+                key={conclusionsVersion}
+                aria-label={t('finish.conclusionsLabel')}
+                placeholder={t('finish.conclusionsPlaceholder')}
+                value={conclusions}
+                onChange={changeConclusions}
+                disabled={sessionLocked}
+                showMarkers={false}
+                showImageUpload={false}
+                showTables
+              />
+            </div>
+            {conclusionsWarning && (
+              <p className="field-error" role="alert">
+                {conclusionsWarning}
+              </p>
+            )}
+            <p className="field-hint">{t('finish.conclusionsHelp')}</p>
+            {!hasMeaningfulEvidenceContent(conclusions) && (
+              <button type="button" className="btn btn-secondary" disabled={sessionLocked} onClick={() => changeConclusions(generalTemplate())}>
+                {t('finish.template')}
+              </button>
+            )}
+          </>
+        )}
+        {paused && (!hasMeaningfulEvidenceContent(savedConclusions) || changedConclusions(conclusionsDraft, savedConclusions) !== undefined) && (
+          <p className="field-hint">{t('finish.resumeToWrite')}</p>
+        )}
       </ConfirmDialog>
 
       <ConfirmDialog

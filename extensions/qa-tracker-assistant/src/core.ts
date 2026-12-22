@@ -49,13 +49,23 @@ function identifier(value: string) {
   return encodeURIComponent(value);
 }
 
+const imageSources = (html: string) => [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']*)["']/gi)].map(match => match[1]);
+
 /** Compare evidence semantics, not serialization changed by the server sanitizer. */
 export function sameNoteContent(left: ExploratoryNote, right: ExploratoryNote) {
-  const images = (html: string) => [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']*)["']/gi)].map(match => match[1]);
   return left.id === right.id && left.functionalityId === right.functionalityId && left.type === right.type &&
     left.title.trim() === right.title.trim() && stripHtmlToText(left.contentHtml) === stripHtmlToText(right.contentHtml) &&
-    JSON.stringify(images(left.contentHtml)) === JSON.stringify(images(right.contentHtml));
+    JSON.stringify(imageSources(left.contentHtml)) === JSON.stringify(imageSources(right.contentHtml));
 }
+
+/** Como `sameNoteContent`; además iguala espacios: el servidor devuelve `&nbsp;` como el carácter, sin la entidad. */
+function sameConclusions(left: string, right: string) {
+  const text = (html: string) => stripHtmlToText(html).replace(/\s+/g, ' ').trim();
+  return text(left) === text(right) && JSON.stringify(imageSources(left)) === JSON.stringify(imageSources(right));
+}
+
+/** Límite del servidor para las conclusiones. */
+export const MAX_CONCLUSIONS_LENGTH = 100000;
 
 // Read own data descriptors once: caller getters and serialization hooks never enter a write.
 function snapshotFields(input: unknown, allowed: readonly string[], required: readonly string[] = [], nullable?: string) {
@@ -228,11 +238,18 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
       throw new AssistantError('El cambio pudo guardarse. No se reenviará automáticamente: recarga para verificarlo.',undefined,true);
     }
   }
-  async function transitionRun(id: string, target: 'active' | 'paused' | 'completed', expectedRevision: number): Promise<Run> {
+  /** `conclusionsHtml` (ya saneado) solo viaja al finalizar una exploración activa, en el mismo guardado. */
+  async function transitionRun(id: string, target: 'active' | 'paused' | 'completed', expectedRevision: number, conclusionsHtml?: string): Promise<Run> {
     return exclusive(`note:${id}`,async () => {
       if (pending.has(id)) throw new AssistantError('Hay un guardado sin verificar. Recarga la ejecución antes de reintentar.',undefined,true);
       if (!['active','paused','completed'].includes(target) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         throw new AssistantError('No se puede cambiar el estado de la exploración ahora. Actualiza la ejecución e inténtalo de nuevo.');
+      }
+      const withConclusions = conclusionsHtml !== undefined;
+      if (withConclusions) {
+        if (typeof conclusionsHtml !== 'string') throw new AssistantError('Las conclusiones no tienen un formato válido.');
+        if (target !== 'completed') throw new AssistantError('Las conclusiones solo se pueden guardar al finalizar la exploración.');
+        if (conclusionsHtml.length > MAX_CONCLUSIONS_LENGTH) throw new AssistantError('Las conclusiones son demasiado largas. Acórtalas para finalizar.',413);
       }
       const current = await loadRun(id,false);
       if (['final','completed'].includes(current.status) || current.notebook.state === 'completed' || current.notebook.state === target) {
@@ -241,7 +258,10 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
       if (current.notebook.revision !== expectedRevision) throw new AssistantError('La ejecución cambió en otro lugar. Actualízala antes de reintentar.',409);
       // Pausing/resuming must not carry edits: the server locks notes, conclusions
       // and functionality states when either side of the transition is paused.
-      const payload = parseExploratoryNotebook({...current.notebook,state:target});
+      if (withConclusions && current.notebook.state !== 'active') {
+        throw new AssistantError('Reanuda la exploración para escribir las conclusiones antes de finalizar.');
+      }
+      const payload = parseExploratoryNotebook({...current.notebook,state:target,...(withConclusions ? {conclusionsHtml} : {})});
       const expected = {...payload,revision:expectedRevision + 1};
       beginWrite(`note:${id}`);
       pending.set(id,null);
@@ -250,7 +270,10 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
         const raw = await request(`/api/test-runs/${identifier(id)}/exploration`,'PUT',{data:{notebook:payload,expectedRevision}},true);
         acknowledged = true;
         const written = parseExploratoryNotebook(raw);
-        if (JSON.stringify(written) !== JSON.stringify(expected)) throw new Error('Unverified lifecycle acknowledgment');
+        // Las conclusiones enviadas se comparan por significado (el servidor las vuelve a sanear); el resto, exacto.
+        const comparable = withConclusions && sameConclusions(written.conclusionsHtml,expected.conclusionsHtml)
+          ? {...written,conclusionsHtml:expected.conclusionsHtml} : written;
+        if (JSON.stringify(comparable) !== JSON.stringify(expected)) throw new Error('Unverified lifecycle acknowledgment');
         const fresh = await loadRun(id,false);
         if (JSON.stringify(fresh.notebook) !== JSON.stringify(written) || fresh.status !== (target === 'completed' ? 'final' : current.status)) {
           throw new Error('Unverified lifecycle readback');

@@ -210,9 +210,14 @@ Es para el equipo de QA. Necesitas tener la sesión iniciada en QA Tracker.
        - Pulsa "Guardar nota" (o Ctrl+Enter). Después de guardar, el editor queda
          limpio para la siguiente nota.
   7. "Pausar exploración" guarda tus notas y bloquea la edición hasta que reanudes.
-     "Finalizar exploración" guarda la nota en curso y deja la ejecución en solo
-     lectura: no podrás añadir nada más. Antes de finalizar, el panel te avisa si la
-     exploración no tiene conclusiones (escríbelas antes en QA Tracker).
+     "Finalizar exploración" te pide confirmación y ahí mismo puedes escribir las
+     "Conclusiones" (o revisar las que ya tenga); "Plantilla general" te da un
+     guion si están vacías. Al confirmar se guardan la nota en curso y las
+     conclusiones, y la ejecución queda en solo lectura: no podrás añadir nada más.
+     Puedes finalizar sin conclusiones, y "Cancelar" conserva lo que escribiste
+     mientras sigas en esa ejecución. Si la exploración está en pausa, reanúdala
+     primero para escribirlas. No se pueden añadir imágenes a las conclusiones
+     desde el panel.
   8. Debajo del título de la ejecución, la línea "Ambiente:" (si QA la definió) muestra
      dónde se planificó probar. Es solo de lectura.
   9. Con "Volver a la lista" eliges otra ejecución; con "Inicio" y "Desconectar"

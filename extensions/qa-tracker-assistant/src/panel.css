@@ -916,6 +916,23 @@ img {
   gap: 8px;
 }
 
+/* Diálogo con formulario (finalizar): si no cabe en alto se desplaza el cuerpo, no las acciones. */
+.dialog-scroll {
+  max-height: calc(100vh - 11rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+}
+
+.dialog-body .ProseMirror {
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+.dialog-body > .btn {
+  align-self: flex-start;
+}
+
 /* Editor compartido con la web: se conservan estas reglas */
 .ProseMirror {
   min-height: 140px;

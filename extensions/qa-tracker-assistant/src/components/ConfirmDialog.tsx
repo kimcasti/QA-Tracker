@@ -7,6 +7,8 @@ type Props = {
   open: boolean;
   title: string;
   children?: ReactNode;
+  /** Más ancho y con desplazamiento propio, para diálogos con formulario. */
+  wide?: boolean;
   actions: DialogAction[];
   /** Se llama con la clave de la acción pulsada. */
   onAction: (key: string) => void;
@@ -15,7 +17,7 @@ type Props = {
 };
 
 /** Confirmación propia (nunca `window.confirm`). Al cerrarse, el foco vuelve al botón que la abrió. */
-export function ConfirmDialog({open, title, children, actions, onAction, onCancel}: Props) {
+export function ConfirmDialog({open, title, children, wide, actions, onAction, onCancel}: Props) {
   return (
     <Modal
       open={open}
@@ -24,7 +26,8 @@ export function ConfirmDialog({open, title, children, actions, onAction, onCance
       closable={false}
       maskClosable={false}
       centered
-      width={360}
+      width={wide ? 'min(560px, calc(100vw - 16px))' : 360}
+      classNames={wide ? {body: 'dialog-scroll'} : undefined}
       destroyOnHidden
       footer={
         <div className="dialog-actions">

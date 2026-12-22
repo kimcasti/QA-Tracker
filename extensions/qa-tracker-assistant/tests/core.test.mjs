@@ -563,6 +563,68 @@ test('transitionRun shares the same-run lock with note writes and only a post-un
   const resumed=api.transitionRun('run-one','active',1);
   await assert.rejects(resumed,e=>e.uncertain===true);assert.equal(writes,2);
 });
+/** API que aplica el guardado y devuelve las conclusiones que decida `rewrite`, como el saneador del servidor. */
+function conclusionsApi(rewrite = html => html, state = 'active') {
+  let run = runFixture(); run.exploratoryNotebook.state = state;
+  const puts = [], calls = [];
+  const api = core.makeApi('local','synthetic-jwt',async (url,options) => {
+    calls.push(options.method);
+    if (options.method === 'PUT') {
+      const {data} = JSON.parse(options.body); puts.push(data);
+      run = {...run,status:'final',exploratoryNotebook:{...data.notebook,revision:data.expectedRevision+1,conclusionsHtml:rewrite(data.notebook.conclusionsHtml)}};
+      return Response.json({data:run.exploratoryNotebook});
+    }
+    return Response.json({data:run});
+  });
+  return {api,puts,calls};
+}
+
+test('transitionRun sends conclusions with the completion and accepts a server re-serialization',async()=>{
+  const sent='<ul data-type="taskList"><li data-checked="false"><p>Todo&nbsp;bien</p></li></ul><p><img src="https://example.com/a.png"></p>';
+  const {api,puts,calls}=conclusionsApi(html=>html.replace(' data-type="taskList"','').replace(' data-checked="false"','').replace('&nbsp;','\u00a0').replace('a.png">','a.png" alt="" />'));
+  const fresh=await api.transitionRun('run-one','completed',0,sent);
+  assert.equal(puts.length,1);assert.equal(puts[0].notebook.state,'completed');assert.equal(puts[0].notebook.conclusionsHtml,sent);
+  assert.equal(fresh.status,'final');assert.notEqual(fresh.notebook.conclusionsHtml,sent);
+  assert.deepEqual(calls,['GET','PUT','GET']);
+});
+
+for (const [name,rewrite] of [['different text',()=>'<p>Otra cosa</p>'],['dropped text',()=>''],['different image',html=>html.replace('a.png','b.png')]]) {
+  test(`transitionRun treats an acknowledgment with ${name} in the conclusions as uncertain`,async()=>{
+    const {api,puts}=conclusionsApi(rewrite);
+    await assert.rejects(api.transitionRun('run-one','completed',0,'<p>Bien</p><img src="https://example.com/a.png">'),e=>e.uncertain===true);
+    await assert.rejects(api.transitionRun('run-one','completed',0),e=>e.uncertain===true);
+    assert.equal(puts.length,1);
+  });
+}
+
+test('transitionRun without conclusions still requires an exact acknowledgment',async()=>{
+  const {api}=conclusionsApi(()=>'<p></p>');
+  await assert.rejects(api.transitionRun('run-one','completed',0),e=>e.uncertain===true);
+});
+
+test('transitionRun rejects conclusions outside completion without any request',async()=>{
+  for (const target of ['paused','active']) {
+    const {api,calls}=conclusionsApi();
+    await assert.rejects(api.transitionRun('run-one',target,0,'<p>x</p>'),e=>!e.uncertain&&/al finalizar/.test(e.message));
+    assert.deepEqual(calls,[]);
+  }
+});
+
+test('transitionRun rejects conclusions on a paused notebook without PUT',async()=>{
+  const {api,puts}=conclusionsApi(undefined,'paused');
+  await assert.rejects(api.transitionRun('run-one','completed',0,'<p>x</p>'),e=>!e.uncertain&&/Reanuda/.test(e.message));
+  assert.equal(puts.length,0);
+});
+
+test('transitionRun limits conclusions to 100000 characters',async()=>{
+  const over=conclusionsApi();
+  await assert.rejects(over.api.transitionRun('run-one','completed',0,'a'.repeat(100001)),e=>e.status===413&&!e.uncertain);
+  assert.deepEqual(over.calls,[]);
+  const limit=conclusionsApi();
+  await limit.api.transitionRun('run-one','completed',0,'a'.repeat(100000));
+  assert.equal(limit.puts.length,1);
+});
+
 test('transitionRun HTTP rejection preserves its actionable status and permits explicit retry',async()=>{
   const run=runFixture();let writes=0;
   const api=core.makeApi('local','synthetic-jwt',async(url,options)=>{if(options.method==='PUT'){writes++;return new Response('',{status:403});}return Response.json({data:run});});
