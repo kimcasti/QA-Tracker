@@ -1,3 +1,5 @@
+import { isSafeRichImageSrc } from './richImageSrc';
+
 const IMAGE_TAG_REGEX = /<img[^>]+src=["']([^"']+)["'][^>]*>/i;
 const HTML_TAG_REGEX = /<[^>]*>/g;
 
@@ -24,6 +26,17 @@ export function extractFirstImageSrc(html?: string | null) {
 
   const match = html.match(IMAGE_TAG_REGEX);
   return match?.[1]?.trim() || undefined;
+}
+
+export function extractFirstSafeImageSrc(html?: string | null): string | undefined {
+  if (!html) return undefined;
+
+  const globalTagRegex = new RegExp(IMAGE_TAG_REGEX.source, 'gi');
+  for (const match of html.matchAll(globalTagRegex)) {
+    const src = match[1]?.trim();
+    if (src && isSafeRichImageSrc(src)) return src;
+  }
+  return undefined;
 }
 
 export function stripHtmlToText(html?: string | null) {
@@ -83,6 +96,11 @@ export function mergeEvidenceContentWithImage(
     return normalizedNotes;
   }
 
-  const imageBlock = `<p><img src="${normalizedImage}" alt="Evidencia adjunta" /></p>`;
+  // El valor se interpola dentro de src="…": solo se admite un data URL raster o una URL https, y se escapa.
+  if (!isSafeRichImageSrc(normalizedImage)) {
+    return normalizedNotes;
+  }
+
+  const imageBlock = `<p><img src="${escapeHtml(normalizedImage)}" alt="Evidencia adjunta" /></p>`;
   return `${normalizedNotes}${imageBlock}`.trim();
 }

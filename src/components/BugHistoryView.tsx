@@ -10,24 +10,18 @@ import { useBugs } from '../modules/bugs/hooks/useBugs';
 import { BugOrigin, BugStatus, Severity, type QABug } from '../types';
 import { qaPalette } from '../theme/palette';
 import { bugStatusColors, softTagStyle } from '../theme/statusStyles';
-import { normalizeEvidenceHtml, stripHtmlToText } from '../utils/evidenceRichText';
+import RichTextContent from './RichTextContent';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { readFileAsDataUrl, validateInlineImageFile } from '../utils/uploadValidation';
 
 const { Text } = Typography;
 
 function renderRichTextContent(value?: string | null) {
-  const normalizedHtml = normalizeEvidenceHtml(value);
-  const plainText = stripHtmlToText(value);
-
-  if (!normalizedHtml || !plainText) {
-    return <p className="mt-1 text-sm text-slate-500">-</p>;
-  }
-
   return (
-    <div
+    <RichTextContent
+      value={value}
       className="qa-rich-text-content mt-1 text-sm text-slate-700"
-      dangerouslySetInnerHTML={{ __html: normalizedHtml }}
+      emptyFallback={<p className="mt-1 text-sm text-slate-500">-</p>}
     />
   );
 }

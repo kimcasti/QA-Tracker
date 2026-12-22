@@ -75,7 +75,7 @@ import { PlanBillingBanner } from '../modules/plans/components/PlanBillingBanner
 import { startUpgradeRequestFlow } from '../modules/plans/services/billingService';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { canManageCanvas } from '../modules/canvas/hooks/canvasUiModel';
-import { hasMeaningfulEvidenceContent, normalizeEvidenceHtml } from '../utils/evidenceRichText';
+import RichTextContent from './RichTextContent';
 import { PlanUpgradeCard } from '../modules/plans/components/PlanUpgradeCard';
 import { UpgradeModal } from '../modules/plans/components/UpgradeModal';
 import {
@@ -173,16 +173,11 @@ function InformativeLabel({ label, tooltip }: { label: string; tooltip: string }
 }
 
 function renderRichTextContent(value?: string) {
-  const normalizedHtml = normalizeEvidenceHtml(value);
-
-  if (!hasMeaningfulEvidenceContent(normalizedHtml)) {
-    return <p className="mt-1 text-slate-500">-</p>;
-  }
-
   return (
-    <div
+    <RichTextContent
+      value={value}
       className="qa-rich-text-content mt-1 text-sm text-slate-700"
-      dangerouslySetInnerHTML={{ __html: normalizedHtml }}
+      emptyFallback={<p className="mt-1 text-slate-500">-</p>}
     />
   );
 }

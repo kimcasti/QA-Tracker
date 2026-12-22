@@ -79,3 +79,14 @@ test('expiration-only sends exact future instant without reopening a completed s
   assert.equal(result.status,'completed');
   assert.equal(result.completionLocked,true);
 });
+test('derivePublicUatEvidencePayload only sends a safe evidenceImage and keeps notes intact', () => {
+  const png = 'data:image/png;base64,aGVsbG8=';
+  assert.deepEqual(service.derivePublicUatEvidencePayload('<p>hola</p>'), { notes: '<p>hola</p>', evidenceImage: null });
+  assert.equal(service.derivePublicUatEvidencePayload(`<img src="${png}">`).evidenceImage, png);
+  const unsafe = '<p>a</p><img src="x">';
+  assert.deepEqual(service.derivePublicUatEvidencePayload(unsafe), { notes: unsafe, evidenceImage: null });
+  const mixed = '<img src="file:///C:/a.png"><img src="https://x.test/b.png">';
+  assert.equal(service.derivePublicUatEvidencePayload(mixed).evidenceImage, 'https://x.test/b.png');
+  assert.equal(service.derivePublicUatEvidencePayload('<img src="javascript:alert(1)">').evidenceImage, null);
+  assert.equal(service.derivePublicUatEvidencePayload('<img src="http://x.test/a.png">').evidenceImage, null);
+});

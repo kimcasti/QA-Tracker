@@ -2,7 +2,7 @@ import { tr } from '../../../i18n/format';
 import { effectivePublicUatSessionStatus } from '../utils/publicUatSessionLifecycle';
 import { Http, PublicHttp } from '../../../config/http';
 import type { PublicUatSessionSummary, TestRun, TestRunResult } from '../../../types';
-import { extractFirstImageSrc } from '../../../utils/evidenceRichText';
+import { extractFirstSafeImageSrc } from '../../../utils/evidenceRichText';
 import {
   environmentFromApi,
   executionStatusFromApi,
@@ -276,6 +276,6 @@ export function derivePublicUatEvidencePayload(notes?: string | null) {
   const normalizedNotes = String(notes || '');
   return {
     notes: normalizedNotes,
-    evidenceImage: extractFirstImageSrc(normalizedNotes) || null,
+    evidenceImage: extractFirstSafeImageSrc(normalizedNotes) || null,
   };
 }

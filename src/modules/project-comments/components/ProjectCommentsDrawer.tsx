@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../i18n/format';
 import { useEffect, useMemo, useState } from 'react';
 import BasicRichTextEditor from '../../../components/BasicRichTextEditor';
+import RichTextContent from '../../../components/RichTextContent';
 import { toApiError } from '../../../config/http';
 import { hasMeaningfulEvidenceContent, normalizeEvidenceHtml } from '../../../utils/evidenceRichText';
 import { useAuthSession } from '../../auth/context/AuthSessionProvider';
@@ -143,7 +144,7 @@ export default function ProjectCommentsDrawer({ projectId, open, onClose }: Proj
                   {canDelete ? <Popconfirm title={t('project.comments.delete_confirm')} description={t('project.comments.delete_hint')} okText={t('common.delete')} okButtonProps={{ danger: true }} cancelText={t('common.cancel')} onConfirm={() => void handleDelete(comment)}><Button type="text" danger size="small" icon={<DeleteOutlined />} aria-label={t('project.comments.delete')} /></Popconfirm> : null}
                 </div>
               </div>
-              <div className="qa-rich-text-content text-sm leading-6 text-slate-700" dangerouslySetInnerHTML={{ __html: normalizeEvidenceHtml(comment.content) }} />
+              <RichTextContent value={comment.content} className="qa-rich-text-content text-sm leading-6 text-slate-700" />
             </article>
           );
         })}

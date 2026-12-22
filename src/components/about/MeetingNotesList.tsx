@@ -14,11 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { datePattern } from '../../i18n/format';
 import type { MeetingNote } from '../../types';
 import { qaPalette, softSurface } from '../../theme/palette';
-import {
-  hasMeaningfulEvidenceContent,
-  normalizeEvidenceHtml,
-  stripHtmlToText,
-} from '../../utils/evidenceRichText';
+import { stripHtmlToText } from '../../utils/evidenceRichText';
+import RichTextContent from '../RichTextContent';
 import {
   formatMeetingNoteDate,
   getMeetingNoteDisplayTitle,
@@ -122,14 +119,11 @@ function MeetingNoteDetail({ note, id }: { note: MeetingNote; id: string }) {
         {formatMeetingNoteDate(note.date)} {note.time ? t('project.about.meeting.at_time', { time: note.time }) : ''}
       </DetailField>
       <DetailField title={t('project.about.meeting.detail.notes')} wide>
-        {hasMeaningfulEvidenceContent(note.notes) ? (
-          <div
-            className="qa-rich-text-content whitespace-normal"
-            dangerouslySetInnerHTML={{ __html: normalizeEvidenceHtml(note.notes) }}
-          />
-        ) : (
-          t('project.about.meeting.no_notes')
-        )}
+        <RichTextContent
+          value={note.notes}
+          className="qa-rich-text-content whitespace-normal"
+          emptyFallback={t('project.about.meeting.no_notes')}
+        />
       </DetailField>
       {note.aiSummary ? (
         <DetailField title={t('project.about.meeting.detail.ai_summary')} wide>

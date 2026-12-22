@@ -15,7 +15,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { TestResult } from '../../../types';
-import { normalizeEvidenceHtml, stripHtmlToText } from '../../../utils/evidenceRichText';
+import RichTextContent from '../../../components/RichTextContent';
 import {
   usePublicUatResultActions,
   usePublicUatSession,
@@ -42,17 +42,11 @@ function extractTokenFromPathname(pathname: string) {
 }
 
 function renderRichText(value: string | null | undefined, t: TFunction) {
-  const normalized = normalizeEvidenceHtml(value);
-  const plainText = stripHtmlToText(value);
-
-  if (!normalized || !plainText) {
-    return <span className="text-sm text-slate-400">{t('execution.uatPage.noExtraContent')}</span>;
-  }
-
   return (
-    <div
+    <RichTextContent
+      value={value}
       className="qa-rich-text-content text-sm text-slate-700"
-      dangerouslySetInnerHTML={{ __html: normalized }}
+      emptyFallback={<span className="text-sm text-slate-400">{t('execution.uatPage.noExtraContent')}</span>}
     />
   );
 }

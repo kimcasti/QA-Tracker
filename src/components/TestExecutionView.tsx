@@ -163,6 +163,7 @@ import {
   stripHtmlToText,
 } from '../utils/evidenceRichText';
 import { exportTestRunToPdf } from '../utils/reportUtils';
+import RichTextContent from './RichTextContent';
 import { exportExploratoryRunToPdf, shouldUseExploratoryReport } from '../utils/exploratoryRunPdf';
 import type { ExecutionRecommendationCandidate } from '../services/geminiService';
 import { PlanUpgradeCard } from '../modules/plans/components/PlanUpgradeCard';
@@ -628,23 +629,13 @@ function formatPublicSessionDate(value?: string | null, fallback = tr('execution
   }).format(date);
 }
 
+// sanitizeRichHtml ya fuerza `disabled` en los checkbox de las listas de tareas.
 function renderRichTextContent(value?: string | null) {
-  const normalizedHtml = normalizeEvidenceHtml(value);
-  const plainText = stripHtmlToText(value);
-
-  if (!normalizedHtml || !plainText) {
-    return <p className="mt-1 text-sm text-qa-secondary">-</p>;
-  }
-
   return (
-    <div
+    <RichTextContent
+      value={value}
       className="qa-rich-text-content mt-1 text-sm text-qa-text"
-      ref={element => {
-        element?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach(checkbox => {
-          checkbox.disabled = true;
-        });
-      }}
-      dangerouslySetInnerHTML={{ __html: normalizedHtml }}
+      emptyFallback={<p className="mt-1 text-sm text-qa-secondary">-</p>}
     />
   );
 }
