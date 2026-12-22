@@ -17,7 +17,29 @@ node extensions/qa-tracker-assistant/scripts/build.mjs
 
 Genera `extensions/qa-tracker-assistant/dist` con `manifest.json`, `panel.html`, `panel.js`, `panel.css`, `annotate.css`, `background.js`, `LEEME.txt` e `icons/`. No se carga ningún dotenv (`import.meta.env` se define como `{}`); React, Ant Design, Tiptap y DOMPurify se empaquetan localmente. No se instalan paquetes nuevos. `dist/` está ignorado por Git.
 
-En `chrome://extensions` o `edge://extensions` activa **Modo de desarrollador** y usa **Cargar descomprimida** con `dist`. El modo desarrollador debe seguir activado: si se desactiva, el navegador deshabilita la extensión. Un ZIP debe llevar el contenido de `dist` en su raíz; no es una extensión firmada ni de tienda.
+En `chrome://extensions` o `edge://extensions` activa **Modo de desarrollador** y usa **Cargar descomprimida** con `dist`. El modo desarrollador debe seguir activado: si se desactiva, el navegador deshabilita la extensión. Un ZIP de `dist` debe llevar su contenido en la raíz; `dist/` es la variante de desarrollo (con los entornos locales) y no es una extensión firmada ni de tienda: para publicar usa la variante de tienda (siguiente sección).
+
+## Variante de tienda
+
+Para Chrome Web Store y Edge Add-ons hay una variante sin entornos de desarrollo locales. El build normal (`dist/`) no cambia.
+
+```sh
+node extensions/qa-tracker-assistant/scripts/build.mjs --store          # solo la carpeta dist-store/
+node extensions/qa-tracker-assistant/scripts/package-store.mjs          # build de tienda + ZIP
+```
+
+Qué cambia respecto al build normal (`--store`, en cualquier posición junto al argumento opcional de carpeta de salida; por defecto `dist-store/`, ignorada por Git):
+
+- `esbuild` recibe `define: {__QA_STORE_BUILD__: true}` (`false` en el build normal). En `src/core.ts`, `PROFILES` es un ternario sobre esa constante, así que la minificación elimina del bundle los tres perfiles locales (`local`, `local-feature`, `local-ip`); quedan `web-production` y `digheon`. Si la constante no existe (pruebas que importan `core.ts` directamente), se comporta como el build normal. `getProfile()` sin argumento sigue siendo `'local'`: en la tienda ese perfil no existe y por tanto lanza «Selecciona un entorno conocido» (falla cerrado, no cae en producción); nada del código lo llama sin argumento.
+- El `manifest.json` copiado se transforma (el fuente no cambia): se quitan de `host_permissions` las entradas `http://` y de `connect-src` de la CSP las fuentes `http://`. Si tras transformar queda `localhost`, `127.0.0.1` o `http://`, el build falla.
+- Todo lo demás (iconos, HTML, CSS, `LEEME.txt`) es igual.
+
+`scripts/package-store.mjs [carpeta-de-build] [ruta-del-zip]` ejecuta ese build y escribe `qa-tracker-assistant-<version>-store.zip` (versión del manifiesto) en la carpeta de la extensión (`*.zip` está ignorado), con el contenido de la carpeta de tienda en la raíz del ZIP. El escritor ZIP es propio (`scripts/zip.mjs`, solo `node:zlib`): rutas con `/`, entradas ordenadas, fecha fija (mismo contenido, mismos bytes), deflate, sin ZIP64. Al terminar imprime la ruta, el tamaño y los archivos.
+
+- Cada subida a la tienda exige subir `version` en `manifest.json`; la tienda rechaza una versión igual o menor a la ya publicada.
+- El ID de la extensión de tienda es distinto del de la cargada descomprimida: son dos extensiones separadas (almacenamiento y permisos de micrófono incluidos), y quien pase de una a otra debe quitar la manual.
+
+Los textos de la ficha, la justificación de permisos, el uso de datos y las imágenes para Chrome Web Store y Edge Add-ons están en `TIENDA.md`.
 
 ## Iconos
 
@@ -28,6 +50,18 @@ node extensions/qa-tracker-assistant/scripts/make-icons.mjs
 ```
 
 El script usa el Chromium de Playwright (ya es dependencia; no hay `sharp` ni `jimp`) para dibujar el recorte en un canvas y reducirlo por mitades con remuestreo de calidad alta; escribe los cuatro PNG en `icons/`, que se versionan con la extensión. El recorte (`CROP`) está al principio del script. Si el manifiesto declara iconos, toda carpeta de prueba que copie el manifiesto debe incluir también `icons/` (lo hace `capture-browser.test.mjs`).
+
+## Imágenes de tienda
+
+`scripts/make-store-images.mjs` genera en `store-assets/` las imágenes que piden Chrome Web Store y Edge Add-ons: cinco capturas de 1280 x 800 (`captura-1-inicio.png` … `captura-5-exploratoria.png`), la promocional de 440 x 280 (`promo-440x280.png`) y el logo de 300 x 300 (`logo-300.png`). Las capturas y la promocional son PNG RGB de 8 bits sin canal alfa; el script comprueba medidas, tipo de color y peso (menos de 1 MB) antes de escribirlas. Los PNG se versionan. Desde `client`:
+
+```sh
+node extensions/qa-tracker-assistant/scripts/make-store-images.mjs
+```
+
+Cada captura es una composición con el panel REAL de la extensión: se renderiza con el arnés de las pruebas de interfaz (`tests/ui-harness.mjs`), con perfil de producción de QA Tracker, `window.chrome` simulado y datos sintéticos del proyecto ficticio «Cafeterra · Tienda en línea»; todas las peticiones se interceptan y no sale nada a la red. El reloj y la zona horaria están fijos, así que el resultado es reproducible. El panel se captura a 380 px CSS con escala 1 y se coloca sin reescalar junto a una tienda ficticia dibujada con HTML. La tipografía Archivo sale de `@fontsource-variable/archivo` (sin red) y el script falla si no llega a cargarse. El script también falla si el panel muestra «Local», «localhost», «synthetic», «ejemplo» o un identificador de enlace.
+
+Para cambiar titulares y líneas de apoyo, edita `SCREENS`; para cambiar los datos de demostración, los bloques «Datos de demostración» (pruebas UAT, notas y comentario). Si el arnés o el panel cambian, vuelve a ejecutar el script y revisa las imágenes a ojo antes de versionarlas. Los textos de la ficha están en `TIENDA.md`.
 
 ## Ambiente planificado de la ejecución
 
@@ -75,17 +109,17 @@ Reutiliza del cliente web (`client/src`) el editor `EvidenceRichEditor`, el mode
 
 ## Entornos y permisos
 
-| Entorno | Web | API |
-|---|---|---|
-| Local (localhost:3002) | `http://localhost:3002` | `http://localhost:1338` |
-| Local de pruebas (localhost:3000) | `http://localhost:3000` | `http://localhost:1337` |
-| Local (127.0.0.1:3002) | `http://127.0.0.1:3002` | `http://127.0.0.1:1338` |
-| Digheon (producción) | `https://qa-tracker-client.sandbox.digheontech.com` | `https://qa-tracker-api.sandbox.digheontech.com` |
-| QA Tracker (producción) | `https://www.qa-tracker.online` (UAT también en `https://qa-tracker.online`) | `https://api-production-cd96.up.railway.app` |
+| Entorno | Web | API | `dist/` | Tienda |
+|---|---|---|---|---|
+| Local (localhost:3002) | `http://localhost:3002` | `http://localhost:1338` | sí | no |
+| Local de pruebas (localhost:3000) | `http://localhost:3000` | `http://localhost:1337` | sí | no |
+| Local (127.0.0.1:3002) | `http://127.0.0.1:3002` | `http://127.0.0.1:1338` | sí | no |
+| Digheon (producción) | `https://qa-tracker-client.sandbox.digheontech.com` | `https://qa-tracker-api.sandbox.digheontech.com` | sí | sí |
+| QA Tracker (producción) | `https://www.qa-tracker.online` (UAT también en `https://qa-tracker.online`) | `https://api-production-cd96.up.railway.app` | sí | sí |
 
 El destino sale de la URL exacta de la pestaña activa (exploratoria) o del enlace UAT pegado; nunca se deduce una API a partir de un nombre de host arbitrario, y una URL desconocida no cae en local. Producción exige marcar una casilla antes de conectar. La interfaz muestra solo la etiqueta del entorno, no las URLs.
 
-Manifiesto: permisos `activeTab`, `scripting`, `storage`, `sidePanel`; hosts `localhost`, `127.0.0.1`, la web Digheon y `www.qa-tracker.online`; las dos APIs remotas son opcionales y se piden con un clic. No hay `tabs` ni `<all_urls>`. La CSP de las páginas (`script-src 'self'`, `connect-src` solo a las APIs listadas) no se relaja. Chrome no restringe puertos en patrones de host: el acceso local abarca también sus APIs, pero el código y la CSP mantienen los puertos exactos.
+Manifiesto: permisos `activeTab`, `scripting`, `storage`, `sidePanel`; hosts `localhost`, `127.0.0.1`, la web Digheon y `www.qa-tracker.online` (en la variante de tienda, solo los dos últimos, y la CSP sin `http://`); las dos APIs remotas son opcionales y se piden con un clic. No hay `tabs` ni `<all_urls>`. La CSP de las páginas (`script-src 'self'`, `connect-src` solo a las APIs listadas) no se relaja. Chrome no restringe puertos en patrones de host: el acceso local abarca también sus APIs, pero el código y la CSP mantienen los puertos exactos.
 
 ### Imágenes y CSP (`img-src`)
 
@@ -129,11 +163,15 @@ node extensions/qa-tracker-assistant/scripts/build.mjs
 node --test extensions/qa-tracker-assistant/tests/mic-permission.test.mjs extensions/qa-tracker-assistant/tests/core.test.mjs extensions/qa-tracker-assistant/tests/api-contract.test.mjs extensions/qa-tracker-assistant/tests/browser.test.mjs extensions/qa-tracker-assistant/tests/capture.test.mjs extensions/qa-tracker-assistant/tests/errors.test.mjs extensions/qa-tracker-assistant/tests/tab-context.test.mjs extensions/qa-tracker-assistant/tests/session-store.test.mjs extensions/qa-tracker-assistant/tests/format.test.mjs extensions/qa-tracker-assistant/tests/font-scale.test.mjs
 node --test extensions/qa-tracker-assistant/tests/ui.test.mjs extensions/qa-tracker-assistant/tests/ui-smoke.test.mjs
 node --test extensions/qa-tracker-assistant/tests/browser-build.test.mjs extensions/qa-tracker-assistant/tests/browser-load.test.mjs extensions/qa-tracker-assistant/tests/browser-host-access.test.mjs extensions/qa-tracker-assistant/tests/capture-browser.test.mjs
+node --test extensions/qa-tracker-assistant/tests/store-package.test.mjs extensions/qa-tracker-assistant/tests/store-load.test.mjs
+node --test extensions/qa-tracker-assistant/tests/store-images.test.mjs
 ```
 
 - Las pruebas de lógica (`core`, `api-contract`, `browser`, `capture`, `errors`, `tab-context`, `session-store`, `format`, `font-scale`) no usan red ni navegador.
 - `ui.test.mjs` y `ui-smoke.test.mjs` comparten `ui-harness.mjs`: compilan el panel real con esbuild, lo sirven en local con la CSP del manifiesto y lo abren en Chromium (`channel: 'chromium'`) con un `window.chrome` simulado (el `storage.session` simulado devuelve copias con las claves reordenadas, como Chrome) y respuestas HTTP sintéticas interceptadas. Toda URL no prevista se aborta y hace fallar la prueba; también fallan un diálogo nativo, una llamada a `confirm/alert/prompt`, un error de página sin capturar o una petición con credenciales mal enviadas.
 - `browser-build`, `browser-load` y `browser-host-access` construyen la extensión en una carpeta temporal propia (`scripts/build.mjs <carpeta>`, ver `tests/build-fixture.mjs`) y la cargan en un perfil temporal de Chromium; `capture-browser` genera su propia carpeta. Ya no comparten `dist/`, así que pueden ejecutarse juntos y en paralelo sin competir (antes, reconstruir `dist/` mientras otro archivo lo cargaba provocaba tiempos de espera). Un build manual con `scripts/build.mjs` sin argumento sigue escribiendo en `dist/`. `capture-browser` usa Edge por defecto (`QA_CAPTURE_CHANNEL`); `browser-host-access` admite `QA_ASSISTANT_BROWSER_CHANNEL`.
+- `store-package.test.mjs` (sin navegador) construye en carpetas temporales la variante de tienda y comprueba el manifiesto (hosts, CSP exacta), que `panel.js` de tienda no contiene los perfiles locales (y el normal sí), y el ZIP con un lector propio de la prueba (EOCD, directorio central, inflate, CRC, nombres seguros, mismos bytes que la carpeta). `store-load.test.mjs` carga la variante de tienda en Chromium: service worker, pantalla de Inicio sin errores de consola/CSP y un enlace UAT local ya no se acepta.
+- `store-images.test.mjs` (sin navegador) solo lee los PNG versionados de `store-assets/`: existen los siete, firma válida, dimensiones exactas, RGB de 8 bits sin alfa en las seis que lo exigen y menos de 1 MB. No regenera nada: tras cambiar el panel o los titulares hay que ejecutar `make-store-images.mjs`.
 - Los temporales y perfiles viven bajo `%LOCALAPPDATA%/hermes/cache/scratch`, nunca en un perfil real. No ejecutes estas pruebas contra cuentas, enlaces ni entornos reales.
 
 ## Límites no verificados

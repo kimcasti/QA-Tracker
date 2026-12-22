@@ -9,9 +9,9 @@ import {promisify} from 'node:util';
 const dir = fileURLToPath(new URL('..', import.meta.url));
 const scratch = join(process.env.LOCALAPPDATA, 'hermes', 'cache', 'scratch');
 
-export async function buildExtension(prefix = 'qa-ext-') {
+export async function buildExtension(prefix = 'qa-ext-', {store = false} = {}) {
   await mkdir(scratch, {recursive: true});
   const out = await mkdtemp(join(scratch, prefix));
-  await promisify(execFile)(process.execPath, [join(dir, 'scripts/build.mjs'), out]);
+  await promisify(execFile)(process.execPath, [join(dir, 'scripts/build.mjs'), ...(store ? ['--store'] : []), out]);
   return {out, cleanup: () => rm(out, {recursive: true, force: true, maxRetries: 8, retryDelay: 250})};
 }

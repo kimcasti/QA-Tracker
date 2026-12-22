@@ -5,10 +5,16 @@ import type { ExploratoryNote, ExploratoryNotebookData } from '../../../src/modu
 
 import {resolveUatLink} from './uat-link';
 
+// Constante de compilación que inyecta scripts/build.mjs con --store (true). Sin ella (build normal, pruebas que
+// importan este archivo directamente) se comporta como build normal.
+declare const __QA_STORE_BUILD__: boolean | undefined;
+// Con el define de tienda esbuild resuelve el ternario en compilación y elimina de verdad los perfiles locales del bundle.
 export const PROFILES = Object.freeze([
-  Object.freeze({id:'local', label:'Local (localhost:3002)', web:'http://localhost:3002', api:'http://localhost:1338', production:false}),
-  Object.freeze({id:'local-feature', label:'Local de pruebas (localhost:3000)', web:'http://localhost:3000', api:'http://localhost:1337', production:false}),
-  Object.freeze({id:'local-ip', label:'Local (127.0.0.1:3002)', web:'http://127.0.0.1:3002', api:'http://127.0.0.1:1338', production:false}),
+  ...(typeof __QA_STORE_BUILD__ !== 'undefined' && __QA_STORE_BUILD__ ? [] : [
+    Object.freeze({id:'local', label:'Local (localhost:3002)', web:'http://localhost:3002', api:'http://localhost:1338', production:false}),
+    Object.freeze({id:'local-feature', label:'Local de pruebas (localhost:3000)', web:'http://localhost:3000', api:'http://localhost:1337', production:false}),
+    Object.freeze({id:'local-ip', label:'Local (127.0.0.1:3002)', web:'http://127.0.0.1:3002', api:'http://127.0.0.1:1338', production:false}),
+  ]),
   Object.freeze({id:'web-production', label:'QA Tracker (producción)', web:'https://www.qa-tracker.online', publicUatOrigins:Object.freeze(['https://qa-tracker.online']), api:'https://api-production-cd96.up.railway.app', production:true}),
   Object.freeze({id:'digheon', label:'Digheon (producción)', web:'https://qa-tracker-client.sandbox.digheontech.com', api:'https://qa-tracker-api.sandbox.digheontech.com', production:true}),
 ]);

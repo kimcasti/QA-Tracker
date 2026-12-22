@@ -15,6 +15,35 @@ No te pide contraseña. Nunca escribas tu contraseña en el panel: no la necesit
 1. INSTALAR LA EXTENSIÓN (Chrome o Edge)
 ----------------------------------------
 
+Hay dos caminos. Usa el 1A si te compartieron el enlace de la tienda del navegador;
+usa el 1B si recibiste la extensión como carpeta o como archivo .zip.
+
+
+1A. Desde la tienda del navegador
+---------------------------------
+
+Si te compartieron el enlace de la tienda (Chrome Web Store o Complementos de
+Microsoft Edge), sigue estos pasos:
+
+  1. Abre el enlace de la tienda y pulsa el botón de instalar: "Añadir a Chrome" o
+     "Agregar a Chrome" (según tu región) en Chrome, "Obtener" en Edge. Confirma el
+     aviso de permisos que muestre el navegador.
+  2. Pulsa el icono de las piezas de rompecabezas de la barra del navegador y fija
+     (el alfiler) "QA Tracker Assistant" para tenerlo siempre a mano. Lo reconocerás
+     por el logo de QA Tracker (la lupa con el visto bueno).
+
+No necesitas activar el "Modo de desarrollador" ni guardar ninguna carpeta. La
+extensión se actualiza sola cuando hay una versión nueva.
+
+Si antes la tenías instalada de forma manual (camino 1B) y pasas a la de tienda,
+quita primero la manual en la página de extensiones: son dos extensiones distintas y,
+si dejas las dos, tendrás dos iconos iguales. Al estrenar la de tienda, el navegador
+volverá a pedirte el permiso del micrófono para dictar por voz.
+
+
+1B. Instalación manual (carpeta descomprimida)
+----------------------------------------------
+
 Necesitas la carpeta de la extensión ya descomprimida (la que contiene el archivo
 "manifest.json" y este mismo archivo LEEME.txt). Si recibiste un archivo .zip,
 descomprímelo primero en una carpeta que no vayas a borrar ni mover: el navegador
@@ -30,9 +59,10 @@ la usa cada vez que se abre.
      (el alfiler) "QA Tracker Assistant" para tenerlo siempre a mano. Lo reconocerás
      por el logo de QA Tracker (la lupa con el visto bueno).
 
-MUY IMPORTANTE: deja el "Modo de desarrollador" ACTIVADO. Si lo desactivas, el
-navegador deshabilita la extensión y deja de funcionar. Si pasa, vuelve a activar el
-modo y pulsa el interruptor de la extensión para encenderla otra vez.
+MUY IMPORTANTE (solo en esta instalación manual): deja el "Modo de desarrollador"
+ACTIVADO. Si lo desactivas, el navegador deshabilita la extensión y deja de
+funcionar. Si pasa, vuelve a activar el modo y pulsa el interruptor de la extensión
+para encenderla otra vez.
 
 Si el navegador te recuerda al abrirlo que hay "extensiones en modo de desarrollador",
 puedes cerrar ese aviso: es normal para este tipo de instalación.
@@ -275,8 +305,15 @@ Mientras tanto, el panel respalda tus borradores automáticamente en el navegado
     cambiar el tamaño de la letra (80 % a 150 %). Se recuerda en este navegador.
   - ¿Qué pasa si cierro el navegador? Se olvida lo que tenías abierto y los
     borradores. Guarda antes de cerrar.
-  - ¿La extensión desapareció o dejó de funcionar? Revisa que el "Modo de
-    desarrollador" siga activado en la página de extensiones.
-  - ¿Cómo la actualizo? Si recibes una versión nueva, reemplaza la carpeta y pulsa el
-    icono de recargar de la extensión en la página de extensiones. Antes, guarda lo
-    que tengas pendiente: se pierden los borradores del panel.
+  - ¿La extensión desapareció o dejó de funcionar? Si la instalaste desde la tienda,
+    revisa en la página de extensiones que siga activada y, si no aparece, vuelve a
+    instalarla desde el enlace de la tienda. Si la instalaste de forma manual
+    (1B), revisa que el "Modo de desarrollador" siga activado en esa página.
+  - ¿Cómo la actualizo? Desde la tienda se actualiza sola (si quieres forzarlo,
+    abre la página de extensiones y pulsa "Actualizar"). En la instalación manual,
+    si recibes una versión nueva, reemplaza la carpeta y pulsa el icono de recargar
+    de la extensión en la página de extensiones. En ambos casos, guarda antes lo que
+    tengas pendiente: se pierden los borradores del panel.
+  - ¿Tenía la instalación manual y ahora uso la de la tienda? Quita la manual: son
+    dos extensiones distintas y el navegador volverá a pedir el permiso del
+    micrófono para dictar por voz.
