@@ -10,11 +10,12 @@ export type ErrorScope =
   | 'run-open'
   | 'note-save'
   | 'state-change'
+  | 'ai-conclusion'
   | 'capture';
 
 type ErrorShape = {message?: unknown; status?: unknown; kind?: unknown; uncertain?: unknown; name?: unknown};
 
-const SESSION_SCOPES: readonly ErrorScope[] = ['connect', 'runs', 'run-open', 'note-save', 'state-change'];
+const SESSION_SCOPES: readonly ErrorScope[] = ['connect', 'runs', 'run-open', 'note-save', 'state-change', 'ai-conclusion'];
 const SCOPES_WITH_OWN_MESSAGES: readonly ErrorScope[] = ['connect', 'capture'];
 
 // Los mensajes propios están escritos en español llano: empiezan con mayúscula y terminan en punto.
@@ -63,6 +64,18 @@ function scopedStatusMessage(status: number, scope: ErrorScope): string | undefi
   return undefined;
 }
 
+/** La IA es opcional: todo fallo deja claro que se puede seguir escribiendo a mano. */
+function explainAiError(info: ErrorShape & {code?: unknown; detail?: unknown}, status: number | undefined): string {
+  const detail = typeof info.detail === 'string' ? info.detail : '';
+  if (status === 401) return t('error.sessionExpired');
+  if (info.code === 'EXPLORATORY_CONCLUSION_NO_NOTES') return t('error.ai.noNotes');
+  if (info.code === 'EXPLORATORY_CONCLUSION_NOT_ACTIVE') return t('error.ai.notActive');
+  if (status === 403) return t(info.code === 'AI_LIMIT_REACHED' ? 'error.ai.limit' : 'error.ai.403');
+  if (info.kind === 'timeout' || detail === 'AI_PROVIDER_TIMEOUT') return t('error.ai.timeout');
+  if (info.kind === 'network') return t('error.ai.network');
+  return t('error.ai.generic');
+}
+
 /**
  * Convierte cualquier error en una frase para la persona: qué pasó y qué hacer.
  * Nunca incluye URLs, códigos ni jerga técnica.
@@ -70,6 +83,7 @@ function scopedStatusMessage(status: number, scope: ErrorScope): string | undefi
 export function explainError(error: unknown, scope: ErrorScope): string {
   const info = shape(error);
   const status = statusOf(error);
+  if (scope === 'ai-conclusion') return explainAiError(info, status);
   if (status !== undefined) {
     const specific = scopedStatusMessage(status, scope);
     if (specific) return specific;

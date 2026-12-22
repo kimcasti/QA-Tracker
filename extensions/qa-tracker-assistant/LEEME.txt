@@ -217,7 +217,9 @@ Es para el equipo de QA. Necesitas tener la sesión iniciada en QA Tracker.
      Puedes finalizar sin conclusiones, y "Cancelar" conserva lo que escribiste
      mientras sigas en esa ejecución. Si la exploración está en pausa, reanúdala
      primero para escribirlas. No se pueden añadir imágenes a las conclusiones
-     desde el panel.
+     desde el panel. "Generar con IA" redacta un borrador de conclusiones a partir de
+     las notas guardadas: revísalo antes de finalizar y ten en cuenta que cada
+     generación consume cupo de IA del plan de tu organización.
   8. Debajo del título de la ejecución, la línea "Ambiente:" (si QA la definió) muestra
      dónde se planificó probar. Es solo de lectura.
   9. Con "Volver a la lista" eliges otra ejecución; con "Inicio" y "Desconectar"

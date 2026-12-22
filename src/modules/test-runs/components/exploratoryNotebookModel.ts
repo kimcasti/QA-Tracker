@@ -14,6 +14,38 @@ export function labelNoteType(type: string, count = 1): string {
 export function generalTemplate(): string {
   return `<p><strong>${tr('execution.exploratory.template.goalTitle')}</strong></p><p>${tr('execution.exploratory.template.goalHint')}</p><p><strong>${tr('execution.exploratory.template.resultsTitle')}</strong></p><p>${tr('execution.exploratory.template.resultsHint')}</p><p><strong>${tr('execution.exploratory.template.pendingTitle')}</strong></p><p>${tr('execution.exploratory.template.pendingHint')}</p><p><strong>${tr('execution.exploratory.template.nextTitle')}</strong></p><p>${tr('execution.exploratory.template.nextHint')}</p>`;
 }
+/** Borrador de conclusiones que devuelve la IA: texto plano, nunca HTML. */
+export interface ExploratoryConclusion {
+  objective: string;
+  results: string[];
+  pending: string[];
+  nextSteps: string[];
+  notesUsed: number;
+  notesTotal: number;
+}
+const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/**
+ * HTML de conclusiones a partir de la respuesta de la IA, con las secciones de `generalTemplate()`.
+ * La entrada no es de confianza: todo el texto se escapa y lo que no tenga la forma esperada se omite.
+ */
+export function conclusionHtml(value: unknown): string {
+  const input = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const text = (item: unknown) => (typeof item === 'string' ? escapeHtml(item.trim()) : '');
+  const paragraph = (item: unknown) => (text(item) ? `<p>${text(item)}</p>` : '');
+  const list = (items: unknown) => {
+    const rows = Array.isArray(items) ? items.map(text).filter(Boolean) : [];
+    return rows.length ? `<ul>${rows.map(row => `<li>${row}</li>`).join('')}</ul>` : '';
+  };
+  return ([
+    ['goalTitle', paragraph(input.objective)],
+    ['resultsTitle', list(input.results)],
+    ['pendingTitle', list(input.pending)],
+    ['nextTitle', list(input.nextSteps)],
+  ] as const)
+    .filter(([, body]) => body)
+    .map(([key, body]) => `<p><strong>${tr(`execution.exploratory.template.${key}`)}</strong></p>${body}`)
+    .join('');
+}
 export function safeReferenceUrl(value?: string): string | undefined {
   if (!value) return undefined;
   try {

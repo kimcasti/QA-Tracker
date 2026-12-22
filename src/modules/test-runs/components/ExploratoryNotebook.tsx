@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { localeFor } from '../../../i18n/format';
+import { message } from 'antd';
+import { ThunderboltOutlined } from '@ant-design/icons';
+import { currentLanguage, localeFor } from '../../../i18n/format';
 import { MessageSquare, Bug, Check, Lightbulb, CircleHelp, Plus } from 'lucide-react';
 import { JiraIssueButton } from '../../jira/components/JiraIssueButton';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent, stripHtmlToText } from '../../../utils/evidenceRichText';
 import type { Functionality, TestRun } from '../../../types';
 import type { ExploratoryNote, ExploratoryNoteType, ExploratoryNotebookData } from '../types/exploratory';
-import { emptyNotebook, generalTemplate, labelNoteType, newNote, noteIsDirty, NOTE_TYPES, saveNote, notebookCounts, notebookSummary, splitByNotes, safeReferenceUrl, prepareExploratoryIssue } from './exploratoryNotebookModel';
+import { emptyNotebook, generalTemplate, labelNoteType, newNote, noteIsDirty, NOTE_TYPES, saveNote, notebookCounts, notebookSummary, splitByNotes, safeReferenceUrl, prepareExploratoryIssue, conclusionHtml, type ExploratoryConclusion } from './exploratoryNotebookModel';
 import './ExploratoryNotebook.css';
 
 export interface ExploratoryNotebookProps {
@@ -17,6 +19,13 @@ export interface ExploratoryNotebookProps {
   onSave: (data: ExploratoryNotebookData) => Promise<ExploratoryNotebookData>;
   onReload: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Sin esta propiedad (rol sin IA o solo lectura) no se ofrece generar conclusiones. */
+  ai?: {
+    /** Lo que permite el plan: `false` deja el botón deshabilitado con su explicación. */
+    available: boolean;
+    /** `null` si no hay nada que aplicar (ya se avisó, p. ej. sin proveedor configurado). */
+    generate: (language: 'es' | 'en') => Promise<ExploratoryConclusion | null | undefined>;
+  };
 }
 const ICONS = { 'Observación': MessageSquare, Bug, Correcto: Check, Mejora: Lightbulb, Pregunta: CircleHelp };
 const noteTypes = Object.keys(NOTE_TYPES) as ExploratoryNoteType[];
@@ -27,7 +36,7 @@ export function ExploratoryNotebook(props: ExploratoryNotebookProps) {
 }
 export default ExploratoryNotebook;
 
-function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChange }: ExploratoryNotebookProps) {
+function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChange, ai }: ExploratoryNotebookProps) {
   const { t } = useTranslation();
   const [data, setData] = useState<ExploratoryNotebookData>(() => run.exploratoryNotebook || emptyNotebook());
   const [lastFunctionality, setLastFunctionality] = useState(functionalities[0]?.id || '');
@@ -42,7 +51,11 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   const [tab, setTab] = useState<'notes' | 'summary'>('notes');
   const [conclusionDraft, setConclusionDraft] = useState<string | null>(null);
   const [editingConclusions, setEditingConclusions] = useState(false);
-  const [templateOpen, setTemplateOpen] = useState(false);
+  // Texto pendiente de insertar cuando ya hay conclusiones: se pregunta si reemplazar o añadir.
+  const [insertion, setInsertion] = useState<{ html: string; source: 'template' | 'ai' } | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [partialNotes, setPartialNotes] = useState<{ used: number; total: number } | null>(null);
+  const aiRequest = useRef(0);
   const [finishDialog, setFinishDialog] = useState<'dirty' | 'review' | null>(null);
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [referenceEditing, setReferenceEditing] = useState<string | null>(null);
@@ -60,6 +73,11 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   const dirty = noteIsDirty(note, saved);
   const anyDirty = conclusionDirty || Object.entries(drafts).some(([key, value]) => noteIsDirty(value, data.notes.find(item => item.id === key)));
   const editable = canEdit && data.state === 'active' && !pending && !blocked;
+  // Valores vigentes para cuando responde la IA, que puede tardar más de un minuto.
+  const latest = useRef({ conclusions, open: false });
+  latest.current = { conclusions, open: canEdit && data.state === 'active' && !blocked && editingConclusions };
+  const cancelAi = () => { aiRequest.current += 1; setGenerating(false); };
+  useEffect(() => () => { aiRequest.current += 1; }, []);
   const dirtyCallback = useRef(onDirtyChange);
   dirtyCallback.current = onDirtyChange;
   useEffect(() => { dirtyCallback.current?.(anyDirty); }, [anyDirty]);
@@ -75,7 +93,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   }, [anyDirty]);
   // Keep keyboard focus inside the active confirmation; Escape never discards.
   useEffect(() => {
-    if (!discardOpen && !templateOpen && !finishDialog) return;
+    if (!discardOpen && !insertion && !finishDialog) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     const dialog = document.querySelector<HTMLElement>('.exploratory-notebook .en-dialog');
     const controls = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"], a[href]') || []);
@@ -83,7 +101,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (!pendingRef.current) { setDiscardOpen(false); setTemplateOpen(false); setFinishDialog(null); }
+        if (!pendingRef.current) { setDiscardOpen(false); setInsertion(null); setFinishDialog(null); }
       }
       if (event.key === 'Tab') {
         const targets = controls();
@@ -94,7 +112,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     };
     document.addEventListener('keydown', handleKey);
     return () => { document.removeEventListener('keydown', handleKey); if (previousFocus?.isConnected) previousFocus.focus(); };
-  }, [discardOpen, templateOpen, finishDialog]);
+  }, [discardOpen, insertion, finishDialog]);
   // Declared after the dialog effect on purpose: its cleanup restores focus first, then the title takes it.
   useEffect(() => { if (titleFocusRequest) titleRef.current?.focus(); }, [titleFocusRequest]);
   const update = (changes: Partial<ExploratoryNote>) => setDrafts(previous => {
@@ -158,15 +176,49 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     setDrafts(previous => ({ ...previous, new: { ...(previous.new ?? makeNote(functionalityId)), functionalityId } }));
     setSelected('new'); setTab('notes'); setFinishDialog(null); setTitleFocusRequest(value => value + 1);
   };
+  const insert = (html: string, source: 'template' | 'ai') => {
+    if (hasMeaningfulEvidenceContent(latest.current.conclusions)) setInsertion({ html, source });
+    else setConclusionDraft(html);
+  };
+  const generateConclusions = async () => {
+    if (!ai?.available || !editable || generating || !data.notes.length) return;
+    const request = ++aiRequest.current;
+    const stale = () => request !== aiRequest.current;
+    const fail = (text: string) => void message.error(<span role="alert">{text}</span>);
+    setGenerating(true);
+    setPartialNotes(null);
+    try {
+      const result = await ai.generate(currentLanguage() === 'en' ? 'en' : 'es');
+      if (stale() || !latest.current.open || result === null) return;
+      const html = conclusionHtml(result);
+      if (!result || !html) { fail(t('execution.notebook.aiFailed')); return; }
+      if (result.notesUsed < result.notesTotal) setPartialNotes({ used: result.notesUsed, total: result.notesTotal });
+      insert(html, 'ai');
+    } catch (cause) {
+      if (stale()) return;
+      const failure = cause as { status?: number; code?: string; message?: string };
+      // Los códigos propios usan texto de la app. El resto de 403 ya llega traducido (rol, plan o cupo) y lo demás se explica sin detalles del proveedor.
+      if (failure.code === 'EXPLORATORY_CONCLUSION_NO_NOTES') fail(t('execution.notebook.aiNoNotes'));
+      else if (failure.code === 'EXPLORATORY_CONCLUSION_NOT_ACTIVE') fail(t('execution.notebook.aiNotActive'));
+      else if (failure.status === 403 && failure.message) fail(failure.message);
+      else fail(t('execution.notebook.aiFailed'));
+    } finally {
+      if (!stale()) setGenerating(false);
+    }
+  };
+  const aiBlockedReason = !ai ? '' : !ai.available ? t('execution.notebook.aiUnavailable') : !data.notes.length ? t('execution.notebook.aiNeedsNotes') : !editable ? t('execution.notebook.aiLocked') : '';
+  const insertionDialog = insertion?.source === 'ai'
+    ? { aria: t('execution.notebook.aiDialogAria'), title: t('execution.notebook.aiDialogTitle'), hint: t('execution.notebook.aiDialogHint') }
+    : { aria: t('execution.notebook.templateAria'), title: t('execution.notebook.templateTitle'), hint: t('execution.notebook.templateHint') };
   const visibleNotes = data.notes.filter(item => (!featureFilter || item.functionalityId === featureFilter) && (!typeFilter || item.type === typeFilter)).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   return <section className="exploratory-notebook" aria-label={t('execution.notebook.ariaLabel')}>
     {error && <div className="en-alert" role="alert">{t('execution.notebook.draftKept', { error })} <button className="en-quiet" disabled={pending} onClick={() => void reload()}>{t('execution.notebook.refreshNotebook')}</button></div>}
     {discardOpen && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={t('execution.notebook.discardTitle')}><h2>{t('execution.notebook.discardTitle')}</h2><p>{t('execution.notebook.discardHint')}</p><div className="en-actions"><button className="en-quiet" onClick={() => setDiscardOpen(false)}>{t('execution.notebook.cancel')}</button><button className="en-primary" onClick={() => { setDrafts(previous => { const next = { ...previous }; if (selected === 'new') next.new = makeNote(lastFunctionality); else delete next[selected]; return next; }); setDiscardOpen(false); }}>{t('execution.notebook.discardDraft')}</button></div></section></div>}
-    <div className="en-toolbar"><div className="en-tabs" aria-label={t('execution.notebook.sections')}><button aria-pressed={tab === 'notes'} onClick={() => setTab('notes')}>{t('execution.notebook.tabLog')}</button><button aria-pressed={tab === 'summary'} onClick={() => setTab('summary')}>{t('execution.notebook.tabSummary')}</button></div><div className="en-lifecycle">{data.state === 'completed' ? <span className="en-tag">{t('execution.notebook.finishedTag')}</span> : <><span className="en-tag">{data.state === 'paused' ? t('execution.notebook.pausedTag') : t('execution.notebook.activeTag')}</span>{canEdit && <><button className="en-quiet" disabled={pending || blocked} onClick={() => void persist({ ...data, state: data.state === 'paused' ? 'active' : 'paused' })}>{data.state === 'paused' ? t('execution.notebook.resume') : t('execution.notebook.pause')}</button><button className="en-quiet" disabled={!editable} onClick={() => setFinishDialog(anyDirty ? 'dirty' : 'review')}>{t('execution.notebook.finish')}</button></>}</>}</div></div>
+    <div className="en-toolbar"><div className="en-tabs" aria-label={t('execution.notebook.sections')}><button aria-pressed={tab === 'notes'} onClick={() => setTab('notes')}>{t('execution.notebook.tabLog')}</button><button aria-pressed={tab === 'summary'} onClick={() => setTab('summary')}>{t('execution.notebook.tabSummary')}</button></div><div className="en-lifecycle">{data.state === 'completed' ? <span className="en-tag">{t('execution.notebook.finishedTag')}</span> : <><span className="en-tag">{data.state === 'paused' ? t('execution.notebook.pausedTag') : t('execution.notebook.activeTag')}</span>{canEdit && <><button className="en-quiet" disabled={pending || blocked} onClick={() => { cancelAi(); void persist({ ...data, state: data.state === 'paused' ? 'active' : 'paused' }); }}>{data.state === 'paused' ? t('execution.notebook.resume') : t('execution.notebook.pause')}</button><button className="en-quiet" disabled={!editable || generating} onClick={() => setFinishDialog(anyDirty ? 'dirty' : 'review')}>{t('execution.notebook.finish')}</button></>}</>}</div></div>
     {!canEdit && <p className="en-muted">{t('execution.notebook.readOnly')}</p>}
     {data.state === 'paused' && <p className="en-alert">{t('execution.notebook.pausedNotice')}</p>}
-    {templateOpen && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={t('execution.notebook.templateAria')}><h2>{t('execution.notebook.templateTitle')}</h2><p>{t('execution.notebook.templateHint')}</p><div className="en-actions"><button className="en-quiet" onClick={() => setTemplateOpen(false)}>{t('execution.notebook.cancel')}</button><button className="en-quiet" onClick={() => { setConclusionDraft(generalTemplate()); setTemplateOpen(false); }}>{t('execution.notebook.templateReplace')}</button><button className="en-primary" onClick={() => { setConclusionDraft(conclusions + generalTemplate()); setTemplateOpen(false); }}>{t('execution.notebook.templateAppend')}</button></div></section></div>}
+    {insertion && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={insertionDialog.aria}><h2>{insertionDialog.title}</h2><p>{insertionDialog.hint}</p><div className="en-actions"><button className="en-quiet" onClick={() => setInsertion(null)}>{t('execution.notebook.cancel')}</button><button className="en-quiet" onClick={() => { setConclusionDraft(insertion.html); setInsertion(null); }}>{t('execution.notebook.templateReplace')}</button><button className="en-primary" onClick={() => { setConclusionDraft(conclusions + insertion.html); setInsertion(null); }}>{t('execution.notebook.templateAppend')}</button></div></section></div>}
     {finishDialog && <div className="en-dialog-backdrop"><section className="en-dialog" role="dialog" aria-modal="true" aria-label={finishDialog === 'dirty' ? t('execution.notebook.pendingDraftsAria') : t('execution.notebook.reviewFinish')}><h2>{finishDialog === 'dirty' ? t('execution.notebook.unsavedDrafts') : t('execution.notebook.reviewFinish')}</h2>{finishDialog === 'dirty' ? <><p>{t('execution.notebook.unsavedDraftsHint')}</p><div className="en-actions"><button className="en-primary" onClick={() => setFinishDialog(null)}>{t('execution.notebook.backToNotebook')}</button></div></> : <>{grouping.withoutNotes.length > 0 && <section className="en-alert en-unnoted" aria-label={t('execution.notebook.withoutNotesAria')}><p><strong>{t('execution.notebook.withoutNotesCount', { count: grouping.withoutNotes.length })}</strong></p><ul className="en-unnoted-list">{grouping.withoutNotes.map(item => <li key={item.id}><span>{featureName(item.id)}</span><button className="en-quiet" disabled={!editable} aria-label={t('execution.notebook.writeNoteFor', { name: featureName(item.id) })} onClick={() => writeNoteFor(item.id)}>{t('execution.notebook.writeNote')}</button></li>)}</ul><p className="en-muted">{t('execution.notebook.finishAnyway')}</p></section>}<p className="en-muted">{t('execution.notebook.reviewConclusions')}</p><EvidenceRichEditor aria-label={t('execution.notebook.conclusionsToFinish')} value={conclusions} disabled showMarkers={false} showImageUpload={false} minHeightClassName="en-note-height" /><div className="en-actions"><button className="en-quiet" disabled={pending} onClick={() => setFinishDialog(null)}>{t('execution.notebook.cancel')}</button><button className="en-primary" disabled={!editable} onClick={async () => { const result = await persist({ ...data, conclusionsHtml: conclusions, state: 'completed' }); if (result) { setConclusionDraft(null); setFinishDialog(null); } }}>{t('execution.notebook.confirmFinish')}</button></div></>}</section></div>}
     <div className="en-workspace" hidden={tab !== 'notes'}>
       <aside className={`en-history ${historyExpanded ? '' : 'is-collapsed'}`} aria-label={t('execution.notebook.indexAria')}>
@@ -215,7 +267,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
         </tr>)}</tbody>
       </table></div> : <p className="en-summary-empty">{t('execution.notebook.summaryEmpty')}</p>}
       <div className="en-conclusions"><h3>{t('execution.notebook.conclusions')}</h3><button className="en-quiet" disabled={!editable} onClick={() => setEditingConclusions(true)}>{hasMeaningfulEvidenceContent(data.conclusionsHtml) ? t('execution.notebook.editConclusions') : t('execution.notebook.addConclusions')}</button>
-      {(editingConclusions || hasMeaningfulEvidenceContent(conclusions)) && <div className="en-writing"><EvidenceRichEditor aria-label={t('execution.notebook.conclusions')} value={conclusions} onChange={setConclusionDraft} disabled={!editable || !editingConclusions} showMarkers={false} showTables minHeightClassName="en-note-height" placeholder={t('execution.notebook.conclusionsPlaceholder')} />{editingConclusions && <div className="en-actions"><button className="en-quiet" disabled={!editable} onClick={() => { if (hasMeaningfulEvidenceContent(conclusions)) setTemplateOpen(true); else setConclusionDraft(generalTemplate()); }}>{t('execution.notebook.generalTemplate')}</button><button className="en-quiet" disabled={pending} onClick={() => { setConclusionDraft(null); setEditingConclusions(false); }}>{t('execution.notebook.discardConclusions')}</button><button className="en-primary" disabled={!editable || !conclusionDirty} onClick={async () => { const result = await persist({ ...data, conclusionsHtml: conclusions }); if (result) { setConclusionDraft(null); setEditingConclusions(false); } }}>{t('execution.notebook.saveConclusions')}</button></div>}</div>}
+      {(editingConclusions || hasMeaningfulEvidenceContent(conclusions)) && <div className="en-writing"><EvidenceRichEditor aria-label={t('execution.notebook.conclusions')} value={conclusions} onChange={setConclusionDraft} disabled={!editable || !editingConclusions} showMarkers={false} showTables minHeightClassName="en-note-height" placeholder={t('execution.notebook.conclusionsPlaceholder')} />{editingConclusions && <div className="en-actions"><button className="en-quiet" disabled={!editable} onClick={() => insert(generalTemplate(), 'template')}>{t('execution.notebook.generalTemplate')}</button>{ai && <button className="en-quiet" disabled={Boolean(aiBlockedReason) || generating} aria-busy={generating} aria-describedby="en-ai-help" title={aiBlockedReason || undefined} onClick={() => void generateConclusions()}><ThunderboltOutlined aria-hidden="true" /> {generating ? t('execution.notebook.aiGenerating') : t('execution.notebook.aiGenerate')}</button>}<button className="en-quiet" disabled={pending} onClick={() => { cancelAi(); setPartialNotes(null); setConclusionDraft(null); setEditingConclusions(false); }}>{t('execution.notebook.discardConclusions')}</button><button className="en-primary" disabled={!editable || !conclusionDirty} onClick={async () => { cancelAi(); const result = await persist({ ...data, conclusionsHtml: conclusions }); if (result) { setPartialNotes(null); setConclusionDraft(null); setEditingConclusions(false); } }}>{t('execution.notebook.saveConclusions')}</button></div>}{editingConclusions && ai && <p className="en-muted" id="en-ai-help" role="status">{aiBlockedReason || (partialNotes ? `${t('execution.notebook.aiPartial', partialNotes)} ${t('execution.notebook.aiHelp')}` : t('execution.notebook.aiHelp'))}</p>}</div>}
     </div></section>
   </section>;
 }

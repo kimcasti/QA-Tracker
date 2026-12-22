@@ -95,3 +95,14 @@ test('uat-complete explica pruebas sin resultado, enlace cerrado, no encontrado,
  assert.equal(explainError(new AssistantError('x',undefined,true),'uat-complete'),'No pudimos confirmar si la evaluación quedó finalizada. Pulsa «Actualizar» para comprobarlo antes de volver a intentarlo.');
  assert.match(explainError(http(AssistantError,500),'uat-complete'),/tuvo un problema al responder/);
 });
+
+test('la IA explica sesión, red, tiempo de espera y fallo genérico sin detalles del servidor',async()=>{
+ const {explainError,isSessionExpired,AssistantError}=await subject();
+ assert.equal(explainError(http(AssistantError,401),'ai-conclusion'),sessionExpired);
+ assert.equal(isSessionExpired(http(AssistantError,401),'ai-conclusion'),true);
+ assert.match(explainError(new AssistantError('x',undefined,false,'network'),'ai-conclusion'),/^No hay conexión.*Lo que escribiste sigue aquí\.$/);
+ for(const error of [new AssistantError('x',undefined,false,'timeout'),Object.assign(http(AssistantError,400),{detail:'AI_PROVIDER_TIMEOUT'})])assert.match(explainError(error,'ai-conclusion'),/^La IA tardó demasiado/);
+ assert.equal(explainError(Object.assign(http(AssistantError,500),{detail:'secreto'}),'ai-conclusion'),'La IA no está disponible ahora. Puedes escribir las conclusiones a mano.');
+ assert.equal(explainError(Object.assign(http(AssistantError,400),{code:'EXPLORATORY_CONCLUSION_NO_NOTES',detail:'No saved notes with text to generate the conclusions from.'}),'ai-conclusion'),'No hay notas guardadas con texto para generar las conclusiones. Puedes escribirlas a mano.');
+ assert.equal(explainError(Object.assign(http(AssistantError,403),{code:'EXPLORATORY_CONCLUSION_NOT_ACTIVE',detail:'The exploration is no longer active.'}),'ai-conclusion'),'La exploración ya no está activa. Actualiza la ejecución para ver su estado; si la reanudas, puedes volver a intentarlo.');
+});

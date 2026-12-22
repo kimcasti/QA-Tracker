@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { chromium, expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { i18nLocalesPlugin } from './i18n-esbuild-plugin.mjs';
 const scratch = process.env.QA_SECURITY_SCRATCH || 'C:/Users/Kimberly Conde/AppData/Local/hermes/cache/scratch/exploratory-development';
 await mkdir(scratch, { recursive: true });
 const bundle = await build({ stdin: { contents: `
@@ -14,18 +15,18 @@ import ExploratoryNotebook from './src/modules/test-runs/components/ExploratoryN
 import { parseExploratoryNotebook } from './src/modules/test-runs/services/testRunsService';
 const root = createRoot(document.getElementById('root'));
 const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-window.writes = []; window.dirty = false; window.failure = ''; window.reloadFails = false;
+window.writes = []; window.aiCalls = []; window.dirty = false; window.failure = ''; window.reloadFails = false;
 window.mount = (overrides = {}) => {
  const run = { id: 'run-synthetic', projectId: 'project-synthetic', title: 'Exploración sintética', results: [{ testCaseId:'legacy' }], ...overrides };
  window.server = overrides.exploratoryNotebook;
  function Harness() {
  const [current, setCurrent] = useState(run);
- return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={overrides.functionalities || [{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} onDirtyChange={value => window.dirty=value}
+ return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={overrides.functionalities || [{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} ai={overrides.ai ? { available: overrides.ai !== 'locked', generate: language => { window.aiCalls.push(language); return new Promise((resolve, reject) => { window.aiResolve = resolve; window.aiReject = (status, message, code) => reject(Object.assign(new Error(message), { status, code })); }); } } : undefined} onDirtyChange={value => window.dirty=value}
  onSave={async data => { data=parseExploratoryNotebook(data); window.writes.push(data); await new Promise(resolve=>setTimeout(resolve,50)); if(window.failure) { const e = new Error(window.failure); if(window.failure==='uncertain') e.uncertain=true; throw e; } window.server={...data,revision:data.revision+1}; return window.server; }}
  onReload={async()=>{ if(window.reloadFails) throw new Error('Sin conexión'); setCurrent({...run, exploratoryNotebook:window.server}); }} /></QueryClientProvider>;
  }
  root.render(<Harness key={Math.random()} />);
-}; window.mount();`, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, outdir: scratch, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent', define: { 'import.meta.env': '{}' }, plugins: [{ name:'offline-jira-boundary', setup(build) { build.onLoad({filter:/modules[\\/]jira[\\/]hooks[\\/]useJira\.ts$/},()=>({contents:`
+}; window.mount();`, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, outdir: scratch, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent', define: { 'import.meta.env': '{}' }, plugins: [i18nLocalesPlugin(), { name:'offline-jira-boundary', setup(build) { build.onLoad({filter:/modules[\\/]jira[\\/]hooks[\\/]useJira\.ts$/},()=>({contents:`
 export function useJiraStatus(){return {data:{configured:true,site:'https://jira.example.test/',sendingEnabled:true,destination:{site:'https://jira.example.test',projectKey:'QA',projectName:'Synthetic',issueTypeName:'Bug'}},refetch:async()=>{}};}
 export function useJiraCreate(){return {reset:()=>{},isPending:false,mutateAsync:async draft=>{window.jiraDraft=draft;window.server={...window.server,revision:window.server.revision+1,notes:window.server.notes.map(note=>note.id===draft.exploratoryNoteId?{...note,jiraIssueKey:'QA-789',jiraIssueUrl:'https://jira.example.test/browse/QA-789'}:note)};return {key:'QA-789',url:'https://jira.example.test/browse/QA-789'};}};}
 `,loader:'ts'})); } }] });
@@ -34,7 +35,7 @@ const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
 await writeFile(join(scratch, 'notebook-harness.js'), js.text);
 const browser = await chromium.launch({ headless: true });
 try {
- const page = await browser.newPage({ viewport: { width: 1250, height: 950 } });
+ const page = await browser.newPage({ viewport: { width: 1250, height: 950 }, locale: 'es-CO' });
  const errors = [], requests = [];
  page.on('pageerror', error => errors.push(error.message));
  await page.route('**/*', route => {
@@ -451,9 +452,64 @@ try {
  await expect(page.getByLabel('Funcionalidades sin notas',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Puedes finalizar igualmente',{exact:false})).toHaveCount(0);
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ // «Generar con IA»: la IA es un doble que la prueba resuelve a mano.
+ const openConclusions = async overrides => {
+  await page.evaluate(overrides=>window.mount(overrides),overrides);
+  await page.getByRole('button',{name:'Resumen',exact:true}).click();
+  await page.getByRole('button',{name:/^(Agregar|Editar) conclusiones$/}).click();
+ };
+ const oneNote = conclusionsHtml => ({schemaVersion:1,revision:1,state:'active',conclusionsHtml,functionalityStates:{},notes:everyNote.slice(0,1)});
+ const aiButton = page.getByRole('button',{name:'Generar con IA'});
+ const draft = {objective:'Objetivo generado',results:['<img src=x onerror=alert(1)>'],pending:[],nextSteps:[],notesUsed:1,notesTotal:3};
+ await openConclusions({});
+ await expect(aiButton).toHaveCount(0);
+ await openConclusions({ai:'locked',exploratoryNotebook:oneNote('')});
+ await expect(aiButton).toBeDisabled();
+ await expect(aiButton).toHaveAttribute('title',/plan/);
+ await openConclusions({ai:true});
+ await expect(aiButton).toBeDisabled();
+ await expect(page.getByText('Guarda al menos una nota para generar un borrador con IA.')).toBeVisible();
+ await openConclusions({ai:true,exploratoryNotebook:oneNote('')});
+ await aiButton.click();
+ const loading=page.getByRole('button',{name:'Generando…'});
+ await expect(loading).toBeDisabled();
+ await expect(loading).toHaveAttribute('aria-busy','true');
+ await expect(page.getByRole('button',{name:'Finalizar exploración',exact:true})).toBeDisabled();
+ await page.evaluate(draft=>window.aiResolve(draft),draft);
+ await expect(conclusions).toContainText('Objetivo generado');
+ await expect(conclusions).toContainText('<img src=x onerror=alert(1)>');
+ await expect(conclusions.locator('img[src="x"]')).toHaveCount(0);
+ await expect(page.getByText('Notas usadas: 1 de 3.',{exact:false})).toBeVisible();
+ assert.equal(await page.evaluate(()=>window.server.conclusionsHtml),'','the draft is never saved on its own');
+ assert.deepEqual(await page.evaluate(()=>window.aiCalls),['es']);
+ await openConclusions({ai:true,exploratoryNotebook:oneNote('<p>Texto previo</p>')});
+ for (const [action,kept,added] of [['Cancelar',true,false],['Añadir al final',true,true],['Reemplazar contenido',false,true]]) {
+  await aiButton.click();
+  await page.evaluate(draft=>window.aiResolve(draft),draft);
+  await page.getByRole('dialog',{name:'Insertar borrador de IA'}).getByRole('button',{name:action,exact:true}).click();
+  await expect(conclusions).toContainText(kept?'Texto previo':'Objetivo generado');
+  if(!kept) await expect(conclusions).not.toContainText('Texto previo');
+  await expect(conclusions).toContainText(added?'Objetivo generado':'Texto previo');
+  await page.getByRole('button',{name:'Descartar conclusiones',exact:true}).click();
+  await page.getByRole('button',{name:'Editar conclusiones',exact:true}).click();
+ }
+ for (const [status,serverText,shown,code] of [[400,'No saved notes with text to generate the conclusions from.','No hay notas guardadas con texto para generar las conclusiones.','EXPLORATORY_CONCLUSION_NO_NOTES'],[403,'The exploration is no longer active.','La exploración ya no está activa. Actualiza la página para ver su estado.','EXPLORATORY_CONCLUSION_NOT_ACTIVE'],[400,'AI_PROVIDER_TIMEOUT','La IA no pudo generar las conclusiones ahora.'],[403,'Has alcanzado tu límite mensual de IA.','Has alcanzado tu límite mensual de IA.']]) {
+  await aiButton.click();
+  await page.evaluate(([status,text,code])=>window.aiReject(status,text,code),[status,serverText,code]);
+  await expect(page.getByRole('alert').filter({hasText:shown}).first()).toBeVisible();
+  await expect(conclusions).toHaveText('Texto previo');
+  await expect(aiButton).toBeEnabled();
+ }
+ await aiButton.click();
+ await page.getByRole('button',{name:'Descartar conclusiones',exact:true}).click();
+ await page.evaluate(draft=>window.aiResolve(draft),draft);
+ await page.getByRole('button',{name:'Editar conclusiones',exact:true}).click();
+ await expect(aiButton).toBeEnabled();
+ await expect(conclusions).toHaveText('Texto previo');
+ await expect(page.getByRole('dialog')).toHaveCount(0);
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
- const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','grouped selector with counts and group order','selector updates after saving and ignores drafts','finish review warning for one and several unnoted functionalities','Escribir nota selects the functionality and focuses the title','finish anyway with warning','no warning when every functionality has notes','375px review dialog without overflow','history type filter and thin SVG marker','390px no overflow and collapsible history'], requests:requests.length, pageErrors:errors.length, scratch };
+ const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','grouped selector with counts and group order','selector updates after saving and ignores drafts','finish review warning for one and several unnoted functionalities','Escribir nota selects the functionality and focuses the title','finish anyway with warning','no warning when every functionality has notes','375px review dialog without overflow','history type filter and thin SVG marker','390px no overflow and collapsible history','AI conclusions: visibility, disabled reasons, loading, escaping, replace/append, errors and late result'], requests:requests.length, pageErrors:errors.length, scratch };
  await writeFile(join(scratch,'notebook-result.json'),JSON.stringify(result,null,2));
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }

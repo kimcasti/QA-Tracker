@@ -271,6 +271,7 @@ export function makeNote(overrides = {}) {
  * Intercepta la API autenticada (ejecuciones exploratorias). `state.behavior` cambia el comportamiento en caliente:
  * networkDown, listStatus, runStatus, namesStatus, failWrite (aborta el guardado de una nota),
  * failTransition (aborta un cambio de estado), conflict (409 al guardar), putGate (promesa que retiene el guardado).
+ * IA (se registra en `state.aiRequests`): aiResult (respuesta), aiError ({status, message, code}), aiGate (la retiene).
  */
 export async function exploratoryApi(page, ctx, {runs = [makeRun()], functionalities, origin = LOCAL_API} = {}) {
   const state = {
@@ -280,6 +281,7 @@ export async function exploratoryApi(page, ctx, {runs = [makeRun()], functionali
     noteWrites: [],
     transitions: [],
     catalogReads: 0,
+    aiRequests: [],
     behavior: {},
     run: id => state.runs.find(run => run.documentId === (id ?? state.runs[0].documentId)),
     notebook: id => state.run(id).exploratoryNotebook,
@@ -321,6 +323,15 @@ export async function exploratoryApi(page, ctx, {runs = [makeRun()], functionali
       state.catalogReads++;
       if (behavior.namesStatus) return reject(behavior.namesStatus);
       return route.fulfill({json: {data: state.functionalities, meta: {pagination: {page: 1, pageCount: 1}}}});
+    }
+    if (request.method() === 'POST' && url.pathname === '/api/ai/exploratory-conclusion/generate') {
+      state.aiRequests.push(request.postDataJSON().data);
+      if (behavior.aiGate) await behavior.aiGate;
+      if (behavior.aiError) {
+        const {status, message = 'secret-internal-detail', code} = behavior.aiError;
+        return route.fulfill({status, json: {error: {message, details: {code}}}});
+      }
+      return route.fulfill({json: {data: behavior.aiResult ?? {objective: 'Validar el acceso', results: ['Login correcto'], pending: [], nextSteps: [], notesUsed: 1, notesTotal: 1}}});
     }
     ctx.violations.push(`Ruta no prevista: ${request.method()} ${url.pathname}`);
     return route.abort();

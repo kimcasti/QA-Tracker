@@ -929,8 +929,10 @@ img {
   overflow-wrap: anywhere;
 }
 
-.dialog-body > .btn {
-  align-self: flex-start;
+.dialog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Editor compartido con la web: se conservan estas reglas */

@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {Modal} from 'antd';
 
-export type DialogAction = {key: string; label: string; variant?: 'primary' | 'secondary' | 'danger'};
+export type DialogAction = {key: string; label: string; variant?: 'primary' | 'secondary' | 'danger'; disabled?: boolean};
 
 type Props = {
   open: boolean;
@@ -36,6 +36,7 @@ export function ConfirmDialog({open, title, children, wide, actions, onAction, o
               key={action.key}
               type="button"
               className={`btn btn-${action.variant ?? 'secondary'}`}
+              disabled={action.disabled}
               onClick={() => onAction(action.key)}
             >
               {action.label}

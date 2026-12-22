@@ -752,3 +752,73 @@ test('shared code error messages come out in Spanish even with an English browse
   assert.throws(()=>shared.parseExploratoryNotebook(null),{message:'La bitácora recibida no tiene un formato válido.'});
  }finally{Object.defineProperty(globalThis,'navigator',original);await rm(out,{force:true});}
 });
+
+const conclusion=()=>({objective:'Objetivo',results:['Uno'],pending:[],nextSteps:[],notesUsed:1,notesTotal:2});
+/** Lectura de la ejecución más la llamada de IA; `reply` decide la respuesta del POST. */
+function aiApi(reply=()=>Response.json({data:conclusion()}),project={documentId:'project-one'}) {
+  const calls=[];
+  const api=core.makeApi('local','synthetic-jwt',async (url,options)=>{
+    calls.push({url,options});
+    return options.method==='POST' ? reply(options) : Response.json({data:{...runFixture(),project}});
+  });
+  return {api,calls};
+}
+
+test('generateConclusion sends the run identifiers and writes nothing',async()=>{
+  const {api,calls}=aiApi();
+  assert.deepEqual(await api.generateConclusion('run-one'),conclusion());
+  assert.deepEqual(calls.map(call=>call.options.method),['GET','POST']);
+  assert.equal(new URL(calls[1].url).pathname,'/api/ai/exploratory-conclusion/generate');
+  assert.equal(calls[1].options.headers.Authorization,'Bearer synthetic-jwt');
+  assert.deepEqual(JSON.parse(calls[1].options.body),{data:{projectId:'project-one',testRunId:'run-one',language:'es'}});
+});
+
+test('generateConclusion rejects invalid identifiers before the AI call',async()=>{
+  const invalid=aiApi();
+  await assert.rejects(invalid.api.generateConclusion('../x'));assert.equal(invalid.calls.length,0);
+  const orphan=aiApi(undefined,null);
+  await assert.rejects(orphan.api.generateConclusion('run-one'));assert.equal(orphan.calls.length,1);
+});
+
+test('generateConclusion applies the contract limits',async()=>{
+  const long='a'.repeat(500),many=Array.from({length:9},()=>long);
+  const {api}=aiApi(()=>Response.json({data:{objective:long,results:many,pending:many,nextSteps:many,notesUsed:40,notesTotal:41}}));
+  const value=await api.generateConclusion('run-one');
+  assert.equal(value.objective.length,300);
+  assert.deepEqual([value.results.length,value.pending.length,value.nextSteps.length],[5,4,4]);
+  assert.equal(value.results[0].length,220);
+});
+
+test('generateConclusion rejects a malformed response',async()=>{
+  for (const data of [null,[],'texto',{},{...conclusion(),objective:5},{...conclusion(),results:'no'},{...conclusion(),pending:[{}]},{...conclusion(),notesUsed:-1},{...conclusion(),notesUsed:3},{...conclusion(),objective:'',results:[]}]) {
+    const {api}=aiApi(()=>Response.json({data}));
+    await assert.rejects(api.generateConclusion('run-one'),e=>e instanceof core.AssistantError&&!e.uncertain,JSON.stringify(data));
+  }
+});
+
+for (const [name,reply,check] of [
+  ['400',()=>Response.json({error:{message:'No saved notes with text to generate the conclusions from.',details:{code:'EXPLORATORY_CONCLUSION_NO_NOTES'}}},{status:400}),e=>e.status===400&&e.code==='EXPLORATORY_CONCLUSION_NO_NOTES'&&e.detail==='No saved notes with text to generate the conclusions from.'],
+  ['403',()=>Response.json({error:{message:'x',details:{code:'AI_LIMIT_REACHED'}}},{status:403}),e=>e.status===403&&e.code==='AI_LIMIT_REACHED'],
+  ['network',()=>{throw new TypeError('fetch failed');},e=>e.kind==='network'],
+]) {
+  test(`generateConclusion ${name} failure leaves nothing pending`,async()=>{
+    const {api}=aiApi(reply);
+    await assert.rejects(api.generateConclusion('run-one'),e=>!e.uncertain&&check(e));
+    await assert.rejects(api.generateConclusion('run-one'),e=>!e.uncertain);
+    await assert.rejects(api.transitionRun('run-one','completed',99),e=>e.status===409&&!e.uncertain);
+  });
+}
+
+test('generateConclusion waits up to 100 s without changing the other timeouts',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const signals=[];
+  const api=core.makeApi('local','synthetic-jwt',(url,options)=>{
+    if(options.method!=='POST') return Promise.resolve(Response.json({data:{...runFixture(),project:{documentId:'project-one'}}}));
+    signals.push(options.signal);
+    return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted'))));
+  });
+  const failure=assert.rejects(api.generateConclusion('run-one'),e=>e.kind==='timeout'&&!e.uncertain);
+  while(!signals.length) await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(99999);assert.equal(signals[0].aborted,false);
+  t.mock.timers.tick(1);await failure;
+});

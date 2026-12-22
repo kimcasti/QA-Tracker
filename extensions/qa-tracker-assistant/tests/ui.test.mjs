@@ -4370,3 +4370,108 @@ test('Exploratoria: si las conclusiones cambian en la web mientras hay un borrad
     await conclusionsOf(page).filter({hasText: 'Mi borrador'}).waitFor();
   });
 });
+
+const aiButton = page => dialog(page).getByRole('button', {name: 'Generar con IA', exact: true});
+const SAVED_NOTES = {notes: [makeNote()]};
+
+test('Exploratoria: «Generar con IA» rellena las conclusiones vacías y finalizar las envía', async () => {
+  await withRun(SAVED_NOTES, async (page, api) => {
+    api.behavior.aiResult = {objective: 'Validar "el acceso"', results: ['Login correcto'], pending: [], nextSteps: ['Repetir'], notesUsed: 1, notesTotal: 3};
+    await finishTrigger(page).click();
+    await aiButton(page).click();
+    await conclusionsOf(page).filter({hasText: 'Login correcto'}).waitFor();
+    await statusWith(page, 'Borrador generado. Revísalo antes de finalizar. Notas usadas: 1 de 3.').waitFor();
+    assert.deepEqual(api.aiRequests, [{projectId: 'proj1', testRunId: 'run-one', language: 'es'}]);
+    assert.equal(api.puts.length, 0, 'generar no guarda nada');
+    await finishAccept(page).click();
+    await statusWith(page, FINISHED).waitFor({timeout: 5000});
+    const sent = api.puts[0].notebook.conclusionsHtml;
+    for (const text of ['Objetivo y alcance', 'Validar "el acceso"', '<li>Login correcto</li>', 'Siguientes pasos']) assert.ok(sent.includes(text), text);
+    assert.ok(!sent.includes('Pendientes'), 'la sección vacía se omite');
+  });
+});
+
+test('Exploratoria: con conclusiones previas el borrador de IA se añade al final y su texto nunca es HTML', async () => {
+  await withRun({...SAVED_NOTES, conclusionsHtml: '<p>Escrito a mano</p>'}, async (page, api) => {
+    api.behavior.aiResult = {objective: '<img src=x onerror="window.pwned=1">', results: ['<script>window.pwned=2</script>'], pending: [], nextSteps: [], notesUsed: 1, notesTotal: 1};
+    await finishTrigger(page).click();
+    await aiButton(page).click();
+    await statusWith(page, 'El borrador de la IA se añadió al final.').waitFor();
+    const text = await conclusionsOf(page).innerText();
+    assert.ok(text.indexOf('Escrito a mano') < text.indexOf('Objetivo y alcance'));
+    assert.ok(text.includes('<img src=x onerror="window.pwned=1">') && text.includes('<script>window.pwned=2</script>'));
+    assert.equal(await conclusionsOf(page).locator('img[src="x"], script').count(), 0);
+    assert.equal(await page.evaluate(() => window.pwned), undefined);
+  });
+});
+
+for (const [name, error, expected] of [
+  ['400 sin notas', {status: 400, code: 'EXPLORATORY_CONCLUSION_NO_NOTES', message: 'No saved notes with text to generate the conclusions from.'}, 'No hay notas guardadas con texto para generar las conclusiones. Puedes escribirlas a mano.'],
+  ['403 por cupo', {status: 403, code: 'AI_LIMIT_REACHED'}, 'Se agotó el cupo mensual de IA de tu organización. Puedes escribir las conclusiones a mano.'],
+  ['403 exploración no activa', {status: 403, code: 'EXPLORATORY_CONCLUSION_NOT_ACTIVE', message: 'The exploration is no longer active.'}, 'La exploración ya no está activa. Actualiza la ejecución para ver su estado; si la reanudas, puedes volver a intentarlo.'],
+  ['403 de acceso', {status: 403}, 'No tienes acceso a la IA para esta exploración'],
+  ['fallo del proveedor', {status: 400}, 'La IA no está disponible ahora. Puedes escribir las conclusiones a mano.'],
+]) {
+  test(`Exploratoria: un error de IA (${name}) se explica en el diálogo y no toca las conclusiones`, async () => {
+    await withRun({...SAVED_NOTES, conclusionsHtml: '<p>Escrito a mano</p>'}, async (page, api) => {
+      api.behavior.aiError = error;
+      await finishTrigger(page).click();
+      await aiButton(page).click();
+      await dialog(page).getByRole('alert').filter({hasText: expected}).waitFor();
+      assert.equal((await conclusionsOf(page).innerText()).trim(), 'Escrito a mano');
+      assert.equal(await aiButton(page).isDisabled(), false);
+      assert.equal(await finishAccept(page).isDisabled(), false);
+      assert.equal(await dialog(page).getByText('secret-internal-detail').count(), 0);
+    });
+  });
+}
+
+test('Exploratoria: mientras la IA responde no se puede finalizar y «Cancelar» descarta el resultado tardío', async () => {
+  await withRun(SAVED_NOTES, async (page, api) => {
+    const gate = deferred();
+    api.behavior.aiGate = gate.promise;
+    await finishTrigger(page).click();
+    await aiButton(page).click();
+    const loading = dialog(page).getByRole('button', {name: 'Generando…', exact: true});
+    await loading.waitFor();
+    assert.equal(await loading.getAttribute('aria-busy'), 'true');
+    assert.equal(await loading.isDisabled(), true);
+    assert.equal(await finishAccept(page).isDisabled(), true);
+    await dialog(page).getByRole('button', {name: 'Cancelar', exact: true}).click();
+    await dialog(page).waitFor({state: 'hidden'});
+    const response = page.waitForResponse(/exploratory-conclusion/);
+    gate.resolve();
+    await response;
+    await finishTrigger(page).click();
+    await aiButton(page).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal((await conclusionsOf(page).innerText()).trim(), '');
+    assert.equal(await finishAccept(page).isDisabled(), false);
+  });
+});
+
+test('Exploratoria: sin notas guardadas la IA está deshabilitada y se avisa de la nota en curso', async () => {
+  await withRun({}, async (page, api) => {
+    await editorOf(page).fill('Nota sin guardar');
+    await finishTrigger(page).click();
+    assert.equal(await aiButton(page).isDisabled(), true);
+    await dialog(page).getByText('Guarda al menos una nota para generar un borrador con IA.').waitFor();
+    await dialog(page).getByText('La nota que estás escribiendo aún no está guardada y la IA no la incluirá.').waitFor();
+    assert.equal(api.aiRequests.length, 0);
+  });
+});
+
+test('Exploratoria: el diálogo con un borrador de IA no desborda a 360 px', async () => {
+  await withRun(
+    SAVED_NOTES,
+    async (page, api) => {
+      api.behavior.aiResult = {objective: 'x'.repeat(300), results: ['y'.repeat(220)], pending: [], nextSteps: [], notesUsed: 1, notesTotal: 2};
+      await finishTrigger(page).click();
+      await aiButton(page).click();
+      await statusWith(page, 'Borrador generado.').waitFor();
+      assert.equal(await noHorizontalScroll(page), true);
+      assert.equal(await page.locator('.dialog-scroll').evaluate(body => body.scrollWidth <= body.clientWidth), true);
+    },
+    {viewport: {width: 360, height: 600}},
+  );
+});

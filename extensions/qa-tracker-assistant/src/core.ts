@@ -28,6 +28,9 @@ export function getProfile(id = 'local') {
 export type AssistantErrorKind = 'network' | 'timeout' | 'http' | 'validation';
 export class AssistantError extends Error {
   readonly kind: AssistantErrorKind;
+  /** Código y texto del cuerpo de error; solo se leen en las llamadas de IA. Nunca se muestran tal cual. */
+  code?: string;
+  detail?: string;
   constructor(message: string, readonly status?: number, readonly uncertain = false, kind?: AssistantErrorKind) {
     super(message);
     this.kind = kind ?? (status === undefined ? 'validation' : 'http');
@@ -66,6 +69,35 @@ function sameConclusions(left: string, right: string) {
 
 /** Límite del servidor para las conclusiones. */
 export const MAX_CONCLUSIONS_LENGTH = 100000;
+
+/** El servidor puede probar hasta tres proveedores de IA, 30 s cada uno. */
+const AI_TIMEOUT_MS = 100000;
+
+export type Conclusion = {objective: string; results: string[]; pending: string[]; nextSteps: string[]; notesUsed: number; notesTotal: number};
+
+/** La respuesta de la IA no es de confianza: solo cadenas, listas de cadenas y los topes del contrato. */
+function parseConclusion(raw: any): Conclusion {
+  const invalid = () => new AssistantError('La respuesta de la IA llegó incompleta. Inténtalo de nuevo.');
+  const text = (value: unknown, max: number) => {
+    if (typeof value !== 'string') throw invalid();
+    return value.trim().slice(0, max);
+  };
+  const list = (value: unknown, items: number) => {
+    if (!Array.isArray(value)) throw invalid();
+    return value.map(item => text(item, 220)).filter(Boolean).slice(0, items);
+  };
+  const count = (value: unknown) => {
+    if (!Number.isSafeInteger(value) || (value as number) < 0) throw invalid();
+    return value as number;
+  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
+  const result = {
+    objective: text(raw.objective, 300), results: list(raw.results, 5), pending: list(raw.pending, 4), nextSteps: list(raw.nextSteps, 4),
+    notesUsed: count(raw.notesUsed), notesTotal: count(raw.notesTotal),
+  };
+  if (result.notesUsed > result.notesTotal || !(result.objective || result.results.length || result.pending.length || result.nextSteps.length)) throw invalid();
+  return result;
+}
 
 // Read own data descriptors once: caller getters and serialization hooks never enter a write.
 function snapshotFields(input: unknown, allowed: readonly string[], required: readonly string[] = [], nullable?: string) {
@@ -108,7 +140,7 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
     inFlight.add(key);
     try { return await operation(); } finally { inFlight.delete(key); }
   }
-  async function request(path: string, method = 'GET', body?: unknown, authenticated = false, includeMeta = false): Promise<any> {
+  async function request(path: string, method = 'GET', body?: unknown, authenticated = false, includeMeta = false, ai = false): Promise<any> {
     if (!path.startsWith('/api/')) throw new AssistantError('Ruta no permitida.');
     if (authenticated && (!jwt || !/^[a-zA-Z0-9._-]{1,8192}$/.test(jwt))) {
       throw new AssistantError('Conecta tu sesión de QA Tracker antes de continuar.',401);
@@ -121,7 +153,7 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (authenticated) headers.Authorization = `Bearer ${jwt}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(),20000);
+    const timer = setTimeout(() => controller.abort(),ai ? AI_TIMEOUT_MS : 20000);
     try {
       let response: Response;
       try {
@@ -136,7 +168,13 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
       }
       if (!response.ok) {
         const messages: Record<number,string> = {401:'La sesión no es válida. Vuelve a conectarla.',403:'No tienes permiso para esta operación.',404:'El registro no está disponible.',409:'La ejecución cambió. Actualízala antes de reintentar.',410:'El enlace ya no está vigente.',413:'La evidencia es demasiado grande.'};
-        throw new AssistantError(messages[response.status] || 'QA Tracker no pudo completar la operación.',response.status);
+        const failure = new AssistantError(messages[response.status] || 'QA Tracker no pudo completar la operación.',response.status);
+        if (ai) {
+          const body: any = await response.json().catch(() => null);
+          if (typeof body?.error?.details?.code === 'string') failure.code = body.error.details.code;
+          if (typeof body?.error?.message === 'string') failure.detail = body.error.message;
+        }
+        throw failure;
       }
       let envelope: any;
       try {
@@ -237,6 +275,14 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
       uncertainCompleted.set(`note:${id}`,writeGeneration.get(`note:${id}`)!);
       throw new AssistantError('El cambio pudo guardarse. No se reenviará automáticamente: recarga para verificarlo.',undefined,true);
     }
+  }
+  /** Borrador a partir de las notas guardadas. No escribe en la ejecución: un fallo no deja nada pendiente. */
+  async function generateConclusion(id: string): Promise<Conclusion> {
+    const run = await loadRun(id,false);
+    const projectId = run.project?.documentId ?? '';
+    identifier(projectId);
+    return parseConclusion(await request('/api/ai/exploratory-conclusion/generate','POST',
+      {data:{projectId,testRunId:id,language:'es'}},true,false,true));
   }
   /** `conclusionsHtml` (ya saneado) solo viaja al finalizar una exploración activa, en el mismo guardado. */
   async function transitionRun(id: string, target: 'active' | 'paused' | 'completed', expectedRevision: number, conclusionsHtml?: string): Promise<Run> {
@@ -381,7 +427,7 @@ export function makeApi(profileId: string, jwt = '', fetchImpl: typeof fetch = g
       }
     });
   }
-  return {listRuns,loadRun,loadUat,completeUat,getFunctionalityNames,transitionRun,
+  return {listRuns,loadRun,loadUat,completeUat,getFunctionalityNames,transitionRun,generateConclusion,
     saveUat:async (url: string,id: string,patch: {result?: string;notes?: string;evidenceImage?: string | null}) => {
       const snapshot = snapshotFields(patch,['result','notes','evidenceImage'],[],'evidenceImage');
       return exclusive(`uat:${publicToken(url)}/${identifier(id)}`,() => writeUat(url,id,snapshot));

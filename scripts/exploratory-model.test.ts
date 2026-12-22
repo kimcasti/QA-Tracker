@@ -96,3 +96,30 @@ test('splitByNotes handles all noted, none noted and notes outside the scope', (
   assert.deepEqual(result.withNotes, []);
   assert.deepEqual(splitByNotes([], outside).withoutNotes, []);
 });
+
+test('AI conclusions use the template sections with each list as <ul>', () => {
+  const html = notebookModel.conclusionHtml({ objective: 'Validar el acceso', results: ['Login correcto', 'Error al salir'], pending: ['Móvil'], nextSteps: ['Repetir'], notesUsed: 2, notesTotal: 2 });
+  assert.equal(html, '<p><strong>Objetivo y alcance</strong></p><p>Validar el acceso</p>'
+    + '<p><strong>Resultados relevantes</strong></p><ul><li>Login correcto</li><li>Error al salir</li></ul>'
+    + '<p><strong>Pendientes y limitaciones</strong></p><ul><li>Móvil</li></ul>'
+    + '<p><strong>Siguientes pasos</strong></p><ul><li>Repetir</li></ul>');
+});
+
+test('AI conclusions omit empty sections, headings included', () => {
+  assert.equal(notebookModel.conclusionHtml({ objective: ' ', results: ['Uno'], pending: [], nextSteps: ['  '] }),
+    '<p><strong>Resultados relevantes</strong></p><ul><li>Uno</li></ul>');
+});
+
+test('AI text is always escaped, never interpreted as HTML', () => {
+  const html = notebookModel.conclusionHtml({ objective: '<script>alert(1)</script>', results: ['<img src=x onerror="alert(1)">', `a & 'b'`] });
+  assert.ok(!/<(script|img)/i.test(html));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(html.includes('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'));
+  assert.ok(html.includes('a &amp; &#39;b&#39;'));
+});
+
+test('malformed AI responses yield no conclusions', () => {
+  for (const value of [undefined, null, 'texto', 7, [], {}, { objective: 3, results: 'no', pending: [null, 4, {}], nextSteps: {} }]) {
+    assert.equal(notebookModel.conclusionHtml(value), '', JSON.stringify(value));
+  }
+});

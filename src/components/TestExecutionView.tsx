@@ -102,6 +102,7 @@ import {
 } from '../modules/test-runs/utils/suggestedFunctionalities';
 import { isPublicUatLockError } from '../modules/test-runs/utils/publicUatLockError';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
+import { findProjectContext } from '../modules/workspace/services/workspaceService';
 import {
   AutomationStatus,
   AutomationResultStatus,
@@ -4655,6 +4656,21 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
       await queryClient.invalidateQueries({ queryKey: ['test-runs', 'summary', projectId] });
       return saved;
     };
+    // La API limita esta acción a ingeniería; un proyecto archivado ya deja ambos permisos en falso.
+    const conclusionAi = canRunTests && canUseAiByRole ? {
+      available: canUseAi,
+      generate: async (language: 'es' | 'en') => {
+        const { hasAiProviderConfigured, generateExploratoryConclusionWithAI } = await import('../services/geminiService');
+        if (!(await hasAiProviderConfigured())) {
+          message.warning(t('execution.notebook.aiNoProvider'));
+          return null;
+        }
+        // La ruta exige el documentId del proyecto; la ejecución solo guarda su clave.
+        const context = await findProjectContext(activeTestRun.projectId || projectId || '');
+        if (!context) throw new Error(t('apiErrors.service.projectUnavailable'));
+        return generateExploratoryConclusionWithAI({ projectId: context.documentId, testRunId: runId, language });
+      },
+    } : undefined;
     return <div className="space-y-4 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><Button icon={<ArrowLeftOutlined />} onClick={() => leaveExploratoryNotebook(() => setActiveTestRun(null))}>{t('execution.common.back')}</Button><Title level={2} className="mt-4">{activeTestRun.title}</Title><Space wrap><Tag color="cyan">{t('execution.detail.exploratory')}</Tag><Text type="secondary">{activeTestRun.sprint} · {activeTestRun.tester} · {labelEnvironment(activeTestRun.environment, t)}</Text></Space>{activeTestRun.description && <p className="mt-3 text-qa-secondary">{activeTestRun.description}</p>}</div>
       <Space wrap>
@@ -4676,7 +4692,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>{t('execution.detail.editInfo')}</Button>}
       </Space></div>
       {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">{t('execution.detail.legacyResults', { count: activeTestRun.results.length })} <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>{t('execution.detail.viewLegacy')}</Button></div>}
-      <Suspense fallback={<Spin description={t('execution.detail.loadingLog')} />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} /></Suspense>
+      <Suspense fallback={<Spin description={t('execution.detail.loadingLog')} />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} ai={conclusionAi} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
       {jiraSendModal}
     </div>;

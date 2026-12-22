@@ -19,7 +19,7 @@ import {captureImageTag, hasNewImages, imageIntent, readClipboardImage} from '..
 import {NOTE_TYPE_LIST, type NoteType} from '../note-types';
 import {draftKey, readDraft, removeDraft} from '../session-store';
 import {t} from '../strings';
-import {generalTemplate, newNote, noteIsDirty, splitByNotes} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
+import {conclusionHtml, generalTemplate, newNote, noteIsDirty, splitByNotes} from '../../../../src/modules/test-runs/components/exploratoryNotebookModel';
 import {hasMeaningfulEvidenceContent} from '../../../../src/utils/evidenceRichText';
 import type {ExploratoryNote} from '../../../../src/modules/test-runs/types/exploratory';
 
@@ -77,6 +77,9 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
   const [conclusionsDraft, setConclusionsDraft] = useState<ConclusionsDraft | null>(null);
   const [conclusionsVersion, setConclusionsVersion] = useState(0);
   const [conclusionsWarning, setConclusionsWarning] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [aiStatus, setAiStatus] = useState('');
+  const aiRequest = useRef(0);
   const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
   const {notice, show, clear} = useNotice();
   const saveState = useSaveState();
@@ -150,6 +153,7 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     setLoadError('');
     setNames({});
     setConclusionsDraft(null);
+    cancelAi();
     (async () => {
       try {
         const current = await api.loadRun(runId);
@@ -205,6 +209,7 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     })();
     return () => {
       generation.current++;
+      aiRequest.current++;
     };
     // Solo se recarga al cambiar de ejecución; el resto de funciones leen estado vigente por referencia.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -366,6 +371,49 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
     setConclusionsWarning(t('finish.conclusionsNoImages'));
   }
 
+  // Lo vigente para cuando responde la IA: la persona puede seguir escribiendo mientras tanto.
+  const conclusionsRef = useRef(conclusions);
+  conclusionsRef.current = conclusions;
+
+  function cancelAi() {
+    aiRequest.current++;
+    setGenerating(false);
+    setAiStatus('');
+  }
+
+  async function generateConclusions() {
+    if (!run || generating || sessionLocked || readonly || !run.notebook.notes.length) return;
+    const request = ++aiRequest.current;
+    setGenerating(true);
+    setAiStatus('');
+    setConclusionsWarning('');
+    try {
+      const result = await api.generateConclusion(run.documentId);
+      if (request !== aiRequest.current) return;
+      const html = sanitizeEvidence(conclusionHtml(result));
+      const previous = conclusionsRef.current;
+      const append = hasMeaningfulEvidenceContent(previous);
+      changeConclusions(append ? previous + html : html);
+      const partial = result.notesUsed < result.notesTotal ? ` ${t('finish.aiPartial', {used: result.notesUsed, total: result.notesTotal})}` : '';
+      setAiStatus(t(append ? 'finish.aiAppended' : 'finish.aiFilled') + partial);
+    } catch (error) {
+      if (request !== aiRequest.current) return;
+      if (isSessionExpired(error, 'ai-conclusion')) {
+        void backup.flush();
+        onSessionExpired();
+        return;
+      }
+      setConclusionsWarning(explainError(error, 'ai-conclusion'));
+    } finally {
+      if (request === aiRequest.current) setGenerating(false);
+    }
+  }
+
+  function closeFinish() {
+    cancelAi();
+    setFinishOpen(false);
+  }
+
   function openFinish() {
     setConclusionsWarning('');
     setFinishOpen(true);
@@ -519,10 +567,10 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
         open={finishOpen}
         title={t('finish.title')}
         wide={!readonly}
-        onCancel={() => setFinishOpen(false)}
+        onCancel={closeFinish}
         actions={[
           {key: 'cancel', label: t('common.cancel')},
-          {key: 'finish', label: t('session.finish'), variant: 'primary'},
+          {key: 'finish', label: t('session.finish'), variant: 'primary', disabled: generating},
         ]}
         onAction={action => {
           // Se avisa antes de cerrar: así no se guarda la nota pendiente para luego fallar al finalizar.
@@ -530,7 +578,7 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
             setConclusionsWarning(t('finish.conclusionsTooLong'));
             return;
           }
-          setFinishOpen(false);
+          closeFinish();
           if (action === 'finish') void transition('completed');
         }}
       >
@@ -558,12 +606,34 @@ export function ExplorerWorkspace({api, profile, runId, onBack, onSessionExpired
                 {conclusionsWarning}
               </p>
             )}
-            <p className="field-hint">{t('finish.conclusionsHelp')}</p>
-            {!hasMeaningfulEvidenceContent(conclusions) && (
-              <button type="button" className="btn btn-secondary" disabled={sessionLocked} onClick={() => changeConclusions(generalTemplate())}>
-                {t('finish.template')}
-              </button>
+            {aiStatus && (
+              <p className="field-hint" role="status">
+                {aiStatus}
+              </p>
             )}
+            <p className="field-hint">{t('finish.conclusionsHelp')}</p>
+            <div className="dialog-tools">
+              {!hasMeaningfulEvidenceContent(conclusions) && (
+                <button type="button" className="btn btn-secondary" disabled={sessionLocked} onClick={() => changeConclusions(generalTemplate())}>
+                  {t('finish.template')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={sessionLocked || generating || !run.notebook.notes.length}
+                aria-busy={generating}
+                aria-describedby="finish-ai-help"
+                onClick={() => void generateConclusions()}
+              >
+                {generating && <span className="spinner" aria-hidden="true" />}
+                {generating ? t('finish.aiGenerating') : t('finish.ai')}
+              </button>
+            </div>
+            <p className="field-hint" id="finish-ai-help" role="status">
+              {t(generating ? 'finish.aiWorking' : run.notebook.notes.length ? 'finish.aiHelp' : 'finish.aiNeedsNotes')}
+            </p>
+            {dirty && hasContent && <p className="field-hint">{t('finish.aiPendingNote')}</p>}
           </>
         )}
         {paused && (!hasMeaningfulEvidenceContent(savedConclusions) || changedConclusions(conclusionsDraft, savedConclusions) !== undefined) && (

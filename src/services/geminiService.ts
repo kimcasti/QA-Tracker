@@ -1,6 +1,9 @@
 import { Http, isApiConfigured, toApiError } from '../config/http';
 import { queryClient } from '../config/query';
 import { invalidateWorkspaceCache } from '../modules/workspace/services/workspaceService';
+import type { ExploratoryConclusion } from '../modules/test-runs/components/exploratoryNotebookModel';
+
+export type { ExploratoryConclusion };
 
 export type ExecutionRecommendationCandidate = {
   id: string;
@@ -162,7 +165,8 @@ export type TechnicalReportAnalysisInput = {
 
 function toServiceError(error: unknown) {
   const apiError = toApiError(error);
-  throw new Error(apiError.message);
+  // El estado permite que la pantalla distinga un rechazo de permisos de un fallo del proveedor.
+  throw Object.assign(new Error(apiError.message), { status: apiError.status, code: apiError.code });
 }
 
 type AiProviderStatus = {
@@ -248,6 +252,15 @@ export async function improveMeetingNotesWithAI(notes: string, projectId?: strin
     notes,
     projectId,
   });
+}
+
+/** El servidor redacta el borrador con las notas guardadas: aquí solo se envían los identificadores. */
+export async function generateExploratoryConclusionWithAI(input: {
+  projectId: string;
+  testRunId: string;
+  language: 'es' | 'en';
+}) {
+  return postAi<ExploratoryConclusion>('/api/ai/exploratory-conclusion/generate', input);
 }
 
 export async function interpretExecutionEvidenceWithAI(input: {
