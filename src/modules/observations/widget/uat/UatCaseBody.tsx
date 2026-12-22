@@ -13,6 +13,7 @@ import {
   type UatPermissions,
   type UatResultValue,
 } from './uatLogic';
+import { uatCaptureButtonId } from './uatCapture';
 
 export interface UatImageRequest {
   id: number;
@@ -138,14 +139,16 @@ export default function UatCaseBody({
             imageRequest={imageRequest}
             inlineActions={
               canCapture ? (
-                <ScreenshotCaptureButton
-                  screenshot={null}
-                  status={captureStatus}
-                  supported={captureSupported}
-                  disabled={saving}
-                  onCapture={onCapture}
-                  t={t}
-                />
+                <span id={uatCaptureButtonId(item.documentId)} className="inline-flex">
+                  <ScreenshotCaptureButton
+                    screenshot={null}
+                    status={captureStatus}
+                    supported={captureSupported}
+                    disabled={saving}
+                    onCapture={onCapture}
+                    t={t}
+                  />
+                </span>
               ) : undefined
             }
             inlineStatus={canCapture ? <ScreenshotStatus screenshot={null} status={captureStatus} supported={captureSupported} t={captureT} /> : undefined}

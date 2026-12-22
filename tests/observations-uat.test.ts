@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createVisibilityGate } from '../src/modules/observations/embed/gate';
 import { envelope, isHostToIframeMessage } from '../src/modules/observations/embed/protocol';
 import { classifyConfigResponse, fetchWidgetConfig } from '../src/modules/observations/embed/submit';
@@ -20,6 +21,7 @@ import {
   type UatPermissions,
   type UatSessionData,
 } from '../src/modules/observations/widget/uat/uatLogic';
+import { canAttachUatCapture, uatCaptureImage } from '../src/modules/observations/widget/uat/uatCapture';
 import { UAT_STORAGE_KEY, clearUatToken, loadUatToken, saveUatToken } from '../src/modules/observations/widget/uat/uatStorage';
 import { WIDGET_MESSAGES } from '../src/modules/observations/widget/messages';
 
@@ -159,17 +161,32 @@ test('cada código de error tiene texto propio en es y en, sin mensajes crudos d
 
 test('los enlaces discretos entre comentario y sesión UAT tienen texto en es y en; el selector ya no existe', () => {
   const es = WIDGET_MESSAGES.es.uat;
-  assert.equal(es.entryLink, '¿Tienes un código de sesión UAT?');
+  assert.equal(es.entryLink, '¿Tienes un enlace de sesión UAT?');
   assert.equal(es.resumeLink, 'Volver a mi sesión UAT');
   assert.equal(es.backToComments, 'Volver a comentarios');
   const en = WIDGET_MESSAGES.en.uat;
-  assert.equal(en.entryLink, 'Have a UAT session code?');
+  assert.equal(en.entryLink, 'Have a UAT session link?');
   assert.equal(en.resumeLink, 'Back to my UAT session');
   assert.equal(en.backToComments, 'Back to comments');
   for (const lang of ['es', 'en'] as const) {
     const uat = WIDGET_MESSAGES[lang].uat as Record<string, unknown>;
     for (const key of ['modeLabel', 'modeComment', 'modeUat']) assert.equal(key in uat, false, `${lang} ${key}`);
   }
+});
+
+test('los textos de entrada hablan solo de «enlace»', () => {
+  const es = WIDGET_MESSAGES.es.uat;
+  assert.equal(es.entryText, 'Pega el enlace que te envió el equipo de QA.');
+  assert.equal(es.inputLabel, 'Enlace de la sesión');
+  assert.equal(es.inputPlaceholder, 'Pega aquí el enlace de la sesión');
+  const invalid = 'Ese enlace no es válido. Cópialo completo e inténtalo de nuevo.';
+  assert.equal(es.invalidCode, invalid);
+  assert.equal(es.errors.invalid, invalid);
+  const en = WIDGET_MESSAGES.en.uat;
+  assert.equal(en.inputLabel, 'Session link');
+  assert.equal(en.errors.invalid, en.invalidCode);
+  assert.ok(!/código/i.test(JSON.stringify(es)));
+  assert.ok(!/\bcode\b/i.test(JSON.stringify(Object.values(en))));
 });
 
 // ---- Lógica de sesión ----
@@ -210,6 +227,33 @@ const makeData = (cases: UatCase[], session: Partial<UatSessionData['session']> 
     deliveryNotes: '',
     ...session,
   },
+});
+
+// ---- Captura en un caso ----
+test('canAttachUatCapture: solo con el caso presente y la sesión admitiendo comentario y evidencia', () => {
+  const cases = [makeCase({ documentId: 'a' })];
+  assert.equal(canAttachUatCapture(makeData(cases), 'a'), true);
+  assert.equal(canAttachUatCapture(makeData(cases), 'otro'), false);
+  for (const session of [{ readOnly: true }, { status: 'completed' }, { allowCommentEditing: false }, { allowEvidenceUpload: false }]) {
+    assert.equal(canAttachUatCapture(makeData(cases, session), 'a'), false, JSON.stringify(session));
+  }
+});
+
+test('uatCaptureImage: sin anotaciones la original; con anotaciones la aplanada', () => {
+  assert.equal(uatCaptureImage('original', { dataUrl: 'plana', shapes: [] }), 'original');
+  assert.equal(uatCaptureImage('original', { dataUrl: 'plana', shapes: [{}] }), 'plana');
+});
+
+test('UatPanel no inserta la captura al recibirla: pasa por el editor y ajusta el tamaño del panel', () => {
+  const panel = readFileSync(new URL('../src/modules/observations/widget/uat/UatPanel.tsx', import.meta.url), 'utf8');
+  const arrival = panel.slice(panel.indexOf('const outcome = bridge.capture;'), panel.indexOf('}, [bridge.capture]);'));
+  assert.ok(arrival.includes('setPendingCapture('));
+  assert.ok(!arrival.includes('setImageRequest('));
+  assert.ok(panel.includes('<ScreenshotEditor'));
+  assert.ok(panel.includes('inert={editing}'));
+  assert.ok(panel.includes("setLayout('expanded')"));
+  assert.ok(panel.includes("return () => setLayout('normal');"));
+  assert.ok(panel.includes('bridge.openedTick && editingRef.current'));
 });
 
 test('progreso y primer caso pendiente', () => {

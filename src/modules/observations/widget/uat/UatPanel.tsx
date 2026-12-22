@@ -4,9 +4,12 @@ import { apiUrl } from '../../../../config';
 import type { HostBridge } from '../useHostBridge';
 import type { WidgetMessages } from '../messages';
 import type { CaptureStatus } from '../ScreenshotField';
+import ScreenshotEditor from '../annotate/ScreenshotEditor';
+import type { Shape } from '../annotate/types';
 import UatEntry from './UatEntry';
 import UatSessionView from './UatSessionView';
 import { completeUatSession, fetchUatSession, saveUatResult, UatApiError, type UatApiConfig } from './uatApi';
+import { canAttachUatCapture, uatCaptureButtonId, uatCaptureImage } from './uatCapture';
 import {
   buildUatSaveBody,
   firstPendingCaseId,
@@ -20,7 +23,7 @@ import {
 } from './uatLogic';
 import { clearUatToken, loadUatToken, saveUatToken } from './uatStorage';
 
-type UatBridge = Pick<HostBridge, 'init' | 'openedTick' | 'capture' | 'requestCapture' | 'close'>;
+type UatBridge = Pick<HostBridge, 'init' | 'openedTick' | 'capture' | 'requestCapture' | 'close' | 'setLayout'>;
 
 interface Props {
   bridge: UatBridge;
@@ -70,6 +73,9 @@ export default function UatPanel({ bridge, active, lang, t, onBack }: Props) {
   const [finishError, setFinishError] = useState<UatErrorCode | null>(null);
   const [capture, setCapture] = useState<{ caseId: string; status: CaptureStatus } | null>(null);
   const [imageRequest, setImageRequest] = useState<{ caseId: string; id: number; dataUrl: string; onHandled: () => void } | null>(null);
+  // Captura recibida que aún no se ha insertado: está en el editor.
+  const [pendingCapture, setPendingCapture] = useState<{ caseId: string; seq: number; original: string } | null>(null);
+  const returnFocusCase = useRef<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   const captureTarget = useRef<string | null>(null);
   const lastCapture = useRef(0);
@@ -88,6 +94,8 @@ export default function UatPanel({ bridge, active, lang, t, onBack }: Props) {
       setFinishError(null);
       setCapture(null);
       setImageRequest(null);
+      setPendingCapture(null);
+      captureTarget.current = null;
       setEntryError(error);
       setCanRetry(false);
       setRestoring(false);
@@ -181,16 +189,66 @@ export default function UatPanel({ bridge, active, lang, t, onBack }: Props) {
     captureTarget.current = null;
     if ('dataUrl' in outcome) {
       setCapture(null);
-      setImageRequest({
-        caseId,
-        id: outcome.seq,
-        dataUrl: outcome.dataUrl,
-        onHandled: () => setImageRequest(current => (current?.id === outcome.seq ? null : current)),
-      });
+      // No se inserta todavía: primero pasa por el editor (p. ej. para difuminar datos sensibles).
+      setPendingCapture({ caseId, seq: outcome.seq, original: outcome.dataUrl });
     } else {
       setCapture({ caseId, status: outcome.error });
     }
   }, [bridge.capture]);
+
+  // El editor solo vive mientras el modo está a la vista y el caso sigue admitiendo la imagen; si no, se descarta.
+  const editorCapture =
+    pendingCapture && active && phase === 'session' && data && canAttachUatCapture(data, pendingCapture.caseId) ? pendingCapture : null;
+  const editing = editorCapture !== null;
+  const editingCaseId = editorCapture?.caseId;
+  useEffect(() => {
+    if (pendingCapture && !editing) setPendingCapture(null);
+  }, [pendingCapture, editing]);
+
+  // El caso queda abierto detrás del editor, aunque se hubiera cambiado de caso mientras se tomaba la foto.
+  useEffect(() => {
+    if (editingCaseId) setActiveKey(editingCaseId);
+  }, [editingCaseId]);
+
+  // El editor necesita más espacio: pide al anfitrión ampliar el panel y lo devuelve al cerrar o desmontar.
+  const { setLayout } = bridge;
+  useEffect(() => {
+    if (!editing) return;
+    setLayout('expanded');
+    return () => setLayout('normal');
+  }, [editing, setLayout]);
+
+  // Si el panel se cierra y se vuelve a abrir con el editor abierto, el anfitrión lo recoloca en tamaño normal.
+  const editingRef = useRef(false);
+  editingRef.current = editing;
+  useEffect(() => {
+    if (bridge.openedTick && editingRef.current) setLayout('expanded');
+  }, [bridge.openedTick, setLayout]);
+
+  // Al guardar o cancelar en el editor, el foco vuelve al botón de captura del caso.
+  useEffect(() => {
+    const caseId = returnFocusCase.current;
+    if (editing || !caseId) return;
+    returnFocusCase.current = null;
+    document.getElementById(uatCaptureButtonId(caseId))?.querySelector('button')?.focus();
+  }, [editing]);
+
+  const closeEditor = () => {
+    returnFocusCase.current = editorCapture?.caseId ?? null;
+    setPendingCapture(null);
+  };
+
+  const onEditorSave = (result: { dataUrl: string; shapes: Shape[] }) => {
+    if (!editorCapture) return;
+    const { caseId, seq, original } = editorCapture;
+    setImageRequest({
+      caseId,
+      id: seq,
+      dataUrl: uatCaptureImage(original, result),
+      onHandled: () => setImageRequest(current => (current?.id === seq ? null : current)),
+    });
+    closeEditor();
+  };
 
   /** Vuelve a pedir la sesión. Si ya no existe (403/404), sale a la entrada con el aviso unificado de «no disponible». */
   const reload = useCallback(async (): Promise<UatSessionData | null> => {
@@ -306,31 +364,46 @@ export default function UatPanel({ bridge, active, lang, t, onBack }: Props) {
 
   if (phase === 'session' && data) {
     return (
-      <UatSessionView
-        data={data}
-        drafts={drafts}
-        t={t}
-        lang={lang}
-        headingRef={headingRef}
-        activeKey={activeKey}
-        savingId={savingId}
-        savedId={savedId}
-        caseErrors={caseErrors}
-        notice={notice}
-        finishing={finishing}
-        finishError={finishError}
-        captureSupported={bridge.init?.captureSupported ?? false}
-        capture={capture}
-        imageRequest={imageRequest}
-        onActiveKey={setActiveKey}
-        onDraft={updateDraft}
-        onSave={caseId => void save(caseId)}
-        onCapture={requestCapture}
-        onFinish={() => void finish()}
-        onLeave={() => endSession(null)}
-        onClose={bridge.close}
-        onBack={onBack}
-      />
+      <div className="relative h-full">
+        <div className="h-full" inert={editing}>
+          <UatSessionView
+            data={data}
+            drafts={drafts}
+            t={t}
+            lang={lang}
+            headingRef={headingRef}
+            activeKey={activeKey}
+            savingId={savingId}
+            savedId={savedId}
+            caseErrors={caseErrors}
+            notice={notice}
+            finishing={finishing}
+            finishError={finishError}
+            captureSupported={bridge.init?.captureSupported ?? false}
+            capture={capture}
+            // Con el caso guardándose el editor de texto está deshabilitado y descartaría la imagen: se entrega al terminar.
+            imageRequest={imageRequest?.caseId === savingId ? null : imageRequest}
+            onActiveKey={setActiveKey}
+            onDraft={updateDraft}
+            onSave={caseId => void save(caseId)}
+            onCapture={requestCapture}
+            onFinish={() => void finish()}
+            onLeave={() => endSession(null)}
+            onClose={bridge.close}
+            onBack={onBack}
+          />
+        </div>
+        {editorCapture && (
+          <ScreenshotEditor
+            key={editorCapture.seq}
+            original={editorCapture.original}
+            initialShapes={[]}
+            t={t}
+            onSave={onEditorSave}
+            onCancel={closeEditor}
+          />
+        )}
+      </div>
     );
   }
 
