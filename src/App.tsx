@@ -652,24 +652,28 @@ function WorkspaceApp({
   );
   const navigationItems = isCollaborator ? collaboratorMenuItems : workspaceMenuItems;
 
-  const handleViewProject = (project: Project) => {
+  const selectProject = (project: Project) => {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, project.id);
     }
     flushSync(() => {
       setSelectedProjectId(project.id);
     });
+  };
+
+  const handleViewProject = (project: Project) => {
+    selectProject(project);
     navigate(routeForProjectWorkspace(project.id, getEntryWorkspaceView(activeRoleCode)));
+  };
+
+  const handleViewProjectAbout = (project: Project) => {
+    selectProject(project);
+    navigate(routeForProjectWorkspace(project.id, 'about'));
   };
 
   // Tras crear un proyecto: ábrelo directamente en Configuración (o en Acerca de si no puede configurarlo).
   const handleOpenCreatedProject = (project: Project, destination: 'config' | 'about') => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, project.id);
-    }
-    flushSync(() => {
-      setSelectedProjectId(project.id);
-    });
+    selectProject(project);
     navigate(
       destination === 'config'
         ? `${routeForProjectWorkspace(project.id, 'config')}?section=sprints`
@@ -753,6 +757,10 @@ function WorkspaceApp({
         <Suspense fallback={<PageLoader />}>
           <ProjectManagement
             onViewDetails={handleViewProject}
+            // Si «Abrir proyecto» ya entra por «Acerca de», la opción sería un duplicado.
+            onViewAbout={
+              getEntryWorkspaceView(activeRoleCode) !== 'about' ? handleViewProjectAbout : undefined
+            }
             onOpenCreateModal={() => setIsCreateProjectModalOpen(true)}
           />
         </Suspense>

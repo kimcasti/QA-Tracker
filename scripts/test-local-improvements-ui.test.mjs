@@ -422,6 +422,18 @@ try {
     }
     await card.screenshot({ path: path.join(output, `automation-${source}.png`), animations: 'disabled' });
   }
+  // The card menu opens «Acerca de» without the click also reaching the card underneath.
+  await page.goto(origin + '/__qa_local?view=projects', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: `Acciones de ${rawProject.name}`, exact: true }).click();
+  const menuItems = page.getByRole('menuitem');
+  await menuItems.first().waitFor();
+  assert.deepEqual((await menuItems.allInnerTexts()).slice(0, 3).map(text => text.trim()),
+    ['Abrir proyecto', 'Acerca del proyecto', 'Editar proyecto']);
+  await page.getByRole('menuitem', { name: /Acerca del proyecto/ }).click();
+  await menuItems.first().waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.__qaLocalImprovements.projectCardCalls),
+    [{ action: 'about', projectId: 'LOCAL-IMPROVEMENTS' }]);
+  cases.push('Project card menu opens About without also opening the project');
   assert.deepEqual(unexpectedApi, [], 'The test must explicitly fixture every API request.');
   assert.deepEqual(blockedExternal, [], 'Components must not attempt external traffic in this synthetic suite.');
   const baselineFile = path.join(process.env.QA_SECURITY_SCRATCH, 'browser-baseline-warnings.json');

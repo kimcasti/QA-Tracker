@@ -164,10 +164,11 @@ async function generatePdf(includeBroken = false) {
 declare global {
   interface Window {
     __qaLocalImprovements: { query: QueryClient; project: Project; images: typeof images;
-      generatePdf: typeof generatePdf };
+      generatePdf: typeof generatePdf;
+      projectCardCalls: Array<{ action: 'open' | 'about'; projectId: string }> };
   }
 }
-window.__qaLocalImprovements = { query, project, images, generatePdf };
+window.__qaLocalImprovements = { query, project, images, generatePdf, projectCardCalls: [] };
 // `window.__qaLocalImprovementsView` (si existe) tiene prioridad sobre `?view=`: about | reports | projects.
 const view = (window as unknown as { __qaLocalImprovementsView?: string }).__qaLocalImprovementsView
   ?? new URLSearchParams(location.search).get('view');
@@ -176,7 +177,9 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <main style={{ padding: 20, maxWidth: 1300 }}>
         {view === 'reports' ? <Reports projectId={project.id} />
-          : view === 'projects' ? <ProjectManagement onViewDetails={() => {}} onOpenCreateModal={() => {}} />
+          : view === 'projects' ? <ProjectManagement onOpenCreateModal={() => {}}
+            onViewDetails={({ id }) => window.__qaLocalImprovements.projectCardCalls.push({ action: 'open', projectId: id })}
+            onViewAbout={({ id }) => window.__qaLocalImprovements.projectCardCalls.push({ action: 'about', projectId: id })} />
           : <AboutView project={project} />}
       </main>
     </BrowserRouter>

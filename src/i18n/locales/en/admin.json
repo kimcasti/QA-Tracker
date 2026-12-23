@@ -294,6 +294,7 @@
   "admin.projects.nearLimitBody_one": "You have {{count}} project left on Starter. Keep growing without interruption 🚀",
   "admin.projects.nearLimitBody_other": "You have {{count}} projects left on Starter. Keep growing without interruption 🚀",
   "admin.projects.menuOpen": "Open project",
+  "admin.projects.menuAbout": "About the project",
   "admin.projects.menuEdit": "Edit project",
   "admin.projects.openAria": "Open project {{name}}",
   "admin.projects.actionsAria": "Actions for {{name}}",

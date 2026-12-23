@@ -17,13 +17,11 @@ import {
   Typography,
   message,
 } from 'antd';
-import type { MenuProps } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarOutlined,
   CheckCircleFilled,
   EditOutlined,
-  FolderOpenOutlined,
   InboxOutlined,
   MoreOutlined,
   PauseCircleFilled,
@@ -31,7 +29,6 @@ import {
   SearchOutlined,
   TeamOutlined,
   TrophyFilled,
-  UndoOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
@@ -57,6 +54,7 @@ import {
   isProjectArchived,
   type ProjectListFilter,
 } from '../modules/projects/utils/projectArchive';
+import { buildProjectCardMenuItems } from '../modules/projects/utils/projectCardMenu';
 import { projectDateLabel } from '../modules/projects/utils/projectDateLabel';
 import {
   projectCreationRoleMessage,
@@ -82,6 +80,7 @@ const ProjectEditModal = lazy(() => import('./about/ProjectEditModal'));
 
 interface ProjectManagementProps {
   onViewDetails: (project: Project) => void;
+  onViewAbout?: (project: Project) => void;
   onOpenCreateModal: () => void;
 }
 
@@ -127,6 +126,7 @@ function openProjectFromKeyboard(event: React.KeyboardEvent<HTMLDivElement>, onO
 
 export default function ProjectManagement({
   onViewDetails,
+  onViewAbout,
   onOpenCreateModal,
 }: ProjectManagementProps) {
   const { t } = useTranslation();
@@ -657,37 +657,13 @@ export default function ProjectManagement({
                 : 0;
               const isArchived = isProjectArchived(project);
               const archivedDate = formatArchivedDate(project.archivedAt);
-              const menuItems: MenuProps['items'] = [
-                {
-                  key: 'open',
-                  label: t('admin.projects.menuOpen'),
-                  icon: <FolderOpenOutlined />,
-                },
-                ...(canEditProject && !isArchived
-                  ? [
-                      {
-                        key: 'edit',
-                        label: t('admin.projects.menuEdit'),
-                        icon: <EditOutlined />,
-                      },
-                    ]
-                  : []),
-                ...(canArchiveProject
-                  ? [
-                      isArchived
-                        ? {
-                            key: 'unarchive',
-                            label: ARCHIVE_COPY.unarchiveAction,
-                            icon: <UndoOutlined />,
-                          }
-                        : {
-                            key: 'archive',
-                            label: ARCHIVE_COPY.archiveAction,
-                            icon: <InboxOutlined />,
-                          },
-                    ]
-                  : []),
-              ];
+              const menuItems = buildProjectCardMenuItems({
+                t,
+                canViewAbout: Boolean(onViewAbout),
+                canEditProject,
+                canArchiveProject,
+                isArchived,
+              });
 
               return (
                 <div key={project.id} className="flex min-w-0">
@@ -796,6 +772,10 @@ export default function ProjectManagement({
                             items: menuItems,
                             onClick: info => {
                               info.domEvent.stopPropagation();
+                              if (info.key === 'about' && onViewAbout) {
+                                onViewAbout(project);
+                                return;
+                              }
                               if (info.key === 'edit' && canEditProject && !isArchived) {
                                 setEditingProjectId(project.id);
                                 return;
