@@ -13,6 +13,10 @@ export interface HostMessages {
   recordingStop: string;
   cancel: string;
   resizeHandle: string;
+  /** Igual que `connecting` del formulario, para que el texto no salte al pasar de uno a otro. */
+  loading: string;
+  loadingSlow: string;
+  close: string;
 }
 
 export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
@@ -28,6 +32,9 @@ export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
     recordingStop: 'Detener',
     cancel: 'Cancelar',
     resizeHandle: 'Cambiar el ancho del panel',
+    loading: 'Preparando el formulario…',
+    loadingSlow: 'Está tardando más de lo habitual. Comprueba tu conexión e inténtalo de nuevo.',
+    close: 'Cerrar',
   },
   en: {
     button: 'Send feedback',
@@ -41,6 +48,9 @@ export const HOST_MESSAGES: Record<ObservationLang, HostMessages> = {
     recordingStop: 'Stop',
     cancel: 'Cancel',
     resizeHandle: 'Resize panel',
+    loading: 'Preparing the form…',
+    loadingSlow: 'This is taking longer than usual. Check your connection and try again.',
+    close: 'Close',
   },
 };
 

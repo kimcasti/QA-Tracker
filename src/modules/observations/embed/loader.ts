@@ -13,6 +13,7 @@ import {
   type FallbackTexts,
 } from './capture';
 import { CAPTURED_FIELDS, collectContext, readEnv, resolveRoute } from './collectContext';
+import { createLoadingWatch, LOADING_IMAGE, type LoadingState } from './loadingWatch';
 import { hostMessages } from './messages';
 import {
   BUTTON_DRAWER_GAP,
@@ -127,6 +128,24 @@ function buildCss(): string {
   top: 16px; left: 16px; right: 16px; bottom: 16px; width: auto; border-radius: 16px;
 }
 .panel iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.loading {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px; text-align: center; background: #fff;
+}
+.loading img { width: ${LOADING_IMAGE.width}px; height: ${LOADING_IMAGE.height}px; opacity: 0; transition: opacity .2s ease; animation: float 2.4s ease-in-out infinite; }
+.loading img[data-loaded] { opacity: 1; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.loading .spinner {
+  width: 32px; height: 32px; border-radius: 50%; border: 3px solid #d9e5ef; border-top-color: #17b6d3;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { margin: 0; line-height: 1.4; font-size: 14px; color: #486581; }
+.loading button {
+  font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid #d9e5ef; background: #fff; color: #102a43;
+}
+.loading button:focus-visible { outline: 3px solid #17b6d3; outline-offset: 2px; }
 .rec {
   position: fixed; left: 0; top: 0; z-index: ${HOST_Z_INDEX + 1};
   display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 7px 0 16px;
@@ -161,7 +180,7 @@ function buildCss(): string {
   .panel, .root[data-expanded] .panel { inset: 0; width: 100%; height: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn, .btn::after, .panel, .resizer::before, .rec .dot { animation: none !important; transition: none !important; }
+  .btn, .btn::after, .panel, .resizer::before, .rec .dot, .loading img, .loading .spinner { animation: none !important; transition: none !important; }
 }
 `;
 }
@@ -242,6 +261,30 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
   resizer.setAttribute('aria-label', texts.resizeHandle);
   resizer.tabIndex = 0;
   panel.appendChild(resizer);
+
+  // Cubre el iframe mientras descarga el formulario (entre su creación y el `ready`).
+  const loading = document.createElement('div');
+  loading.className = 'loading';
+  loading.hidden = true;
+  loading.setAttribute('role', 'status');
+  loading.setAttribute('aria-live', 'polite');
+  const loadingImage = document.createElement('img');
+  loadingImage.alt = '';
+  loadingImage.setAttribute('aria-hidden', 'true');
+  loadingImage.decoding = 'async';
+  loadingImage.draggable = false;
+  loadingImage.referrerPolicy = 'no-referrer'; // no revelar la URL de la aplicación anfitriona
+  loadingImage.width = LOADING_IMAGE.width;
+  loadingImage.height = LOADING_IMAGE.height;
+  const loadingSpinner = document.createElement('span'); // respaldo si la imagen no carga
+  loadingSpinner.className = 'spinner';
+  loadingSpinner.setAttribute('aria-hidden', 'true');
+  const loadingText = document.createElement('p');
+  const loadingClose = document.createElement('button');
+  loadingClose.type = 'button';
+  loadingClose.textContent = texts.close;
+  loading.append(loadingImage, loadingSpinner, loadingText, loadingClose);
+  panel.appendChild(loading);
 
   // Indicador de grabación: solo visible mientras se graba (no lo oculta `data-capturing`).
   const rec = document.createElement('div');
@@ -520,6 +563,29 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     });
   }
 
+  let loadingState: LoadingState = 'done';
+  let loadingImageFailed = false; // p. ej. una CSP `img-src` estricta en la aplicación anfitriona
+  const renderLoadingIcon = () => {
+    loadingImage.hidden = loadingState === 'slow' || loadingImageFailed;
+    loadingSpinner.hidden = loadingState === 'slow' || !loadingImageFailed;
+  };
+  loadingImage.addEventListener('load', () => loadingImage.setAttribute('data-loaded', ''));
+  loadingImage.addEventListener('error', () => {
+    loadingImageFailed = true;
+    renderLoadingIcon();
+  });
+  const loadingWatch = createLoadingWatch(state => {
+    loadingState = state;
+    // Si el foco estaba en «Cerrar» cuando llega el formulario, pasa al iframe en vez de perderse.
+    const hadFocus = shadow.activeElement === loadingClose;
+    loading.hidden = state === 'done';
+    renderLoadingIcon();
+    loadingClose.hidden = state !== 'slow';
+    loadingText.textContent = state === 'slow' ? texts.loadingSlow : texts.loading;
+    if (state === 'done' && hadFocus) iframe?.focus();
+  });
+  loadingClose.addEventListener('click', () => close());
+
   function ensureIframe() {
     if (iframe) return;
     iframe = document.createElement('iframe');
@@ -527,6 +593,19 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     iframe.setAttribute('allow', 'microphone');
     iframe.src = `${widgetOrigin}/widget.html`;
     panel.appendChild(iframe);
+    // Un reintento no hereda el fallo de imagen anterior; si ya había cargado, sigue visible.
+    loadingImageFailed = false;
+    if (!(loadingImage.complete && loadingImage.naturalWidth > 0)) loadingImage.removeAttribute('data-loaded');
+    loadingImage.src = `${widgetOrigin}${LOADING_IMAGE.path}`; // solo se descarga si alguien abre el panel
+    loadingWatch.start();
+  }
+
+  /** Tira un iframe que no llegó a cargar, para que la siguiente apertura lo intente de nuevo. */
+  function discardIframe() {
+    iframe?.remove();
+    iframe = null;
+    iframeReady = false;
+    loadingWatch.reset();
   }
 
   const captureHooks: CaptureHooks = {
@@ -648,6 +727,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     switch (data.type) {
       case 'ready':
         iframeReady = true;
+        loadingWatch.ready();
         sendInit();
         if (isOpen) post(envelope('opened'));
         break;
@@ -696,6 +776,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
     if (destroyed || !isOpen) return;
     isOpen = false;
     panel.hidden = true;
+    if (loadingState === 'slow') discardIframe();
     root.removeAttribute('data-expanded');
     root.removeAttribute('data-open');
     button.setAttribute('aria-expanded', 'false');
@@ -742,6 +823,7 @@ export function initObservaciones(input: ObservationWidgetConfig): ObservationWi
       configAbort.abort(); // cancela la consulta de configuración en curso
       stopRecording?.();
       clearInterval(pollTimer);
+      loadingWatch.stop();
       window.removeEventListener('popstate', onRouteSignal);
       window.removeEventListener('hashchange', onRouteSignal);
       window.removeEventListener('message', onMessage);

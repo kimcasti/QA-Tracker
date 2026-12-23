@@ -1043,3 +1043,9 @@
 .evidence-rich-editor .ProseMirror[contenteditable='false'] .qa-evidence-image-edit {
   display: none;
 }
+
+/* Flotado de Bugito mientras carga el widget de comentarios (igual que en embed/loader.ts). */
+@keyframes qa-widget-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}

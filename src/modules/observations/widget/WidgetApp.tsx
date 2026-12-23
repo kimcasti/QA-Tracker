@@ -4,6 +4,7 @@ import esES from 'antd/locale/es_ES';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { antdTheme } from '../../../theme/antdTheme';
 import { applyQaCssVariables } from '../../../theme/palette';
+import { LOADING_IMAGE } from '../embed/loadingWatch';
 import ObservationForm from './ObservationForm';
 import { widgetMessages } from './messages';
 import ModeLink from './uat/ModeLink';
@@ -61,7 +62,24 @@ export default function WidgetApp() {
   if (bridge.standalone) {
     content = <p className="m-0 p-6 text-center text-sm text-slate-600">{t.standalone}</p>;
   } else if (!bridge.init) {
-    content = <p className="m-0 p-6 text-center text-sm text-slate-500" role="status">{t.connecting}</p>;
+    // Mismo aspecto que el indicador del cargador (embed/loader.ts), del que toma el relevo.
+    content = (
+      <div className="flex h-full flex-col items-center justify-center gap-3 bg-white p-6 text-center" role="status">
+        <img
+          className="animate-[qa-widget-float_2.4s_ease-in-out_infinite] motion-reduce:animate-none"
+          src={LOADING_IMAGE.path}
+          width={LOADING_IMAGE.width}
+          height={LOADING_IMAGE.height}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          onError={event => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+        <p className="m-0 text-sm text-[#486581]">{t.connecting}</p>
+      </div>
+    );
   } else if (!uatEnabled) {
     content = <ObservationForm bridge={bridge} />;
   } else {
