@@ -34,7 +34,7 @@
   "settings.guides.functionalities.despues.title": "Después de crearla",
   "settings.guides.functionalities.despues.body": "Al editar la funcionalidad aparece la Clasificación QA: Es Core, Incluir en Regresión e Incluir en Smoke. Luego crea sus casos en Casos de prueba.",
   "settings.guides.functionalities.atajo.title": "Un atajo: importar",
-  "settings.guides.functionalities.atajo.body": "Si ya tienes un listado, usa «Importar» con un archivo de Excel o CSV, o con una exportación de Jira, y crea muchas funcionalidades de una vez.",
+  "settings.guides.functionalities.atajo.body": "Si ya tienes un listado, usa «Importar» con un archivo de Excel o CSV, o con una exportación de Jira, y crea muchas funcionalidades de una vez. Al pulsarlo ves la estructura que debe tener el archivo y puedes descargar una plantilla.",
   "settings.guides.jiraAccount.title": "Tu cuenta de Jira",
   "settings.guides.jiraAccount.label": "Guía de Mis integraciones",
   "settings.guides.jiraAccount.para-que.title": "Para qué conectarla",

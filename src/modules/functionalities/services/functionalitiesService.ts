@@ -22,42 +22,10 @@ import {
 import { getModules, getRoles, getSprints } from '../../settings/services/settingsService';
 import { findProjectContext } from '../../workspace/services/workspaceService';
 import type { FunctionalityDto } from '../types/api';
+import { normalizeDateOnly } from '../../../utils/dateOnly';
 import { calculateRiskLevel } from '../utils/riskMatrix';
 
-export function normalizeDateOnly(value?: string | null) {
-  if (!value) return '';
-
-  const trimmedValue = value.trim();
-  if (!trimmedValue) return '';
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) {
-    return trimmedValue;
-  }
-
-  const slashMatch = trimmedValue.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (slashMatch) {
-    const first = Number.parseInt(slashMatch[1], 10);
-    const second = Number.parseInt(slashMatch[2], 10);
-    const year = slashMatch[3];
-
-    if (first > 12) {
-      return `${year}-${slashMatch[2].padStart(2, '0')}-${slashMatch[1].padStart(2, '0')}`;
-    }
-
-    if (second > 12) {
-      return `${year}-${slashMatch[1].padStart(2, '0')}-${slashMatch[2].padStart(2, '0')}`;
-    }
-
-    return `${year}-${slashMatch[2].padStart(2, '0')}-${slashMatch[1].padStart(2, '0')}`;
-  }
-
-  const parsedDate = new Date(trimmedValue);
-  if (Number.isNaN(parsedDate.getTime())) {
-    return trimmedValue;
-  }
-
-  return parsedDate.toISOString().split('T')[0];
-}
+export { normalizeDateOnly };
 
 export function buildNextFunctionalityCode(
   moduleName: string,

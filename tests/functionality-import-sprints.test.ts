@@ -7,12 +7,15 @@ import test from 'node:test';
 import ts from 'typescript';
 import { syncImportedSprints } from '../src/modules/settings/services/importedSprints';
 import * as importValues from '../src/utils/functionalityImportValues';
+import * as importColumns from '../src/utils/functionalityImportColumns';
+import * as importFile from '../src/utils/functionalityImportFile';
+import { mapImportedRowsToFunctionalities } from '../src/utils/functionalityImportMapping';
 import { calculateRiskLevel } from '../src/modules/functionalities/utils/riskMatrix';
 import { ImpactLevel, ProbabilityLevel, TestStatus, Priority, RiskLevel, TestType } from '../src/types';
 import type { Functionality, Sprint } from '../src/types';
 
-// Run the actual file handler, its row mappers and its useSprints binding. No
-// component rendering, dotenv, service bootstrap, HTTP transport or sockets.
+// Run the actual file handler and its useSprints binding with the real parser and
+// row mappers. No component rendering, dotenv, service bootstrap, HTTP transport or sockets.
 const source = ts.createSourceFile('FunctionalityList.tsx', readFileSync(
   new URL('../src/components/FunctionalityList.tsx', import.meta.url), 'utf8'),
   ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -26,11 +29,7 @@ const sprintHook = component.body.statements.find(node => ts.isVariableStatement
   node.declarationList.declarations.some(declaration => declaration.initializer &&
     ts.isCallExpression(declaration.initializer) && declaration.initializer.expression.getText(source) === 'useSprints'));
 assert.ok(sprintHook, 'real useSprints destructuring must be extracted');
-const helperNames = [
-  'getImportedFieldValue', 'parseBooleanLike',
-  'normalizeComparableText', 'resolveImportedSprint', 'isJiraImportedRow',
-  'resolveImportedJiraTaskUrl', 'mapImportedRowsToFunctionalities', 'resolveImportedFunctionalityIds',
-];
+const helperNames = ['resolveImportedFunctionalityIds'];
 const helpers = helperNames.map(name => {
   const declaration = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
   assert.ok(declaration, `real ${name} declaration must be extracted`);
@@ -60,6 +59,7 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
   const modals: Array<{ content: unknown }> = [];
   const errors: unknown[][] = [];
   const busy: boolean[] = [];
+  const windowState: { open: boolean; error: string | null } = { open: true, error: null };
   const stored = [sprint('Sprint existing')];
   let reads = 0;
   let reader: Reader | undefined;
@@ -95,7 +95,9 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
     // Deliberately stale hook cache: the handler must use verified fresh names.
     configuredSprintNames: [], allFunctionalities: [],
     ...(hasSyncImport ? { syncImportedSprints } : {}),
-    ...importValues, calculateRiskLevel, ImpactLevel, ProbabilityLevel, TestStatus, Priority, RiskLevel, TestType,
+    ...importValues, ...importColumns, ...importFile, mapImportedRowsToFunctionalities,
+    setImportFileError: (error: string | null) => { windowState.error = error; },
+    setIsImportModalOpen: (open: boolean) => { windowState.open = open; },
     toApiError: (error: Error) => ({ message: error.message }),
     buildNextFunctionalityCode: () => assert.fail('unique synthetic issue keys need no generated IDs'),
     bulkAdd: async (items: Functionality[]) => {
@@ -115,9 +117,9 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
     console: { error: (...args: unknown[]) => errors.push(args) },
   }) as (file: File) => boolean;
   return {
-    events, writes, imports, notices, modals, errors, busy,
-    async upload() {
-      const file = new File([JSON.stringify(rows)], 'synthetic-sprints.txt', { type: 'text/plain' });
+    events, writes, imports, notices, modals, errors, busy, windowState,
+    async upload(content: unknown[] = rows) {
+      const file = new File([JSON.stringify(content)], 'synthetic-sprints.txt', { type: 'text/plain' });
       assert.equal(handleImport(file), false, 'Upload must not submit the file automatically');
       assert.ok(reader?.onload, 'actual handler must register FileReader.onload');
       assert.equal(reader.file, file);
@@ -148,6 +150,7 @@ test('actual TXT import lists, creates once and verifies canonical sprints befor
   assert.equal(h.notices.filter(notice => notice.type === 'warning' || notice.type === 'error').length, 0);
   assert.equal(h.errors.length, 0);
   assert.deepEqual(h.busy, [true, false]);
+  assert.deepEqual(h.windowState, { open: false, error: null }, 'a valid file closes the import window');
   t.diagnostic(JSON.stringify({ events: h.events, assignedSprints: h.imports[0].map(item => item.sprint), summary }));
 });
 
@@ -166,3 +169,20 @@ for (const failure of ['list', 'create', 'readback', 'unverified'] as const) {
     t.diagnostic(JSON.stringify({ failure, events: h.events, functionalityWrites: h.imports.length }));
   });
 }
+
+test('a file without the required column imports nothing, creates no sprint and keeps the window open', async () => {
+  const h = harness();
+  await h.upload([{ Modulo: 'Synthetic', Sprint: 'Sprint NEW' }]);
+  assert.deepEqual(h.events, []);
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.imports.length, 0);
+  assert.equal(h.windowState.open, true);
+  assert.match(h.windowState.error ?? '', /no tiene la columna «Funcionalidad»/);
+  assert.deepEqual(h.busy, [true, false]);
+});
+
+test('blank rows are discarded before syncing sprints and saving', async () => {
+  const h = harness();
+  await h.upload([...rows, { 'Issue key': '', Summary: '   ', Sprint: '' }]);
+  assert.equal(h.imports[0].length, rows.length);
+});

@@ -14,7 +14,6 @@ import {
   Col,
   Divider,
   Typography,
-  Upload,
   message,
   Tooltip,
   List,
@@ -94,16 +93,17 @@ import {
 } from '../utils/selectionScope';
 import {
   collectImportedValueSubstitutions,
-  IMPORT_IMPACT_KEYS,
-  IMPORT_PRIORITY_KEYS,
-  IMPORT_PROBABILITY_KEYS,
-  IMPORT_STATUS_KEYS,
-  normalizeImportedImpactLevel,
-  normalizeImportedPriority,
-  normalizeImportedProbabilityLevel,
-  normalizeImportedStatus,
   summarizeImportedValueSubstitutions,
 } from '../utils/functionalityImportValues';
+import {
+  findMissingRequiredImportColumns,
+  importColumnHeader,
+  isBlankImportedRow,
+} from '../utils/functionalityImportColumns';
+import { isSpreadsheetImportFile, parseFunctionalityImportFile } from '../utils/functionalityImportFile';
+import { mapImportedRowsToFunctionalities } from '../utils/functionalityImportMapping';
+import { buildFunctionalityExportData } from '../utils/functionalityExportData';
+import { FunctionalityImportModal } from '../modules/functionalities/components/FunctionalityImportModal';
 import type { FormInstance } from 'antd';
 import type { ColumnsType, FilterValue } from 'antd/es/table/interface';
 
@@ -168,8 +168,6 @@ type FunctionalityColumnsConfig = {
   onMove: (id: string, direction: 'up' | 'down') => void;
 };
 
-type ImportedFunctionalityRow = Record<string, unknown>;
-
 type SelectOption = {
   label: string;
   value: string;
@@ -186,20 +184,6 @@ type QaPlanningPreset =
 type FunctionalityDeliveryUnitOption = {
   label: string;
   value: string;
-};
-
-type ImportedFunctionalityDraft = Functionality & {
-  importReviewReasons: string[];
-};
-
-type PreparedFunctionalityImport = {
-  functionalities: Functionality[];
-  reviewRows: Array<{
-    id: string;
-    name: string;
-    reasons: string[];
-  }>;
-  jiraRowsDetected: number;
 };
 
 type FunctionalityEditorFormProps = {
@@ -1120,194 +1104,6 @@ function getCoverageTags(record: Functionality) {
   ].filter(Boolean) as Array<{ key: string; className: string; label: string }>;
 }
 
-function getImportedFieldValue(item: ImportedFunctionalityRow, keys: string[]) {
-  for (const key of keys) {
-    const value = item[key];
-    if (value !== undefined && value !== null && value !== '') {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-function parseBooleanLike(value: unknown) {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase();
-
-  return (
-    normalized === 'true' || normalized === 'sí' || normalized === 'si' || normalized === 'yes'
-  );
-}
-
-function normalizeComparableText(value: string | undefined) {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-}
-
-function resolveImportedSprint(
-  value: unknown,
-  availableSprints: string[],
-): {
-  sprint?: string;
-  reviewReason?: string;
-} {
-  const candidate = String(value ?? '').trim();
-  if (!candidate) {
-    return {};
-  }
-
-  const normalizedCandidate = normalizeComparableText(candidate);
-  const matchedSprint = availableSprints.find(
-    sprintName => normalizeComparableText(sprintName) === normalizedCandidate,
-  );
-
-  if (matchedSprint) {
-    return { sprint: matchedSprint };
-  }
-
-  return {
-    reviewReason: tr('planning.fn.import.sprintMissing', { sprint: candidate }),
-  };
-}
-
-function isJiraImportedRow(item: ImportedFunctionalityRow) {
-  return Boolean(
-    getImportedFieldValue(item, [
-      'Clave de incidencia',
-      'Issue key',
-      'Issue Key',
-      'Resumen',
-      'Summary',
-      'Tipo de Incidencia',
-      'Issue Type',
-      'Issue type',
-    ]),
-  );
-}
-
-function resolveImportedJiraTaskUrl(item: ImportedFunctionalityRow) {
-  return String(
-    getImportedFieldValue(item, [
-      'jiraTaskUrl',
-      'Jira',
-      'Jira URL',
-      'Link de tarea Jira',
-      'Jira task link',
-      'Issue URL',
-      'Issue Url',
-      'URL',
-      'Url',
-    ]) ?? '',
-  ).trim();
-}
-
-function mapImportedRowsToFunctionalities(
-  importedData: ImportedFunctionalityRow[],
-  projectId: string | undefined,
-  availableSprints: string[],
-): PreparedFunctionalityImport {
-  const drafts = importedData.map((item, index) => {
-    const rawRoles = getImportedFieldValue(item, ['roles', 'Roles', 'Roles Autorizados']);
-    const roles = Array.isArray(rawRoles)
-      ? rawRoles
-      : String(rawRoles ?? '')
-          .split(',')
-          .map((role: string) => role.trim())
-          .filter(Boolean);
-    const isJiraRow = isJiraImportedRow(item);
-    const importedSprint = resolveImportedSprint(
-      getImportedFieldValue(item, ['sprint', 'Sprint']),
-      availableSprints,
-    );
-    const reviewReasons = importedSprint.reviewReason ? [importedSprint.reviewReason] : [];
-    const jiraIssueKey = String(
-      getImportedFieldValue(item, ['Clave de incidencia', 'Issue key', 'Issue Key']) ?? '',
-    ).trim();
-
-    return {
-      id:
-        String(
-          getImportedFieldValue(item, [
-            'id',
-            'ID',
-            'Code',
-            'Código',
-            'Clave de incidencia',
-            'Issue key',
-            'Issue Key',
-          ]) ?? '',
-        ).trim() || `IMP-${Date.now()}-${index}`,
-      projectId: projectId || '',
-      module:
-        String(
-          getImportedFieldValue(item, ['module', 'Module', 'Módulo', 'Modulo']) ?? '',
-        ).trim() || (isJiraRow ? tr('planning.fn.import.moduleFromJira') : tr('planning.fn.import.moduleDefault')),
-      name:
-        String(
-          getImportedFieldValue(item, [
-            'name',
-            'Name',
-            'Funcionalidad',
-            'Functionality',
-            'Nombre de la Funcionalidad',
-            'Functionality name',
-            'Resumen',
-            'Summary',
-          ]) ?? '',
-        ).trim() || tr('planning.fn.import.noName'),
-      jiraIssueKey,
-      jiraTaskUrl: resolveImportedJiraTaskUrl(item),
-      jiraIssueType: String(
-        getImportedFieldValue(item, ['Tipo de Incidencia', 'Issue Type', 'Issue type']) ?? '',
-      ).trim(),
-      roles: roles.length > 0 ? roles : ['Todos'],
-      testTypes: [TestType.FUNCTIONAL],
-      isCore: parseBooleanLike(item.isCore ?? item['Core'] ?? item['Es Core'] ?? item['Is Core']),
-      isRegression: parseBooleanLike(item.isRegression ?? item['Regresión'] ?? item['Regresion'] ?? item['Regression']),
-      isSmoke: parseBooleanLike(item.isSmoke ?? item['Smoke']),
-      lastFunctionalChangeAt: String(
-        item.lastFunctionalChangeAt ?? item['Último Cambio Funcional'] ?? item['Last functional change'] ?? '',
-      ),
-      deliveryDate:
-        String(
-          getImportedFieldValue(item, ['deliveryDate', 'Fecha Entrega', 'Fecha de Entrega', 'Delivery date', 'Delivery Date']) ?? '',
-        ).trim() || new Date().toISOString().split('T')[0],
-      status: normalizeImportedStatus(getImportedFieldValue(item, IMPORT_STATUS_KEYS)),
-      priority: normalizeImportedPriority(getImportedFieldValue(item, IMPORT_PRIORITY_KEYS)),
-      impactLevel: normalizeImportedImpactLevel(
-        getImportedFieldValue(item, IMPORT_IMPACT_KEYS),
-      ),
-      probabilityLevel: normalizeImportedProbabilityLevel(
-        getImportedFieldValue(item, IMPORT_PROBABILITY_KEYS),
-      ),
-      riskLevel: calculateRiskLevel(
-        normalizeImportedImpactLevel(getImportedFieldValue(item, IMPORT_IMPACT_KEYS)),
-        normalizeImportedProbabilityLevel(
-          getImportedFieldValue(item, IMPORT_PROBABILITY_KEYS),
-        ),
-      ),
-      sprint: importedSprint.sprint,
-      importReviewReasons: reviewReasons,
-    } satisfies ImportedFunctionalityDraft;
-  });
-
-  return {
-    functionalities: drafts.map(({ importReviewReasons, ...functionality }) => functionality),
-    reviewRows: drafts
-      .filter(item => item.importReviewReasons.length > 0)
-      .map(item => ({
-        id: item.id,
-        name: item.name,
-        reasons: item.importReviewReasons,
-      })),
-    jiraRowsDetected: drafts.filter(item => Boolean(item.jiraIssueKey)).length,
-  };
-}
-
 function resolveImportedFunctionalityIds(
   functionalities: Functionality[],
   reservedFunctionalities: Array<Pick<Functionality, 'id' | 'module'>>,
@@ -1330,29 +1126,6 @@ function resolveImportedFunctionalityIds(
       id: resolvedId,
     };
   });
-}
-
-function buildFunctionalityExportData(functionalities: Functionality[]) {
-  return functionalities.map(item => ({
-    [tr('planning.fn.export.col.id')]: item.id || '',
-    [tr('planning.fn.export.col.module')]: item.module || '',
-    [tr('planning.fn.export.col.functionality')]: item.name || '',
-    [tr('planning.fn.export.col.jiraKey')]: item.jiraIssueKey || '',
-    [tr('planning.fn.export.col.jira')]: item.jiraTaskUrl || '',
-    [tr('planning.fn.export.col.jiraType')]: item.jiraIssueType || '',
-    [tr('planning.fn.export.col.roles')]: Array.isArray(item.roles) ? item.roles.join(', ') : '',
-    Core: item.isCore ? tr('planning.common.yes') : tr('planning.common.no'),
-    [tr('planning.fn.export.col.regression')]: item.isRegression ? tr('planning.common.yes') : tr('planning.common.no'),
-    Smoke: item.isSmoke ? tr('planning.common.yes') : tr('planning.common.no'),
-    [tr('planning.fn.export.col.lastChange')]: item.lastFunctionalChangeAt || '',
-    [tr('planning.fn.export.col.deliveryDate')]: item.deliveryDate || '',
-    Sprint: item.sprint || '',
-    [tr('planning.fn.export.col.priority')]: item.priority ? labelPriority(item.priority, i18n.t) : '',
-    [tr('planning.fn.export.col.impact')]: item.impactLevel ? labelImpact(item.impactLevel) : '',
-    [tr('planning.fn.export.col.probability')]: item.probabilityLevel ? labelProbability(item.probabilityLevel) : '',
-    [tr('planning.fn.export.col.risk')]: item.riskLevel ? labelRisk(item.riskLevel, i18n.t) : '',
-    [tr('planning.fn.export.col.status')]: item.status ? labelTestStatus(item.status, i18n.t) : '',
-  }));
 }
 
 function createFunctionalityColumns({
@@ -1704,6 +1477,8 @@ export default function FunctionalityList({
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importFileError, setImportFileError] = useState<string | null>(null);
   const [isReordering, setIsReordering] = useState(false);
   const [isReorderModalOpen, setIsReorderModalOpen] = useState(false);
   const [reorderDraft, setReorderDraft] = useState<Functionality[]>([]);
@@ -2245,15 +2020,11 @@ export default function FunctionalityList({
 
   const handleImport = (file: File) => {
     const reader = new FileReader();
-    const lowerFileName = file.name.toLowerCase();
-    const isSpreadsheet =
-      lowerFileName.endsWith('.xlsx') ||
-      lowerFileName.endsWith('.xls') ||
-      lowerFileName.endsWith('.csv');
-    const isTxt = lowerFileName.endsWith('.txt');
+    const isSpreadsheet = isSpreadsheetImportFile(file.name);
 
     reader.onload = async e => {
       setIsImporting(true);
+      setImportFileError(null);
       message.open({
         key: 'functionality-import',
         type: 'loading',
@@ -2262,48 +2033,31 @@ export default function FunctionalityList({
       });
 
       try {
-        let importedData: any[] = [];
-
-        if (isSpreadsheet) {
-          const XLSX = await import('xlsx');
-          const data = new Uint8Array(e.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheetName];
-          importedData = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-        } else if (isTxt) {
-          const text = e.target?.result as string;
-          // Assume CSV-like format for TXT or one JSON per line
-          try {
-            importedData = JSON.parse(text);
-          } catch {
-            // Try CSV parsing
-            const lines = text.split('\n');
-            const headers = lines[0].split(',').map(h => h.trim());
-            importedData = lines
-              .slice(1)
-              .map((line, lineIndex) => ({ line, lineIndex }))
-              .filter(({ line }) => line.trim())
-              .map(({ line, lineIndex }) => {
-                const values = line.split(',').map(v => v.trim());
-                const obj: any = {};
-                headers.forEach((h, i) => (obj[h] = values[i]));
-                // Número de fila tal como se ve en un editor (la 1 es la cabecera).
-                Object.defineProperty(obj, '__rowNum__', { value: lineIndex + 1 });
-                return obj;
-              });
-          }
+        const rows = await parseFunctionalityImportFile(
+          e.target?.result as ArrayBuffer | string,
+          file.name,
+        );
+        const missingColumns = rows.length > 0 ? findMissingRequiredImportColumns(rows) : [];
+        if (missingColumns.length > 0) {
+          // La ventana sigue abierta para que se pueda elegir otro archivo.
+          message.destroy('functionality-import');
+          setImportFileError(
+            t('planning.fn.import.missingColumn', {
+              column: missingColumns.map(importColumnHeader).join(', '),
+            }),
+          );
+          return;
         }
 
+        const importedData = rows.filter(row => !isBlankImportedRow(row));
         if (importedData.length === 0) {
           message.destroy('functionality-import');
           message.warning(t('planning.fn.import.noValidData'));
           return;
         }
+        setIsImportModalOpen(false);
 
-        const valueSubstitutions = collectImportedValueSubstitutions(
-          importedData as ImportedFunctionalityRow[],
-        );
+        const valueSubstitutions = collectImportedValueSubstitutions(importedData);
         if (valueSubstitutions.length > 0) {
           // Antes de guardar nada (ni siquiera sprints): el usuario decide.
           message.destroy('functionality-import');
@@ -2354,7 +2108,7 @@ export default function FunctionalityList({
           save: saveImportedSprint,
         });
         const preparedImport = mapImportedRowsToFunctionalities(
-          importedData as ImportedFunctionalityRow[],
+          importedData,
           projectId,
           sprintSync.sprintNames,
         );
@@ -2541,21 +2295,18 @@ export default function FunctionalityList({
           {!isViewer ? (
             <>
               <GuideLauncher guide={functionalitiesGuide} text={t('planning.fn.howToCreate')} autoOpen className="!h-10 rounded-lg" />
-              <Upload
-                beforeUpload={handleImport}
-                showUploadList={false}
-                accept=".xlsx,.xls,.csv,.txt"
+              <Button
+                icon={<DownloadOutlined />}
+                className="rounded-lg h-10"
+                loading={isImporting}
                 disabled={isImporting}
+                onClick={() => {
+                  setImportFileError(null);
+                  setIsImportModalOpen(true);
+                }}
               >
-                <Button
-                  icon={<DownloadOutlined />}
-                  className="rounded-lg h-10"
-                  loading={isImporting}
-                  disabled={isImporting}
-                >
-                  {isImporting ? t('planning.fn.import.importingShort') : t('planning.fn.import.button')}
-                </Button>
-              </Upload>
+                {isImporting ? t('planning.fn.import.importingShort') : t('planning.fn.import.button')}
+              </Button>
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -2574,6 +2325,19 @@ export default function FunctionalityList({
           ) : null}
         </Space>
       </div>
+
+      {!isViewer ? (
+        <FunctionalityImportModal
+          open={isImportModalOpen}
+          isImporting={isImporting}
+          error={importFileError}
+          onFile={handleImport}
+          onClose={() => setIsImportModalOpen(false)}
+          modules={modulesData.map(item => item.name)}
+          sprints={configuredSprintNames}
+          roles={rolesData.map(item => item.name)}
+        />
+      ) : null}
 
       {missingSetup.length > 0 ? (
         <Card className="mb-6 rounded-2xl border-sky-100 bg-sky-50/70 shadow-sm">

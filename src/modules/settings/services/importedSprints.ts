@@ -1,5 +1,6 @@
 import type { Sprint } from '../../../types';
 import { tr } from '../../../i18n/format';
+import { getImportedColumnValue } from '../../../utils/functionalityImportColumns';
 
 type SprintImportIO = {
   list: () => Promise<Sprint[]>;
@@ -15,7 +16,7 @@ export async function syncImportedSprints(
   const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
   const requested = new Map<string, string>();
   for (const row of rows) {
-    const value = row.sprint || row.Sprint;
+    const value = getImportedColumnValue(row, 'sprint');
     if (typeof value !== 'string' || !value.trim()) continue;
     const name = value.trim();
     if (!requested.has(normalize(name))) requested.set(normalize(name), name);

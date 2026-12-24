@@ -34,7 +34,7 @@
   "settings.guides.functionalities.despues.title": "After creating it",
   "settings.guides.functionalities.despues.body": "When you edit the functionality, the QA classification appears: Is Core, Include in Regression and Include in Smoke. Then create its cases in Test cases.",
   "settings.guides.functionalities.atajo.title": "A shortcut: import",
-  "settings.guides.functionalities.atajo.body": "If you already have a list, use \"Import\" with an Excel or CSV file, or with a Jira export, and create many functionalities at once.",
+  "settings.guides.functionalities.atajo.body": "If you already have a list, use \"Import\" with an Excel or CSV file, or with a Jira export, and create many functionalities at once. Clicking it shows the structure the file needs and lets you download a template.",
   "settings.guides.jiraAccount.title": "Your Jira account",
   "settings.guides.jiraAccount.label": "My integrations guide",
   "settings.guides.jiraAccount.para-que.title": "Why connect it",
