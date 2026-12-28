@@ -51,6 +51,7 @@ test('Canvas exists exactly once under Más after Configuración and Acerca de',
     const context = {
       React, useMemo: (callback: () => unknown) => callback(), t: (key: string) => key,
       canAccessSettings, hasRegressionLegacy: false, hasSmokeLegacy: false,
+      isSidebarCollapsed: false, pendingObservations: 0,
       ...Object.fromEntries(icons.map(name => [name, () => null])),
     };
     const menu = run(`${declaration('workspaceMenuItems')}\nworkspaceMenuItems`, context);

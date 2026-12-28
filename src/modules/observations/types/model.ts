@@ -65,3 +65,29 @@ export interface ObservationStatusChange {
   status: ObservationStatus;
   conclusion?: string;
 }
+
+export interface ObservationSummaryItem {
+  documentId: string;
+  reporterName: string;
+  result: ObservationResult;
+  category?: string;
+  excerpt: string;
+  hasScreenshot: boolean;
+  hasRecording: boolean;
+  createdAt: string;
+}
+
+export interface ObservationSummaryProject {
+  projectDocumentId: string;
+  /** Mismo identificador que `Project.id` y que la URL del proyecto. */
+  projectKey: string;
+  projectName: string;
+  pendingCount: number;
+  latestAt: string;
+  latest: ObservationSummaryItem[];
+}
+
+export interface ObservationSummary {
+  totalPending: number;
+  projects: ObservationSummaryProject[];
+}

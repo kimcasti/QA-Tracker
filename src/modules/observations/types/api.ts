@@ -47,3 +47,29 @@ export interface ObservationStatusUpdateBody {
   status: ObservationStatus;
   conclusion?: string;
 }
+
+/** GET /api/observation-summary: pendientes por proyecto. */
+export interface ObservationSummaryItemDto {
+  documentId: string;
+  reporterName: string;
+  result: ObservationResult;
+  category?: string | null;
+  excerpt: string;
+  hasScreenshot: boolean;
+  hasRecording: boolean;
+  createdAt: string;
+}
+
+export interface ObservationSummaryProjectDto {
+  projectDocumentId: string;
+  projectKey: string;
+  projectName: string;
+  pendingCount: number;
+  latestAt: string;
+  latest: ObservationSummaryItemDto[];
+}
+
+export interface ObservationSummaryDto {
+  totalPending: number;
+  projects: ObservationSummaryProjectDto[];
+}

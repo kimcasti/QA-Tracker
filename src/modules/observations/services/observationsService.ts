@@ -6,6 +6,7 @@ import type {
   ObservationSourceDto,
   ObservationSourceUpdateBody,
   ObservationStatusUpdateBody,
+  ObservationSummaryDto,
 } from '../types/api';
 import type {
   Observation,
@@ -15,6 +16,7 @@ import type {
   ObservationSource,
   ObservationSourceChange,
   ObservationStatusChange,
+  ObservationSummary,
 } from '../types/model';
 import {
   OBSERVATIONS_PAGE_SIZE,
@@ -24,6 +26,7 @@ import {
   mapObservationSource,
 } from '../utils/observationMapping';
 import { requiresConclusion } from '../utils/observationRules';
+import { mapObservationSummary } from '../utils/observationSummary';
 
 export { OBSERVATIONS_PAGE_SIZE, buildObservationListParams, mapObservation, mapObservationDetail, mapObservationSource };
 
@@ -90,4 +93,9 @@ export async function updateObservationSource(
     { data: body },
   );
   return mapObservationSource(response.data.data);
+}
+
+export async function getObservationSummary(): Promise<ObservationSummary> {
+  const response = await Http.get<StrapiEntityResponse<ObservationSummaryDto>>('/api/observation-summary');
+  return mapObservationSummary(response.data?.data);
 }

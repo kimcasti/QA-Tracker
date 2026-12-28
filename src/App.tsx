@@ -1,4 +1,4 @@
-import { App as AntdApp, Layout, Menu, Button, Drawer, Typography, Spin, Tooltip } from 'antd';
+import { App as AntdApp, Badge, Layout, Menu, Button, Drawer, Typography, Spin, Tooltip } from 'antd';
 import {
   CheckCircleOutlined,
   SettingOutlined,
@@ -19,6 +19,7 @@ import {
   CalendarOutlined,
   EllipsisOutlined,
 } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -42,7 +43,10 @@ import { useSmokeCycleSummaries } from './modules/test-cycles/hooks/useSmokeCycl
 import type { Project } from './types';
 import { useTranslation } from 'react-i18next';
 import { appBranding } from './assets/branding';
-import { qaBrand } from './theme/palette';
+import { qaBrand, qaPalette } from './theme/palette';
+import { ObservationsBell } from './modules/observations/components/ObservationsBell';
+import { useObservationNotifications } from './modules/observations/hooks/useObservations';
+import { getPendingCountForProject } from './modules/observations/utils/observationSummary';
 import { observacionesConfig } from './config';
 import { useAppLanguage } from './i18n/LanguageProvider';
 import { useMediaQuery } from './hooks/useMediaQuery';
@@ -487,6 +491,9 @@ function WorkspaceApp({
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [isCreateProjectModalOpen, setIsCreateProjectModalOpen] = useState(false);
+  const queryClient = useQueryClient();
+  // Una sola consulta para la campana, las tarjetas y el menú lateral.
+  const observationSummary = useObservationNotifications();
   const userInitial = currentUser.username.slice(0, 1).toUpperCase();
   const userDisplayName = currentUser.username?.trim() || currentUser.email.split('@')[0] || 'User';
   const globalRoleLabel = isSuperAdmin ? 'Superadmin' : undefined;
@@ -504,6 +511,12 @@ function WorkspaceApp({
   const hasSmokeLegacy = smokeCycleSummaries.length > 0;
 
   const parsedRoute = useMemo(() => parseRoute(location.pathname), [location.pathname]);
+  const pendingObservations = getPendingCountForProject(
+    observationSummary,
+    parsedRoute.type === 'workspace' ? parsedRoute.projectId : undefined,
+  );
+  // El menú móvil (Drawer) nunca se pliega: solo el lateral de escritorio.
+  const isSidebarCollapsed = isDesktop && collapsed;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -595,8 +608,18 @@ function WorkspaceApp({
         { key: 'reports', icon: <BarChartOutlined />, label: t('nav.reports') },
         {
           key: 'more',
-          icon: <EllipsisOutlined />,
-          label: t('admin.app.navMore'),
+          // Plegado solo se ven iconos: el punto pasa de la etiqueta al icono.
+          icon: isSidebarCollapsed && pendingObservations > 0
+            ? <Badge dot color={qaPalette.primary}><EllipsisOutlined /></Badge>
+            : <EllipsisOutlined />,
+          label: pendingObservations > 0
+            ? (
+              <span className="inline-flex items-center gap-2">
+                {t('admin.app.navMore')}
+                <Badge dot color={qaPalette.primary} />
+              </span>
+            )
+            : t('admin.app.navMore'),
           children: [
             { key: 'plans', icon: <CalendarOutlined />, label: t('nav.plans') },
             hasRegressionLegacy
@@ -634,11 +657,27 @@ function WorkspaceApp({
               : null,
             { key: 'about', icon: <InfoCircleOutlined />, label: t('nav.about') },
             { key: 'canvas', icon: <LayoutOutlined />, label: 'Canvas' },
-            { key: 'observations', icon: <CommentOutlined />, label: t('nav.observations') },
+            {
+              key: 'observations',
+              icon: <CommentOutlined />,
+              label: pendingObservations > 0
+                ? (
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate">{t('nav.observations')}</span>
+                    <Badge
+                      count={pendingObservations}
+                      size="small"
+                      color={qaPalette.primary}
+                      title={t('observations.notifications.cardPillAria', { count: pendingObservations })}
+                    />
+                  </span>
+                )
+                : t('nav.observations'),
+            },
           ].filter(Boolean),
         },
       ].filter(Boolean),
-    [canAccessSettings, hasRegressionLegacy, hasSmokeLegacy, t],
+    [canAccessSettings, hasRegressionLegacy, hasSmokeLegacy, isSidebarCollapsed, pendingObservations, t],
   );
 
   // Developer y Designer: solo Acerca de, Calendario y Canvas, a la vista (sin «Más»).
@@ -669,6 +708,14 @@ function WorkspaceApp({
   const handleViewProjectAbout = (project: Project) => {
     selectProject(project);
     navigate(routeForProjectWorkspace(project.id, 'about'));
+  };
+
+  const handleOpenObservations = (projectKey: string, projectDocumentId?: string) => {
+    // La lista puede estar en caché sin la observación recién llegada.
+    void queryClient.invalidateQueries({ queryKey: ['observations', projectDocumentId] });
+    navigate(routeForProjectWorkspace(projectKey, 'observations'), {
+      state: { observationStatus: 'pending' },
+    });
   };
 
   // Tras crear un proyecto: ábrelo directamente en Configuración (o en Acerca de si no puede configurarlo).
@@ -716,6 +763,10 @@ function WorkspaceApp({
     navigate('/');
   };
 
+  const observationsBell = (
+    <ObservationsBell summary={observationSummary} onOpenProject={handleOpenObservations} />
+  );
+
   const projectsScreen = (
     <Layout className="qa-workspace-shell min-h-screen">
       <Header className="bg-white !px-3 sm:!px-6 h-16 gap-2 border-b border-slate-100 flex items-center justify-between sticky top-0 z-10">
@@ -741,6 +792,7 @@ function WorkspaceApp({
               <span className="hidden md:inline">Superadmin</span>
             </Button>
           ) : null}
+          {observationsBell}
           <UserMenu
             email={currentUser.email}
             userDisplayName={userDisplayName}
@@ -762,6 +814,8 @@ function WorkspaceApp({
               getEntryWorkspaceView(activeRoleCode) !== 'about' ? handleViewProjectAbout : undefined
             }
             onOpenCreateModal={() => setIsCreateProjectModalOpen(true)}
+            observationSummary={observationSummary}
+            onOpenObservations={handleOpenObservations}
           />
         </Suspense>
       </Content>
@@ -862,6 +916,7 @@ function WorkspaceApp({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            {observationsBell}
             <UserMenu
               email={currentUser.email}
               userDisplayName={userDisplayName}
@@ -1037,7 +1092,7 @@ function WorkspaceApp({
                 <img
                   src={appBranding.logoUrl}
                   alt={qaBrand.name}
-                  className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md"
+                  className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md max-[359px]:hidden"
                 />
                 <div className="flex min-w-0 flex-col leading-none">
                   <span className="truncate font-bold text-slate-800">{qaBrand.name}</span>
@@ -1048,7 +1103,7 @@ function WorkspaceApp({
               </div>
             </div>
 
-            <div className="pointer-events-none absolute left-1/2 top-1/2 hidden w-[36vw] max-w-[620px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center text-center leading-none lg:flex">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 hidden w-[22vw] max-w-[620px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center text-center leading-none lg:flex xl:w-[28vw] 2xl:w-[36vw]">
               <span
                 className="w-full truncate text-[18px] font-semibold leading-5 tracking-[-0.01em] text-slate-700"
                 title={routedProject.name}
@@ -1061,6 +1116,7 @@ function WorkspaceApp({
             </div>
 
             <div className="relative z-10 flex shrink-0 items-center gap-2 sm:gap-4">
+              {observationsBell}
               <UserMenu
                 email={currentUser.email}
                 userDisplayName={userDisplayName}

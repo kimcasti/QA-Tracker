@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarOutlined,
   CheckCircleFilled,
+  CommentOutlined,
   EditOutlined,
   InboxOutlined,
   MoreOutlined,
@@ -63,6 +64,8 @@ import {
   hasReachedProjectLimit,
   normalizeOrganizationPlan,
 } from '../modules/projects/utils/projectUpgrade';
+import type { ObservationSummary } from '../modules/observations/types/model';
+import { getPendingCountForProject } from '../modules/observations/utils/observationSummary';
 import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { getRoleLimitNote } from '../modules/projects/utils/roleLimitNote';
 import { memberHasProjectAccess } from '../modules/organization-team/utils/teamRoles';
@@ -82,6 +85,9 @@ interface ProjectManagementProps {
   onViewDetails: (project: Project) => void;
   onViewAbout?: (project: Project) => void;
   onOpenCreateModal: () => void;
+  /** Sin resumen (rol sin lectura o petición fallida) no se muestra ningún contador. */
+  observationSummary?: ObservationSummary;
+  onOpenObservations?: (projectKey: string, projectDocumentId?: string) => void;
 }
 
 const SELECTED_PROJECT_STORAGE_KEY = 'qa_tracker_selected_project_id';
@@ -128,6 +134,8 @@ export default function ProjectManagement({
   onViewDetails,
   onViewAbout,
   onOpenCreateModal,
+  observationSummary,
+  onOpenObservations,
 }: ProjectManagementProps) {
   const { t } = useTranslation();
   const { data: allProjects = [], isLoading: isProjectsLoading, archive } = useProjects();
@@ -657,6 +665,10 @@ export default function ProjectManagement({
                 : 0;
               const isArchived = isProjectArchived(project);
               const archivedDate = formatArchivedDate(project.archivedAt);
+              const pendingCount =
+                isArchived || !onOpenObservations
+                  ? 0
+                  : getPendingCountForProject(observationSummary, project.id);
               const menuItems = buildProjectCardMenuItems({
                 t,
                 canViewAbout: Boolean(onViewAbout),
@@ -829,6 +841,24 @@ export default function ProjectManagement({
                             <TeamOutlined className="text-qa-muted" />
                             <span>{t('admin.projects.members', { count: projectAccessMemberCount })}</span>
                           </span>
+                        ) : null}
+                        {pendingCount > 0 ? (
+                          // Zona táctil de 44 px sin agrandar el pie; no abre la tarjeta.
+                          <button
+                            type="button"
+                            onClick={event => {
+                              event.stopPropagation();
+                              onOpenObservations?.(project.id, project.documentId);
+                            }}
+                            onKeyDown={event => event.stopPropagation()}
+                            aria-label={t('observations.notifications.cardPillAria', { count: pendingCount })}
+                            className="group -my-3 ml-auto inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 outline-none"
+                          >
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-qa-border bg-qa-accent-soft px-2.5 py-1 font-semibold text-qa-primary group-hover:border-qa-primary group-focus-visible:ring-2 group-focus-visible:ring-qa-accent">
+                              <CommentOutlined />
+                              {t('observations.notifications.cardPill', { count: pendingCount })}
+                            </span>
+                          </button>
                         ) : null}
                       </div>
                     </Card>

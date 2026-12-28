@@ -16,6 +16,12 @@ const ADMIN_ROLES = ['owner', 'qa-lead'];
 const ENGINEERING_ROLES = ['owner', 'qa-lead', 'qa-engineer'];
 const MANAGE_ROLES = ['owner', 'qa-lead', 'qa-engineer', 'manager'];
 export const COLLABORATOR_ROLES = ['developer', 'designer'];
+const OBSERVATION_READ_ROLES = [...MANAGE_ROLES, 'viewer'];
+
+/** GET /observation-summary: basta una membresía con rol de lectura; los colaboradores no lo son. */
+export function canReadObservations(roleCodes: ReadonlyArray<string | null | undefined>): boolean {
+  return roleCodes.some(role => OBSERVATION_READ_ROLES.includes(String(role || '')));
+}
 
 export interface AccessPermissions {
   /** PUT /projects/:documentId (api/src/api/project/routes/project.ts, ADMIN_ROLES). */

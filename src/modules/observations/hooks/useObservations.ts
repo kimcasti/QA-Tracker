@@ -1,9 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useWorkspace } from '../../workspace/hooks/useWorkspace';
 import { findProjectContext } from '../../workspace/services/workspaceService';
+import { canReadObservations } from '../../workspace/utils/accessPermissions';
 import {
   deleteObservation,
   getObservation,
   getObservationSource,
+  getObservationSummary,
   listObservations,
   rotateObservationSource,
   updateObservationSource,
@@ -48,6 +51,32 @@ export function useObservationDetail(documentId?: string | null) {
   });
 }
 
+const OBSERVATION_SUMMARY_KEY = ['observation-summary'];
+
+/**
+ * Pendientes por proyecto, en segundo plano. Sin ninguna respuesta correcta (403, red o una API sin el
+ * endpoint) devuelve `undefined` y la interfaz no muestra nada; si falla un refresco, conserva el último dato.
+ */
+export function useObservationSummary({ enabled }: { enabled: boolean }) {
+  const query = useQuery({
+    queryKey: OBSERVATION_SUMMARY_KEY,
+    queryFn: getObservationSummary,
+    enabled,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  return enabled ? query.data : undefined;
+}
+
+/** Resumen para la campana y los contadores: solo con alguna membresía que pueda leer observaciones. */
+export function useObservationNotifications() {
+  const { data: workspace } = useWorkspace();
+  const roleCodes = (workspace?.memberships ?? []).map(membership => membership.role?.code);
+  return useObservationSummary({ enabled: canReadObservations(roleCodes) });
+}
+
 export function useUpdateObservationStatus(projectDocumentId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -57,6 +86,7 @@ export function useUpdateObservationStatus(projectDocumentId?: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['observations', projectDocumentId] }),
         queryClient.invalidateQueries({ queryKey: ['observation', variables.documentId] }),
+        queryClient.invalidateQueries({ queryKey: OBSERVATION_SUMMARY_KEY }),
       ]);
     },
   });
@@ -70,7 +100,10 @@ export function useDeleteObservation(projectDocumentId?: string) {
   const discard = async (documentId: string) => {
     await new Promise(resolve => setTimeout(resolve, 0));
     queryClient.removeQueries({ queryKey: ['observation', documentId] });
-    await queryClient.invalidateQueries({ queryKey: ['observations', projectDocumentId] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['observations', projectDocumentId] }),
+      queryClient.invalidateQueries({ queryKey: OBSERVATION_SUMMARY_KEY }),
+    ]);
   };
   return { remove: mutation.mutateAsync, discard };
 }

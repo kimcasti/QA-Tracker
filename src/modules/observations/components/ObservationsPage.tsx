@@ -5,6 +5,7 @@ import { EyeOutlined, LinkOutlined, PictureOutlined, SearchOutlined, VideoCamera
 import dayjs from 'dayjs';
 import { datePattern } from '../../../i18n/format';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { useProjects } from '../../projects/hooks/useProjects';
 import { useWorkspaceAccess } from '../../workspace/hooks/useWorkspaceAccess';
 import { useObservationProjectDocumentId, useObservations } from '../hooks/useObservations';
@@ -27,9 +28,14 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
   const { data: projects } = useProjects();
   const projectName = projects?.find(project => project.id === projectId)?.name;
 
+  // La campana y las tarjetas llegan con el filtro «Pendiente» en el estado de la navegación.
+  const location = useLocation();
+  const requestedStatus: ObservationStatus | undefined =
+    location.state?.observationStatus === 'pending' ? 'pending' : undefined;
+
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<ObservationStatus | undefined>(undefined);
+  const [status, setStatus] = useState<ObservationStatus | undefined>(requestedStatus);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -42,6 +48,15 @@ export default function ObservationsPage({ projectId }: { projectId: string }) {
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
+
+  // Si ya se estaba en esta página no se vuelve a montar: se aplica en cada navegación.
+  useEffect(() => {
+    if (!requestedStatus) return;
+    setStatus(requestedStatus);
+    setSearchInput('');
+    setSearch('');
+    setPage(1);
+  }, [location.key, requestedStatus]);
 
   const { data, isLoading, isFetching, isError, refetch } = useObservations(projectDocumentId, {
     search,
