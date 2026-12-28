@@ -14,13 +14,12 @@ import { NavyBackdropDecor, PUBLIC_NAVY_SURFACE } from '../../public/components/
 import { PublicShell, PUBLIC_CONTAINER } from '../../public/components/PublicShell';
 import { useAuthSession } from '../context/AuthSessionProvider';
 import { requestPasswordReset, resetPassword, fetchPublicInvitation, readInvitationToken, invitationProofForSubmit, authNavigationTarget } from '../services/authService';
-import { translateAuthError } from '../utils/authErrorMessages';
+import { isEmailTakenError, translateAuthError } from '../utils/authErrorMessages';
+import { resolveInvitationAuthMode, type AuthMode } from '../utils/invitationAuthMode';
 import { isAccessRestrictedError } from '../utils/sessionFailure';
 import { AuthAside } from './auth/AuthAside';
 import { AuthLegalNotice } from './auth/AuthLegalNotice';
 import { usePublicDocumentTitle } from '../../public/hooks/usePublicDocumentTitle';
-
-type AuthMode = 'login' | 'signup' | 'forgot-password' | 'reset-password';
 
 type LoginValues = {
   identifier: string;
@@ -53,6 +52,7 @@ type InvitationContext = {
   organizationName: string;
   roleName: string;
   status: InvitationStatus;
+  hasAccount: boolean;
 };
 
 // Claves de i18n (textos en `locales/<idioma>/admin.json`): se traducen al pintar.
@@ -135,6 +135,7 @@ export default function AuthPage() {
           organizationName: String(payload?.organization?.name || ''),
           roleName: String(payload?.role?.name || 'Viewer'),
           status: (payload?.status || 'pending') as InvitationStatus,
+          hasAccount: payload?.hasAccount === true,
         };
 
         setInvitationContext(nextInvitation);
@@ -143,7 +144,14 @@ export default function AuthPage() {
           email: nextInvitation.email,
           organizationName: nextInvitation.organizationName,
         });
-        setMode(isResetPasswordRoute ? 'reset-password' : searchMode || 'signup');
+        setMode(
+          resolveInvitationAuthMode({
+            isResetPasswordRoute,
+            requestedMode,
+            // Solo una invitación pendiente puede llevar al login en lugar del registro.
+            hasAccount: nextInvitation.status === 'pending' && nextInvitation.hasAccount,
+          }),
+        );
       })
       .catch(error => {
         if (!isCurrent) return;
@@ -216,14 +224,21 @@ export default function AuthPage() {
 
     if (mode === 'login') {
       if (hasPendingInvitation && invitationContext) {
+        const { hasAccount } = invitationContext;
         return {
           title: t('admin.auth.panel.loginTitle'),
-          description: t('admin.auth.panel.loginInviteDescription', {
-            email: invitationContext.email,
-            org: invitationContext.organizationName,
-          }),
+          description: t(
+            hasAccount
+              ? 'admin.auth.panel.loginExistingAccountDescription'
+              : 'admin.auth.panel.loginInviteDescription',
+            { email: invitationContext.email, org: invitationContext.organizationName },
+          ),
           submitLabel: t('admin.auth.panel.loginInviteSubmit'),
-          helper: t('admin.auth.panel.loginInviteHelper'),
+          helper: t(
+            hasAccount
+              ? 'admin.auth.panel.loginExistingAccountHelper'
+              : 'admin.auth.panel.loginInviteHelper',
+          ),
         };
       }
 
@@ -261,6 +276,18 @@ export default function AuthPage() {
     if (!invitationContext) return null;
 
     if (invitationContext.status === 'pending') {
+      if (mode === 'login' && invitationContext.hasAccount) {
+        return {
+          type: 'info' as const,
+          message: t('admin.auth.invitation.existingAccountTitle'),
+          description: t('admin.auth.invitation.existingAccountBody', {
+            email: invitationContext.email,
+            org: invitationContext.organizationName,
+            role: invitationContext.roleName,
+          }),
+        };
+      }
+
       return {
         type: 'info' as const,
         message: t('admin.auth.invitation.to', { org: invitationContext.organizationName }),
@@ -283,7 +310,7 @@ export default function AuthPage() {
       message: statusMessage,
       description: t('admin.auth.invitation.normalFlow'),
     };
-  }, [invitationContext, t]);
+  }, [invitationContext, mode, t]);
 
   const signupInitialValues = useMemo(
     () => ({
@@ -328,7 +355,14 @@ export default function AuthPage() {
       navigate('/', { replace: true });
     } catch (error) {
       if (error && typeof error === 'object' && 'errorFields' in error) return;
-      setErrorMessage(translateAuthError(toApiError(error).message));
+      const { message } = toApiError(error);
+      // Respaldo si la API no avisó de la cuenta existente: se pasa al login con la invitación.
+      if (hasPendingInvitation && isEmailTakenError(message)) {
+        setInvitationContext(current => (current ? { ...current, hasAccount: true } : current));
+        setMode('login');
+        return;
+      }
+      setErrorMessage(translateAuthError(message));
     } finally {
       setIsSubmitting(false);
     }
@@ -401,7 +435,11 @@ export default function AuthPage() {
                 value={mode}
                 options={[
                   { label: t('admin.auth.tabLogin'), value: 'login' },
-                  { label: t('admin.auth.tabSignup'), value: 'signup' },
+                  {
+                    label: t('admin.auth.tabSignup'),
+                    value: 'signup',
+                    disabled: hasPendingInvitation && invitationContext?.hasAccount,
+                  },
                 ]}
                 onChange={value => {
                   setMode(value);

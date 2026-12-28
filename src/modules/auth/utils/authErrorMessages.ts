@@ -38,6 +38,10 @@ const EXACT_TRANSLATIONS: Record<string, string> = {
   'network error': NETWORK_ERROR,
 };
 
+export function isEmailTakenError(message: string): boolean {
+  return typeof message === 'string' && EXACT_TRANSLATIONS[normalizeKey(message)] === EMAIL_TAKEN;
+}
+
 export function translateAuthError(message: string): string {
   if (typeof message !== 'string') return message;
   const key = normalizeKey(message);

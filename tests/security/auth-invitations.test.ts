@@ -55,7 +55,7 @@ test('same-tab recovery navigation preserves invitation ID and fragment proof wi
   const page = readFileSync('src/modules/auth/components/AuthPage.tsx', 'utf8');
   assert.equal(page.includes("navigate('/auth?mode=forgot-password'"), false);
   assert.equal(page.includes("navigate('/auth?mode=login'"), false);
-  assert.match(page, /setMode\(isResetPasswordRoute \? 'reset-password' : searchMode \|\| 'signup'\)/);
+  assert.match(page, /setMode\(\s*resolveInvitationAuthMode\(\{\s*isResetPasswordRoute,\s*requestedMode,/);
 });
 
 test('recovery UX says to reopen the invitation rather than promising cross-tab continuity', () => {
