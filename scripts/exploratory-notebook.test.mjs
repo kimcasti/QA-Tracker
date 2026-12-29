@@ -532,6 +532,7 @@ try {
  await page.getByRole('button',{name:'Preparar envío a QA-123',exact:true}).press('Enter');
  assert.deepEqual(await page.evaluate(()=>window.sendToJira),['QA-123']);
  await expect(offer).toHaveCount(0);
+ await expect(titleField).toBeFocused();
  // Cambiar solo el título conserva la referencia: no se vuelve a ofrecer. Cambiarla, sí.
  await page.getByRole('button',{name:/Bug.*Bug con referencia/}).click();
  await titleField.fill('Bug renombrado');
@@ -543,6 +544,7 @@ try {
  await expect(offer).toContainText('Referencia QA-124 guardada.');
  await page.getByRole('button',{name:'Ahora no',exact:true}).click();
  await expect(offer).toHaveCount(0);
+ await expect(titleField).toBeFocused();
  assert.deepEqual(await page.evaluate(()=>window.sendToJira),['QA-123'],'«Ahora no» does not call the callback');
  // Sin referencia no hay aviso, y cualquier otro guardado de nota quita el pendiente.
  await remount();

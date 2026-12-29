@@ -21,7 +21,7 @@ export interface ExploratoryNotebookProps {
   onReload: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   /** Sin esta propiedad (rol sin permiso de envío) no se ofrece enviar el comentario tras guardar una referencia. */
-  onSendToJira?: (issueKey: string) => void;
+  onSendToJira?: (issueKey: string, restoreFocus: () => void) => void;
   /** Sin esta propiedad (rol sin IA o solo lectura) no se ofrece generar conclusiones. */
   ai?: {
     /** Lo que permite el plan: `false` deja el botón deshabilitado con su explicación. */
@@ -128,6 +128,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   }, [discardOpen, insertion, finishDialog]);
   // Declared after the dialog effect on purpose: its cleanup restores focus first, then the title takes it.
   useEffect(() => { if (titleFocusRequest) titleRef.current?.focus(); }, [titleFocusRequest]);
+  const focusTitle = () => setTitleFocusRequest(value => value + 1);
   const update = (changes: Partial<ExploratoryNote>) => setDrafts(previous => {
     const next = { ...previous };
     const updated = { ...note, ...changes };
@@ -262,7 +263,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
         </div>
         {note.type === 'Bug' && <section className="en-jira" aria-label={t('execution.notebook.jiraAria')}><span className="en-tag">{t('execution.notebook.pendingReview')}</span><p className="en-muted">{t('execution.notebook.jiraNoBug')}</p>{note.jiraIssueKey && <p>{safeReferenceUrl(note.jiraIssueUrl) ? <a className="en-reference" href={safeReferenceUrl(note.jiraIssueUrl)} target="_blank" rel="noopener noreferrer">{note.jiraIssueKey}</a> : <span>{note.jiraIssueKey}</span>} <small className="en-muted">{dirty ? t('execution.notebook.refDraft') : t('execution.notebook.refSaved')}</small></p>}{canEdit && <button className="en-quiet" disabled={!editable} onClick={() => setReferenceEditing(referenceEditing === selected ? null : selected)}>{note.jiraIssueKey ? t('execution.notebook.editReference') : t('execution.notebook.linkReference')}</button>}{referenceEditing === selected && <><p className="en-muted">{t('execution.notebook.referenceHint')}</p><div className="en-link-fields"><label>{t('execution.notebook.ticketKey')}<input aria-label={t('execution.notebook.ticketKey')} placeholder="QA-123" disabled={!editable} value={note.jiraIssueKey || ''} onChange={event => update({ jiraIssueKey: event.target.value })} /></label><label>{t('execution.notebook.ticketUrlOptional')}<input aria-label={t('execution.notebook.ticketUrlOptional')} placeholder="https://…" disabled={!editable} value={note.jiraIssueUrl || ''} onChange={event => update({ jiraIssueUrl: event.target.value })} /></label></div></>}</section>}
         {note.type === 'Bug' && saved && !note.jiraIssueKey && canEdit && <div className="en-jira"><button className="en-quiet" disabled={!editable || dirty} onClick={() => setJiraNoteId(note.id)}>{t('execution.notebook.reportInJira')}</button>{dirty && <p className="en-muted">{t('execution.notebook.saveBeforeReport')}</p>}{jiraNoteId === note.id && <JiraIssueButton key={note.id} projectKey={run.projectId} disabled={!editable || dirty} prepare={async () => { if (!editable || dirty || pendingRef.current || blockedRef.current) throw new Error(t('execution.notebook.saveChangesFirst')); return prepareExploratoryIssue(run.id, note); }} onCreated={() => { setJiraNoteId(null); setBlocked(true); blockedRef.current = true; void reload(); }} />}</div>}
-        <div role="status">{sendOffer && onSendToJira && <JiraSendOffer projectKey={run.projectId} issueKey={sendOffer} onAccept={() => { setSendOffer(''); onSendToJira(sendOffer); }} onDismiss={() => setSendOffer('')} />}</div>
+        <div role="status">{sendOffer && onSendToJira && <JiraSendOffer projectKey={run.projectId} issueKey={sendOffer} onAccept={() => { setSendOffer(''); focusTitle(); onSendToJira(sendOffer, focusTitle); }} onDismiss={() => { setSendOffer(''); focusTitle(); }} />}</div>
         <footer className="en-editor-footer"><span className="en-muted">{pending ? t('execution.notebook.saving') : t('execution.notebook.saveToKeep')}</span><button className="en-primary" disabled={!editable || !dirty || !note.functionalityId || !(note.title.trim() || hasMeaningfulEvidenceContent(note.contentHtml))} onClick={() => void saveCurrentNote()}>{selected === 'new' ? t('execution.notebook.saveNote') : t('execution.notebook.saveChanges')}</button></footer>
       </section>}
     </div>

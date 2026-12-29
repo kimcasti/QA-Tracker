@@ -490,6 +490,7 @@ try {
   await page.getByRole('button', { name: 'Guardar nota', exact: true }).click();
   await page.getByRole('button', { name: 'Preparar envío a LPAS-55', exact: true }).click();
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator(':focus')).toHaveCount(1);
   await expect(ticketField).toHaveValue('LPAS-55');
   await expect(dialog.getByRole('region', { name: 'Ticket encontrado' })).toContainText('LPAS-55');
   await expect(sendButton('LPAS-55')).toBeEnabled();
@@ -500,6 +501,7 @@ try {
   assert.deepEqual(issueGets.map(item => item.key), ['LPAS-55', 'LPAS-56']);
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Título opcional', { exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Enviar a Jira', exact: true }).click();
   await expect(ticketField).toHaveValue('LPAS-');
   await expect(dialog.getByRole('region', { name: 'Ticket encontrado' })).toHaveCount(0);
