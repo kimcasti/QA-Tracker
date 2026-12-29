@@ -66,8 +66,8 @@ test('sin archivados, el filtro Archivados queda vacío', () => {
 });
 
 test('los contadores de la cabecera no cuentan los archivados', () => {
-  assert.deepEqual(getPortfolioMetrics(projects), { totalProjects: 3, activeProjects: 1, distinctMembers: 2 });
-  assert.deepEqual(getPortfolioMetrics([]), { totalProjects: 0, activeProjects: 0, distinctMembers: 0 });
+  assert.deepEqual(getPortfolioMetrics(projects), { totalProjects: 3, activeProjects: 1 });
+  assert.deepEqual(getPortfolioMetrics([]), { totalProjects: 0, activeProjects: 0 });
   assert.deepEqual(ids(getActiveProjects(projects)), ['A', 'B', 'C']);
   assert.deepEqual(ids(getArchivedProjects(projects)), ['D', 'E']);
 });

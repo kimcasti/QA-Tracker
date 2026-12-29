@@ -70,7 +70,6 @@ export function getPortfolioMetrics(projects: readonly Project[]) {
   return {
     totalProjects: visible.length,
     activeProjects: visible.filter(project => project.status === ProjectStatus.ACTIVE).length,
-    distinctMembers: new Set(visible.flatMap(project => project.teamMembers || [])).size,
   };
 }
 

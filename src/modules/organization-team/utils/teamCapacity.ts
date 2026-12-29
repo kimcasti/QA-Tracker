@@ -1,3 +1,8 @@
+/** Miembros activos de la organización; `null` si todavía no hay datos del equipo. */
+export function countActiveMembers(members?: readonly { status?: string }[]): number | null {
+  return members ? members.filter(member => member.status === 'active').length : null;
+}
+
 export interface TeamCapacityInput {
   /** Miembros con estado activo. */
   activeMembers: number;

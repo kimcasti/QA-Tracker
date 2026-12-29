@@ -68,6 +68,7 @@ import type { ObservationSummary } from '../modules/observations/types/model';
 import { getPendingCountForProject } from '../modules/observations/utils/observationSummary';
 import { useGrowthPricing } from '../modules/plans/hooks/useGrowthPricing';
 import { getRoleLimitNote } from '../modules/projects/utils/roleLimitNote';
+import { countActiveMembers } from '../modules/organization-team/utils/teamCapacity';
 import { memberHasProjectAccess } from '../modules/organization-team/utils/teamRoles';
 import { OrganizationTeamModal } from '../modules/organization-team/components/OrganizationTeamModal';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
@@ -368,6 +369,8 @@ export default function ProjectManagement({
   // Los contadores de la cabecera no incluyen los archivados.
   const projectMetrics = useMemo(() => getPortfolioMetrics(allProjects), [allProjects]);
 
+  const activeTeamMembersCount = countActiveMembers(organizationTeamQuery.data?.members);
+
   const planUsageMetrics = useMemo(() => {
     const usageSnapshot =
       organizationUsageQuery.data || projectQuota?.organizationUsage || null;
@@ -375,8 +378,8 @@ export default function ProjectManagement({
     const activeMembersCount =
       usageSnapshot?.usersCount ??
       usageFallback?.users ??
-      organizationTeamQuery.data?.members.filter(member => member.status === 'active').length ??
-      projectMetrics.distinctMembers;
+      activeTeamMembersCount ??
+      0;
     const functionalitiesCount =
       usageSnapshot?.functionalitiesCount ?? usageFallback?.features ?? 0;
     const testCasesCount = usageSnapshot?.testCasesCount ?? usageFallback?.testCases ?? 0;
@@ -410,7 +413,7 @@ export default function ProjectManagement({
   }, [
     effectiveProjectCount,
     organizationUsageQuery.data,
-    organizationTeamQuery.data?.members,
+    activeTeamMembersCount,
     projectQuota?.organizationUsage,
     projectQuota?.usage?.features,
     projectQuota?.usage?.projects,
@@ -421,7 +424,6 @@ export default function ProjectManagement({
     projectQuota?.limits?.testCases,
     projectQuota?.limits?.users,
     projectLimitValue,
-    projectMetrics.distinctMembers,
     t,
   ]);
   const isPlanUsageLoading =
@@ -534,12 +536,12 @@ export default function ProjectManagement({
                         />
                       </>
                     )}
-                    {isArchivedFilter ? null : (
+                    {isArchivedFilter || isCollaborator || activeTeamMembersCount === null ? null : (
                       <>
                         {' · '}
                         <Trans
-                          i18nKey="admin.projects.countCollaborators"
-                          count={projectMetrics.distinctMembers}
+                          i18nKey="admin.projects.countMembers"
+                          count={activeTeamMembersCount}
                           components={summaryComponents}
                         />
                       </>

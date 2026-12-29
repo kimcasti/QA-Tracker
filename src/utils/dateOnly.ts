@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+
 export function normalizeDateOnly(value?: string | null) {
   if (!value) return '';
 
@@ -31,4 +33,16 @@ export function normalizeDateOnly(value?: string | null) {
   }
 
   return parsedDate.toISOString().split('T')[0];
+}
+
+/**
+ * Día (`AAAA-MM-DD`) de un instante en la zona horaria local; una fecha sin hora se devuelve igual.
+ * Devuelve `''` si no hay valor o no es una fecha válida.
+ */
+export function localDateOnly(value?: string | null): string {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
+  const date = dayjs(value);
+  return date.isValid() ? date.format('YYYY-MM-DD') : '';
 }

@@ -1,6 +1,7 @@
 import { tr } from '../../../i18n/format';
 import dayjs from 'dayjs';
 import { isApplicationType } from '../../../components/about/projectAiContext';
+import { localDateOnly } from '../../../utils/dateOnly';
 import { parseDesignSystem, type DesignSystem } from '../../../services/designSystem';
 import { Http } from '../../../config/http';
 import { ProposalType, type Project } from '../../../types';
@@ -43,7 +44,7 @@ function mapProject(document: WorkspaceDto['projects'][number]): Project {
     description: document.description || '',
     version: document.version || '',
     status: projectStatusFromApi(document.status),
-    createdAt: document.createdAt?.slice(0, 10) || dayjs().format('YYYY-MM-DD'),
+    createdAt: localDateOnly(document.createdAt) || dayjs().format('YYYY-MM-DD'),
     icon: document.icon,
     logo: document.logoDataUrl,
     teamMembers: document.teamMembers || [],
