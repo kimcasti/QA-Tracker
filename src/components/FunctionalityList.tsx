@@ -57,6 +57,7 @@ import { useModules } from '../modules/settings/hooks/useModules';
 import { useRoles } from '../modules/settings/hooks/useRoles';
 import { useSprints } from '../modules/settings/hooks/useSprints';
 import { syncImportedSprints } from '../modules/settings/services/importedSprints';
+import { syncImportedCatalog } from '../modules/settings/services/importedCatalogs';
 import { useWorkspaceAccess } from '../modules/workspace/hooks/useWorkspaceAccess';
 import { GuideLauncher } from './guides/GuideLauncher';
 import { functionalitiesGuide } from './guides/functionalitiesGuide';
@@ -103,7 +104,16 @@ import {
 import { isSpreadsheetImportFile, parseFunctionalityImportFile } from '../utils/functionalityImportFile';
 import { mapImportedRowsToFunctionalities } from '../utils/functionalityImportMapping';
 import { buildFunctionalityExportData } from '../utils/functionalityExportData';
+import {
+  buildImportCatalogNames,
+  collectImportCatalogIssues,
+  getImportNamesToCreate,
+  resolveImportedCatalogNames,
+  type ImportCatalogDecisions,
+  type ImportCatalogIssues,
+} from '../utils/functionalityImportCatalogs';
 import { FunctionalityImportModal } from '../modules/functionalities/components/FunctionalityImportModal';
+import { FunctionalityImportCatalogModal } from '../modules/functionalities/components/FunctionalityImportCatalogModal';
 import type { FormInstance } from 'antd';
 import type { ColumnsType, FilterValue } from 'antd/es/table/interface';
 
@@ -1311,8 +1321,13 @@ export default function FunctionalityList({
     reorder,
     refetch: refetchFunctionalities,
   } = useFunctionalities(projectId);
-  const { data: modulesData = [], isSuccess: modulesLoaded } = useModules(projectId);
-  const { data: rolesData = [] } = useRoles(projectId);
+  const {
+    data: modulesData = [],
+    isSuccess: modulesLoaded,
+    refetch: refetchModules,
+    save: saveImportedModule,
+  } = useModules(projectId);
+  const { data: rolesData = [], refetch: refetchRoles, save: saveImportedRole } = useRoles(projectId);
   const {
     data: sprintsData = [],
     refetch: refetchSprints,
@@ -1479,6 +1494,13 @@ export default function FunctionalityList({
   const [isImporting, setIsImporting] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importFileError, setImportFileError] = useState<string | null>(null);
+  const [catalogPrompt, setCatalogPrompt] = useState<{
+    open: boolean;
+    issues: ImportCatalogIssues;
+    existingModules: string[];
+    existingRoles: string[];
+    settle: (decisions: ImportCatalogDecisions | null) => void;
+  } | null>(null);
   const [isReordering, setIsReordering] = useState(false);
   const [isReorderModalOpen, setIsReorderModalOpen] = useState(false);
   const [reorderDraft, setReorderDraft] = useState<Functionality[]>([]);
@@ -2057,6 +2079,47 @@ export default function FunctionalityList({
         }
         setIsImportModalOpen(false);
 
+        const listModules = async () => {
+          const result = await refetchModules();
+          if (result.error) throw result.error;
+          if (!result.data) throw new Error(t('planning.fn.import.catalogs.loadFailed'));
+          return result.data;
+        };
+        const listRoles = async () => {
+          const result = await refetchRoles();
+          if (result.error) throw result.error;
+          if (!result.data) throw new Error(t('planning.fn.import.catalogs.loadFailed'));
+          return result.data;
+        };
+        const [projectModules, projectRoles] = await Promise.all([listModules(), listRoles()]);
+        const existingModules = projectModules.filter(item => item.projectId === projectId).map(item => item.name);
+        const existingRoles = projectRoles.filter(item => item.projectId === projectId).map(item => item.name);
+        const catalogIssues = collectImportCatalogIssues(importedData, existingModules, existingRoles);
+        let catalogDecisions: ImportCatalogDecisions = { modules: new Map(), roles: new Map() };
+        if (catalogIssues.modules.unknown.length > 0 || catalogIssues.roles.unknown.length > 0) {
+          message.destroy('functionality-import');
+          const decided = await new Promise<ImportCatalogDecisions | null>(resolve => {
+            setCatalogPrompt({
+              open: true,
+              issues: catalogIssues,
+              existingModules,
+              existingRoles,
+              settle: decisions => {
+                setCatalogPrompt(current => current && { ...current, open: false });
+                resolve(decisions);
+              },
+            });
+          });
+          if (!decided) return;
+          catalogDecisions = decided;
+          message.open({
+            key: 'functionality-import',
+            type: 'loading',
+            content: t('planning.fn.import.importing', { name: file.name }),
+            duration: 0,
+          });
+        }
+
         const valueSubstitutions = collectImportedValueSubstitutions(importedData);
         if (valueSubstitutions.length > 0) {
           // Antes de guardar nada (ni siquiera sprints): el usuario decide.
@@ -2107,6 +2170,16 @@ export default function FunctionalityList({
           },
           save: saveImportedSprint,
         });
+        const moduleSync = await syncImportedCatalog(
+          projectId,
+          getImportNamesToCreate(catalogIssues.modules.unknown, catalogDecisions.modules),
+          { list: listModules, save: saveImportedModule },
+        );
+        const roleSync = await syncImportedCatalog(
+          projectId,
+          getImportNamesToCreate(catalogIssues.roles.unknown, catalogDecisions.roles),
+          { list: listRoles, save: saveImportedRole },
+        );
         const preparedImport = mapImportedRowsToFunctionalities(
           importedData,
           projectId,
@@ -2118,8 +2191,12 @@ export default function FunctionalityList({
             id: item.id,
             module: item.module,
           }));
+        const namedFunctionalities = resolveImportedCatalogNames(preparedImport.functionalities, {
+          modules: buildImportCatalogNames(catalogIssues.modules, catalogDecisions.modules, moduleSync.names),
+          roles: buildImportCatalogNames(catalogIssues.roles, catalogDecisions.roles, roleSync.names),
+        });
         const normalizedFuncs = resolveImportedFunctionalityIds(
-          preparedImport.functionalities.map((item, index) => ({
+          namedFunctionalities.map((item, index) => ({
             ...item,
             sortOrder: allFunctionalities.length + index,
           })),
@@ -2336,6 +2413,18 @@ export default function FunctionalityList({
           modules={modulesData.map(item => item.name)}
           sprints={configuredSprintNames}
           roles={rolesData.map(item => item.name)}
+        />
+      ) : null}
+
+      {catalogPrompt ? (
+        <FunctionalityImportCatalogModal
+          open={catalogPrompt.open}
+          modules={catalogPrompt.issues.modules.unknown}
+          roles={catalogPrompt.issues.roles.unknown}
+          existingModules={catalogPrompt.existingModules}
+          existingRoles={catalogPrompt.existingRoles}
+          onConfirm={catalogPrompt.settle}
+          onCancel={() => catalogPrompt.settle(null)}
         />
       ) : null}
 

@@ -8,6 +8,8 @@ import ts from 'typescript';
 import { syncImportedSprints } from '../src/modules/settings/services/importedSprints';
 import * as importValues from '../src/utils/functionalityImportValues';
 import * as importColumns from '../src/utils/functionalityImportColumns';
+import * as importCatalogs from '../src/utils/functionalityImportCatalogs';
+import { syncImportedCatalog } from '../src/modules/settings/services/importedCatalogs';
 import * as importFile from '../src/utils/functionalityImportFile';
 import { mapImportedRowsToFunctionalities } from '../src/utils/functionalityImportMapping';
 import { calculateRiskLevel } from '../src/modules/functionalities/utils/riskMatrix';
@@ -51,7 +53,18 @@ const rows = [
 const sprint = (name: string): Sprint => ({ id: name, projectId: 'project-synthetic', name,
   startDate: '', endDate: '', status: 'Planeado', objective: '' });
 
-function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
+type CatalogItem = { id: string; projectId: string; name: string; description: string };
+type CatalogPrompt = {
+  issues: importCatalogs.ImportCatalogIssues;
+  settle: (decisions: importCatalogs.ImportCatalogDecisions | null) => void;
+};
+
+function harness(
+  failure?: 'list' | 'create' | 'readback' | 'unverified',
+  options: { decide?: (issues: importCatalogs.ImportCatalogIssues) => importCatalogs.ImportCatalogDecisions | null } = {},
+) {
+  const modules: CatalogItem[] = [{ id: 'm1', projectId: 'project-synthetic', name: 'Catálogo', description: '' }];
+  const roles: CatalogItem[] = [];
   const events: string[] = [];
   const writes: Sprint[] = [];
   const imports: Functionality[][] = [];
@@ -94,6 +107,18 @@ function harness(failure?: 'list' | 'create' | 'readback' | 'unverified') {
     },
     // Deliberately stale hook cache: the handler must use verified fresh names.
     configuredSprintNames: [], allFunctionalities: [],
+    // Module and role catalogs: the sprint rows name none, so nothing is asked or created.
+    refetchModules: async () => ({ data: modules.map(item => ({ ...item })), error: null }),
+    refetchRoles: async () => ({ data: roles.map(item => ({ ...item })), error: null }),
+    saveImportedModule: async (item: CatalogItem) => { events.push('createModule'); modules.push({ ...item, id: item.name }); },
+    saveImportedRole: async (item: CatalogItem) => { events.push('createRole'); roles.push({ ...item, id: item.name }); },
+    setCatalogPrompt: (next: unknown) => {
+      if (typeof next === 'function') return;
+      events.push('askCatalogs');
+      assert.ok(options.decide, 'unexpected catalog prompt');
+      (next as CatalogPrompt).settle(options.decide((next as CatalogPrompt).issues));
+    },
+    ...importCatalogs, syncImportedCatalog,
     ...(hasSyncImport ? { syncImportedSprints } : {}),
     ...importValues, ...importColumns, ...importFile, mapImportedRowsToFunctionalities,
     setImportFileError: (error: string | null) => { windowState.error = error; },
@@ -185,4 +210,31 @@ test('blank rows are discarded before syncing sprints and saving', async () => {
   const h = harness();
   await h.upload([...rows, { 'Issue key': '', Summary: '   ', Sprint: '' }]);
   assert.equal(h.imports[0].length, rows.length);
+});
+
+const catalogRows = [
+  { ID: 'CAT-1', Funcionalidad: 'Cobrar', 'Módulo': 'Pagos', Roles: 'Vendedor', Sprint: 'Sprint NEW' },
+  { ID: 'CAT-2', Funcionalidad: 'Listar', 'Módulo': 'catalogo', Roles: 'vendedor', Sprint: '' },
+];
+
+test('cancelling the module and role prompt writes nothing', async () => {
+  const h = harness(undefined, { decide: () => null });
+  await h.upload(catalogRows);
+  assert.deepEqual(h.events, ['askCatalogs']);
+  assert.equal(h.imports.length, 0);
+  assert.equal(h.writes.length, 0);
+  assert.deepEqual(h.busy, [true, false]);
+});
+
+test('chosen modules and roles are created after sprints and before bulkAdd', async () => {
+  const create = (entries: importCatalogs.ImportCatalogEntry[]) =>
+    new Map(entries.map(entry => [entry.key, { action: 'create' as const }]));
+  const h = harness(undefined, {
+    decide: issues => ({ modules: create(issues.modules.unknown), roles: create(issues.roles.unknown) }),
+  });
+  await h.upload(catalogRows);
+  assert.deepEqual(h.events, ['askCatalogs', 'list', 'create', 'readback', 'createModule', 'createRole', 'bulkAdd']);
+  assert.deepEqual(Array.from(h.imports[0], item => item.module), ['Pagos', 'Catálogo']);
+  assert.deepEqual(Array.from(h.imports[0], item => Array.from(item.roles)), [['Vendedor'], ['Vendedor']]);
+  assert.equal(h.errors.length, 0);
 });
