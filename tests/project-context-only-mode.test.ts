@@ -47,7 +47,7 @@ test('ProjectEditModal en modo contexto guarda por saveContext, oculta el resto 
   assert.match(modal, /\{contextOnly \? null : <>/);
 });
 
-test('AboutView: el contexto lo edita quien tiene canEditProjectContext; el developer no monta el modal; el modal del designer es contextOnly', () => {
+test('AboutView: el contexto lo edita quien tiene canEditProjectContext; el developer no monta el modal; contextOnly solo sin editar el proyecto', () => {
   const about = read('components/AboutView.tsx');
   assert.match(about, /canEdit=\{canEditProjectContext\}/);
   assert.match(about, /isCollaborator && !canEditProjectContext \? null : <ProjectEditModal/);

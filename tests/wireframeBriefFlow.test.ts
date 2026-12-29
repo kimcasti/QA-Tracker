@@ -43,7 +43,7 @@ test('AboutView uses project metadata and persistence identity without manual co
   assert.equal(messages.length, 1);
 });
 
-test('without permission to edit the project (Designer) only the brief and its hash are saved, by documentId', async () => {
+test('without permission to edit the project only the brief and its hash are saved, by documentId', async () => {
   const saved: any[] = [], briefs: any[] = [], checks: unknown[] = [];
   service.Http.defaults.adapter = async (config: any) => ({ config, status: 200, statusText: 'OK', headers: {}, data: { data: 'Brief del diseñador' } });
   const project = { id: 'project-a', documentId: 'doc-a', name: 'Reservas', coreRequirements: ['Crear reserva'] };

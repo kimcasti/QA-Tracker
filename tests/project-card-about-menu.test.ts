@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { localeFiles } from './support/i18nFiles';
 import { buildProjectCardMenuItems } from '../src/modules/projects/utils/projectCardMenu';
+import { getAccessPermissions } from '../src/modules/workspace/utils/accessPermissions';
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -27,6 +28,13 @@ test('el menú de la tarjeta ofrece «Acerca de» entre abrir y editar, también
   assert.deepEqual(keys({ canEditProject: false, canArchiveProject: false }), ['open', 'about']);
   assert.deepEqual(keys({ isArchived: true }), ['open', 'about', 'unarchive']);
   assert.deepEqual(keys({ canViewAbout: false }), ['open', 'edit', 'archive']);
+});
+
+test('el menú del Designer ofrece «Editar» pero no archivar ni restaurar; el del Developer, ninguno', () => {
+  const designer = getAccessPermissions('designer');
+  assert.deepEqual(keys(designer), ['open', 'about', 'edit']);
+  assert.deepEqual(keys({ ...designer, isArchived: true }), ['open', 'about']);
+  assert.deepEqual(keys(getAccessPermissions('developer')), ['open', 'about']);
 });
 
 test('elegir «Acerca de» navega a la vista about sin abrir además el proyecto', () => {

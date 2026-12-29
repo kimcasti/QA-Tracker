@@ -507,6 +507,7 @@ export default function AboutView({ project }: AboutViewProps) {
     canGenerateWireframeBrief,
     canSaveDesignSystem,
     canEditProjectContext,
+    canSeeUpgradeOffers,
     isArchivedProject,
   } = useWorkspaceAccess();
   const { save: saveProject, saveBrief: saveWireframeBrief, saveDesignSystem } = useProjects();
@@ -893,7 +894,7 @@ export default function AboutView({ project }: AboutViewProps) {
       if (canEditProject) {
         await saveProject({ ...project, aiWireframeBrief, aiWireframeBriefContextHash });
       } else {
-        // Sin permiso para editar el proyecto (Designer): se guarda solo el brief y su hash.
+        // Sin permiso para editar el proyecto: se guarda solo el brief y su hash.
         if (!project.documentId) throw new Error(t('project.about.edit.project_not_found'));
         await saveWireframeBrief({ documentId: project.documentId, brief: aiWireframeBrief, hash: aiWireframeBriefContextHash });
       }
@@ -1118,7 +1119,7 @@ export default function AboutView({ project }: AboutViewProps) {
     handleAboutTabChange('contexto');
     handleOpenEdit('designSystem');
   };
-  // Sin permiso para editar el proyecto (Designer): un modal solo con la librería, que se guarda por su ruta.
+  // Sin permiso para editar el proyecto: un modal solo con la librería, que se guarda por su ruta.
   const [isDesignSystemModalOpen, setIsDesignSystemModalOpen] = useState(false);
   const onChangeDesignSystem = canEditProject
     ? handleChangeDesignSystem
@@ -1373,7 +1374,7 @@ export default function AboutView({ project }: AboutViewProps) {
                           </Text>
                         </div>
 
-                        {canEditProject && !canUseAiByPlan ? (
+                        {canSeeUpgradeOffers && !canUseAiByPlan ? (
                           <div className="mb-6">
                             <AiUpgradeBanner
                               onViewPlans={() => setIsUpgradeModalOpen(true)}
@@ -1880,7 +1881,7 @@ export default function AboutView({ project }: AboutViewProps) {
         />
       </Form>
 
-      {/* El modal consulta el directorio de participantes al montarse: Developer no edita nada y el Designer solo el contexto (modo contextOnly, que no consulta nada más). */}
+      {/* El modal consulta el directorio de participantes al montarse: Developer no edita nada y no se monta. */}
       {isCollaborator && !canEditProjectContext ? null : <ProjectEditModal
         project={project}
         open={isEditModalOpen}

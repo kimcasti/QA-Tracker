@@ -37,7 +37,7 @@ export function useWorkspaceAccess() {
     // Developer y Designer se tratan como solo lectura: todo `!isViewer` existente los excluye.
     const isReadOnlyRole = isRoleViewer || permissions.isCollaborator;
     const canMutateWorkspace = Boolean(activeRoleCode) && !isReadOnlyRole;
-    const canCreateProjectsByRole = projectQuota?.allowedByRole ?? canManageCycleConfig;
+    const canCreateProjectsByRole = projectQuota?.allowedByRole ?? permissions.canEditProject;
     const hasReachedProjectLimit = projectQuota?.limitReached ?? false;
     const canCreateProjects = projectQuota?.canCreate ?? canCreateProjectsByRole;
     // Lo que el plan permite, sin mirar el rol: sirve para decidir si se ofrece «mejorar el plan».

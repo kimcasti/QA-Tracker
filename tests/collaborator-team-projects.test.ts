@@ -17,7 +17,7 @@ const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.met
 const DEVELOPER =
   'Consulta el contexto, los wireframes y el canvas de los proyectos de la organización. Puede consultar y programar eventos desde cada proyecto.';
 const DESIGNER =
-  'Consulta el contexto y el canvas de los proyectos de la organización. Puede crear y generar wireframes, además de programar eventos desde cada proyecto.';
+  'Crea y edita proyectos y consulta su canvas. Puede crear y generar wireframes, además de programar eventos desde cada proyecto.';
 
 test('las descripciones de Developer y Designer son exactas', () => {
   assert.equal(getRoleDescription('developer'), DEVELOPER);
@@ -78,7 +78,7 @@ test('los conteos de acceso de «Acerca de» y de la lista de proyectos cuentan 
 
 test('la nota de rol de la lista de proyectos usa el nombre del colaborador y no habla de Viewer', () => {
   const developer = getRoleLimitNote({ isCollaborator: true, isViewer: true, activeRoleCode: 'developer', activeRoleName: 'Developer', canEditProject: false });
-  const designer = getRoleLimitNote({ isCollaborator: true, isViewer: true, activeRoleCode: 'designer', activeRoleName: 'Designer', canEditProject: false });
+  const designer = getRoleLimitNote({ isCollaborator: true, isViewer: true, activeRoleCode: 'designer', activeRoleName: 'Designer', canEditProject: true });
   assert.match(developer?.text ?? '', /^Tu rol Developer /);
   assert.match(designer?.text ?? '', /^Tu rol Designer /);
   assert.match(designer?.text ?? '', /generar y editar wireframes/);
@@ -105,9 +105,9 @@ test('la lista de proyectos oculta lo prohibido y desactiva las consultas de equ
   const projects = read('components/ProjectManagement.tsx');
   assert.match(projects, /enabled: hasActiveOrganization && !isCollaborator/);
   assert.match(projects, /useOrganizationUsage\(hasActiveOrganization && !isCollaborator\)/);
-  // Ocultos (no deshabilitados): crear, editar organización, planes, facturación, límites y equipo.
+  // Ocultos (no deshabilitados): editar organización, planes, facturación, límites y equipo. Crear depende del permiso.
   for (const hidden of [
-    /\{!isCollaborator \? \(\s+<Button\s+type="primary"\s+icon=\{<PlusOutlined \/>\}\s+onClick=\{onOpenCreateModal\}/,
+    /\{showNewProjectButton \? \(\s+<Button\s+type="primary"\s+icon=\{<PlusOutlined \/>\}\s+onClick=\{onOpenCreateModal\}/,
     /\{!isCollaborator \? \(\s+<Button\s+type="text"\s+icon=\{<EditOutlined \/>\}\s+onClick=\{\(\) => setIsEditOrganizationModalOpen\(true\)\}/,
     /\{!isCollaborator \? \(\s+<PlanBillingBanner/,
     /\{!isCollaborator \? \(\s+<PlanCenterSection/,
@@ -131,6 +131,6 @@ test('la nota de rol redacta bien la lista de cada colaborador', () => {
   );
   assert.equal(
     text('designer'),
-    'Tu rol Designer puede abrir todos los proyectos de la organización, consultar su contexto, canvas, cuentas de prueba y acceso, crear eventos y minutas, y generar y editar wireframes, bocetos y el brief. No puede crear ni editar proyectos.',
+    'Tu rol Designer puede abrir todos los proyectos de la organización, crear y editar proyectos, consultar su contexto, canvas, cuentas de prueba y acceso, crear eventos y minutas, y generar y editar wireframes, bocetos y el brief. No puede archivar proyectos.',
   );
 });

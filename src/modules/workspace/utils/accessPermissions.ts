@@ -2,17 +2,19 @@
  * Tabla única de permisos por rol. Espeja las constantes de `api/src/utils/access.ts`:
  *
  *   ADMIN_ROLES       = owner, qa-lead
+ *   PROJECT_WRITE_ROLES = owner, qa-lead, designer (crear y editar proyectos y sus cuentas de prueba)
  *   ENGINEERING_ROLES = owner, qa-lead, qa-engineer
  *   MANAGE_ROLES      = owner, qa-lead, qa-engineer, manager
  *   READ_ROLES        = todos (incluye viewer)
  *   COLLABORATOR_ROLES = developer, designer (acceso acotado a todos los proyectos de la organización:
- *                        contexto, minutas, cuentas de prueba, acceso, wireframes, canvas y calendario;
- *                        el resto responde 403)
+ *                        contexto, minutas, cuentas de prueba, acceso, wireframes, canvas y calendario; el
+ *                        designer además crea y edita proyectos; el resto responde 403)
  *
  * La API es la que decide de verdad; esto solo evita ofrecer acciones que devolverían 403.
  * Sin rol (espacio de trabajo cargando o sin membresía) o con un rol desconocido, todo es false.
  */
 const ADMIN_ROLES = ['owner', 'qa-lead'];
+const PROJECT_WRITE_ROLES = ['owner', 'qa-lead', 'designer'];
 const ENGINEERING_ROLES = ['owner', 'qa-lead', 'qa-engineer'];
 const MANAGE_ROLES = ['owner', 'qa-lead', 'qa-engineer', 'manager'];
 export const COLLABORATOR_ROLES = ['developer', 'designer'];
@@ -24,14 +26,19 @@ export function canReadObservations(roleCodes: ReadonlyArray<string | null | und
 }
 
 export interface AccessPermissions {
-  /** PUT /projects/:documentId (api/src/api/project/routes/project.ts, ADMIN_ROLES). */
+  /**
+   * POST /projects y PUT /projects/:documentId (api/src/api/project/routes/project.ts, PROJECT_WRITE_ROLES).
+   * El designer no puede enviar datos comerciales (la API responde 403) y no los recibe.
+   */
   canEditProject: boolean;
   /** POST /projects/:documentId/archive y /unarchive (project.ts, ADMIN_ROLES). Los proyectos no se borran. */
   canArchiveProject: boolean;
   /** POST/PUT/DELETE /project-proposals (project-proposal.ts, ADMIN_ROLES). */
   canManageProposals: boolean;
-  /** PUT /projects/:documentId/environment-accounts (project-environment-account.ts, ADMIN_ROLES). */
+  /** PUT /projects/:documentId/environment-accounts (project-environment-account.ts, PROJECT_WRITE_ROLES). */
   canManageEnvironmentAccounts: boolean;
+  /** Ofrecer contratar o mejorar el plan (precios y contacto comercial): owner y qa-lead, nunca el designer. */
+  canSeeUpgradeOffers: boolean;
   /**
    * POST .../environment-accounts/:id/reveal (project-environment-account.ts, ENVIRONMENT_ACCOUNT_REVEAL_ROLES):
    * MANAGE_ROLES, developer y designer. Las cuentas son compartidas; el viewer no ve contraseñas.
@@ -66,7 +73,7 @@ export interface AccessPermissions {
    * MANAGE_ROLES y responde 403 ROLE_NOT_ALLOWED al Viewer.
    */
   canUseAiByRole: boolean;
-  /** Rol de colaborador (developer o designer): navegación acotada y solo lectura salvo lo de abajo. */
+  /** Rol de colaborador (developer o designer): navegación acotada y solo lectura salvo lo que se le concede aquí. */
   isCollaborator: boolean;
   /** POST de un wireframe nuevo y de bocetos: MANAGE_ROLES o designer. */
   canGenerateWireframes: boolean;
@@ -76,18 +83,19 @@ export interface AccessPermissions {
   canDeleteWireframes: boolean;
   /**
    * Botón de generar el brief: owner, qa-lead (como antes) o designer. Se guarda con saveProject o,
-   * sin permiso para editar el proyecto, con PUT /projects/:documentId/wireframe-brief.
+   * sin permiso para editar el proyecto, con PUT /projects/:documentId/wireframe-brief (hoy los tres lo tienen).
    */
   canGenerateWireframeBrief: boolean;
   /**
    * Guardar el sistema de diseño del proyecto con PUT /projects/:documentId/design-system
-   * (WIREFRAME_CREATE_ROLES) sin poder editar el proyecto: solo el designer. Quien edita el proyecto
-   * lo guarda con él. El developer solo lo ve.
+   * (WIREFRAME_CREATE_ROLES): solo el designer. La interfaz usa esta ruta únicamente si no puede editar
+   * el proyecto; si puede, lo guarda con él. El developer solo lo ve.
    */
   canSaveDesignSystem: boolean;
   /**
    * Editar el contexto del proyecto (tipo de aplicación, objetivo, sistema de diseño, requisitos y normas):
-   * quien edita el proyecto (con saveProject) o el designer (PUT /projects/:documentId/context, solo esas claves).
+   * owner, qa-lead y designer. Se guarda con saveProject; PUT /projects/:documentId/context (solo esas claves)
+   * queda para quien no edite el proyecto entero.
    */
   canEditProjectContext: boolean;
   /** Crear eventos del calendario del proyecto: MANAGE_ROLES, developer y designer. */
@@ -101,15 +109,17 @@ export interface AccessPermissions {
 export function getAccessPermissions(roleCode?: string | null): AccessPermissions {
   const role = String(roleCode || '');
   const isAdmin = ADMIN_ROLES.includes(role);
+  const canWriteProject = PROJECT_WRITE_ROLES.includes(role);
   const isEngineering = ENGINEERING_ROLES.includes(role);
   const isManage = MANAGE_ROLES.includes(role);
   const isCollaborator = COLLABORATOR_ROLES.includes(role);
 
   return {
-    canEditProject: isAdmin,
+    canEditProject: canWriteProject,
     canArchiveProject: isAdmin,
     canManageProposals: isAdmin,
-    canManageEnvironmentAccounts: isAdmin,
+    canManageEnvironmentAccounts: canWriteProject,
+    canSeeUpgradeOffers: isAdmin,
     canRevealEnvironmentAccounts: isManage || isCollaborator,
     canRunTests: isEngineering,
     canDeleteTestRuns: isAdmin,

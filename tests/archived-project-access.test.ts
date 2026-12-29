@@ -28,6 +28,7 @@ const WRITE_KEYS = [
   'canEditProject',
   'canManageProposals',
   'canManageEnvironmentAccounts',
+  'canSeeUpgradeOffers',
   'canRevealEnvironmentAccounts',
   'canRunTests',
   'canDeleteTestRuns',

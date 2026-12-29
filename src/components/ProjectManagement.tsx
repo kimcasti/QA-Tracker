@@ -241,6 +241,9 @@ export default function ProjectManagement({
     canCreateProjectsByRole &&
     projectLimitReached &&
     projectLimitValue !== null;
+  // Developer y Designer no ven planes ni facturación; el Designer sí crea proyectos.
+  const showNewProjectButton = !isCollaborator || canCreateProjectsByRole;
+  const showEmptyCreateButton = !isViewer || canCreateProjectsByRole;
   const projectUsagePercent =
     projectLimitValue && projectLimitValue > 0
       ? Math.min((effectiveProjectCount / projectLimitValue) * 100, 100)
@@ -545,7 +548,7 @@ export default function ProjectManagement({
                 </div>
 
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-end">
-                  {!isCollaborator ? (
+                  {showNewProjectButton ? (
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
@@ -610,6 +613,20 @@ export default function ProjectManagement({
 
             {!canCreateProjectsByRole && !isCollaborator ? (
               <Text className="block text-sm text-qa-secondary">{projectCreationRoleMessage()}</Text>
+            ) : null}
+
+            {isCollaborator &&
+            canCreateProjectsByRole &&
+            projectLimitReached &&
+            projectLimitValue !== null ? (
+              <LimitGuardNotice
+                blocked
+                title={t('admin.projects.limitReachedTitle')}
+                description={t('admin.projects.limitReachedInfo', {
+                  current: effectiveProjectCount,
+                  limit: projectLimitValue,
+                })}
+              />
             ) : null}
 
             {!isCollaborator &&
@@ -894,14 +911,14 @@ export default function ProjectManagement({
                       {t('admin.projects.emptyTitle')}
                     </div>
                     <div className="text-qa-secondary">
-                      {isViewer
+                      {!showEmptyCreateButton
                         ? t('admin.projects.emptyViewer')
                         : t('admin.projects.emptyOwner')}
                     </div>
                   </div>
                 }
               >
-              {!isViewer ? (
+              {showEmptyCreateButton ? (
                 <Button
                   type="primary"
                   icon={<PlusOutlined />}
@@ -918,7 +935,7 @@ export default function ProjectManagement({
                 pose="explorando"
                 description={t('admin.projects.emptyFilters')}
               >
-              {!isViewer ? (
+              {showEmptyCreateButton ? (
                 <Button
                   type="primary"
                   icon={<PlusOutlined />}

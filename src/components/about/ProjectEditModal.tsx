@@ -195,7 +195,7 @@ export default function ProjectEditModal({
 }: ProjectEditModalProps) {
   const { t } = useTranslation();
   const { canEditProject, canEditProjectContext } = useWorkspaceAccess();
-  // Guardar el proyecto y las cuentas de entorno son rutas de Owner y QA Lead; el resto solo consulta.
+  // Guardar el proyecto y las cuentas de entorno son rutas de Owner, QA Lead y Designer; el resto solo consulta.
   // En modo contexto basta con poder editar el contexto.
   const isViewer = contextOnly ? !canEditProjectContext : !canEditProject;
   const { save: saveProject, saveContext, isSaving, isSavingContext } = useProjects();

@@ -93,6 +93,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
     activeMembership,
     canCreateProjectsByRole,
     canAccessSettings,
+    isCollaborator,
     projectQuota,
   } = useWorkspaceAccess();
   const {
@@ -130,10 +131,12 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
     });
   const quotaAllowsProjectCreation = projectQuota?.canCreate ?? canCreateProjectsByRole;
   const canCreateProjectsInUi = canCreateProjectsByRole && quotaAllowsProjectCreation && !limitReached;
-  const showUpgradeBox =
+  const isPlanLimitBlocked =
     canCreateProjectsByRole &&
     limitReached &&
     projectLimit !== null;
+  // Contratar o mejorar el plan es cosa de Owner y QA Lead: el Designer solo ve el aviso del límite.
+  const showUpgradeBox = isPlanLimitBlocked && !isCollaborator;
   const wasDowngradedToStarter = Boolean(projectQuota?.billing?.downgradedToStarter);
   const projectUpgradeUrl = buildProjectUpgradeWhatsAppUrl({
     organizationName: activeOrganizationName,
@@ -145,9 +148,13 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
     effectiveProjectCount,
     projectLimit ?? effectiveProjectCount,
   );
+  const limitInfoMessage = () =>
+    t('admin.projects.limitReachedInfo', { current: upgradeCurrentCount, limit: projectLimit });
   const creationBlockedMessage = !canCreateProjectsByRole
     ? projectCreationRoleMessage()
-    : showUpgradeBox
+    : isPlanLimitBlocked && isCollaborator
+      ? limitInfoMessage()
+      : showUpgradeBox
       ? wasDowngradedToStarter
         ? t('admin.createProject.downgradedMessage')
         : getProjectLimitReachedMessage({
@@ -271,12 +278,14 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
         void queryClient.invalidateQueries({ queryKey: ['projects'] });
 
         message.warning(
-          getProjectLimitReachedMessage({
-            organizationName: activeOrganizationName,
-            currentCount: upgradeCurrentCount,
-            limit: projectLimit,
-            upgradePriceMonthlyUsd,
-          }),
+          isCollaborator
+            ? limitInfoMessage()
+            : getProjectLimitReachedMessage({
+                organizationName: activeOrganizationName,
+                currentCount: upgradeCurrentCount,
+                limit: projectLimit,
+                upgradePriceMonthlyUsd,
+              }),
         );
         return;
       }
@@ -355,7 +364,7 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
       {!canCreateProjectsInUi ? (
         <div className="mt-6 space-y-4">
           <Alert
-            type={showUpgradeBox ? 'warning' : 'info'}
+            type={isPlanLimitBlocked ? 'warning' : 'info'}
             showIcon
             className="rounded-2xl"
             title={
@@ -363,7 +372,9 @@ export default function CreateProjectModal({ open, onCancel, onOpenCreatedProjec
                 ? wasDowngradedToStarter
                   ? t('admin.createProject.downgradedTitle')
                   : t('admin.createProject.limitTitle')
-                : t('admin.createProject.noPermissionTitle')
+                : isPlanLimitBlocked
+                  ? t('admin.createProject.limitTitle')
+                  : t('admin.createProject.noPermissionTitle')
             }
             description={creationBlockedMessage || undefined}
           />

@@ -45,7 +45,7 @@ test('AboutView muestra a colaboradores el botón y el panel de minutas, las cue
   assert.doesNotMatch(about, /isCollaborator \? null : <MeetingNotesDrawer/);
   assert.match(about, /<MeetingNotesDrawer/);
   assert.match(about, /\{isCollaborator \? null : <UpgradeModal/);
-  // El developer no monta el modal; el designer lo monta solo en modo contexto (canEditProjectContext).
+  // El developer no monta el modal; el designer lo monta completo (también edita el proyecto).
   assert.match(about, /\{isCollaborator && !canEditProjectContext \? null : <ProjectEditModal/);
   assert.equal(getAccessPermissions('developer').canEditProjectContext, false);
   assert.match(about, /\.\.\.\(showAccountsTab\s+\? \[/);
@@ -100,11 +100,13 @@ test('AboutView no ofrece generar análisis ni borrar análisis y brief a colabo
   // El brief tiene su propio permiso (rol, plan y no archivado), distinto del de editar el proyecto.
   assert.match(about, /iaOpen\.insights && wireframeAccess\.canGenerateBrief/);
   const permissions = getAccessPermissions('designer');
-  assert.equal(permissions.canEditProject, false);
+  // Edita el proyecto, pero sin rol de IA no genera ni borra el análisis.
+  assert.equal(permissions.canEditProject, true);
   assert.equal(permissions.canUseAiByRole, false);
   // Solo un texto informativo para Designer si el plan no incluye IA; sin banner de ampliar plan.
   assert.match(about, /isDesigner && !canUseAiByPlan/);
-  assert.match(about, /canEditProject && !canUseAiByPlan/);
+  assert.match(about, /canSeeUpgradeOffers && !canUseAiByPlan/);
+  assert.equal(permissions.canSeeUpgradeOffers, false);
 });
 
 test('AboutView pasa a wireframes y bocetos el permiso de rol, plan y proyecto', () => {
@@ -118,9 +120,9 @@ test('AboutView pasa a wireframes y bocetos el permiso de rol, plan y proyecto',
   assert.doesNotMatch(about, /canGenerate=\{canUseAi\}/);
 });
 
-test('AboutView: el designer cambia la librería por la ruta estrecha y quien edita el proyecto, por su camino', () => {
+test('AboutView: quien edita el proyecto (también el designer) cambia la librería en el contexto; si no, por la ruta estrecha', () => {
   const about = read('components/AboutView.tsx');
-  // Quien edita el proyecto sigue con «Cambiar en Contexto»; el designer abre un modal que usa saveDesignSystem.
+  // Quien edita el proyecto usa «Cambiar en Contexto»; sin ese permiso, un modal que usa saveDesignSystem.
   assert.match(about, /const onChangeDesignSystem = canEditProject\s+\? handleChangeDesignSystem\s+: canSaveDesignSystem && project\.documentId/);
   assert.equal(about.match(/onChangeDesignSystem=\{onChangeDesignSystem\}/g)?.length, 2);
   assert.match(about, /saveDesignSystem\(\{ documentId: project\.documentId as string, designSystem \}\)/);
@@ -180,7 +182,7 @@ test('Developer no hace nada; Designer genera, revisa, elimina y crea el brief; 
   assert.deepEqual(getWireframeAccess({ ...archivedAccess, canUseAiByPlan: true, isArchivedProject: true }), none);
   assert.equal(archivedAccess.canDeleteWireframes, false);
   assert.equal(archivedAccess.canGenerateWireframeBrief, false);
-  // Designer sigue sin poder editar el proyecto ni gestionar las salidas de IA (borrar análisis o brief).
+  // Designer no gestiona las salidas de IA (borrar análisis o brief): le falta el rol de IA.
   const designer = getAccessPermissions('designer');
   assert.equal(designer.canEditProject && designer.canUseAiByRole, false);
 });
@@ -221,7 +223,7 @@ test('AboutView cambia la frase del brief: consulta para Developer, consulta y g
   assert.match(es['project.about.view.insights_hint'], /^Genera el brief desde el objetivo/);
 });
 
-test('el brief del Designer se guarda con el endpoint propio; quien edita el proyecto sigue con saveProject', () => {
+test('el brief lo guarda con saveProject quien edita el proyecto; sin ese permiso, con su endpoint propio', () => {
   const about = read('components/AboutView.tsx');
   assert.match(about, /if \(canEditProject\) \{\s+await saveProject\(\{ \.\.\.project, aiWireframeBrief, aiWireframeBriefContextHash \}\);\s+\} else \{[\s\S]*?await saveWireframeBrief\(\{ documentId: project\.documentId/);
   // El brief no pasa por canUseAi (que el Designer no tiene): valida con su propio permiso.

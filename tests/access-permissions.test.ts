@@ -8,6 +8,7 @@ import { getAccessPermissions, type AccessPermissions } from '../src/modules/wor
 type LegacyPermissions = Omit<
   AccessPermissions,
   | 'isCollaborator'
+  | 'canSeeUpgradeOffers'
   | 'canGenerateWireframes'
   | 'canUpdateWireframes'
   | 'canDeleteWireframes'
@@ -22,6 +23,7 @@ type LegacyPermissions = Omit<
 type CollaboratorPermissions = Pick<
   AccessPermissions,
   | 'isCollaborator'
+  | 'canSeeUpgradeOffers'
   | 'canGenerateWireframes'
   | 'canUpdateWireframes'
   | 'canDeleteWireframes'
@@ -51,6 +53,7 @@ const LEGACY_ALL_FALSE: LegacyPermissions = {
 };
 const NEW_ALL_FALSE: CollaboratorPermissions = {
   isCollaborator: false,
+  canSeeUpgradeOffers: false,
   canGenerateWireframes: false,
   canUpdateWireframes: false,
   canDeleteWireframes: false,
@@ -71,6 +74,7 @@ const admin = {
   canManageEnvironmentAccounts: true,
   canDeleteTestRuns: true,
   canDeleteObservations: true,
+  canSeeUpgradeOffers: true,
 };
 const engineering = { canRunTests: true, canManageAutomation: true };
 const manage = { canRevealEnvironmentAccounts: true, canEditMeetingNotes: true, canExport: true, canUseAiByRole: true };
@@ -95,11 +99,13 @@ const expected: Array<[string, AccessPermissions]> = [
   ['viewer', { ...ALL_FALSE }],
   // Developer: consulta, programa eventos, crea minutas y revela las cuentas de prueba compartidas.
   ['developer', { ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true }],
-  // Designer: lo mismo, y además genera, revisa y elimina wireframes y bocetos, y crea el brief.
+  // Designer: lo mismo, y además crea y edita proyectos y sus cuentas de prueba, genera, revisa y elimina
+  // wireframes y bocetos, y crea el brief.
   ['designer', {
     ...ALL_FALSE, isCollaborator: true, canCreateEvents: true, canCreateMeetingNotes: true, canRevealEnvironmentAccounts: true,
     canGenerateWireframes: true, canUpdateWireframes: true, canDeleteWireframes: true, canGenerateWireframeBrief: true,
     canSaveDesignSystem: true, canEditProjectContext: true,
+    canEditProject: true, canManageEnvironmentAccounts: true,
   }],
 ];
 
@@ -141,11 +147,15 @@ for (const [role, literal] of legacyLiteral) {
   });
 }
 
-test('Developer y Designer tienen false en todos los permisos anteriores salvo revelar cuentas de prueba (compartidas)', () => {
+test('Developer solo gana revelar cuentas de prueba; Designer además escribe proyectos y sus cuentas', () => {
+  const granted: Record<string, string[]> = {
+    developer: ['canRevealEnvironmentAccounts'],
+    designer: ['canRevealEnvironmentAccounts', 'canEditProject', 'canManageEnvironmentAccounts'],
+  };
   for (const role of ['developer', 'designer']) {
     const permissions = getAccessPermissions(role) as unknown as Record<string, boolean>;
     for (const key of Object.keys(LEGACY_ALL_FALSE)) {
-      assert.equal(permissions[key], key === 'canRevealEnvironmentAccounts', `${role}.${key}`);
+      assert.equal(permissions[key], granted[role].includes(key), `${role}.${key}`);
     }
     // Minutas: crean pero no editan.
     assert.equal(permissions.canCreateMeetingNotes, true, `${role} crea minutas`);
@@ -199,13 +209,16 @@ test('Developer crea eventos pero no genera ni revisa wireframes ni edita evento
   assert.equal(developer.canSaveDesignSystem, false);
 });
 
-test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edita eventos ni el proyecto', () => {
+test('Designer crea y edita proyectos y genera wireframes, pero no archiva, no edita eventos ni ve ofertas de plan', () => {
   const designer = getAccessPermissions('designer');
   assert.equal(designer.canGenerateWireframes, true);
   assert.equal(designer.canUpdateWireframes, true);
   assert.equal(designer.canDeleteWireframes, true);
   assert.equal(designer.canGenerateWireframeBrief, true);
-  assert.equal(designer.canEditProject, false);
+  assert.equal(designer.canEditProject, true);
+  assert.equal(designer.canArchiveProject, false);
+  assert.equal(designer.canSeeUpgradeOffers, false);
+  assert.equal(designer.canManageProposals, false);
   assert.equal(designer.canUseAiByRole, false);
   assert.equal(designer.canCreateEvents, true);
   assert.equal(designer.canEditEvents, false);
@@ -217,8 +230,9 @@ test('Designer genera, revisa y elimina wireframes y crea el brief, pero no edit
 test('solo owner, qa-lead y designer editan el contexto del proyecto', () => {
   for (const role of ['owner', 'qa-lead', 'designer']) assert.equal(getAccessPermissions(role).canEditProjectContext, true, role);
   for (const role of ['qa-engineer', 'manager', 'developer', 'viewer', '']) assert.equal(getAccessPermissions(role).canEditProjectContext, false, role);
-  // El designer sigue sin editar el proyecto entero.
-  assert.equal(getAccessPermissions('designer').canEditProject, false);
+  // Editar el proyecto entero: los mismos tres roles.
+  for (const role of ['owner', 'qa-lead', 'designer']) assert.equal(getAccessPermissions(role).canEditProject, true, role);
+  for (const role of ['qa-engineer', 'manager', 'developer', 'viewer', '']) assert.equal(getAccessPermissions(role).canEditProject, false, role);
 });
 
 test('useWorkspaceAccess expone la tabla y conserva lo anterior', () => {
