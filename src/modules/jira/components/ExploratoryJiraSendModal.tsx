@@ -28,9 +28,11 @@ const megabytes = (bytes: number) => `${formatNumber(bytes / (1024 * 1024), { mi
  * Publishes a comment (and optionally the exploration PDF) on an existing Jira ticket.
  * Mount it only while open: closing and reopening starts from zero.
  */
-export function ExploratoryJiraSendModal({ run, projectKey, functionalities, testCases, canExport, hasDrafts, onClose }: {
+export function ExploratoryJiraSendModal({ run, projectKey, functionalities, testCases, canExport, hasDrafts, initialTicket, onClose }: {
   run: TestRun; projectKey: string; functionalities: Functionality[]; testCases: TestCase[];
   canExport: boolean; hasDrafts: boolean; onClose: () => void;
+  /** Ticket ya elegido: rellena el campo y se busca solo una vez. Enviar sigue requiriendo el clic. */
+  initialTicket?: string;
 }) {
   const { t } = useTranslation();
   const status = useJiraStatus(projectKey);
@@ -42,7 +44,7 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
   const [loadTick, setLoadTick] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [ticketInput, setTicketInput] = useState('');
+  const [ticketInput, setTicketInput] = useState(initialTicket ?? '');
   const [inputError, setInputError] = useState('');
   const [searching, setSearching] = useState(false);
   const [lookupError, setLookupError] = useState('');
@@ -57,7 +59,8 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
 
   const lookupToken = useRef(0);
   const inFlight = useRef(false);
-  const touchedTicket = useRef(false);
+  const touchedTicket = useRef(Boolean(initialTicket));
+  const pendingAutoSearch = useRef(Boolean(initialTicket));
   const pdfRef = useRef<PreparedPdf | null>(null);
   const intentRef = useRef<SendIntent | null>(null);
   const lastRequest = useRef<SendRequest | null>(null);
@@ -119,6 +122,13 @@ export function ExploratoryJiraSendModal({ run, projectKey, functionalities, tes
       if (token === lookupToken.current) setSearching(false);
     }
   };
+
+  // Same path as the «Buscar ticket» button, as soon as the connection allows it.
+  useEffect(() => {
+    if (!pendingAutoSearch.current || !destination || accountIssue) return;
+    pendingAutoSearch.current = false;
+    void search();
+  }, [destination, accountIssue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const togglePdf = (checked: boolean) => {
     setWithPdf(checked); setPdfProblem(null);

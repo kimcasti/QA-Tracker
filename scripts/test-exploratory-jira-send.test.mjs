@@ -66,7 +66,7 @@ const css = compiler.build(scanner.scan()) + '\n' + bundle.outputFiles.filter(f 
 const js = bundle.outputFiles.find(f => f.path.endsWith('.js')).text;
 
 // ---- Simulated server -------------------------------------------------------------------------
-let jiraStatus, quotaError, issueDelays, issueOverrides, previousSends, commentScript, posts, issueGets, exportAuth, exportConsume;
+let savedNotebook, jiraStatus, quotaError, issueDelays, issueOverrides, previousSends, commentScript, posts, issueGets, exportAuth, exportConsume;
 const defaultStatus = () => ({ configured: true, sendingEnabled: true, site: SITE, destination: { site: SITE, projectId: '10000', projectKey: 'LPAS', projectName: 'Plataforma', issueTypeId: '1', issueTypeName: 'Bug' } });
 const reset = () => {
   jiraStatus = defaultStatus(); quotaError = false; issueDelays = {}; issueOverrides = {}; previousSends = []; commentScript = []; posts = []; issueGets = []; exportAuth = 0; exportConsume = 0;
@@ -112,6 +112,12 @@ try {
         exportAuth += 1; return reply(200, { data: { allowed: true, plan: 'enterprise', feature: 'exports' } });
       }
       if (url.pathname === '/api/plan-access/export/consume' && method === 'POST') { exportConsume += 1; return reply(200, { data: { usedThisMonth: exportConsume, resetAt: null } }); }
+      if (url.pathname === '/api/test-runs/run-active/exploration' && method === 'PUT') {
+        const { notebook, expectedRevision } = request.postDataJSON().data;
+        savedNotebook = { ...notebook, revision: expectedRevision + 1 };
+        return reply(200, { data: savedNotebook });
+      }
+      if (url.pathname === '/api/test-runs/run-active' && method === 'GET') return reply(200, { data: { documentId: 'run-active', exploratoryNotebook: savedNotebook } });
       if (url.pathname === '/api/pricing' && method === 'GET') return reply(200, { data: { growth: { priceMonthlyUsd: 6, exchangeRate: 4150, exchangeRateDate: '2026-12-01' } } });
       if (url.pathname === '/api/jira-integration/FILTERS' && method === 'GET') return reply(200, { data: jiraStatus });
       const issue = /^\/api\/jira-integration\/FILTERS\/issues\/([A-Z0-9-]+)$/.exec(url.pathname);
@@ -473,6 +479,33 @@ try {
   await ticketField.focus(); await page.keyboard.press('Tab');
   await expect(searchButton).toBeFocused();
   checks.push('320 and 375 px: no horizontal scroll, controls at least 44 px tall; live regions present; keyboard order ticket field → search');
+
+  // 16. Offer after saving a reference: ticket prefilled and searched once, never sent ------------------------
+  await fresh();
+  await page.locator('tr[data-row-key="run-active"]').getByRole('button', { name: /Continuar|Iniciar|Ver/ }).first().click();
+  await page.getByLabel('Tipo de nota', { exact: true }).selectOption('Bug');
+  await page.getByLabel('Título opcional', { exact: true }).fill('Bug ya reportado');
+  await page.getByRole('button', { name: 'Vincular referencia existente', exact: true }).click();
+  await ticketField.fill('LPAS-55');
+  await page.getByRole('button', { name: 'Guardar nota', exact: true }).click();
+  await page.getByRole('button', { name: 'Preparar envío a LPAS-55', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(ticketField).toHaveValue('LPAS-55');
+  await expect(dialog.getByRole('region', { name: 'Ticket encontrado' })).toContainText('LPAS-55');
+  await expect(sendButton('LPAS-55')).toBeEnabled();
+  await page.waitForTimeout(500);
+  assert.deepEqual(issueGets, [{ key: 'LPAS-55', testRunId: 'run-active' }], 'Exactly one automatic search');
+  assert.equal(posts.length, 0, 'Nothing is sent without the click');
+  await find('LPAS-56');
+  assert.deepEqual(issueGets.map(item => item.key), ['LPAS-55', 'LPAS-56']);
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Enviar a Jira', exact: true }).click();
+  await expect(ticketField).toHaveValue('LPAS-');
+  await expect(dialog.getByRole('region', { name: 'Ticket encontrado' })).toHaveCount(0);
+  assert.equal(issueGets.length, 2, 'Opening from the header does not search');
+  assert.equal(posts.length, 0);
+  checks.push('Offer after saving a reference: modal opens with the ticket, one automatic search, no send; reopening starts without ticket');
 
   assert.deepEqual(outbound, []);
   assert.deepEqual(errors, []);

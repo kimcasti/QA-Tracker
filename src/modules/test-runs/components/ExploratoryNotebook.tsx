@@ -5,6 +5,7 @@ import { ThunderboltOutlined } from '@ant-design/icons';
 import { currentLanguage, localeFor } from '../../../i18n/format';
 import { MessageSquare, Bug, Check, Lightbulb, CircleHelp, Plus } from 'lucide-react';
 import { JiraIssueButton } from '../../jira/components/JiraIssueButton';
+import { useJiraStatus } from '../../jira/hooks/useJira';
 import EvidenceRichEditor from '../../../components/EvidenceRichEditor';
 import { hasMeaningfulEvidenceContent, stripHtmlToText } from '../../../utils/evidenceRichText';
 import type { Functionality, TestRun } from '../../../types';
@@ -19,6 +20,8 @@ export interface ExploratoryNotebookProps {
   onSave: (data: ExploratoryNotebookData) => Promise<ExploratoryNotebookData>;
   onReload: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Sin esta propiedad (rol sin permiso de envío) no se ofrece enviar el comentario tras guardar una referencia. */
+  onSendToJira?: (issueKey: string) => void;
   /** Sin esta propiedad (rol sin IA o solo lectura) no se ofrece generar conclusiones. */
   ai?: {
     /** Lo que permite el plan: `false` deja el botón deshabilitado con su explicación. */
@@ -36,7 +39,15 @@ export function ExploratoryNotebook(props: ExploratoryNotebookProps) {
 }
 export default ExploratoryNotebook;
 
-function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChange, ai }: ExploratoryNotebookProps) {
+/** Guardar una referencia no escribe en Jira: aquí solo se ofrece abrir el envío. Se monta únicamente con un ofrecimiento pendiente. */
+function JiraSendOffer({ projectKey, issueKey, onAccept, onDismiss }: { projectKey?: string; issueKey: string; onAccept: () => void; onDismiss: () => void }) {
+  const { t } = useTranslation();
+  const status = useJiraStatus(projectKey);
+  if (status.isError || !status.data?.destination) return null;
+  return <div className="en-jira"><p className="en-muted">{t('execution.notebook.sendOfferText', { key: issueKey })}</p><div className="en-actions"><button className="en-primary" onClick={onAccept}>{t('execution.notebook.sendOfferAccept', { key: issueKey })}</button><button className="en-quiet" onClick={onDismiss}>{t('execution.notebook.sendOfferDismiss')}</button></div></div>;
+}
+
+function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChange, onSendToJira, ai }: ExploratoryNotebookProps) {
   const { t } = useTranslation();
   const [data, setData] = useState<ExploratoryNotebookData>(() => run.exploratoryNotebook || emptyNotebook());
   const [lastFunctionality, setLastFunctionality] = useState(functionalities[0]?.id || '');
@@ -61,6 +72,8 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
   const [referenceEditing, setReferenceEditing] = useState<string | null>(null);
   const [jiraNoteId, setJiraNoteId] = useState<string | null>(null);
   const [titleFocusRequest, setTitleFocusRequest] = useState(0);
+  // Clave de la referencia recién guardada para la que se ofrece «Enviar a Jira».
+  const [sendOffer, setSendOffer] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
   const conclusions = conclusionDraft ?? data.conclusionsHtml;
   const conclusionDirty = conclusionDraft !== null && conclusionDraft !== data.conclusionsHtml;
@@ -151,6 +164,8 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
     const isNew = selected === 'new';
     const result = await persist(saveNote(data, note, new Date().toISOString()));
     if (!result) return;
+    const reference = note.type === 'Bug' ? note.jiraIssueKey || '' : '';
+    setSendOffer(onSendToJira && reference !== saved?.jiraIssueKey ? reference : '');
     if (isNew) {
       setLastFunctionality(note.functionalityId);
       setReferenceEditing(null);
@@ -247,6 +262,7 @@ function Notebook({ run, functionalities, canEdit, onSave, onReload, onDirtyChan
         </div>
         {note.type === 'Bug' && <section className="en-jira" aria-label={t('execution.notebook.jiraAria')}><span className="en-tag">{t('execution.notebook.pendingReview')}</span><p className="en-muted">{t('execution.notebook.jiraNoBug')}</p>{note.jiraIssueKey && <p>{safeReferenceUrl(note.jiraIssueUrl) ? <a className="en-reference" href={safeReferenceUrl(note.jiraIssueUrl)} target="_blank" rel="noopener noreferrer">{note.jiraIssueKey}</a> : <span>{note.jiraIssueKey}</span>} <small className="en-muted">{dirty ? t('execution.notebook.refDraft') : t('execution.notebook.refSaved')}</small></p>}{canEdit && <button className="en-quiet" disabled={!editable} onClick={() => setReferenceEditing(referenceEditing === selected ? null : selected)}>{note.jiraIssueKey ? t('execution.notebook.editReference') : t('execution.notebook.linkReference')}</button>}{referenceEditing === selected && <><p className="en-muted">{t('execution.notebook.referenceHint')}</p><div className="en-link-fields"><label>{t('execution.notebook.ticketKey')}<input aria-label={t('execution.notebook.ticketKey')} placeholder="QA-123" disabled={!editable} value={note.jiraIssueKey || ''} onChange={event => update({ jiraIssueKey: event.target.value })} /></label><label>{t('execution.notebook.ticketUrlOptional')}<input aria-label={t('execution.notebook.ticketUrlOptional')} placeholder="https://…" disabled={!editable} value={note.jiraIssueUrl || ''} onChange={event => update({ jiraIssueUrl: event.target.value })} /></label></div></>}</section>}
         {note.type === 'Bug' && saved && !note.jiraIssueKey && canEdit && <div className="en-jira"><button className="en-quiet" disabled={!editable || dirty} onClick={() => setJiraNoteId(note.id)}>{t('execution.notebook.reportInJira')}</button>{dirty && <p className="en-muted">{t('execution.notebook.saveBeforeReport')}</p>}{jiraNoteId === note.id && <JiraIssueButton key={note.id} projectKey={run.projectId} disabled={!editable || dirty} prepare={async () => { if (!editable || dirty || pendingRef.current || blockedRef.current) throw new Error(t('execution.notebook.saveChangesFirst')); return prepareExploratoryIssue(run.id, note); }} onCreated={() => { setJiraNoteId(null); setBlocked(true); blockedRef.current = true; void reload(); }} />}</div>}
+        <div role="status">{sendOffer && onSendToJira && <JiraSendOffer projectKey={run.projectId} issueKey={sendOffer} onAccept={() => { setSendOffer(''); onSendToJira(sendOffer); }} onDismiss={() => setSendOffer('')} />}</div>
         <footer className="en-editor-footer"><span className="en-muted">{pending ? t('execution.notebook.saving') : t('execution.notebook.saveToKeep')}</span><button className="en-primary" disabled={!editable || !dirty || !note.functionalityId || !(note.title.trim() || hasMeaningfulEvidenceContent(note.contentHtml))} onClick={() => void saveCurrentNote()}>{selected === 'new' ? t('execution.notebook.saveNote') : t('execution.notebook.saveChanges')}</button></footer>
       </section>}
     </div>

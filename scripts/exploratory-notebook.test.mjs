@@ -15,19 +15,19 @@ import ExploratoryNotebook from './src/modules/test-runs/components/ExploratoryN
 import { parseExploratoryNotebook } from './src/modules/test-runs/services/testRunsService';
 const root = createRoot(document.getElementById('root'));
 const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-window.writes = []; window.aiCalls = []; window.dirty = false; window.failure = ''; window.reloadFails = false;
+window.writes = []; window.aiCalls = []; window.sendToJira = []; window.noDestination = false; window.dirty = false; window.failure = ''; window.reloadFails = false;
 window.mount = (overrides = {}) => {
  const run = { id: 'run-synthetic', projectId: 'project-synthetic', title: 'Exploración sintética', results: [{ testCaseId:'legacy' }], ...overrides };
  window.server = overrides.exploratoryNotebook;
  function Harness() {
  const [current, setCurrent] = useState(run);
- return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={overrides.functionalities || [{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} ai={overrides.ai ? { available: overrides.ai !== 'locked', generate: language => { window.aiCalls.push(language); return new Promise((resolve, reject) => { window.aiResolve = resolve; window.aiReject = (status, message, code) => reject(Object.assign(new Error(message), { status, code })); }); } } : undefined} onDirtyChange={value => window.dirty=value}
+ return <QueryClientProvider client={query}><ExploratoryNotebook run={current} functionalities={overrides.functionalities || [{ id:'F-1',documentId:'doc-1', module:'Registro',name:'Alta' },{ id:'F-2',documentId:'doc-2',module:'Consulta',name:'Buscar' }]} canEdit={overrides.canEdit !== false} ai={overrides.ai ? { available: overrides.ai !== 'locked', generate: language => { window.aiCalls.push(language); return new Promise((resolve, reject) => { window.aiResolve = resolve; window.aiReject = (status, message, code) => reject(Object.assign(new Error(message), { status, code })); }); } } : undefined} onDirtyChange={value => window.dirty=value} onSendToJira={overrides.sendToJira ? key => window.sendToJira.push(key) : undefined}
  onSave={async data => { data=parseExploratoryNotebook(data); window.writes.push(data); await new Promise(resolve=>setTimeout(resolve,50)); if(window.failure) { const e = new Error(window.failure); if(window.failure==='uncertain') e.uncertain=true; throw e; } window.server={...data,revision:data.revision+1}; return window.server; }}
  onReload={async()=>{ if(window.reloadFails) throw new Error('Sin conexión'); setCurrent({...run, exploratoryNotebook:window.server}); }} /></QueryClientProvider>;
  }
  root.render(<Harness key={Math.random()} />);
 }; window.mount();`, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, outdir: scratch, write: false, platform: 'browser', format: 'iife', jsx: 'automatic', logLevel: 'silent', define: { 'import.meta.env': '{}' }, plugins: [i18nLocalesPlugin(), { name:'offline-jira-boundary', setup(build) { build.onLoad({filter:/modules[\\/]jira[\\/]hooks[\\/]useJira\.ts$/},()=>({contents:`
-export function useJiraStatus(){return {data:{configured:true,site:'https://jira.example.test/',sendingEnabled:true,destination:{site:'https://jira.example.test',projectKey:'QA',projectName:'Synthetic',issueTypeName:'Bug'}},refetch:async()=>{}};}
+export function useJiraStatus(){return {data:{configured:true,site:'https://jira.example.test/',sendingEnabled:true,destination:window.noDestination?undefined:{site:'https://jira.example.test',projectKey:'QA',projectName:'Synthetic',issueTypeName:'Bug'}},refetch:async()=>{}};}
 export function useJiraCreate(){return {reset:()=>{},isPending:false,mutateAsync:async draft=>{window.jiraDraft=draft;window.server={...window.server,revision:window.server.revision+1,notes:window.server.notes.map(note=>note.id===draft.exploratoryNoteId?{...note,jiraIssueKey:'QA-789',jiraIssueUrl:'https://jira.example.test/browse/QA-789'}:note)};return {key:'QA-789',url:'https://jira.example.test/browse/QA-789'};}};}
 `,loader:'ts'})); } }] });
 const js = bundle.outputFiles.find(file => file.path.endsWith('.js')) || bundle.outputFiles[0];
@@ -507,9 +507,65 @@ try {
  await expect(aiButton).toBeEnabled();
  await expect(conclusions).toHaveText('Texto previo');
  await expect(page.getByRole('dialog')).toHaveCount(0);
+ // Guardar una referencia no publica nada: se ofrece abrir «Enviar a Jira» con ese ticket.
+ const offer = page.getByRole('status').filter({hasText:'Guardarla no publica nada en Jira'});
+ const titleField = page.getByLabel('Título opcional',{exact:true});
+ const saveButton = page.getByRole('button',{name:/^Guardar (nota|cambios)$/});
+ const saveAndWait = async () => { const before = await page.evaluate(()=>window.writes.length); await saveButton.click(); await expect.poll(()=>page.evaluate(()=>window.writes.length)).toBe(before+1); await expect.poll(()=>page.evaluate(()=>window.dirty)).toBe(false); };
+ const newBug = async (title, key) => {
+  await page.getByLabel('Tipo de nota',{exact:true}).selectOption('Bug');
+  await titleField.fill(title);
+  if (key) { await page.getByRole('button',{name:'Vincular referencia existente',exact:true}).click(); await page.getByLabel('Clave del ticket').fill(key); }
+  await saveAndWait();
+ };
+ const remount = async (overrides = {sendToJira:true}) => { await page.evaluate(overrides=>{window.sendToJira=[];window.mount(overrides);},overrides); await expect(page.getByRole('heading',{name:'Nueva nota',exact:true})).toBeVisible(); await expect(page.locator('.en-history-item')).toHaveCount(0); };
+ await remount();
+ await newBug('Bug con referencia','QA-123');
+ await expect(page.getByRole('heading',{name:'Nueva nota',exact:true})).toBeVisible();
+ await expect(offer).toContainText('Referencia QA-123 guardada.');
+ assert.deepEqual(await page.evaluate(()=>window.sendToJira),[],'saving never sends on its own');
+ await page.setViewportSize({width:375,height:760});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await offer.screenshot({path:join(scratch,'send-offer-mobile.png'),animations:'disabled'});
+ await page.setViewportSize({width:1280,height:900});
+ await offer.screenshot({path:join(scratch,'send-offer-desktop.png'),animations:'disabled'});
+ await page.getByRole('button',{name:'Preparar envío a QA-123',exact:true}).press('Enter');
+ assert.deepEqual(await page.evaluate(()=>window.sendToJira),['QA-123']);
+ await expect(offer).toHaveCount(0);
+ // Cambiar solo el título conserva la referencia: no se vuelve a ofrecer. Cambiarla, sí.
+ await page.getByRole('button',{name:/Bug.*Bug con referencia/}).click();
+ await titleField.fill('Bug renombrado');
+ await saveAndWait();
+ await expect(offer).toHaveCount(0);
+ await page.getByRole('button',{name:'Editar referencia existente',exact:true}).click();
+ await page.getByLabel('Clave del ticket').fill('QA-124');
+ await saveAndWait();
+ await expect(offer).toContainText('Referencia QA-124 guardada.');
+ await page.getByRole('button',{name:'Ahora no',exact:true}).click();
+ await expect(offer).toHaveCount(0);
+ assert.deepEqual(await page.evaluate(()=>window.sendToJira),['QA-123'],'«Ahora no» does not call the callback');
+ // Sin referencia no hay aviso, y cualquier otro guardado de nota quita el pendiente.
+ await remount();
+ await newBug('Bug sin referencia');
+ await expect(offer).toHaveCount(0);
+ await page.getByRole('button',{name:'Nueva nota',exact:true}).click();
+ await newBug('Bug ofrecido','QA-125');
+ await expect(offer).toHaveCount(1);
+ await noteEditor.fill('Otra observación');
+ await saveAndWait();
+ await expect(offer).toHaveCount(0);
+ await remount({});
+ await newBug('Sin callback','QA-126');
+ await expect(offer).toHaveCount(0);
+ await page.evaluate(()=>window.noDestination=true);
+ await remount();
+ await newBug('Sin destino','QA-127');
+ await expect(offer).toHaveCount(0);
+ assert.deepEqual(await page.evaluate(()=>window.sendToJira),[]);
+ await page.evaluate(()=>window.noDestination=false);
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
- const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','grouped selector with counts and group order','selector updates after saving and ignores drafts','finish review warning for one and several unnoted functionalities','Escribir nota selects the functionality and focuses the title','finish anyway with warning','no warning when every functionality has notes','375px review dialog without overflow','history type filter and thin SVG marker','390px no overflow and collapsible history','AI conclusions: visibility, disabled reasons, loading, escaping, replace/append, errors and late result'], requests:requests.length, pageErrors:errors.length, scratch };
+ const result = { passed:['new save lists note and resets the real Tiptap editor','new save clears title/images/type and retains functionality','history click explicitly opens saved content and evidence','consecutive new notes have distinct identities','failed new save preserves content and retry resets only after success','note-first actual Tiptap','optional title','last new saved functionality','per-note draft preservation','explicit discard and Escape cancellation','dirty callback','409 refresh preserves drafts','uncertain outcome write lock and failed reload','server revision immediately adopted','persisted-only metrics','automatic summary by five types and functionality','summary excludes draft types and unused functionalities','summary links filter history without writing or discarding','summary switching clears selection before editing and preserves per-note/new drafts','mobile readonly summary browsing reopens evidence only on explicit note selection','empty summary and 390px table without page overflow','conclusions saved without finalization','General template append/replace/cancel','dirty finalization guard','same saved conclusion review','pause/resume/completed locks','real file attachment and clipboard paste','safe existing-reference save without verification','existing JiraIssueButton with offline hook boundary','reverted clean draft adopts Jira reference/revision','genuinely dirty saved-note draft survives remote update','post-Jira save preserves reference and latest revision','post-Jira reload protects ticket/revision','HTML/images survive remount','viewer readonly','grouped selector with counts and group order','selector updates after saving and ignores drafts','finish review warning for one and several unnoted functionalities','Escribir nota selects the functionality and focuses the title','finish anyway with warning','no warning when every functionality has notes','375px review dialog without overflow','history type filter and thin SVG marker','send offer after saving a new or changed reference; accept, dismiss, unchanged, without reference, without callback and without destination','390px no overflow and collapsible history','AI conclusions: visibility, disabled reasons, loading, escaping, replace/append, errors and late result'], requests:requests.length, pageErrors:errors.length, scratch };
  await writeFile(join(scratch,'notebook-result.json'),JSON.stringify(result,null,2));
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }

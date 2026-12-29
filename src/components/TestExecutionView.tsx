@@ -1548,6 +1548,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
   const [hasExploratoryDrafts, setHasExploratoryDrafts] = useState(false);
   const [isExportingExploratoryPdf, setIsExportingExploratoryPdf] = useState(false);
   const [jiraSendRun, setJiraSendRun] = useState<TestRun | null>(null);
+  // Solo lo fija el ofrecimiento del cuaderno; se limpia al cerrar el modal.
+  const [jiraSendTicket, setJiraSendTicket] = useState<string>();
   const { setDirty: setWorkspaceExploratoryDrafts } = useExploratoryNavigationGuard();
   const reportExploratoryDrafts = useCallback((dirty: boolean) => {
     setHasExploratoryDrafts(dirty);
@@ -4640,7 +4642,8 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
     testCases={testCases}
     canExport={canExport}
     hasDrafts={hasExploratoryDrafts}
-    onClose={() => setJiraSendRun(null)}
+    initialTicket={jiraSendTicket}
+    onClose={() => { setJiraSendRun(null); setJiraSendTicket(undefined); }}
   /> : null;
 
   if (activeTestRun?.testType === TestType.EXPLORATORY && !showLegacyExploratoryResults) {
@@ -4692,7 +4695,7 @@ export default function TestExecutionView({ projectId }: { projectId?: string })
         {canRunTests && activeTestRun.status !== ExecutionStatus.FINAL && <Button onClick={openEditTestRunModal}>{t('execution.detail.editInfo')}</Button>}
       </Space></div>
       {activeTestRun.results.length > 0 && <div className="rounded-lg border border-qa-border p-3 text-sm text-qa-secondary">{t('execution.detail.legacyResults', { count: activeTestRun.results.length })} <Button type="link" onClick={() => leaveExploratoryNotebook(() => setShowLegacyExploratoryResults(true))}>{t('execution.detail.viewLegacy')}</Button></div>}
-      <Suspense fallback={<Spin description={t('execution.detail.loadingLog')} />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} ai={conclusionAi} /></Suspense>
+      <Suspense fallback={<Spin description={t('execution.detail.loadingLog')} />}><ExploratoryNotebook key={runId} run={activeTestRun} functionalities={functionalities.filter(feature => activeTestRun.selectedFunctionalities.includes(feature.id))} canEdit={canRunTests && activeTestRun.status !== ExecutionStatus.FINAL} onSave={persistNotebook} onReload={refreshNotebook} onDirtyChange={reportExploratoryDrafts} onSendToJira={canRunTests ? issueKey => { setJiraSendTicket(issueKey); setJiraSendRun(activeTestRun); } : undefined} ai={conclusionAi} /></Suspense>
       <Modal open={isModalOpen} title={testRunModalHeading} {...testRunModalLayout} onCancel={resetTestRunModal} footer={testRunModalFooter} destroyOnHidden>{testRunPlanningFormContent}</Modal>
       {jiraSendModal}
     </div>;
